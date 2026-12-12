@@ -200,6 +200,8 @@ install = [
     # Browsers
     "brave-origin-bin",
     "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
+    "tesseract",
+    "tesseract-data-ita",
 ]
 
 # Force-removed (pacman -Rdd) before installing. Usually unneeded now: a

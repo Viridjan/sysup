@@ -2311,6 +2311,14 @@ deploy_dotfiles() {
                 niri@*)       warn "$pkg: niri has no package variants — machine files go in dotsets/<set>/<profile>/" ;;
                 ollama|ollama@*) _deploy_root_pkg "$pkg" || true; _reload_ollama ;;
                 brave|brave@*)   _deploy_root_pkg "$pkg" || true ;;
+                # Only user.js, never folded: a folded ~/.local/share/torbrowser would make
+                # torbrowser-launcher download Tor Browser into the repo. Waits for that download.
+                torbrowser|torbrowser@*)
+                    if [[ -d "$HOME/.local/share/torbrowser/tbb" ]]; then
+                        _deploy_pkg --restow --no-folding -t "$HOME" "$pkg" "$pkg" || true
+                    else
+                        info "$pkg: Tor Browser not downloaded yet (start it once) — linked on a later run"
+                    fi ;;
                 *)            _deploy_pkg --restow -t "$HOME" "$pkg" "$pkg" && _warn_unfolded "$pkg" ;;
             esac
         done < <([[ -f "$SYSUP_PLAN_DIR/stow.list" ]] && cat "$SYSUP_PLAN_DIR/stow.list")

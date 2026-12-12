@@ -1742,6 +1742,20 @@ class DotsetTests(FixtureCase):
         self.assertIn(f"{dotset} --restow -t {self.home} alpha", calls)
         self.assertFalse(any("beta" in c for c in calls), calls)
 
+    def test_torbrowser_links_files_only_once_downloaded(self):
+        """A folded ~/.local/share/torbrowser would put the Tor Browser download in the repo."""
+        repo, dotset = self.setup_set()
+        (dotset / "torbrowser").mkdir()
+        self.plan("stow.list", "torbrowser\n")
+        body = f'git() {{ :; }}\nSYSUP_DOTSET_DIR={shlex.quote(str(dotset))}\ndeploy_dotfiles'
+        r = self.shell(body)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(any("torbrowser" in c for c in Path(self.env["CALLS"]).read_text().splitlines()))
+        (self.home / ".local/share/torbrowser/tbb").mkdir(parents=True)
+        r = self.shell(body)
+        self.assertIn(f"{dotset} --restow --no-folding -t {self.home} torbrowser",
+                      Path(self.env["CALLS"]).read_text().splitlines(), r.stdout + r.stderr)
+
     def test_swap_to_profile_variant_unlinks_old_package_first(self):
         repo, dotset = self.setup_set()
         (dotset / "alpha@surface").mkdir()
