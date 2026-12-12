@@ -189,8 +189,10 @@ _offer_fixes() {
         if [[ "$FIX_REPLY" == i ]]; then
             for p in "${unl[@]}"; do
                 src=flatpak; [[ "$(pacman -Qq -- "$p" 2>/dev/null)" == "$p" ]] && src=paru
-                if _py add ignore "$src" "$p" >/dev/null; then fixed=$((fixed + 1)); else left=$((left + 1)); fi
-                seen["unlisted"$'\t'"$p"]=1
+                # Only a saved ignore is done; a failed one is still offered below.
+                if _py add ignore "$src" "$p" >/dev/null; then
+                    fixed=$((fixed + 1)); seen["unlisted"$'\t'"$p"]=1
+                fi
             done
             ok "ignored on this machine: ${unl[*]}"
         fi
@@ -792,11 +794,15 @@ reset_keyrings() {
         _trust_key "$key" || { keys_ok=false; _failw keyrings "could not trust repo key $key (keyservers unreachable?)"; }
     done
     if _has_feature linux-surface; then
-        curl -sf https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
-            | sudo pacman-key --add -
-        sudo pacman-key --finger 56C464BAAC421453
-        sudo pacman-key --lsign-key 56C464BAAC421453
-        ok "imported: linux-surface key"
+        if curl -sf https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
+                | sudo pacman-key --add - \
+            && sudo pacman-key --finger 56C464BAAC421453 \
+            && sudo pacman-key --lsign-key 56C464BAAC421453; then
+            ok "imported: linux-surface key"
+        else
+            keys_ok=false
+            _failw keyrings "could not import the linux-surface key (network?)"
+        fi
     fi
     $keys_ok || return 0
     _mark_done keyrings
@@ -1984,7 +1990,7 @@ _vlc_video_defaults() {
         FILENAME == icons { if ($2 == "video-x-generic") vid[$1] = 1; next }
         /^video\// || ($0 in vid)' "$icons" - 2>/dev/null || true)
     ((added)) || return 0
-    command -v kbuildsycoca6 &>/dev/null && kbuildsycoca6 &>/dev/null
+    command -v kbuildsycoca6 &>/dev/null && { kbuildsycoca6 &>/dev/null || true; }
     ok "VLC default for $added more video types (commit mimeapps.list)"
 }
 
@@ -2658,6 +2664,11 @@ setup_ssh_key() {
     else
         ok "SSH key exists: $key"
     fi
+    if [[ ! -f "$key.pub" ]] && ! ssh-keygen -y -f "$key" > "$key.pub" 2>/dev/null; then
+        rm -f "$key.pub"
+        _failw ssh-key "$key.pub missing and could not be recreated — run: ssh-keygen -y -f $key > $key.pub"
+        return 0
+    fi
     # Real proof first: gh ssh-key list needs a token scope gh logins often lack.
     # ssh -T exits 1 even on success, so match its output, not its status.
     body=$(timeout 15 ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1 || true)
@@ -3063,11 +3074,12 @@ _GRUB_DEFAULT=${SYSUP_GRUB_DEFAULT:-/etc/default/grub}
 # and staircased lines. A config it reports as conflicting (an old ESP copy such as
 # /boot/EFI/limine/limine.conf: firmware starting Limine from that folder loads it instead
 # of the generated /boot/limine.conf) is moved aside to <file>.sysup-old, then it reruns.
+_limine_clean() { sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\\t/ /g; s/\r//g; s/[[:space:]]+/ /g; s/^ //' || true; }
 _limine_update() {
     local out rc=0 c moved=() esp
     esp=$(sed -nE 's/^ESP_PATH="?([^"]*)"?/\1/p' "$_LIMINE_DEFAULT" 2>/dev/null | tail -n 1)
     out=$(sudo limine-update 2>&1) || rc=$?
-    out=$(printf '%s\n' "$out" | sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\\t/ /g; s/\r//g; s/[[:space:]]+/ /g; s/^ //' || true)
+    out=$(_limine_clean <<< "$out")
     while IFS= read -r c; do
         [[ "$c" == /*/limine.conf && "$c" != "${esp:-/boot}/limine.conf" ]] || continue
         if sudo mv -- "$c" "$c.sysup-old"; then moved+=("$c"); fi
@@ -3075,7 +3087,7 @@ _limine_update() {
     if (( ${#moved[@]} )); then
         ok "limine: old config moved aside (only ${esp:-/boot}/limine.conf is used now): ${moved[*]/%/ → .sysup-old}"
         rc=0; out=$(sudo limine-update 2>&1) || rc=$?
-        out=$(printf '%s\n' "$out" | sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\\t/ /g; s/\r//g; s/[[:space:]]+/ /g; s/^ //' || true)
+        out=$(_limine_clean <<< "$out")
     fi
     local warns
     warns=$(grep -E 'WARNING|ERROR|[Ee]rror' <<< "$out" | sed -E 's/^(WARNING|ERROR):? *//' | tr '\n' ' ' || true)
@@ -3156,6 +3168,7 @@ DMS_LIVE="$HOME/.config/niri/dms"
 _dms_repo() {
     [[ -n "${SYSUP_DOTSET_DIR:-}" ]] || { warn "no dotfile set chosen — DMS overrides not synced"; return 1; }
     DMS_REPO="$SYSUP_DOTSET_DIR/niri/.config/niri/dms"
+    [[ -d "$DMS_REPO" ]] || { warn "dotfile set has no niri/.config/niri/dms — DMS overrides not synced"; return 1; }
 }
 DMS_MANUAL=(alttab.kdl binds.kdl cursor.kdl layout.kdl windowrules.kdl wpblur.kdl)
 DMS_AUTO=(colors.kdl)
@@ -3404,7 +3417,8 @@ update_projects() {
     local list="$SYSUP_PLAN_DIR/project-builds.list" name cmd dir head stamp
     [[ -s "$list" ]] || return 0
     mkdir -p "$STAMP_DIR/builds"
-    while IFS=$'\t' read -r name cmd || [[ -n "$name" ]]; do
+    # The list is read on fd 3: _review_project may ask on stdin.
+    while IFS=$'\t' read -r -u 3 name cmd || [[ -n "$name" ]]; do
         [[ -n "$name" && -n "$cmd" ]] || continue
         dir="$HOME/Projects/$name"
         [[ -e "$dir/.git" ]] || continue  # the repos action clones missing projects
@@ -3412,8 +3426,13 @@ update_projects() {
             warn "$name: local changes — not pulled or rebuilt"
             continue
         fi
-        if ! GIT_TERMINAL_PROMPT=0 timeout 300 git -C "$dir" pull --ff-only -q </dev/null; then
-            _failw "build:$name" "$name: git pull --ff-only failed"
+        if ! GIT_TERMINAL_PROMPT=0 timeout 300 git -C "$dir" fetch -q </dev/null; then
+            _failw "build:$name" "$name: git fetch failed"
+            continue
+        fi
+        _review_project "$name" "$dir" || continue
+        if ! git -C "$dir" merge --ff-only -q '@{u}' </dev/null; then
+            _failw "build:$name" "$name: git pull --ff-only failed (not a fast-forward of upstream)"
             continue
         fi
         head=$(git -C "$dir" rev-parse HEAD) || continue
@@ -3431,7 +3450,24 @@ update_projects() {
         else
             _failw "build:$name" "$name: build failed: $cmd"
         fi
-    done < "$list"
+    done 3< "$list"
+}
+
+# Build code from someone else's repo runs as you: upstream changes that add
+# download/exec lines (the AUR review's patterns) wait for a yes, like a flagged AUR update.
+_review_project() {
+    local name=$1 dir=$2 diff hits
+    diff="$STAMP_DIR/aur-review/project-$name.diff"
+    mkdir -p "${diff%/*}"
+    git -C "$dir" diff HEAD '@{u}' > "$diff" 2>/dev/null || return 0   # no upstream: the merge reports it
+    hits=$(grep -E '^\+[^+]' "$diff" | grep -E -- "$_AUR_REVIEW_RE" | head -3 | tr '\n' ' ' | tr -cd '[:print:]' || true)
+    [[ -n "$hits" ]] || return 0
+    warn "$name: upstream adds download/exec lines: ${hits:0:200}(diff: $diff)"
+    if $INTERACTIVE && [[ -t 0 ]] && _confirm "Update and build $name anyway? [y/N]"; then
+        return 0
+    fi
+    _record "build:$name" skip "upstream change flagged — read $diff, then: git -C $dir pull and sysup --update"
+    return 1
 }
 
 # ─── Phase 7f: VM setup ──────────────────────────────────
@@ -3451,7 +3487,10 @@ setup_vms() {
         _failw vms "/mnt/data is not mounted — VM storage not created (run: sysup --actions automount)"
         return 0
     fi
-    [[ -d /mnt/data && "$(stat -c '%U' /mnt/data)" != "$USER" ]] && sudo chown "$USER:$USER" /mnt/data
+    if [[ -d /mnt/data && "$(stat -c '%U' /mnt/data)" != "$USER" ]] && ! sudo chown "$USER:$USER" /mnt/data; then
+        _failw vms "could not take ownership of /mnt/data"
+        return 0
+    fi
     mkdir -p "$win_storage"
     if [[ ! -L "$DOTS_DIR/windows/storage" ]]; then
         ln -sfn "$win_storage" "$DOTS_DIR/windows/storage"
@@ -4650,7 +4689,7 @@ phase_configure() {
         _act dotfiles phase_dotfiles
     else
         _sel stow-symlinks && _act stow-symlinks deploy_dotfiles
-        if _sel dms-import || _sel dotfiles-import; then _act dms-import dms_import; fi
+        _sel dms-import && _act dms-import dms_import
     fi
 
     _sel "services"        && _act services enable_services
@@ -4912,8 +4951,10 @@ check() {
 # Set "key" "value" inside the block at slash path (e.g. Registry/HKCU/Software/Valve/Steam)
 # of a text VDF; replaces the line or appends it before the block's closing brace.
 _vdf_set() {
-    local file=$1 path=$2 key=$3 val=$4 tmp
+    local file path=$2 key=$3 val=$4 tmp
+    file=$(readlink -f -- "$1") || return 1
     tmp=$(mktemp "$file.XXXX") || return 1
+    cp -p -- "$file" "$tmp" || { rm -f "$tmp"; return 1; }   # keeps the original's mode
     awk -v want="$path" -v key="$key" -v val="$val" '
         function cur(  i, p) { p = ""; for (i = 1; i <= d; i++) p = p (i > 1 ? "/" : "") s[i]; return p }
         /^\t*"[^"]*"$/ { n = $0; gsub(/^\t*"|"$/, "", n); print; next }
@@ -4926,7 +4967,10 @@ _vdf_set() {
             printf "%s\"%s\"\t\t\"%s\"\n", substr($0, 1, d), key, val; set = 1; next
         }
         { print }
-        END { exit !set }' "$file" >"$tmp" && cat "$tmp" > "$file" && rm -f "$tmp" || { rm -f "$tmp"; return 1; }
+        END { exit !set }' "$file" >"$tmp" || { rm -f "$tmp"; return 1; }
+    if [[ "$(<"$tmp")" == "$(<"$file")" ]]; then rm -f "$tmp"; return 0; fi
+    # Replaced by rename: an in-place write cut short (full disk, kill) left an empty config.
+    mv -f -- "$tmp" "$file" || { rm -f "$tmp"; return 1; }
 }
 
 # Big Picture off: no Big Picture at launch (StartupMode 7 = desktop UI), Guide button
