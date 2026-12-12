@@ -619,8 +619,12 @@ _sudo_run_grant() {
     if sudo -n visudo -cqf "$tmp" >/dev/null 2>&1 \
         && sudo -n install -m 0440 -o root -g root "$tmp" "$_SUDO_RUN_FILE"; then
         _SUDO_RUN_GRANTED=true
-        sudo -n systemd-run --quiet --unit="sysup-sudo-expire-$$" --on-active=6h \
-            /usr/bin/rm -f "$_SUDO_RUN_FILE" >/dev/null 2>&1 || true
+        if ! sudo -n systemd-run --quiet --unit="sysup-sudo-expire-$$" --on-active=6h \
+            /usr/bin/rm -f "$_SUDO_RUN_FILE" >/dev/null 2>&1; then
+            # No expiry timer = a crash would leave passwordless root behind.
+            _sudo_run_revoke
+            warn "could not schedule the sudo grant's expiry — sudo may ask again during this run"
+        fi
     fi
     rm -f "$tmp"
 }
@@ -660,6 +664,9 @@ _init_runtime() {
         (( wait > 0 )) && flock -w "$wait" "$_LOCK_FD" \
             || die "another sysup is already running (lock: $LOCK_FILE) — wait for it to finish"
     fi
+    # A run killed before _cleanup (power loss, SIGKILL) leaves its NOPASSWD drop-in;
+    # the lock proves no live run owns it, and the stale file is what lets sudo -n do this.
+    sudo -n rm -f "$_SUDO_RUN_FILE" >/dev/null 2>&1 || true
 
     for _i in 2 1; do
         [[ -f "${LOG_FILE}.$_i" ]] && mv "${LOG_FILE}.$_i" "${LOG_FILE}.$((_i+1))"
@@ -1161,10 +1168,10 @@ _install_list() {
         [[ -v _INSTALLED_PKGS["$pkg"] ]] || to_install+=("$pkg")
     done <<< "$contents"
     if [[ ${#to_install[@]} -gt 0 ]]; then
-        local malware_list="$HOME/.local/share/aur-malware-check/package_list.txt"
-        if [[ -f "$malware_list" ]]; then
+        local defs=("$HOME"/.local/share/aur-malware-check/data/campaigns/*/packages*.txt)
+        if [[ -e "${defs[0]}" ]]; then
             local matches
-            matches=$(_infected_packages "$malware_list" < <(printf '%s\n' "${to_install[@]}")) || return 1
+            matches=$(_infected_packages "${defs[@]}" < <(printf '%s\n' "${to_install[@]}")) || return 1
             if [[ -n "$matches" ]]; then
                 local infected=()
                 mapfile -t infected <<< "$matches"
@@ -4668,7 +4675,8 @@ check_local_changes() {
         echo "new files:"; git -C "$DOTS_DIR" ls-files --others --exclude-standard 2>/dev/null | sed 's/^/A?\t/'
         echo
         # New files are listed by name only: their content would reach the public topic unfiltered.
-        git -C "$DOTS_DIR" --no-pager diff --no-color "$base" -- . ':!build-times.tsv' 2>/dev/null
+        # --diff-filter=a: a staged new file (cancelled export review) is still a new file.
+        git -C "$DOTS_DIR" --no-pager diff --no-color --diff-filter=a "$base" -- . ':!build-times.tsv' 2>/dev/null
     } | head -n 3000 > "$_LOCAL_DIFF" || true   # diff exits 1 on changes; head may SIGPIPE it
     n=$(git -C "$DOTS_DIR" diff --name-only "$base" -- . ':!build-times.tsv' 2>/dev/null | wc -l)
     n=$(( n + $(git -C "$DOTS_DIR" ls-files --others --exclude-standard 2>/dev/null | wc -l) ))

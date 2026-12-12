@@ -1155,6 +1155,19 @@ fi
         self.assertIn("\nSECOND\n", r.stdout)
         self.assertEqual(r.stdout.count("✓ installer:"), 2)
 
+    def test_install_list_checks_campaign_definitions(self):
+        """Every install (also post-run fixes) is checked, not only the plan preflight."""
+        campaign = self.home / ".local/share/aur-malware-check/data/campaigns/example"
+        campaign.mkdir(parents=True)
+        (campaign / "packages-aur.txt").write_text("evilpkg\n")
+        (self.repo() / "packages.list").write_text("evilpkg\n")
+        self.mock("pacman", "exit 0")
+        self.mock("paru", 'printf "%s\\n" "$*" >> "$CALLS"')
+        r = self.shell('_install_list "$DOTS_DIR/packages.list"')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("evilpkg", r.stdout + r.stderr)
+        self.assertFalse(Path(self.env["CALLS"]).exists())
+
     def test_malware_gate_requires_lists_and_detects_campaign(self):
         repo = self.repo()
         campaign = self.home / ".local/share/aur-malware-check/data/campaigns/example"
@@ -2505,16 +2518,20 @@ class LocalChangesTests(FixtureCase):
         g("init", "-q"); g("add", "."); g("commit", "-qm", "base")
         (dots / "fish/config.fish").write_text("set a 2\n")
         (dots / "fish/new.fish").write_text("echo new\n")
+        (dots / "fish/staged.fish").write_text("echo staged-secret\n")
+        g("add", "fish/staged.fish")   # a cancelled export review leaves new files staged
         self.env.update(GIT_CONFIG_GLOBAL="/dev/null")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cp "$2" "$CALLS.body"; shift; done')
         r = self.shell('SYSUP_REPORT_URL=https://ntfy.sh/t; check_local_changes; set +e; _send_report 0')
-        self.assertIn("2 file(s) changed here", r.stdout + r.stderr, r.stdout + r.stderr)
+        self.assertIn("3 file(s) changed here", r.stdout + r.stderr, r.stdout + r.stderr)
         self.assertTrue(Path(self.env["CALLS"] + ".body").exists(), r.stdout + r.stderr)
         body = Path(self.env["CALLS"] + ".body").read_text()
         self.assertIn("== Local repo changes", body)
         self.assertIn("+set a 2", body)
         self.assertIn("fish/new.fish", body)
         self.assertNotIn("echo new", body)   # new files: name only (public topic)
+        self.assertIn("fish/staged.fish", body)
+        self.assertNotIn("staged-secret", body)
 
 
 class ListedOrphanTests(FixtureCase):
@@ -3202,6 +3219,18 @@ class SudoPrimeTests(FixtureCase):
         self.assertIn("/etc/sudoers.d/zz-sysup-run", calls)
         self.assertIn("systemd-run", calls)  # expiry if sysup is killed
         self.assertIn("rm -f /etc/sudoers.d/zz-sysup-run", calls)
+
+    def test_grant_without_expiry_is_revoked(self):
+        """A grant whose 6h expiry timer failed would outlive a crash: revoke it at once."""
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$2" == systemd-run ]] && exit 1; exit 0')
+        r = self.shell("ACTION=--update; _sudo_prime; echo GRANTED=$_SUDO_RUN_GRANTED")
+        self.assertIn("rm -f /etc/sudoers.d/zz-sysup-run", Path(self.env["CALLS"]).read_text())
+        self.assertIn("GRANTED=false", r.stdout)
+
+    def test_stale_grant_removed_at_start(self):
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        self.shell("_init_runtime")
+        self.assertIn("sudo -n rm -f /etc/sudoers.d/zz-sysup-run", Path(self.env["CALLS"]).read_text())
 
     def test_invalid_rule_is_not_installed(self):
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"\n'
