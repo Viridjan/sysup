@@ -546,6 +546,11 @@ def effective(repo: Repo, persist=True) -> dict:
             raw = load_local()
             raw["profile"] = new
             save_local(raw)
+    if cfg.get("profile") in repo.profiles and not valid_choice(cfg, repo):
+        # Only the dotset is stale (renamed/removed set): keep the chosen profile.
+        cfg["dotset"] = repo.profiles[cfg["profile"]].get("dotset", "none")
+        if cfg["dotset"] not in repo.dotsets:
+            cfg["dotset"] = "none"
     if not valid_choice(cfg, repo):
         host = os.environ.get("HOSTNAME") or socket.gethostname()
         name = host_profile(repo, host)
@@ -616,9 +621,13 @@ def last_seen(state: Path = STATE) -> tuple:
     except OSError:
         raw = b""
     for date, apps_json in DAY.findall(raw):
-        day = time.mktime(time.strptime(date.decode(), "%Y-%m-%d")) + 86399
+        try:   # a stale bolt page can hold a cut-off record: skip it, don't fail the audit
+            day = time.mktime(time.strptime(date.decode(), "%Y-%m-%d")) + 86399
+            apps = json.loads(apps_json)
+        except ValueError:
+            continue
         first = min(first or date.decode(), date.decode())
-        for app in json.loads(apps_json):
+        for app in apps:
             put(app, day)
     return seen, first
 
@@ -695,7 +704,6 @@ def unlisted_rows(plan: Path, explicit=None) -> list:
 def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None) -> list:
     """Lines to print; empty when nothing to report. `explicit`: every explicitly
     installed package/flatpak (unlisted check); `installed`: apps with a launcher."""
-    installed = apps() if installed is None else installed
     explicit = set(detect_explicit()) if explicit is None else explicit
     seen, first = last_seen() if seen is None else seen
     now = time.time() if now is None else now
@@ -711,6 +719,7 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
             (time.mktime(time.strptime(first, "%Y-%m-%d")) if first else now) + days * 86400))
         lines.append(f"Unused-app check starts {ready} (needs {days} days of DMS window tracking)")
         return lines
+    installed = apps() if installed is None else installed   # pacman -Ql over everything: only when used
     idle = []
     for app, keys in sorted(installed.items()):
         if not keys:
@@ -1022,8 +1031,9 @@ def wifi_write(d: Path, entries) -> list:
 
 def main(argv) -> int:
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
-    if cmd in ("plan", "choose", "status", "menu", "add", "once-done", "once-skip",
-               "account", "repos", "select-repos"):
+    # Every command: one that writes first (feature, first-run) would create the new
+    # file and strand the old config for good. wifi-* run as root, with root's HOME.
+    if not cmd.startswith("wifi-"):
         msg = migrate_config()
         if msg:
             print(msg, file=sys.stderr)

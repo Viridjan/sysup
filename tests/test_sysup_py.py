@@ -491,6 +491,24 @@ class UnusedTests(unittest.TestCase):
             lines = S.report(t, 100, now, installed, seen, explicit)
             self.assertTrue(lines[1].startswith("Unused-app check starts 2026-04-11"))
 
+    def test_broken_wellbeing_record_is_skipped(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "wellbeing").mkdir()
+            (t / "wellbeing/db").write_bytes(b'{"date":"2026-01-01","active":5,"apps":{"Steam":}}'
+                                             + b'{"date":"2026-13-45","active":5,"apps":{"x":1}}'
+                                             + b'{"date":"2026-02-01","active":5,"apps":{"gimp":9}}')
+            seen, first = S.last_seen(t)
+            self.assertEqual(first, "2026-02-01")
+            self.assertIn("gimp", seen)
+
+    def test_launcher_scan_skipped_before_tracking_window(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            with patch.object(S, "apps", side_effect=AssertionError("apps() called")):
+                lines = S.report(t, 60, time.time(), None, ({}, None), {"x"})
+            self.assertTrue(any(l.startswith("Unused-app check starts") for l in lines))
+
     def test_desktop_keys(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t, "com.spotify.Client.desktop")
@@ -611,6 +629,25 @@ class CommandTests(Tmp):
         self.assertNotIn("last", new)
         self.assertFalse((xdg / "vjupdate/config.toml").exists())
         self.assertEqual((self.root / "plan/stow.list").read_text(), "fish\n")
+
+    def test_writing_command_migrates_old_config_first(self):
+        """`feature` used to create the new file first, stranding the old one for good."""
+        xdg = self.root / "xdg"
+        (xdg / "vjupdate").mkdir(parents=True)
+        (xdg / "vjupdate/config.toml").write_text('profile = "surface"\ndotset = "mine"\n[once]\nservices = "2026-01-01"\n')
+        r = self.cli("feature", "kde", "on", cfg=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        new = tomllib.loads((xdg / "sysup/config.toml").read_text())
+        self.assertEqual((new["profile"], new["once"]["services"], new["features"]), ("surface", "2026-01-01", ["kde"]))
+        self.assertFalse((xdg / "vjupdate/config.toml").exists())
+
+    def test_stale_dotset_keeps_chosen_profile(self):
+        self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cfg_path.write_text('profile = "surface"\ndotset = "renamed-away"\n')
+        r = self.cli("plan", str(self.root / "plan"), HOSTNAME="no-match-host")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        env = (self.root / "plan/env").read_text()
+        self.assertIn("SYSUP_PROFILE=surface", env)
 
     def test_migration_never_overwrites_new_config(self):
         xdg = self.root / "xdg"
