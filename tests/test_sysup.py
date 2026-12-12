@@ -1889,6 +1889,16 @@ class QbittorrentSavePathTests(FixtureCase):
         self.run_it()
         self.assertEqual(self.conf.read_text(), want)
 
+    def test_symlinked_config_stays_a_link_and_keeps_mode(self):
+        target = self.root / "repo-qBittorrent.conf"
+        target.write_text(self.CONF)
+        target.chmod(0o640)
+        self.conf.symlink_to(target)
+        self.run_it()
+        self.assertTrue(self.conf.is_symlink())
+        self.assertIn("DefaultSavePath", target.read_text())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+
     def test_missing_config_gets_section(self):
         self.run_it()
         self.assertEqual(self.conf.read_text(), f"[BitTorrent]\nSession\\DefaultSavePath={self.dir}\n")

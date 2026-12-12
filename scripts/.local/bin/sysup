@@ -1950,9 +1950,7 @@ _apply_display() {
 # appends it to the section, adding the section if missing. Values go through ENVIRON:
 # awk -v would eat the backslashes in Qt keys like Session\DefaultSavePath.
 _ini_set() {
-    local file=$1 tmp
-    tmp=$(mktemp "$file.XXXX") || return 1
-    INI_SEC="[$2]" INI_KEY=$3 INI_VAL=$4 awk '
+    INI_SEC="[$2]" INI_KEY=$3 INI_VAL=$4 _replace_from "$1" awk '
         BEGIN { sec = ENVIRON["INI_SEC"]; line = ENVIRON["INI_KEY"] "=" ENVIRON["INI_VAL"] }
         function flush() { for (; blank > 0; blank--) print "" }
         $0 == sec { in_s = 1; seen = 1; print; next }
@@ -1960,8 +1958,21 @@ _ini_set() {
         /^\[/ { if (in_s && !set) { print line; set = 1 } in_s = 0 }
         in_s && index($0, ENVIRON["INI_KEY"] "=") == 1 { flush(); if (!set) print line; set = 1; next }
         { flush(); print }
-        END { if (!set) { if (!seen) print sec; print line } flush() }' "$file" >"$tmp" \
-        && mv "$tmp" "$file" || { rm -f "$tmp"; return 1; }
+        END { if (!set) { if (!seen) print sec; print line } flush() }'
+}
+
+# _replace_from FILE CMD...: CMD reads FILE on stdin; its output replaces FILE by rename
+# (same mode, symlink followed), and an unchanged result leaves FILE alone. An in-place
+# write cut short (full disk, kill) left an empty config.
+_replace_from() {
+    local file tmp
+    file=$(readlink -f -- "$1") || return 1; shift
+    tmp=$(mktemp "$file.XXXX") || return 1
+    if cp -p -- "$file" "$tmp" && "$@" < "$file" > "$tmp"; then
+        if [[ "$(<"$tmp")" == "$(<"$file")" ]]; then rm -f "$tmp"; return 0; fi
+        mv -f -- "$tmp" "$file" && return 0
+    fi
+    rm -f "$tmp"; return 1
 }
 
 # Feature data-partition: qBittorrent downloads to /mnt/data/Downloads instead of the
@@ -4960,11 +4971,8 @@ check() {
 # Set "key" "value" inside the block at slash path (e.g. Registry/HKCU/Software/Valve/Steam)
 # of a text VDF; replaces the line or appends it before the block's closing brace.
 _vdf_set() {
-    local file path=$2 key=$3 val=$4 tmp
-    file=$(readlink -f -- "$1") || return 1
-    tmp=$(mktemp "$file.XXXX") || return 1
-    cp -p -- "$file" "$tmp" || { rm -f "$tmp"; return 1; }   # keeps the original's mode
-    awk -v want="$path" -v key="$key" -v val="$val" '
+    local path=$2 key=$3 val=$4
+    _replace_from "$1" awk -v want="$path" -v key="$key" -v val="$val" '
         function cur(  i, p) { p = ""; for (i = 1; i <= d; i++) p = p (i > 1 ? "/" : "") s[i]; return p }
         /^\t*"[^"]*"$/ { n = $0; gsub(/^\t*"|"$/, "", n); print; next }
         /^\t*\{$/ { s[++d] = n; done = 0; print; next }
@@ -4976,10 +4984,7 @@ _vdf_set() {
             printf "%s\"%s\"\t\t\"%s\"\n", substr($0, 1, d), key, val; set = 1; next
         }
         { print }
-        END { exit !set }' "$file" >"$tmp" || { rm -f "$tmp"; return 1; }
-    if [[ "$(<"$tmp")" == "$(<"$file")" ]]; then rm -f "$tmp"; return 0; fi
-    # Replaced by rename: an in-place write cut short (full disk, kill) left an empty config.
-    mv -f -- "$tmp" "$file" || { rm -f "$tmp"; return 1; }
+        END { exit !set }'
 }
 
 # Big Picture off: no Big Picture at launch (StartupMode 7 = desktop UI), Guide button
