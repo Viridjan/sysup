@@ -1595,7 +1595,7 @@ install_all() {
                 || _failw flathub "failed to configure Flathub"
         fi
     fi
-    local _apps
+    local _apps _out
     if command -v flatpak &>/dev/null && ! _apps=$(_pkg_list "$SYSUP_PLAN_DIR/flatpak-install.list"); then
         _record "flatpak" fail "cannot read flatpak-install.list"
         warn "Cannot read flatpak-install.list — flatpak apps were not installed"
@@ -1607,18 +1607,24 @@ install_all() {
                 ok "already installed: $app"
             else
                 local _t0=$SECONDS _sec
-                if flatpak install -y flathub "$app" &>/dev/null </dev/null; then
+                if _out=$(flatpak install -y flathub "$app" 2>&1 </dev/null); then
                     _sec=$(( SECONDS - _t0 ))
                     _record_time @flatpak-per-pkg "$(( _sec > 0 ? _sec : 1 ))" || true
                     ok "installed: $app"
                 else
-                    _failw "flatpak:$app" "failed to install: $app"
+                    _show_install_error "$_out"
+                    _failw "flatpak:$app" "failed to install: $app — $(tail -n 1 <<< "$_out")"
                 fi
             fi
         done <<< "$_apps"
         _remove_flatpaks
         info "Updating flatpak apps..."
-        flatpak update -y &>/dev/null && ok "flatpaks up to date" || _failw flatpak-update "flatpak update failed"
+        if _out=$(flatpak update -y 2>&1 </dev/null); then
+            ok "flatpaks up to date"
+        else
+            _show_install_error "$_out"
+            _failw flatpak-update "flatpak update failed — $(tail -n 1 <<< "$_out")"
+        fi
     fi
     if ! $_UPGRADE_FAILED && _has_feature nvidia; then _nvidia_setup; fi
     update_ollama
@@ -1635,7 +1641,7 @@ install_all() {
 
 # Plan rows are APP or APP<TAB>BACKEND<TAB>REPLACEMENT. Bare IDs are retirements.
 _remove_flatpaks() {
-    local list="$SYSUP_PLAN_DIR/flatpak-remove.list" app backend replacement
+    local list="$SYSUP_PLAN_DIR/flatpak-remove.list" app backend replacement out
     [[ -f "$list" ]] || return 0
     if [[ ! -r "$list" ]]; then _failw flatpak-remove "cannot read $list"; return 0; fi
     while IFS=$'\t' read -r app backend replacement; do
@@ -1646,8 +1652,12 @@ _remove_flatpaks() {
             "") ;;
             *) _failw "flatpak:$app" "unknown replacement backend: $backend"; continue ;;
         esac
-        flatpak uninstall -y --noninteractive "$app" </dev/null &>/dev/null \
-            && ok "removed: $app" || _failw "flatpak:$app" "failed to remove: $app"
+        if out=$(flatpak uninstall -y --noninteractive "$app" 2>&1 </dev/null); then
+            ok "removed: $app"
+        else
+            _show_install_error "$out"
+            _failw "flatpak:$app" "failed to remove: $app — $(tail -n 1 <<< "$out")"
+        fi
     done < "$list"
 }
 
@@ -1742,7 +1752,7 @@ _review_aur_updates() {
             base=${base%/.SRCINFO}; base=${base##*/}
         fi
         [[ -n "$base" && -d "$clones/$base/.git" ]] || continue
-        if ! git -C "$clones/$base" fetch -q origin 2>/dev/null; then
+        if ! timeout 120 git -C "$clones/$base" fetch -q origin 2>/dev/null; then
             warn "AUR review: fetch failed for $base"
             continue
         fi
@@ -1819,7 +1829,7 @@ _import_aur_keys() {
     while IFS= read -r key; do
         [[ "$key" =~ ^[0-9A-Fa-f]{16,40}$ ]] || continue   # from an untrusted .SRCINFO
         gpg --list-keys -- "$key" &>/dev/null && continue
-        if gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys -- "$key" &>/dev/null; then
+        if timeout 60 gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys -- "$key" &>/dev/null; then
             ok "imported AUR source key: $key (${clone##*/})"
         else
             warn "could not import AUR source key $key for ${clone##*/} — try: gpg --recv-keys $key"
@@ -3318,7 +3328,7 @@ setup_ollama() {
     _has_feature rag-stack && models+=(nomic-embed-text)  # embeddings for claude-context + LightRAG
     for model in "${models[@]}"; do
         info "Pulling ollama model: $model..."
-        ollama pull "$model" &>/dev/null \
+        timeout 1800 ollama pull "$model" &>/dev/null \
             && ok "$model up to date" \
             || _failw "ollama:$model" "ollama pull failed — run manually: ollama pull $model"
     done
@@ -3342,7 +3352,7 @@ update_claude_plugins() {
     # The marketplace refresh alone takes ~15 s; once a day is enough.
     _needs_run claude-plugins 86400 || { ok "skipped: Claude plugins (updated < 24h ago)"; return 0; }
     info "Updating Claude Code plugins..."
-    if ! claude plugin marketplace update </dev/null >/dev/null 2>&1; then
+    if ! timeout 300 claude plugin marketplace update </dev/null >/dev/null 2>&1; then
         warn "Claude marketplace refresh failed — plugins not updated"; return 0
     fi
     local id bad=() ids
@@ -3351,7 +3361,7 @@ update_claude_plugins() {
     fi
     while IFS= read -r id; do
         [[ -n "$id" ]] || continue
-        claude plugin update "$id" --scope user </dev/null >/dev/null 2>&1 || bad+=("$id")
+        timeout 300 claude plugin update "$id" --scope user </dev/null >/dev/null 2>&1 || bad+=("$id")
     done <<< "$ids"
     if (( ${#bad[@]} )); then
         _failw claude-plugins "Claude plugin update failed: ${bad[*]} — run: claude plugin update <id>"
@@ -3402,7 +3412,7 @@ update_projects() {
             warn "$name: local changes — not pulled or rebuilt"
             continue
         fi
-        if ! GIT_TERMINAL_PROMPT=0 git -C "$dir" pull --ff-only -q </dev/null; then
+        if ! GIT_TERMINAL_PROMPT=0 timeout 300 git -C "$dir" pull --ff-only -q </dev/null; then
             _failw "build:$name" "$name: git pull --ff-only failed"
             continue
         fi
@@ -3449,7 +3459,7 @@ setup_vms() {
     ok "VM storage dirs ready"
 
     info "Pulling VM images..."
-    docker pull dockurr/windows &>/dev/null \
+    timeout 1800 docker pull dockurr/windows &>/dev/null \
         && ok "pulled: VM images" \
         || _failw vms "docker pull dockurr/windows failed"
 }
@@ -3898,13 +3908,18 @@ report_lynis() {
     local out="$STAMP_DIR/lynis-report.dat" l n
     mkdir -p "$STAMP_DIR"
     info "Lynis: auditing the system (a few minutes)..."
-    ( umask 077; : > "$out"; : > "${out%-report.dat}.log" )   # root-only report: user-only copy
+    local log="${out%-report.dat}.log"
+    # Written beside the old copy and moved over it only on success: a failed run must
+    # not wipe the last report (an empty file also looked fresh to check_lynis_age).
+    ( umask 077; : > "$out.new"; : > "$log.new" )   # root-only report: user-only copy
     # shellcheck disable=SC2024  # the copy belongs to the user, not root
     if ! sudo lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 \
-        || ! sudo cat /var/log/lynis-report.dat > "$out" \
-        || ! sudo cat /var/log/lynis.log > "${out%-report.dat}.log"; then
+        || ! sudo cat /var/log/lynis-report.dat > "$out.new" \
+        || ! sudo cat /var/log/lynis.log > "$log.new"; then
+        rm -f "$out.new" "$log.new"
         _record lynis fail "lynis failed"; warn "lynis audit failed"; return 0
     fi
+    mv -f "$out.new" "$out"; mv -f "$log.new" "$log"
     # PKGS-7322 fires on any arch-audit advisory, even unfixable ones; check_arch_audit
     # already warns about the fixable ones, so it is not repeated here.
     while IFS= read -r l; do warn "lynis: $l"; done \
@@ -4254,7 +4269,7 @@ check_firmware() {
     fi
     info "Checking firmware updates..."
     local rc=0 failed=false
-    fwupdmgr refresh --force || rc=$?
+    fwupdmgr refresh || rc=$?   # no --force: fwupd's cache spares LVFS a download every audit
     # fwupdmgr documents exit 2 as success with nothing to do.
     if (( rc != 0 && rc != 2 )); then
         failed=true
@@ -4397,6 +4412,10 @@ check_malware_scan() {
     elif grep -q 'No supported database files' "$out"; then
         info "ClamAV: no signatures yet (clamav-freshclam-once.timer downloads them) — scan waits"
         return 0
+    elif (( rc == 2 )); then
+        # Exit 2 = some file couldn't be read (a root-only file in ~/Shared): the rest was
+        # scanned, so stamp it — otherwise every audit rescans everything.
+        warn "ClamAV: some files could not be read (exit 2), nothing found in the rest — see $out"
     else
         warn "ClamAV scan failed (exit $rc) — see $out"; return 0
     fi

@@ -155,6 +155,13 @@ class MalwareScanTests(ExtrasCase):
         r = self.shell("check_malware_scan")   # stamped: not again within 6 days
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("clamscan"), 1)
 
+    def test_unreadable_file_still_stamps(self):
+        """clamscan exits 2 on one unreadable file: without the stamp every audit rescanned."""
+        r = self.scan('echo "LibClamAV Warning: Can\'t open file /x/secret: Permission denied"; exit 2')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("could not be read", r.stdout)
+        self.assertIn("STAMP=y", r.stdout)
+
     def test_missing_signatures_wait_without_stamp(self):
         r = self.scan('echo "LibClamAV Error: cli_loaddbdir(): No supported database files found"; exit 2')
         self.assertIn("no signatures yet", r.stdout)
@@ -175,6 +182,21 @@ class LynisTests(ExtrasCase):
         self.assertIn("hardening index 65/100, 2 suggestion(s)", r.stdout)
         self.assertIn("hardening_index=65", Path(self.shell("echo -n $STAMP_DIR").stdout, "lynis-report.dat").read_text())
         self.assertTrue(Path(self.shell("echo -n $STAMP_DIR").stdout, "lynis.log").exists())
+
+
+class LynisFailureKeepsReportTests(ExtrasCase):
+    def test_failed_audit_keeps_last_report(self):
+        self.mock("lynis", "exit 0")
+        self.mock("sudo", '[[ "$1" == lynis ]] && exit 1; "$@"')
+        self.mock("mkdir", 'exec /usr/bin/mkdir "$@"')
+        state = Path(self.shell("echo -n $STAMP_DIR").stdout)
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "lynis-report.dat").write_text("hardening_index=70\n")
+        r = self.shell("report_lynis")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("lynis audit failed", r.stdout)
+        self.assertEqual((state / "lynis-report.dat").read_text(), "hardening_index=70\n")
+        self.assertFalse((state / "lynis-report.dat.new").exists())
 
 
 class LynisOnlyFilteredWarningTests(ExtrasCase):
@@ -638,6 +660,13 @@ _syuu''')
         calls = self.calls()
         self.assertIn("--recv-keys -- ABCDEF0123456789", calls)
         self.assertIn("paru -Syuu --noconfirm --ignore evil", calls)
+
+    def test_stalled_fetch_times_out_and_continues(self):
+        self.mock("timeout", '[[ "$2" == git && " $* " == *" fetch "* ]] && exit 124; shift; exec "$@"')
+        r = self.shell('INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fetch failed for evil", r.stdout)
+        self.assertIn("FLAGGED=[]", r.stdout)
 
     def test_clean_update_is_not_flagged(self):
         origin = self.root / "origin"

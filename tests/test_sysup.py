@@ -28,7 +28,7 @@ class FixtureCase(unittest.TestCase):
         for name in ("bash", "cat", "grep", "sed", "awk", "cut", "tail", "head",
                      "tr", "sort", "tee", "date", "mkdir", "cp", "rm", "dirname",
                      "basename", "mktemp", "python3", "readlink", "jq", "flock", "mv", "ln", "du", "xargs", "echo",
-                     "nice", "ionice"):
+                     "nice", "ionice", "timeout"):
             (self.bin / name).symlink_to(Path("/usr/bin") / name)
         for name in ("pacman", "paru", "sudo", "systemctl", "stow", "git",
                      "flatpak", "paccache", "curl", "pacman-key", "makepkg"):
@@ -1606,6 +1606,15 @@ class RunPlanTests(FixtureCase):
         self.assertNotIn("uninstall -y --noninteractive absent.App", calls)
 
 
+    def test_flatpak_install_failure_shows_its_cause(self):
+        self.plan("paru-install.list", "")
+        self.plan("flatpak-install.list", "broken.App\n")
+        self.mock("pacman", 'exit 0')
+        self.mock("flatpak", '[ "$1" = info ] && exit 1\n[ "$1" = install ] && { echo "error: No remote refs found for broken.App"; exit 1; }\nexit 0')
+        r = self.shell('_syuu() { return 0; }\n_estimate_aur_builds() { :; }\nclean_caches() { :; }\nupdate_ollama() { :; }\n'
+                       'MACHINE=desktop; install_all; print_recap')
+        self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("Results")[-1], r.stdout + r.stderr)
+
     def test_flatpak_migration_waits_for_replacement(self):
         self.plan("flatpak-remove.list",
                   "org.Old.App\tflatpak\torg.New.App\norg.Other.App\tparu\tnew-package\n")
@@ -2813,9 +2822,12 @@ class ProjectBuildTests(FixtureCase):
         g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one", cwd=self.origin)
         g("clone", "-q", str(self.origin), str(self.work))
         self.plan("project-builds.list", 'app\techo built >> "$CALLS"\n')
+        # A real binary, not a shell function: `timeout git …` can't run functions.
+        (self.bin / "git").unlink()
+        (self.bin / "git").symlink_to(self.git)
 
     def run_update(self):
-        return self.shell(f'git() {{ {self.git} "$@"; }}\nupdate_projects\nprint_recap')
+        return self.shell('update_projects\nprint_recap')
 
     def builds(self):
         calls = Path(self.env["CALLS"])
@@ -3326,7 +3338,6 @@ class SshKeyTests(FixtureCase):
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh/id_ed25519").write_text("k")
         (self.home / ".ssh/id_ed25519.pub").write_text("ssh-ed25519 AAAAbody me\n")
-        (self.bin / "timeout").symlink_to("/usr/bin/timeout")
         self.mock("gh", 'printf "%s\\n" "gh $*" >> "$CALLS"; exit 1')
 
     def test_working_github_ssh_skips_gh(self):
