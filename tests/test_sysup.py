@@ -3013,8 +3013,9 @@ esac''')
         self.mock("timeout", 'shift; "$@"')
         r = self.run_check_raw("")
         self.assertNotIn("EXEC", r.stdout)
-        self.assertIn("not relaunching", r.stdout + r.stderr)
-        self.assertIn("DONE", r.stdout)
+        self.assertIn("conflict markers", r.stdout + r.stderr)
+        self.assertNotIn("DONE", r.stdout)   # stops: the tree on disk has conflict markers
+        self.assertNotEqual(r.returncode, 0)
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_diverged_clone_rebases_local_commits(self):
@@ -3384,7 +3385,7 @@ class SshPubMissingTests(FixtureCase):
         self.mock("gh", 'printf "%s\\n" "gh $*" >> "$CALLS"; exit 0')
 
     def test_missing_pub_is_recreated(self):
-        self.mock("ssh-keygen", 'echo "ssh-ed25519 AAAArecreated me"')
+        self.mock("ssh-keygen", '[[ " $* " == *" -P  "* ]] || exit 9; echo "ssh-ed25519 AAAArecreated me"')
         r = self.shell('setup_ssh_key; echo DONE')
         self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
         self.assertIn("AAAArecreated", (self.home / ".ssh/id_ed25519.pub").read_text())

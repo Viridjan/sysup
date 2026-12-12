@@ -162,6 +162,11 @@ class MalwareScanTests(ExtrasCase):
         self.assertIn("could not be read", r.stdout)
         self.assertIn("STAMP=y", r.stdout)
 
+    def test_broken_database_does_not_stamp(self):
+        r = self.scan('echo "LibClamAV Error: cli_loaddb(): Malformed database"; exit 2')
+        self.assertIn("ClamAV scan failed", r.stdout)
+        self.assertIn("STAMP=\n", r.stdout)
+
     def test_missing_signatures_wait_without_stamp(self):
         r = self.scan('echo "LibClamAV Error: cli_loaddbdir(): No supported database files found"; exit 2')
         self.assertIn("no signatures yet", r.stdout)

@@ -486,8 +486,9 @@ _check_repo_current() {
         # The autostash pop can conflict (build-times.tsv on two machines) and git
         # still exits 0: relaunching would run a tree with conflict markers.
         if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
-            warn "pulled, but local changes conflict with upstream — not relaunching; resolve: git -C ~/Projects/dots status"
-            return 0
+            # Continuing is no better: sysup.py, packages.toml and stowed configs on disk
+            # may now hold conflict markers.
+            die "pulled, but local changes conflict with upstream (conflict markers in the repo) — resolve: git -C ~/Projects/dots status (the rest of your changes: git stash list), then rerun"
         fi
         ok "local commits rebased onto upstream — relaunching"
     else
@@ -2664,9 +2665,10 @@ setup_ssh_key() {
     else
         ok "SSH key exists: $key"
     fi
-    if [[ ! -f "$key.pub" ]] && ! ssh-keygen -y -f "$key" > "$key.pub" 2>/dev/null; then
+    # -P '': a passphrase-protected key fails at once instead of prompting on a hidden stderr.
+    if [[ ! -f "$key.pub" ]] && ! ssh-keygen -y -P '' -f "$key" > "$key.pub" 2>/dev/null </dev/null; then
         rm -f "$key.pub"
-        _failw ssh-key "$key.pub missing and could not be recreated — run: ssh-keygen -y -f $key > $key.pub"
+        _failw ssh-key "$key.pub missing and could not be recreated (passphrase?) — run: ssh-keygen -y -f $key > $key.pub"
         return 0
     fi
     # Real proof first: gh ssh-key list needs a token scope gh logins often lack.
@@ -4451,7 +4453,7 @@ check_malware_scan() {
     elif grep -q 'No supported database files' "$out"; then
         info "ClamAV: no signatures yet (clamav-freshclam-once.timer downloads them) — scan waits"
         return 0
-    elif (( rc == 2 )); then
+    elif (( rc == 2 )) && ! grep -qiE 'error|malformed' < <(grep -Ev "Permission denied|Access denied|Can't open" "$out" || true); then
         # Exit 2 = some file couldn't be read (a root-only file in ~/Shared): the rest was
         # scanned, so stamp it — otherwise every audit rescans everything.
         warn "ClamAV: some files could not be read (exit 2), nothing found in the rest — see $out"
