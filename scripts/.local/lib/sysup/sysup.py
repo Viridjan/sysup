@@ -546,17 +546,15 @@ def effective(repo: Repo, persist=True) -> dict:
             raw = load_local()
             raw["profile"] = new
             save_local(raw)
-    if cfg.get("profile") in repo.profiles and not valid_choice(cfg, repo):
-        # Only the dotset is stale (renamed/removed set): keep the chosen profile.
-        cfg["dotset"] = repo.profiles[cfg["profile"]].get("dotset", "none")
-        if cfg["dotset"] not in repo.dotsets:
-            cfg["dotset"] = "none"
     if not valid_choice(cfg, repo):
-        host = os.environ.get("HOSTNAME") or socket.gethostname()
-        name = host_profile(repo, host)
-        if not name:
-            raise ConfigError(f"no profile for host '{host}' — run 'sysup --profile NAME' "
-                              f"({', '.join(repo.profiles)})")
+        # A valid chosen profile survives a stale dotset (renamed/removed set).
+        name = cfg.get("profile")
+        if name not in repo.profiles:
+            host = os.environ.get("HOSTNAME") or socket.gethostname()
+            name = host_profile(repo, host)
+            if not name:
+                raise ConfigError(f"no profile for host '{host}' — run 'sysup --profile NAME' "
+                                  f"({', '.join(repo.profiles)})")
         cfg["profile"] = name
         cfg["dotset"] = repo.profiles[name].get("dotset", "none")
         if cfg["dotset"] not in repo.dotsets:

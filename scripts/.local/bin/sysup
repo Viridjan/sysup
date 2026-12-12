@@ -1619,8 +1619,7 @@ install_all() {
                     _record_time @flatpak-per-pkg "$(( _sec > 0 ? _sec : 1 ))" || true
                     ok "installed: $app"
                 else
-                    _show_install_error "$_out"
-                    _failw "flatpak:$app" "failed to install: $app — $(tail -n 1 <<< "$_out")"
+                    _fail_out "flatpak:$app" "failed to install: $app" "$_out"
                 fi
             fi
         done <<< "$_apps"
@@ -1629,8 +1628,7 @@ install_all() {
         if _out=$(flatpak update -y 2>&1 </dev/null); then
             ok "flatpaks up to date"
         else
-            _show_install_error "$_out"
-            _failw flatpak-update "flatpak update failed — $(tail -n 1 <<< "$_out")"
+            _fail_out flatpak-update "flatpak update failed" "$_out"
         fi
     fi
     if ! $_UPGRADE_FAILED && _has_feature nvidia; then _nvidia_setup; fi
@@ -1662,8 +1660,7 @@ _remove_flatpaks() {
         if out=$(flatpak uninstall -y --noninteractive "$app" 2>&1 </dev/null); then
             ok "removed: $app"
         else
-            _show_install_error "$out"
-            _failw "flatpak:$app" "failed to remove: $app — $(tail -n 1 <<< "$out")"
+            _fail_out "flatpak:$app" "failed to remove: $app" "$out"
         fi
     done < "$list"
 }
@@ -1738,6 +1735,10 @@ _package_preflight() {
 # PKGBUILDs pulled malicious npm/bun packages at build time.
 _AUR_REVIEW_RE='curl|wget|base64|eval |/dev/tcp|python[0-9.]* -c|(ba)?sh -c|\| *(ba)?sh\b|chmod +[ugo]*\+?s|nc -|\b(npm|pnpm|yarn|bun) +(install|add|ci|i)\b|\bnpx '
 _AUR_FLAGGED=()
+# First added lines of a diff that match _AUR_REVIEW_RE, on one printable line.
+_review_hits() {
+    grep -E '^\+[^+]' "$1" | grep -E -- "$_AUR_REVIEW_RE" | head -3 | tr '\n' ' ' | tr -cd '[:print:]' || true
+}
 _review_aur_updates() {
     local clones="$HOME/.cache/paru/clone" dir="$STAMP_DIR/aur-review" pending held line pkg base hits
     [[ -d "$clones" ]] || return 0
@@ -1766,7 +1767,7 @@ _review_aur_updates() {
         _import_aur_keys "$clones/$base"
         git -C "$clones/$base" diff HEAD '@{u}' > "$dir/$base.diff" 2>/dev/null || continue
         [[ -s "$dir/$base.diff" ]] || continue
-        hits=$(grep -E '^\+[^+]' "$dir/$base.diff" | grep -E -- "$_AUR_REVIEW_RE" | head -3 | tr '\n' ' ' | tr -cd '[:print:]' || true)
+        hits=$(_review_hits "$dir/$base.diff")
         if [[ -n "$hits" ]]; then
             flagged+=("$pkg")
             warn "AUR review: $pkg update adds download/exec lines: ${hits:0:200}(diff: $dir/$base.diff)"
@@ -1885,6 +1886,12 @@ _ensure_npm_prefix() {
 _show_install_error() {
     [[ -n "$1" ]] || return 0
     tail -n 8 <<< "$1" | sed 's/^/      /'
+}
+
+# _fail_out ID MESSAGE OUTPUT: show the output's tail, record ID failed with its last line.
+_fail_out() {
+    _show_install_error "$3"
+    _failw "$1" "$2 — $(grep . <<< "$3" | tail -n 1 || true)"
 }
 
 # _user_tools TOOL LIST LIST-CALLBACK INSTALL-ARGV...
@@ -3076,7 +3083,7 @@ _GRUB_DEFAULT=${SYSUP_GRUB_DEFAULT:-/etc/default/grub}
 # and staircased lines. A config it reports as conflicting (an old ESP copy such as
 # /boot/EFI/limine/limine.conf: firmware starting Limine from that folder loads it instead
 # of the generated /boot/limine.conf) is moved aside to <file>.sysup-old, then it reruns.
-_limine_clean() { sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\\t/ /g; s/\r//g; s/[[:space:]]+/ /g; s/^ //' || true; }
+_limine_clean() { sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\\t/ /g; s/\r//g; s/[[:space:]]+/ /g; s/^ //'; }
 _limine_update() {
     local out rc=0 c moved=() esp
     esp=$(sed -nE 's/^ESP_PATH="?([^"]*)"?/\1/p' "$_LIMINE_DEFAULT" 2>/dev/null | tail -n 1)
@@ -3462,7 +3469,7 @@ _review_project() {
     diff="$STAMP_DIR/aur-review/project-$name.diff"
     mkdir -p "${diff%/*}"
     git -C "$dir" diff HEAD '@{u}' > "$diff" 2>/dev/null || return 0   # no upstream: the merge reports it
-    hits=$(grep -E '^\+[^+]' "$diff" | grep -E -- "$_AUR_REVIEW_RE" | head -3 | tr '\n' ' ' | tr -cd '[:print:]' || true)
+    hits=$(_review_hits "$diff")
     [[ -n "$hits" ]] || return 0
     warn "$name: upstream adds download/exec lines: ${hits:0:200}(diff: $diff)"
     if $INTERACTIVE && [[ -t 0 ]] && _confirm "Update and build $name anyway? [y/N]"; then
