@@ -2121,6 +2121,13 @@ print_recap
         recap = r.stdout.split("Results")[-1]
         self.assertIn("conflicting dependencies", recap)
 
+    def test_aur_build_failure_skips_mirror_retry(self):
+        # A mirror refresh can't fix a PKGBUILD: the retry only rebuilt the same package.
+        r = self.run_install("error: packages failed to build: dux-shell-1.0-1")
+        self.assertNotIn("REFRESHED", r.stdout)
+        self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
+        self.assertIn("AUR build failed", r.stdout.split("Results")[-1])
+
     def test_paru_aur_conflict_skips_mirror_retry(self):
         # paru's own AUR conflict check, not pacman's wording (2026-11-01 log).
         r = self.run_install("error: can not install conflicting packages with --noconfirm")
@@ -2262,6 +2269,37 @@ esac''')
         self.assertIn("-Sw --noconfirm -- new-node", self.calls())
         self.assertNotIn("-Rdd", self.calls())
         self.assertIn("W:kept old-node", r.stdout)
+
+    def test_unknown_missing_list_keeps_old_package(self):
+        self.mock("pacman", '[[ "$*" == "-Qq old-node" ]] && echo old-node; [[ "$*" == -Slq ]] && exit 1; exit 0')
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        r = self.shell('_remove_conflicts; printf "W:%s\\n" "${WARNINGS[@]}"')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(Path(self.env["CALLS"]).exists())
+        self.assertIn("W:kept old-node", r.stdout)
+
+    def test_failed_upgrade_restores_removed_package_from_cache(self):
+        cache = self.root / "pkgcache"
+        cache.mkdir()
+        for f in ("old-node-1.2-1-x86_64.pkg.tar.zst", "old-node-1.2-1-x86_64.pkg.tar.zst.sig"):
+            (cache / f).write_text("")
+        self.env["SYSUP_PKG_CACHE"] = str(cache)
+        self.mock("pacman", Path(self.bin / "pacman").read_text().replace(
+            '"-Qq old-node") echo old-node ;;', '"-Qq old-node") echo old-node ;;\n  "-Q -- old-node") echo "old-node 1.2-1" ;;'))
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        stubs = "".join(f"{n}() {{ :; }}\n" for n in (
+            "_demote_packages", "_check_disk_space", "_review_aur_updates", "_estimate_aur_builds",
+            "_restart_dms_if_changed", "_dms_versions", "_pacman_verbose_lists", "_pacman_download_timeout",
+            "_ensure_locales", "_system_hardening", "_fake_joysticks_off", "_remove_orphans", "_record_upgrade_failure"))
+        fail = stubs + '_syuu() { SYUU_FAIL_DETAIL="error: failed retrieving file"; return 1; }\n'
+        r = self.shell(fail + '_UPGRADE_FAILED=false; _upgrade_system up prog; echo FAILED=$_UPGRADE_FAILED')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"sudo pacman -U --noconfirm -- {cache}/old-node-1.2-1-x86_64.pkg.tar.zst\n", self.calls())
+        self.assertIn("FAILED=true", r.stdout)
+        Path(self.env["CALLS"]).unlink()
+        r = self.shell(stubs + '_syuu() { return 0; }; _sync_pinned() { :; }\n_UPGRADE_FAILED=false; _upgrade_system up prog')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("pacman -U", self.calls())
 
     def test_download_ok_then_removes(self):
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
@@ -2931,6 +2969,21 @@ esac''')
         self.assertIn("pull failed", r.stdout + r.stderr)
         self.assertIn("DONE", r.stdout)
 
+    def test_autostash_conflict_does_not_relaunch(self):
+        """git pull --rebase --autostash exits 0 when the stash pop conflicts."""
+        self.mock("git", '''
+case "$*" in
+  *"rev-parse"*) echo origin/main ;;
+  *"rev-list"*) echo 3 ;;
+  *"--ff-only"*) exit 1 ;;
+  *"--diff-filter=U"*) echo build-times.tsv ;;
+esac''')
+        self.mock("timeout", 'shift; "$@"')
+        r = self.run_check_raw("")
+        self.assertNotIn("EXEC", r.stdout)
+        self.assertIn("not relaunching", r.stdout + r.stderr)
+        self.assertIn("DONE", r.stdout)
+
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_diverged_clone_rebases_local_commits(self):
         (self.bin / "git").unlink()
@@ -3305,6 +3358,17 @@ class AurClonePruneTests(FixtureCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(sorted(p.name for p in clone.iterdir()), ["kept-split", "no-srcinfo-kept"])
         self.assertIn("gone no-srcinfo-gone", r.stdout)
+
+    def test_listed_but_uninstalled_clone_is_kept(self):
+        """A failed first build is listed, not installed: its sources wait for the retry."""
+        clone = self.home / ".cache/paru/clone"
+        for d in ("new-pkg", "stale"):
+            (clone / d).mkdir(parents=True)
+        self.plan("paru-install.list", "# heading\nnew-pkg\n")
+        self.mock("pacman", "echo base")
+        r = self.shell(f'_prune_aur_clones "{clone}"')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(p.name for p in clone.iterdir()), ["new-pkg"])
 
     def test_pacman_failure_deletes_nothing(self):
         clone = self.home / ".cache/paru/clone"

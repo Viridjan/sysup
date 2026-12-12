@@ -481,6 +481,12 @@ _check_repo_current() {
     # Diverged (Plancia 2026-12-08: local commits made the pull ask for a merge):
     # replay local commits on top of upstream, uncommitted edits stashed and put back.
     elif git -C "$DOTS_DIR" "${id[@]}" pull --rebase --autostash --quiet; then
+        # The autostash pop can conflict (build-times.tsv on two machines) and git
+        # still exits 0: relaunching would run a tree with conflict markers.
+        if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
+            warn "pulled, but local changes conflict with upstream — not relaunching; resolve: git -C ~/Projects/dots status"
+            return 0
+        fi
         ok "local commits rebased onto upstream — relaunching"
     else
         git -C "$DOTS_DIR" rebase --abort 2>/dev/null || true
@@ -1362,9 +1368,11 @@ refresh_mirrors() {
 _missing_repo_installs() {
     local list="$SYSUP_PLAN_DIR/paru-install.list" want inst repo p
     local -A have=() inrepo=()
-    [[ -f "$list" ]] && want=$(_pkg_list "$list") || return 0
-    inst=$(pacman -Qq 2>/dev/null) || return 0
-    repo=$(pacman -Slq 2>/dev/null) || return 0
+    [[ -f "$list" ]] || return 0
+    # Fail closed: an empty answer would let _remove_conflicts skip the download check.
+    want=$(_pkg_list "$list") || return 1
+    inst=$(pacman -Qq 2>/dev/null) || return 1
+    repo=$(pacman -Slq 2>/dev/null) || return 1
     for p in $inst; do have[$p]=1; done
     for p in $repo; do inrepo[$p]=1; done
     for p in $want; do
@@ -1378,7 +1386,7 @@ _missing_repo_installs() {
 # fails, nothing is removed. 2026-12-04: nodejs-lts-krypton went, the jod download
 # failed on a flaky network, and the machine had no node until a manual install.
 _remove_conflicts() {
-    local _conflicts pkg out targets=() fetch
+    local _conflicts pkg out targets=() fetch=() missing ver
     if [[ -f "$SYSUP_PLAN_DIR/paru-remove.list" ]] && ! _conflicts=$(_pkg_list "$SYSUP_PLAN_DIR/paru-remove.list"); then
         _record "conflict-removal" fail "cannot read paru-remove.list"
         warn "Cannot read paru-remove.list — conflicting packages were not removed"
@@ -1391,7 +1399,11 @@ _remove_conflicts() {
         if [[ -n "$pkg" && "$(pacman -Qq "$pkg" 2>/dev/null)" == "$pkg" ]]; then targets+=("$pkg"); fi
     done <<< "$_conflicts"
     (( ${#targets[@]} )) || return 0
-    mapfile -t fetch < <(_missing_repo_installs)
+    if ! missing=$(_missing_repo_installs); then
+        warn "kept ${targets[*]}: could not check which replacements are missing"
+        return 0
+    fi
+    [[ -z "$missing" ]] || mapfile -t fetch <<< "$missing"
     if (( ${#fetch[@]} )) && ! sudo pacman -Sw --noconfirm -- "${fetch[@]}"; then
         warn "kept ${targets[*]}: replacements could not be downloaded (${fetch[*]})"
         return 0
@@ -1399,12 +1411,30 @@ _remove_conflicts() {
     for pkg in "${targets[@]}"; do
         if _is_protected "$pkg"; then
             warn "protected, not removed: $pkg"
-        elif out=$(sudo pacman -Rdd --noconfirm "$pkg" 2>&1); then
+        elif ver=$(pacman -Q -- "$pkg" 2>/dev/null || true); out=$(sudo pacman -Rdd --noconfirm "$pkg" 2>&1); then
+            [[ -z "$ver" ]] || _CONFLICTS_REMOVED+=("$pkg ${ver#* }")
             ok "removed: $pkg"
         else
             _failw "conflict:$pkg" "failed to remove: $pkg — $out"
         fi
     done
+}
+
+_CONFLICTS_REMOVED=()   # "name version" of each package _remove_conflicts took out this run
+# A failed -Syuu skips the installs, so a package removed above would stay missing with
+# no replacement (2026-12-04 node loss): put the removed version back from the cache.
+_restore_conflicts() {
+    local entry name ver f
+    for entry in "${_CONFLICTS_REMOVED[@]}"; do
+        name=${entry% *} ver=${entry#* }
+        f=$(compgen -G "$_PKG_CACHE/$name-$ver-*.pkg.tar.*" | grep -v '\.sig$' | head -n 1 || true)
+        if [[ -n "$f" ]] && sudo pacman -U --noconfirm -- "$f" >/dev/null; then
+            ok "restored after the failed upgrade: $name $ver"
+        else
+            _failw "conflict:$name" "$name was removed and the upgrade failed — reinstall it: sudo pacman -S $name"
+        fi
+    done
+    _CONFLICTS_REMOVED=()
 }
 
 # _upgrade_system OK-MESSAGE PROGRESS-MESSAGE
@@ -1482,7 +1512,10 @@ _upgrade_system() {
         _sync_pinned
     else
         # An AUR build failure comes after the repo upgrade: installing is safe then.
-        [[ "$SYUU_FAIL_DETAIL" == "AUR build failed:"* ]] || _UPGRADE_FAILED=true
+        if [[ "$SYUU_FAIL_DETAIL" != "AUR build failed:"* ]]; then
+            _UPGRADE_FAILED=true
+            _restore_conflicts
+        fi
         _record_upgrade_failure
     fi
     # Also after a partial failure: DMS may have upgraded before it.
@@ -1531,6 +1564,10 @@ install_all() {
         if $INSTALL_CONFLICT; then
             _record "packages" fail "$INSTALL_FAIL_DETAIL"
             warn "Package conflict — check package selections and regenerate the run plan: $INSTALL_FAIL_DETAIL"
+        elif [[ "$INSTALL_FAIL_DETAIL" == "AUR build failed:"* ]]; then
+            # A mirror refresh can't fix a build; retrying only rebuilds it (hours for rustc).
+            _record "packages" fail "$INSTALL_FAIL_DETAIL"
+            warn "Package install failed: $INSTALL_FAIL_DETAIL — not retried"
         else
             warn "Install failed — forcing mirror refresh and retrying..."
             # Only drop the stamp once the retry is actually about to happen.
@@ -3690,6 +3727,8 @@ _prune_aur_clones() {
     local dir=$1 d names installed pruned=() kb=0 s
     [[ -d "$dir" ]] || return 0
     installed=$(pacman -Qq) || return 1
+    # Listed but not installed yet = a first build that failed: keep its sources for the retry.
+    installed+=$'\n'$(_pkg_list "${SYSUP_PLAN_DIR:-/nonexistent}/paru-install.list" 2>/dev/null || true)
     for d in "$dir"/*/; do
         d=${d%/}
         [[ -d "$d" ]] || continue
