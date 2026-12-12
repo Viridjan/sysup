@@ -648,5 +648,6 @@
   "matugenTemplateFoot": false,
   "matugenTemplateZed": false,
   "greeterAutoLogin": false,
-  "greeterEnableFprint": false
+  "greeterEnableFprint": false,
+  "audioShowStreamDevices": false
 }
