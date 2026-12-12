@@ -111,7 +111,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Resolution:** install = packages.toml + profile + local add − local remove
   − declined − skip. Declined ≠ removed. `[paru].remove` (repo) is
   force-removed (`pacman -Rdd`, conflict swaps) only after the missing repo installs
-  download (`pacman -Sw`; a failed download keeps them, 2026-12-04: node was lost); local `x` marks go to
+  download (`pacman -Sw`; a failed download, or failing to work out what's missing, keeps them, 2026-12-04: node was lost); a failed `-Syuu` after the removal reinstalls the removed versions from the pacman cache (`_restore_conflicts`); local `x` marks go to
   `paru-demote.list`: `pacman -D --asdeps`, then removed only if nothing needs
   them (`-Rns`), else kept with a "still required by" warning. Package swaps
   therefore belong in the repo list. Direct conflicts need no list: `_install_list`
@@ -121,7 +121,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   with "can not install conflicting packages" without it. A recorded package
   failure never aborts the phase (`install_all` returns 0; the recap sets the exit). Skipped, with a warning,
   when `_protected_conflicts` (`paru -Si` "Conflicts With") hits a protected
-  package. `[flatpak].remove` → `flatpak-remove.list`, uninstalled after installs; `[flatpak.replace]` `"old" = "flatpak:ID"|"paru:NAME"` waits until the replacement is installed (`_remove_flatpaks`). A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't. `_PROTECTED_PKG_RE` (kernels, firmware,
+  package. `[flatpak].remove` → `flatpak-remove.list`, uninstalled after installs; `[flatpak.replace]` `"old" = "flatpak:ID"|"paru:NAME"` waits until the replacement is installed (`_remove_flatpaks`). A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't, and one during the installs isn't retried behind a mirror refresh. `_PROTECTED_PKG_RE` (kernels, firmware,
   ucode, limine, base, glibc, pacman, keyrings…) is never removed by any path.
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`),
@@ -155,7 +155,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Failure reports (2026-12-06).** `_cleanup` → `_send_report` when a run exits nonzero (not 130/143), and
   after every audit (`check()`/`phase_audit` set `_REPORT_AUDIT`, 2026-12-08: title `sysup audit on …: N failed, N warnings`,
   tag `white_check_mark` when clean → the listener notifies at normal urgency):
-  audits also run `check_local_changes`: `git diff @{u}` (minus build-times.tsv) + new file NAMES only (contents would reach the public topic unfiltered, 2026-12-09), capped
+  audits also run `check_local_changes`: `git diff @{u}` (minus build-times.tsv) + new file NAMES only, staged ones too (`--diff-filter=a`; contents would reach the public topic unfiltered, 2026-12-09), capped
   3000 lines, into the report's `== Local repo changes` section (machines that can't push, e.g. Plancia);
   `curl -T` of a `_redact`ed report (failed `_record`s, `WARNINGS`, `tail -200` log; `$HOME`→`~`, `$USER`→`<user>`,
   `SECRET_RE` from `scripts/.local/lib/sysup/secrets.sh`, also sourced by `.githooks/pre-commit`) to plan env
@@ -503,7 +503,7 @@ Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 
 `projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `dots` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list).
 Optional `build = "<cmd>"` → plan `project-builds.list` (`name\tcmd`) →
-`update_projects` (install phase + `--update`): `git pull --ff-only`, then runs
+`update_projects` (install phase + `--update`): `git fetch`, `HEAD..@{u}` checked against `_AUR_REVIEW_RE` (`_review_project`: a hit asks in a terminal, is skipped unattended; diff in `aur-review/project-<name>.diff`), fast-forward merge, then runs
 the command in the repo at lowest priority when HEAD differs from
 `~/.local/state/dots/builds/<name>`. A dirty tree is skipped with a warning
 (neither pulled nor built); a failed pull/build records `build:<name>` and
@@ -632,7 +632,7 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
     out and failed the upgrade and paccache (2026-11-08). The ticket is per terminal and
     `_paru`'s pty is a new one, so each paru call asked again: after the password
     `_sudo_run_grant` installs `/etc/sudoers.d/zz-sysup-run` (`NOPASSWD: ALL` + `verifypw=any`: paru's SudoLoop runs `sudo -v`, which otherwise still asks, 2026-12-02; visudo-checked),
-    `_cleanup` removes it, a `systemd-run` 6h timer covers a killed run (user choice 2026-11-27;
+    `_cleanup` removes it, a `systemd-run` 6h timer covers a killed run (no timer → revoked at once; every run removes a stale one right after taking the lock, 2026-12-12) (user choice 2026-11-27;
     a `timestamp_type=global` drop-in would need a second password). Sudo failures are named in
     the recap: `_syuu_fail_detail` reports paru's `sudo:` line, paccache warnings append
     `_sudo_cause` (`sudo -n true` fails = no ticket).
@@ -669,7 +669,7 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
   warn per package; the rest (`-q -q` minus fixable) = one info line. Offline → warn.
   `check_malware_scan` (2026-11-24): `clamscan -r -i` (nice/ionice) of `~/Downloads`,
   `~/Shared`, `/mnt/data/Downloads` (`SYSUP_SCAN_DIRS`) at most every 6 days (stamp
-  `clamscan`, report `$STAMP_DIR/clamscan.txt`); FOUND → warn. No clamd; signatures from
+  `clamscan`, report `$STAMP_DIR/clamscan.txt`); FOUND → warn; exit 2 without FOUND (an unreadable file) warns and still stamps. No clamd; signatures from
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
 - **OpenSnitch removed (2026-12-02).** Its pop-ups were too noisy (user). `opensnitch` is in
   `[paru].remove`; UI spawn, `_opensnitch_defaults`, `_SNITCH_ALLOW` rules, rule export,
@@ -734,7 +734,7 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
   retry), pending pacnew, orphans. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Exit status is unchanged by fixes. New kind =
   `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
   read the loop from another fd. Before any run with a terminal,
-  `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); a conflict aborts the rebase, warns and continues)
+  `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); a conflict aborts the rebase, warns and continues; a conflicting autostash pop, which git reports as success, stops the run, 2026-12-12)
   + `exec` relaunch (before the lock; `SYSUP_SELF_UPDATED` stops loops).
 - **Failing mirror (2026-11-16).** A mirror that answers a missing file with an HTML
   error page aborts the transaction (`Maximum file size exceeded` on a `.sig`) instead of
