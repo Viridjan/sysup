@@ -1,0 +1,139 @@
+// Boxed layout (2026-12-13, user screenshot). Logo: fish/vj-logo.txt.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "source": "~/.config/fish/vj-logo.txt",
+    "type": "file",
+    "color": {
+      "1": "cyan"
+    }
+  },
+  "display": {
+    "separator": ": ",
+    "key": {
+      "type": "string"
+    }
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "{#green}┌───────────────── Hardware ─────────────────┐"
+    },
+    {
+      "type": "cpu",
+      "key": "├─",
+      "keyColor": "green",
+      "showPeCoreCount": true
+    },
+    {
+      "type": "gpu",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "display",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "disk",
+      "key": "├─",
+      "keyColor": "green",
+      "folders": "/:/mnt/data"
+    },
+    {
+      "type": "memory",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "swap",
+      "key": "└─",
+      "keyColor": "green"
+    },
+    {
+      "type": "custom",
+      "format": "{#green}└────────────────────────────────────────────┘"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#yellow}┌───────────────── Software ─────────────────┐"
+    },
+    {
+      "type": "os",
+      "key": " OS",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "kernel",
+      "key": "├─",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "packages",
+      "key": "├─",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "shell",
+      "key": "└─",
+      "keyColor": "yellow"
+    },
+    "break",
+    {
+      "type": "wm",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "theme",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "icons",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "cursor",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "font",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "terminal",
+      "key": "└─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "custom",
+      "format": "{#yellow}└────────────────────────────────────────────┘"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#magenta}┌─────────────── Uptime / Age ───────────────┐"
+    },
+    {
+      "type": "command",
+      "key": "  OS Age",
+      "keyColor": "magenta",
+      "text": "echo $(( ($(date +%s) - $(stat -c %W /)) / 86400 )) days"
+    },
+    {
+      "type": "uptime",
+      "key": "  Uptime",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "custom",
+      "format": "{#magenta}└────────────────────────────────────────────┘"
+    }
+  ]
+}

@@ -7,5 +7,5 @@ source /usr/share/cachyos-fish-config/cachyos-config.fish
 # module list, not "use built-in defaults" (silently dropped all info lines
 # on 2026-08-25). A CLI flag has no such trap.
 function fish_greeting
-    fastfetch --logo $__fish_config_dir/vj-logo.txt --logo-type file --logo-color-1 cyan
+    fastfetch  # layout + logo: ~/.config/fastfetch/config.jsonc (fastfetch package)
 end
