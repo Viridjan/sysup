@@ -104,7 +104,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 ### Profiles, dotfile sets, local config (2026-10-21)
 
 - **Run plan.** `sysup.py plan DIR` resolves `packages.toml` + profile +
-  local config into `paru-install.list paru-remove.list paru-hold.list
+  local config into `paru-install.list paru-hold.list
   paru-skip.list flatpak-install.list projects.list stow.list env`. sysup
   reads only these (`SYSUP_PLAN_DIR`). `_ensure_plan` builds a temporary one
   unless `SYSUP_PLAN_DIR` is given, choosing the profile from
@@ -112,19 +112,22 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   else dies with "run 'sysup --profile NAME'". `env` sets `SYSUP_PROFILE` (= `MACHINE`),
   `SYSUP_DOTSET_DIR` (empty for `none`), `SYSUP_FEATURES`.
 - **Resolution:** install = packages.toml + profile + local add − local remove
-  − declined − skip. Declined ≠ removed. `[paru].remove` (repo) is
-  force-removed (`pacman -Rdd`, conflict swaps) only after the missing repo installs
-  download (`pacman -Sw`; a failed download, or failing to work out what's missing, keeps them, 2026-12-04: node was lost); a failed `-Syuu` after the removal reinstalls the removed versions from the pacman cache (`_restore_conflicts`); local `x` marks go to
-  `paru-demote.list`: `pacman -D --asdeps`, then removed only if nothing needs
-  them (`-Rns`), else kept with a "still required by" warning. Package swaps
-  therefore belong in the repo list. Direct conflicts need no list: `_install_list`
+  − profile drop − declined − skip. **No removal lists (2026-12-13, user):** `[paru].remove`/`.drop`,
+  `[flatpak].remove`/`.replace`, the forced pre-upgrade removal, cache restore and demotion of
+  local removes are gone. Profile drop / local remove only leave a package out of this machine's
+  install list and out of `known-packages.list`, so an installed one is unlisted → offered by
+  prune-unlisted (and removed by `_remove_orphans` if it is an orphan). Everything installed and
+  unlisted is uninstalled only through prune-unlisted. Direct conflicts: `_install_list`
   passes `--useask --ask=4`, so pacman removes the conflicting package in the same
   transaction, after the new one built (2026-11-01). `--useask` is required for
   AUR targets: paru checks their conflicts itself and, under `--noconfirm`, fails
-  with "can not install conflicting packages" without it. A recorded package
+  with "can not install conflicting packages" without it. A swap whose new package doesn't
+  declare the conflict now needs a manual `pacman -R` (or the install-conflict post-run fix). A recorded package
   failure never aborts the phase (`install_all` returns 0; the recap sets the exit). Skipped, with a warning,
   when `_protected_conflicts` (`paru -Si` "Conflicts With") hits a protected
-  package. `[flatpak].remove` → `flatpak-remove.list`, uninstalled after installs; `[flatpak.replace]` `"old" = "flatpak:ID"|"paru:NAME"` waits until the replacement is installed (`_remove_flatpaks`). A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't, and one during the installs isn't retried behind a mirror refresh. `_PROTECTED_PKG_RE` (kernels, firmware,
+  package. A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't, and one during the installs isn't retried behind a mirror refresh.
+  Listed packages pacman reports as orphans are kept but warned once per run (`_warn_listed_orphans`,
+  2026-12-13: "we shouldn't use orphaned packages"; `_mark_listed_explicit` removed). `_PROTECTED_PKG_RE` (kernels, firmware,
   ucode, limine, base, glibc, pacman, keyrings…) is never removed by any path.
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
@@ -254,7 +257,7 @@ EOF
 
 **IPC helpers (2026-10-28, from awesome-niri):** `config.kdl` starts
 `nirinit` (niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
-2026-10-31 at user request and is in `[paru].remove`). No vertical stacking: niri_tilemod (auto-stack) was
+2026-10-31 at user request). No vertical stacking: niri_tilemod (auto-stack) was
 dropped and the `consume-or-expel` binds removed; `Mod+Period` still expels. Surface
 also runs `iio-niri listen --monitor eDP-1`. Screencast uses the GNOME portal picker
 (niri-autoselect-portal dropped 2026-11-10: it closed Vesktop streams); `Mod+Ctrl+S` /
@@ -474,22 +477,17 @@ Result: `~/.config/<pkg>` becomes a directory symlink into the repo. App writes 
 
 ## Package lists and project cloning
 
-**LibreOffice removal (2026-10-30).** Neither edition belongs in `[paru].install`.
-Both `libreoffice-fresh` and `libreoffice-still` are in the shared `[paru].remove`
-list, consumed by `_remove_conflicts` during install and update actions. The
-LibreOffice window rule was removed from niri's `config.kdl`. The direct
-uninstall attempt in this session required an interactive sudo password and
-did not run; do not assume the local package is already uninstalled.
+**LibreOffice removal (2026-10-30).** Neither edition belongs in `[paru].install`; an
+installed one is unlisted (prune-unlisted). The LibreOffice window rule was removed from niri's `config.kdl`.
 
 **Unused-app cleanup (2026-10-30).** Judged by DMS launcher `lastUsed` + newest
 mtime of each app's config/data dirs (the unused report's idle verdicts need 60 days of
 wellbeing, from 2026-12-22). Dropped from the lists and uninstalled: kicad +
-kicad-library (also in `[paru].remove`), goverlay, protonup-qt, meld, gwenview,
+kicad-library, goverlay, protonup-qt, meld, gwenview,
 zathura(-pdf-poppler), btop, unsloth, nicotine+ (re-added 2026-11-03), kolourpaint, firefox, geany,
 vial-appimage, flatpaks xemu/Supermodel/melonDS/RetroArch/PPSSPP/ScummVM/
 protonmail-bridge/xclicker (+ unlisted OrcaSlicer). Kept on purpose: gparted,
-pavucontrol, the `*craft-bin` suite. **One app per scope (2026-12-08, user):** removed via
-`[paru].remove` / `[flatpak].remove` — freecad (SolidCraft), spotify-player (Spotify app),
+pavucontrol, the `*craft-bin` suite. **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
 chromium (start-windows uses `brave-origin --app`), dux-files-bin (Nautilus), thunderbird
 (MailCraft), shelly + cachy-update + cachyos-hello/-kernel-manager/-packageinstaller (sysup),
 emudeck-bin + PrimeHack (Dolphin flatpak), rmpc + mpd + hand-installed cliamp (Dux Player; mpv stays as
@@ -517,8 +515,7 @@ doesn't stamp. Software built from a git repo (dux-player) goes here, not `.inst
 Package install priority: **pacman > flatpak > paru**. If a package is available in official Arch/CachyOS repos, prefer pacman. Flatpak over AUR when both exist. AUR only as last resort. Within AUR, `-bin` is fine (it updates through paru like
 any AUR package; source builds only cost build time). Swapping an installed
 package for its `-bin`/source twin usually needs no entry: `--ask=4` accepts
-the conflict in the same transaction. Use `[paru].remove` only when the old
-package must go first or doesn't declare the conflict. Never install a name on the malware blocklist: install aborts if any listed package
+the conflict in the same transaction. Never install a name on the malware blocklist: install aborts if any listed package
 appears in `~/.local/share/aur-malware-check/data/campaigns/*/packages*.txt`
 (refreshed each run; e.g. `alvr`, hijacked June 2026). Check new AUR names there first.
 
@@ -528,10 +525,8 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 |---|---|
 | `packages.toml` `[paru].install` | Installed on every profile |
 | `profiles/<name>.toml` `[paru].install` / `[flatpak].install` | Profile-only packages |
-| `packages.toml` `[paru].remove` | Force-removed (`pacman -Rdd`) before install (conflict resolution) |
-| `packages.toml` `[paru].drop` | Uninstalled only if nothing needs them: demoted (`-D --asdeps`) with the local removes, then `-Rns` of new orphans; never a package this machine installs (Hyprland/Sway, 2026-12-08) |
 | `packages.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed/removed, not reported unlisted, never offered by prune-unlisted |
-| profile `[paru].drop` | Shared packages one profile doesn't want: left out of its install list and demoted/removed when unneeded (Plancia: `vesktop-bin`, `vscodium`, the TeX Live set) |
+| profile `[paru].drop` / `[flatpak].drop` | Shared packages one profile doesn't want: left out of its install list; installed ones are unlisted there (prune-unlisted) (Plancia: `vesktop-bin`, `vscodium`, the TeX Live set) |
 | profile `[codium]`/`[npm]`/`[uv]`/`[systemd]`/`[ufw]` `.drop` | Shared entries left out of that profile's list (not uninstalled; Plancia: `James-Yu.latex-workshop`) |
 | `packages.toml` `[paru].skip` | Skipped by install + audit even if listed above |
 | `packages.toml` `[paru].hold` | Installed normally but excluded from automatic upgrades and rebuilds |
@@ -676,8 +671,7 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
   `~/Shared`, `/mnt/data/Downloads` (`SYSUP_SCAN_DIRS`) at most every 6 days (stamp
   `clamscan`, report `$STAMP_DIR/clamscan.txt`); FOUND → warn; exit 2 without FOUND (an unreadable file) warns and still stamps. No clamd; signatures from
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
-- **OpenSnitch removed (2026-12-02).** Its pop-ups were too noisy (user). `opensnitch` is in
-  `[paru].remove`; UI spawn, `_opensnitch_defaults`, `_SNITCH_ALLOW` rules, rule export,
+- **OpenSnitch removed (2026-12-02).** Its pop-ups were too noisy (user). UI spawn, `_opensnitch_defaults`, `_SNITCH_ALLOW` rules, rule export,
   `snitch-report` and the settings package are gone. `lynis` runs via `sysup --actions lynis`.
 - **Wifi passwords (2026-11-27).** `sysup --actions wifi-export` / `wifi-import`
   (`scripts/.local/lib/sysup/wifi.sh`, loaded on use) sync NetworkManager wifi networks
@@ -824,11 +818,11 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
   `_malware_fail` records `aur-malware` failed and returns; the update/bootstrap gates still `die`.
 - **Provider names (2026-10-31).** `pacman -Qq X` answers for a package that
   *provides* X (`vectorcraft` → `vectorcraft-bin`, `wine` → `wine-cachyos`), so
-  `_remove_conflicts`/`_demote_packages` compare the printed name to X before
+  `_demote_packages` compares the printed name to X before
   acting; otherwise `-Rdd X` fails with "target not found". Same day CachyOS
   renamed DMS: `dms-shell` → `dux-shell`, `dgop` → `dux-gop` (same `dms` binary
   and `dms.service`); listing the old name made the install phase fail on the
-  conflict. Lutris stays in `[paru].remove`: nothing uses it.
+  conflict.
 - **Offline gate (2026-12-04).** `_wait_online` (`getent hosts archlinux.org github.com`, 6 tries
   10 s apart: `SYSUP_NET_TRIES`/`SYSUP_NET_WAIT`, result cached per run) runs before update()'s
   malware pull + mirror ranking, at the top of `install_all` and `phase_sources` (offline,
@@ -840,11 +834,8 @@ Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
   `check_flatpak_orphans`. So newly listed packages and conflict replacements land in
   `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.
   `_remove_orphans` (2026-12-06: orphans broke upgrades on stale machines; never protected or
-  `known-packages.list` names; shared with the audit and the post-run fix), `_remove_conflicts`
-  (installed `[paru].remove` entries only) + `_demote_packages` run inside `_upgrade_system`, before `_syuu`. A package the machine installs is never in
-  `paru-remove.list` (`resolve` drops it): brightnessctl was in the shared remove list
-  and the Surface profile, so each run removed it. The old hardcoded
-  `_swap_pkg libreoffice` is gone.
+  `known-packages.list` names; shared with the audit and the post-run fix) runs inside
+  `_upgrade_system`, before `_syuu`.
 - **Automount lives in `scripts/.local/lib/sysup/automount.sh`**, sourced on
   first call by the `automount_disks` stub (path `$SYSUP_LIB/automount.sh`, from the resolved
   script path: the relative `${BASH_SOURCE%/*}` broke `bash sysup` run in its own dir, 2026-12-08). Tests that need

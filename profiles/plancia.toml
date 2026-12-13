@@ -29,7 +29,7 @@ install = [
     "egl-wayland",         # Wayland EGL on NVIDIA (niri)
 ]
 
-# Shared packages not wanted here: uninstalled when nothing needs them (2026-12-08, user).
+# Shared packages not installed here (2026-12-08, user); installed ones show up in prune-unlisted.
 drop = [
     "vesktop-bin",
     # No editing or LaTeX here (2026-12-13, user): VSCodium + the shared TeX Live set.

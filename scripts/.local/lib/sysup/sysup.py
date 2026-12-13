@@ -320,37 +320,13 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     skip = pk.get("paru", {}).get("skip", [])
     out = {}
     for src in ("paru", "flatpak"):
-        # profile [paru].drop: shared packages this profile doesn't want (Plancia: vesktop-bin).
+        # profile drop / local remove: shared packages not installed on this machine (Plancia:
+        # vesktop-bin). Nothing uninstalls them: installed ones show up in prune-unlisted.
         drop = (set(cfg[src]["remove"]) | set(cfg["declined"][src]) | (set(skip) if src == "paru" else set())
                 | set(prof.get(src, {}).get("drop", [])))
         wanted = (pk.get(src, {}).get("install", []) + prof.get(src, {}).get("install", [])
                   + feature_pkgs(repo, cfg, src) + cfg[src]["add"])
         out[f"{src}_install"] = [p for p in _uniq(wanted) if p not in drop]
-    # Repo removes are conflict swaps (pacman -Rdd); local removes are demoted
-    # to dependencies, so anything still required stays (pacman -D --asdeps).
-    # A package this machine installs is never force-removed: brightnessctl sat in
-    # the shared remove list and the Surface profile, so every run removed it.
-    out["paru_remove"] = [p for p in _uniq(pk.get("paru", {}).get("remove", [])) if p not in out["paru_install"]]
-    # [paru].drop: uninstalled only when nothing needs them (demoted the same way), never
-    # a package this machine installs (2026-12-08: Hyprland/Sway, user: "nothing required").
-    out["paru_demote"] = [p for p in _uniq(cfg["paru"]["remove"] + pk.get("paru", {}).get("drop", [])
-                                           + prof.get("paru", {}).get("drop", []))
-                          if p not in out["paru_install"] or p in cfg["paru"]["remove"]]
-    flatpak = pk.get("flatpak", {})
-    migrations = flatpak.get("replace", {})
-    out["flatpak_remove"] = []
-    retiring = [app for app in _uniq(flatpak.get("remove", []) + list(migrations))
-                if app not in out["flatpak_install"]]
-    for app in retiring:
-        if app in migrations:
-            backend, sep, replacement = migrations[app].partition(":")
-            if backend not in ("paru", "flatpak") or not sep or not replacement or any(c.isspace() for c in replacement):
-                raise ConfigError(f"invalid replacement for {app}: expected paru:NAME or flatpak:ID")
-            if backend == "flatpak" and replacement in retiring:
-                raise ConfigError(f"Flatpak {app} needs {replacement}, which is scheduled for removal")
-            out["flatpak_remove"].append(f"{app}\t{backend}\t{replacement}")
-        else:
-            out["flatpak_remove"].append(app)
     out["ignore"] = _uniq(cfg["ignored"]["paru"] + cfg["ignored"]["flatpak"])
     out["paru_hold"] = list(pk.get("paru", {}).get("hold", []))
     out["paru_pin"] = list(pk.get("paru", {}).get("pin", []))
@@ -456,10 +432,8 @@ def usage_types(*files: Path) -> dict:
 
 
 def preview_text(plan: Path, profile: str, dotset: str, feats: list, width: int = 100,
-                 groups: dict | None = None, installed: set | None = None) -> str:
-    """`sysup --plan`: the resolved plan as one table per use (install, remove, services...).
-    Removal lists show only what is installed now (`installed`): the rest is a blocklist
-    that changes nothing on this machine."""
+                 groups: dict | None = None) -> str:
+    """`sysup --plan`: the resolved plan as one table per use (install, services...)."""
     rd = lambda n: [r for r in (plan / f"{n}.list").read_text().splitlines() if r] if (plan / f"{n}.list").exists() else []
     out = [f"Profile: {profile}   Dotfiles: {dotset}", f"Features: {', '.join(feats) or 'none'}", ""]
     groups = groups or {}
@@ -471,14 +445,6 @@ def preview_text(plan: Path, profile: str, dotset: str, feats: list, width: int 
     tools = [(n, "npm") for n in rd("npm-install")] + [(n, "uv") for n in rd("uv-install")] \
         + [(n, "codium") for n in rd("codium-install")]
     out += _table("Command-line tools", ("tool", "installer"), tools, width)
-    installed = installed_names() if installed is None else installed
-    out += _grid("To uninstall now: pacman, forced (conflicts, retired apps)",
-                 sorted(n for n in rd("paru-remove") if n in installed), width)
-    out += _grid("To uninstall now: pacman, only if nothing needs them",
-                 sorted(n for n in rd("paru-demote") if n in installed), width)
-    flat = [r.split("\t") for r in rd("flatpak-remove") if r.split("\t")[0] in installed]
-    out += _table("To uninstall now: flatpak", ("app", "after this is installed"),
-                  [(r[0], ":".join(r[1:]) or "—") for r in flat], width)
     out += _grid("System services enabled", rd("systemd-enable"), width)
     out += _grid("User services enabled", rd("systemd-user"), width)
     out += _grid("Dotfile packages linked", rd("stow"), width)
@@ -499,21 +465,23 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
-    # Audit membership ignores [declined]: a declined package is still known.
+    # Audit membership ignores [declined]: a declined package is still known. Profile drop and
+    # local remove are not: installed here, they are unlisted, so prune-unlisted offers them.
     prof = repo.profiles.get(cfg.get("profile"), {})
     known = _uniq([p for src in ("paru", "flatpak")
                    for p in (repo.packages.get(src, {}).get("install", [])
                              + prof.get(src, {}).get("install", []) + feature_pkgs(repo, cfg, src)
-                             + cfg[src]["add"] + repo.packages.get(src, {}).get("keep", []))])
+                             + cfg[src]["add"] + repo.packages.get(src, {}).get("keep", []))
+                   if p not in cfg[src]["remove"] and p not in prof.get(src, {}).get("drop", [])])
     files = {
         "known-packages.list": known,
-        "paru-install.list": r["paru_install"], "paru-remove.list": r["paru_remove"],
+        "paru-install.list": r["paru_install"],
         "paru-hold.list": r["paru_hold"], "paru-pin.list": r["paru_pin"], "paru-skip.list": r["paru_skip"],
-        "paru-demote.list": r["paru_demote"], "ignore.list": r["ignore"],
+        "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
         "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"],
-        "flatpak-install.list": r["flatpak_install"], "flatpak-remove.list": r["flatpak_remove"],
+        "flatpak-install.list": r["flatpak_install"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],
     }
@@ -575,17 +543,6 @@ DAY = re.compile(rb'\{"date":"(\d{4}-\d{2}-\d{2})","active":\d+,"apps":(\{[^{}]*
 
 def _run(*cmd) -> list:
     return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.split()
-
-
-def installed_names() -> set:
-    """Every installed pacman package (exact names, not providers) and flatpak app."""
-    found = set()
-    for cmd in (["pacman", "-Qq"], ["flatpak", "list", "--app", "--columns=application"]):
-        try:
-            found |= set(subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout.split())
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return found
 
 
 def detect_explicit() -> dict:
@@ -683,10 +640,10 @@ def apps() -> dict:
 
 
 def listed_names(plan: Path) -> set:
-    """Every package/flatpak name a plan list mentions (installed, removed, ignored...)."""
+    """Every package/flatpak name a plan list mentions (installed, skipped, ignored...)."""
     listed = set()
-    for name in ("known-packages.list", "paru-install.list", "paru-skip.list", "paru-remove.list", "paru-demote.list",
-                 "flatpak-install.list", "flatpak-remove.list", "ignore.list"):
+    for name in ("known-packages.list", "paru-install.list", "paru-skip.list",
+                 "flatpak-install.list", "ignore.list"):
         try:
             listed |= set((plan / name).read_text().split())
         except OSError:
@@ -882,8 +839,6 @@ def cmd_add(where: str, src: str, name: str, profile: str = "") -> None:
             raise ConfigError(f"{path} does not exist")
         add_to_list(path, src, name)
         return
-    if where == "remove" and src == "flatpak":
-        raise ConfigError("local remove (demote) is for pacman packages only")
     cfg = load_local()
     target = {"local": cfg[src]["add"], "remove": cfg[src]["remove"],
               "ignore": cfg["ignored"][src]}.get(where)

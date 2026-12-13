@@ -1384,8 +1384,7 @@ class ReviewFollowupTests(FixtureCase):
             self.assertIn(f"Unknown option: {flag}", r.stderr, flag)
         self.assertFalse(Path(self.env["CALLS"]).exists())  # no fetch, no plan
 
-    def test_unreadable_conflict_and_flatpak_lists_fail(self):
-        self.plan("paru-remove.list", "conflict\n")
+    def test_unreadable_flatpak_list_fails(self):
         self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')
         r = self.shell('''
 _pkg_list() { return 1; }
@@ -1397,7 +1396,6 @@ install_all
 print_recap
 ''')
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("cannot read paru-remove.list", r.stdout)
         self.assertIn("cannot read flatpak-install.list", r.stdout)
         calls = Path(self.env["CALLS"])
         self.assertFalse(calls.exists() and "flatpak install" in calls.read_text())
@@ -1459,7 +1457,6 @@ class RunPlanTests(FixtureCase):
     def test_install_all_installs_plan_list_honouring_skip(self):
         self.plan("paru-install.list", "fish\nskipped\n")
         self.plan("paru-skip.list", "skipped\n")
-        self.plan("paru-remove.list", "")
         self.plan("flatpak-install.list", "")
         self.mock("pacman", 'exit 0')
         self.mock("paru", 'printf "%s\\n" "paru $*" >> "$CALLS"; exit 0')
@@ -1592,20 +1589,6 @@ class RunPlanTests(FixtureCase):
         self.assertIn("not auto-removing protected conflicts: linux", r.stdout + r.stderr)
         self.assertIn("paru -S --needed --noconfirm newkernel fish", Path(self.env["CALLS"]).read_text())
 
-    def test_flatpak_remove_list_uninstalls_installed_apps(self):
-        self.plan("paru-install.list", "")
-        self.plan("paru-remove.list", "")
-        self.plan("flatpak-install.list", "")
-        self.plan("flatpak-remove.list", "old.App\nabsent.App\n")
-        self.mock("pacman", 'exit 0')
-        self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"\n[ "$1 $2" = "info absent.App" ] && exit 1\nexit 0')
-        r = self.shell('_syuu() { return 0; }\n_estimate_aur_builds() { :; }\nclean_caches() { :; }\nupdate_ollama() { :; }\n'
-                       'MACHINE=desktop; install_all')
-        calls = Path(self.env["CALLS"]).read_text()
-        self.assertIn("flatpak uninstall -y --noninteractive old.App", calls, r.stdout + r.stderr)
-        self.assertNotIn("uninstall -y --noninteractive absent.App", calls)
-
-
     def test_flatpak_install_failure_shows_its_cause(self):
         self.plan("paru-install.list", "")
         self.plan("flatpak-install.list", "broken.App\n")
@@ -1615,42 +1598,6 @@ class RunPlanTests(FixtureCase):
                        'MACHINE=desktop; install_all; print_recap')
         self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("Results")[-1], r.stdout + r.stderr)
 
-    def test_flatpak_migration_waits_for_replacement(self):
-        self.plan("flatpak-remove.list",
-                  "org.Old.App\tflatpak\torg.New.App\norg.Other.App\tparu\tnew-package\n")
-        self.mock("flatpak", """
-case "$*" in
-    "info org.New.App") exit 1 ;;
-    uninstall*) echo "$*" >> "$CALLS" ;;
-esac
-""")
-        self.mock("pacman", '[[ "$*" == "-Q -- new-package" ]]')
-        r = self.shell("_remove_flatpaks; print_recap")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("waiting for org.New.App", r.stdout)
-        self.assertEqual(Path(self.env["CALLS"]).read_text(),
-                         "uninstall -y --noninteractive org.Other.App\n")
-
-    def test_update_removes_only_installed_conflicts_and_demotes(self):
-        self.plan("paru-remove.list", "gone\nhere\n")
-        self.plan("flatpak-install.list", "")
-        self.mock("flatpak", "exit 0")
-        self.mock("pacman", '[[ "$1" == -Qq ]] && { [[ "$2" == here ]] && echo here || exit 1; }; exit 0')
-        self.mock("sudo", 'echo "sudo $*" >> "$CALLS"')
-        r = self.shell('detect_machine() { :; }\n_package_preflight() { :; }\n'
-                       'refresh_mirrors() { :; }\n_demote_packages() { echo DEMOTED; }\n'
-                       '_check_disk_space() { :; }\n_review_aur_updates() { :; }\n'
-                       '_estimate_aur_builds() { :; }\n_syuu() { return 0; }\n'
-                       '_install_list() { echo "INSTALL $1"; }\nupdate')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        calls = Path(self.env["CALLS"]).read_text()
-        self.assertIn("pacman -Rdd --noconfirm here", calls)
-        self.assertNotIn("gone", calls)
-        self.assertIn("DEMOTED", r.stdout)
-        # --update runs the install action: listed packages (replacements too) in the same run
-        self.assertIn("INSTALL " + str(self.root), r.stdout)
-        self.assertIn("paru-install.list", r.stdout)
-        self.assertNotIn("sysup --actions install", r.stdout)
 
     def test_check_saves_results_for_vj(self):
         r = self.shell('detect_machine() { :; }\n'
@@ -2285,73 +2232,6 @@ SYSUP_ACTIONS="sources,install"; bootstrap; echo DONE''')
         self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
 
 
-class RemovalPrefetchTests(FixtureCase):
-    """[paru].remove waits until the missing repo installs are downloaded (2026-12-04:
-    nodejs-lts-krypton removed, nodejs-lts-jod download failed, no node left)."""
-
-    def setUp(self):
-        super().setUp()
-        self.plan("paru-remove.list", "old-node\n")
-        self.plan("paru-install.list", "new-node\nhave\naur-only\n")
-        self.mock("pacman", '''
-case "$*" in
-  "-Qq old-node") echo old-node ;;
-  "-Qq") printf "%s\\n" old-node have ;;
-  "-Slq") printf "%s\\n" new-node have old-node ;;
-  *) exit 1 ;;
-esac''')
-
-    def calls(self):
-        return Path(self.env["CALLS"]).read_text()
-
-    def test_download_failure_keeps_old_package(self):
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$*" == *" -Sw "* ]] && exit 1; exit 0')
-        r = self.shell('_remove_conflicts; printf "W:%s\\n" "${WARNINGS[@]}"')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("-Sw --noconfirm -- new-node", self.calls())
-        self.assertNotIn("-Rdd", self.calls())
-        self.assertIn("W:kept old-node", r.stdout)
-
-    def test_unknown_missing_list_keeps_old_package(self):
-        self.mock("pacman", '[[ "$*" == "-Qq old-node" ]] && echo old-node; [[ "$*" == -Slq ]] && exit 1; exit 0')
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
-        r = self.shell('_remove_conflicts; printf "W:%s\\n" "${WARNINGS[@]}"')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertFalse(Path(self.env["CALLS"]).exists())
-        self.assertIn("W:kept old-node", r.stdout)
-
-    def test_failed_upgrade_restores_removed_package_from_cache(self):
-        cache = self.root / "pkgcache"
-        cache.mkdir()
-        for f in ("old-node-1.2-1-x86_64.pkg.tar.zst", "old-node-1.2-1-x86_64.pkg.tar.zst.sig"):
-            (cache / f).write_text("")
-        self.env["SYSUP_PKG_CACHE"] = str(cache)
-        self.mock("pacman", Path(self.bin / "pacman").read_text().replace(
-            '"-Qq old-node") echo old-node ;;', '"-Qq old-node") echo old-node ;;\n  "-Q -- old-node") echo "old-node 1.2-1" ;;'))
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
-        stubs = "".join(f"{n}() {{ :; }}\n" for n in (
-            "_demote_packages", "_check_disk_space", "_review_aur_updates", "_estimate_aur_builds",
-            "_restart_dms_if_changed", "_dms_versions", "_pacman_verbose_lists", "_pacman_download_timeout",
-            "_ensure_locales", "_system_hardening", "_fake_joysticks_off", "_remove_orphans", "_record_upgrade_failure"))
-        fail = stubs + '_syuu() { SYUU_FAIL_DETAIL="error: failed retrieving file"; return 1; }\n'
-        r = self.shell(fail + '_UPGRADE_FAILED=false; _upgrade_system up prog; echo FAILED=$_UPGRADE_FAILED')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn(f"sudo pacman -U --noconfirm -- {cache}/old-node-1.2-1-x86_64.pkg.tar.zst\n", self.calls())
-        self.assertIn("FAILED=true", r.stdout)
-        Path(self.env["CALLS"]).unlink()
-        r = self.shell(stubs + '_syuu() { return 0; }; _sync_pinned() { :; }\n_UPGRADE_FAILED=false; _upgrade_system up prog')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertNotIn("pacman -U", self.calls())
-
-    def test_download_ok_then_removes(self):
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
-        r = self.shell('_remove_conflicts')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        calls = self.calls()
-        self.assertLess(calls.index("-Sw"), calls.index("-Rdd --noconfirm old-node"))
-        self.assertNotIn("aur-only", calls)
-
-
 class ProvidedNameTests(FixtureCase):
     """A listed name answered by a provider (vectorcraft → vectorcraft-bin) is not installed."""
 
@@ -2369,14 +2249,6 @@ esac''')
 
     def calls(self):
         return Path(self.env["CALLS"]).read_text()
-
-    def test_remove_skips_provider_and_removes_exact_name(self):
-        self.plan("paru-remove.list", "vectorcraft\nsddm\n")
-        r = self.shell('_remove_conflicts; printf "W:%s\\n" "${WARNINGS[@]}"')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("sudo pacman -Rdd --noconfirm sddm", self.calls())
-        self.assertNotIn("-Rdd --noconfirm vectorcraft", self.calls())
-        self.assertNotIn("failed to remove", r.stdout)
 
     def test_demote_skips_provider(self):
         self.plan("paru-demote.list", "vectorcraft\n")
@@ -2615,16 +2487,17 @@ class LocalChangesTests(FixtureCase):
 
 
 class ListedOrphanTests(FixtureCase):
-    def test_listed_dependency_is_marked_explicit_and_not_an_orphan(self):
-        self.plan("paru-install.list", "lib32-mangohud\nsteam\n")
+    def test_listed_orphan_is_kept_and_warned_once(self):
         self.plan("known-packages.list", "lib32-mangohud\nsteam\n")
-        self.mock("pacman", '[[ "$1" == -Qdq ]] && printf "lib32-mangohud\\nlibfoo\\n"; exit 0')
+        self.mock("pacman", '[[ "$1" == -Qdtq ]] && printf "lib32-mangohud\\njunk-orphan\\n"; exit 0')
         self.mock("paru", 'echo lib32-mangohud; echo junk-orphan')
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
-        r = self.shell("_mark_listed_explicit\nAUDIT_ORPHAN_REMOVAL=false\ncheck_foreign_orphans")
-        self.assertIn("sudo pacman -D --asexplicit -- lib32-mangohud", (self.root / "calls").read_text(), r.stdout + r.stderr)
-        self.assertIn("1 orphan(s) left", r.stdout)
-        self.assertNotIn("lib32-mangohud\n", r.stdout.split("Checking for orphaned")[1])
+        r = self.shell('_remove_orphans\nAUDIT_ORPHAN_REMOVAL=false\ncheck_foreign_orphans\n'
+                       'printf "W:%s\\n" "${WARNINGS[@]}"')
+        self.assertIn("sudo pacman -Rns --noconfirm -- junk-orphan\n", (self.root / "calls").read_text(), r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count("W:listed but orphaned"), 1, r.stdout)
+        self.assertIn("W:listed but orphaned (installed as a dependency, nothing needs it): lib32-mangohud", r.stdout)
+        self.assertNotIn("junk-orphan —", r.stdout)
 
 
 class NvidiaSetupTests(FixtureCase):

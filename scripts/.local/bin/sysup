@@ -397,7 +397,7 @@ _fix_orphans() {
 _remove_orphans() {
     local list o keep=() known="$SYSUP_PLAN_DIR/known-packages.list"
     [[ -r "$known" ]] || { warn "orphan removal skipped: no known-packages.list in the plan"; return 0; }
-    if (( $# )); then list=$1; else list=$(pacman -Qdtq 2>/dev/null || true); fi
+    if (( $# )); then list=$1; else list=$(pacman -Qdtq 2>/dev/null || true); _warn_listed_orphans "$list"; fi
     for o in $list; do
         if _is_protected "$o"; then info "protected orphan kept: $o"; continue; fi
         grep -qxF -- "$o" "$known" && continue
@@ -413,17 +413,17 @@ _remove_orphans() {
     return 0
 }
 
-# Listed packages a machine has only as dependencies (installed by a meta package
-# or an earlier dependency) show up as orphans once nothing needs them
-# (Plancia 2026-12-08: lib32-mangohud, wqy-zenhei). The lists want them: mark them
-# explicit so no orphan report or -Rns ever touches them.
-_mark_listed_explicit() {
-    local deps want=()
-    deps=$(pacman -Qdq 2>/dev/null) || return 0
-    mapfile -t want < <(grep -xFf <(_pkg_list "$SYSUP_PLAN_DIR/paru-install.list" 2>/dev/null) <<< "$deps" || true)
-    (( ${#want[@]} )) || return 0
-    sudo pacman -D --asexplicit -- "${want[@]}" >/dev/null && ok "marked as wanted (were dependencies): ${want[*]}" \
-        || warn "could not mark as explicit: ${want[*]}"
+# Listed packages pacman calls orphans (installed as a dependency, nothing needs them):
+# kept, but warned once per run (2026-12-13, user: "we shouldn't use orphaned packages")
+# — drop the list entry if nothing uses it. $1 = orphan names, one per line.
+_LISTED_ORPHANS_WARNED=false
+_warn_listed_orphans() {
+    local known="$SYSUP_PLAN_DIR/known-packages.list" o
+    { ! $_LISTED_ORPHANS_WARNED && [[ -r "$known" && -n "$1" ]]; } || return 0
+    _LISTED_ORPHANS_WARNED=true
+    while IFS= read -r o; do
+        warn "listed but orphaned (installed as a dependency, nothing needs it): $o — drop it from the list if unused"
+    done < <(grep -xFf "$known" <<< "$1" || true)
 }
 
 # Installed packages named by a failed install log: pacman's ":: A and B are in
@@ -1371,79 +1371,6 @@ refresh_mirrors() {
     ok "refreshed: mirrors"
 }
 
-# Repo packages in paru-install.list that are not installed (exact names).
-_missing_repo_installs() {
-    local list="$SYSUP_PLAN_DIR/paru-install.list" want inst repo p
-    local -A have=() inrepo=()
-    [[ -f "$list" ]] || return 0
-    # Fail closed: an empty answer would let _remove_conflicts skip the download check.
-    want=$(_pkg_list "$list") || return 1
-    inst=$(pacman -Qq 2>/dev/null) || return 1
-    repo=$(pacman -Slq 2>/dev/null) || return 1
-    for p in $inst; do have[$p]=1; done
-    for p in $repo; do inrepo[$p]=1; done
-    for p in $want; do
-        if [[ ! -v have[$p] && -v inrepo[$p] ]]; then printf '%s\n' "$p"; fi
-    done
-}
-
-# Force-remove [paru].remove packages (conflict swaps) that are installed.
-# -Rdd skips dep checks so replacements (e.g. wine→wine-cachyos) don't block.
-# Missing repo installs are downloaded first (-Sw skips conflict checks): if that
-# fails, nothing is removed. 2026-12-04: nodejs-lts-krypton went, the jod download
-# failed on a flaky network, and the machine had no node until a manual install.
-_remove_conflicts() {
-    local _conflicts pkg out targets=() fetch=() missing ver
-    if [[ -f "$SYSUP_PLAN_DIR/paru-remove.list" ]] && ! _conflicts=$(_pkg_list "$SYSUP_PLAN_DIR/paru-remove.list"); then
-        _record "conflict-removal" fail "cannot read paru-remove.list"
-        warn "Cannot read paru-remove.list — conflicting packages were not removed"
-        return 0
-    fi
-    [[ -n "${_conflicts:-}" ]] || return 0
-    while IFS= read -r pkg; do
-        # Exact name only: -Qq also answers for a package that provides it
-        # (vectorcraft → vectorcraft-bin), which -Rdd then can't find.
-        if [[ -n "$pkg" && "$(pacman -Qq "$pkg" 2>/dev/null)" == "$pkg" ]]; then targets+=("$pkg"); fi
-    done <<< "$_conflicts"
-    (( ${#targets[@]} )) || return 0
-    if ! missing=$(_missing_repo_installs); then
-        warn "kept ${targets[*]}: could not check which replacements are missing"
-        return 0
-    fi
-    [[ -z "$missing" ]] || mapfile -t fetch <<< "$missing"
-    if (( ${#fetch[@]} )) && ! sudo pacman -Sw --noconfirm -- "${fetch[@]}"; then
-        warn "kept ${targets[*]}: replacements could not be downloaded (${fetch[*]})"
-        return 0
-    fi
-    for pkg in "${targets[@]}"; do
-        if _is_protected "$pkg"; then
-            warn "protected, not removed: $pkg"
-        elif ver=$(pacman -Q -- "$pkg" 2>/dev/null || true); out=$(sudo pacman -Rdd --noconfirm "$pkg" 2>&1); then
-            [[ -z "$ver" ]] || _CONFLICTS_REMOVED+=("$pkg ${ver#* }")
-            ok "removed: $pkg"
-        else
-            _failw "conflict:$pkg" "failed to remove: $pkg — $out"
-        fi
-    done
-}
-
-_CONFLICTS_REMOVED=()   # "name version" of each package _remove_conflicts took out this run
-# A failed -Syuu skips the installs, so a package removed above would stay missing with
-# no replacement (2026-12-04 node loss): put the removed version back from the cache.
-_restore_conflicts() {
-    local entry name ver f
-    for entry in "${_CONFLICTS_REMOVED[@]}"; do
-        name=${entry% *} ver=${entry#* }
-        f=$(compgen -G "$_PKG_CACHE/$name-$ver-*.pkg.tar.*" | grep -v '\.sig$' | head -n 1 || true)
-        if [[ -n "$f" ]] && sudo pacman -U --noconfirm -- "$f" >/dev/null; then
-            ok "restored after the failed upgrade: $name $ver"
-        else
-            _failw "conflict:$name" "$name was removed and the upgrade failed — reinstall it: sudo pacman -S $name"
-        fi
-    done
-    _CONFLICTS_REMOVED=()
-}
-
 # _upgrade_system OK-MESSAGE PROGRESS-MESSAGE
 # Package lists as pacman's table, one package per row (old/new version, sizes);
 # the default packs every package onto one wrapped line. Checked before every
@@ -1504,8 +1431,6 @@ _upgrade_system() {
     _system_hardening
     _fake_joysticks_off
     _remove_orphans      # before the upgrade: orphans make it fail (2026-12-06)
-    _remove_conflicts
-    _demote_packages
     _check_disk_space
     _review_aur_updates
     _estimate_aur_builds
@@ -1519,10 +1444,7 @@ _upgrade_system() {
         _sync_pinned
     else
         # An AUR build failure comes after the repo upgrade: installing is safe then.
-        if [[ "$SYUU_FAIL_DETAIL" != "AUR build failed:"* ]]; then
-            _UPGRADE_FAILED=true
-            _restore_conflicts
-        fi
+        [[ "$SYUU_FAIL_DETAIL" == "AUR build failed:"* ]] || _UPGRADE_FAILED=true
         _record_upgrade_failure
     fi
     # Also after a partial failure: DMS may have upgraded before it.
@@ -1562,7 +1484,6 @@ install_all() {
     _do_install() {
         info "Installing packages (profile: ${MACHINE:-?})..."
         _install_list "$SYSUP_PLAN_DIR/paru-install.list" || return 1
-        _mark_listed_explicit
     }
 
     if $_UPGRADE_FAILED; then
@@ -1623,7 +1544,6 @@ install_all() {
                 fi
             fi
         done <<< "$_apps"
-        _remove_flatpaks
         info "Updating flatpak apps..."
         if _out=$(flatpak update -y 2>&1 </dev/null); then
             ok "flatpaks up to date"
@@ -1644,28 +1564,7 @@ install_all() {
     return 0
 }
 
-# Plan rows are APP or APP<TAB>BACKEND<TAB>REPLACEMENT. Bare IDs are retirements.
-_remove_flatpaks() {
-    local list="$SYSUP_PLAN_DIR/flatpak-remove.list" app backend replacement out
-    [[ -f "$list" ]] || return 0
-    if [[ ! -r "$list" ]]; then _failw flatpak-remove "cannot read $list"; return 0; fi
-    while IFS=$'\t' read -r app backend replacement; do
-        [[ -n "$app" ]] && flatpak info "$app" &>/dev/null || continue
-        case "$backend" in
-            paru) pacman -Q -- "$replacement" &>/dev/null || { _record "flatpak:$app" skip "waiting for $replacement"; continue; } ;;
-            flatpak) flatpak info "$replacement" &>/dev/null || { _record "flatpak:$app" skip "waiting for $replacement"; continue; } ;;
-            "") ;;
-            *) _failw "flatpak:$app" "unknown replacement backend: $backend"; continue ;;
-        esac
-        if out=$(flatpak uninstall -y --noninteractive "$app" 2>&1 </dev/null); then
-            ok "removed: $app"
-        else
-            _fail_out "flatpak:$app" "failed to remove: $app" "$out"
-        fi
-    done < "$list"
-}
-
-# Local `x` marks (paru-demote.list): mark them dependencies instead of -Rdd,
+# prune-unlisted picks (paru-demote.list): mark them dependencies instead of -Rdd,
 # then remove only those that are now orphans (-s takes their unneeded deps).
 # Anything still required by another package stays, and the recap says why.
 _demote_packages() {
@@ -2547,7 +2446,7 @@ _ensure_graphical_login() {
 
 # The DMS greeter preselects the remembered session, else the first in its list.
 # Point the memory at niri when it remembers nothing or a session that is gone
-# (Hyprland/Sway after [paru].drop); a remembered existing choice (Plasma) stays.
+# (e.g. Hyprland/Sway after an uninstall); a remembered existing choice (Plasma) stays.
 _greeter_default_niri() {
     local niri=$1 mem=${SYSUP_GREETER_CACHE:-/var/cache/dms-greeter}/.local/state/memory.json old new
     [[ -f "$niri" ]] || return 0
@@ -4022,7 +3921,8 @@ check_foreign_orphans() {
     info "Checking for orphaned packages..."
     local orphans
     orphans=$(paru -Qdtq 2>/dev/null || true)
-    # Listed packages are wanted, not orphans (same rule as _remove_orphans).
+    _warn_listed_orphans "$orphans"
+    # Listed packages are not removed (same rule as _remove_orphans).
     [[ -r "$SYSUP_PLAN_DIR/known-packages.list" && -n "$orphans" ]] \
         && orphans=$(grep -vxFf "$SYSUP_PLAN_DIR/known-packages.list" <<< "$orphans" || true)
     if [[ -z "$orphans" ]]; then
@@ -5307,7 +5207,7 @@ usage() {
     echo "  --profile NAME [--dotset SET]  This machine's profile (profiles/NAME.toml) and dotfile set"
     echo "  --pkg WHERE NAME...  Put packages in a list. WHERE: shared (packages.toml),"
     echo "                      profile (profiles/<this>.toml), local (this machine only),"
-    echo "                      remove (demote on this machine), ignore (stop reporting)"
+    echo "                      remove (not installed on this machine), ignore (stop reporting)"
     echo "  --status            Profile, features, one-time actions with dates, last check"
     echo "  --plan              Preview the resolved package, service, dotfile and repository selections"
     echo "  --skip-once ID      Mark a one-time action as skipped"

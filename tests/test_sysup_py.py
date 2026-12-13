@@ -144,24 +144,6 @@ class ResolveTests(Tmp):
         r = S.resolve(self.repo, self.cfg)
         self.assertEqual(r["paru_install"], ["vulkan-radeon", "obs"])
         self.assertEqual(r["flatpak_install"], [])
-        # declined is only "don't install"
-        # local remove is a demotion (asdeps); repo remove stays a conflict swap
-        self.assertEqual(r["paru_remove"], ["wine"])
-        self.assertEqual(r["paru_demote"], ["steam"])
-        self.assertNotIn("fish", r["paru_demote"])
-
-    def test_installed_package_is_not_force_removed(self):
-        self.cfg["paru"] = {"add": ["wine"], "remove": []}
-        r = S.resolve(self.repo, self.cfg)
-        self.assertIn("wine", r["paru_install"])
-        self.assertEqual(r["paru_remove"], [])
-
-    def test_flatpak_install_selection_wins_over_retirement_and_migration(self):
-        self.repo.packages["flatpak"]["replace"] = {"org.old.App": "flatpak:com.spotify.Client"}
-        self.assertEqual(S.resolve(self.repo, self.cfg)["flatpak_remove"],
-                         ["org.old.App\tflatpak\tcom.spotify.Client"])
-        self.cfg["flatpak"]["add"] = ["org.old.App"]
-        self.assertEqual(S.resolve(self.repo, self.cfg)["flatpak_remove"], [])
 
     def test_autostart_shared_profile_local(self):
         self.repo.packages["autostart"] = {"apps": ["udiskie", "steam"]}
@@ -233,16 +215,6 @@ class ResolveTests(Tmp):
         self.assertLess(text.index("── Gaming (1)"), text.index("── VR (1)"))
         self.assertIn("── Added on this machine (1)", text)
 
-    def test_preview_lists_only_installed_removals(self):
-        plan = self.dots / "plan"; plan.mkdir()
-        (plan / "paru-remove.list").write_text("vim\nnodejs\n")
-        (plan / "flatpak-remove.list").write_text("org.a.App\torg.b.App\n")
-        text = S.preview_text(plan, "p", "d", [], 80, {}, {"vim"})
-        self.assertIn("vim", text)
-        self.assertNotIn("nodejs", text)
-        self.assertNotIn("flatpak", text)
-        self.assertNotIn("uninstall", S.preview_text(plan, "p", "d", [], 80, {}, set()))
-
     def test_first_run_done_when_once_actions_stamped(self):
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
         self.cfg_path.write_text('[once]\nfish = 2026-11-01\n')
@@ -267,9 +239,7 @@ class ResolveTests(Tmp):
         S.write_plan(self.repo, self.cfg, out)
         read = lambda n: (out / n).read_text().split()
         self.assertEqual(read("paru-install.list"), ["fish", "steam", "vulkan-radeon"])
-        self.assertEqual(read("paru-remove.list"), ["wine"])
         self.assertEqual(read("paru-pin.list"), ["extra/go"])
-        self.assertEqual(read("flatpak-remove.list"), ["org.old.App"])
         self.assertEqual(read("projects.list"), ["dots", "git@x:dots.git", "app", "git@x:app.git"])
         self.assertEqual((out / "project-builds.list").read_text(), "app\tmake install\n")
         self.assertEqual(read("stow.list"), ["alacritty", "fish"])
@@ -280,17 +250,9 @@ class ResolveTests(Tmp):
         self.assertEqual(read("codium-install.list"), ["James-Yu.latex-workshop"])
         self.assertEqual((out / "ufw-allow.list").read_text(),
                          "2234/tcp\nfrom 192.168.1.0/24 to any port 22\n")
-        self.assertEqual(read("paru-demote.list"), [])
         env = subprocess.run(["bash", "-c", f'source "{out}/env"; echo "$SYSUP_PROFILE|$SYSUP_DOTSET|$SYSUP_DOTSET_DIR|$SYSUP_FEATURES"'],
                              capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning all-repos")
-
-    def test_drop_is_demoted_never_force_removed(self):
-        self.repo.packages.setdefault("paru", {})["drop"] = ["hyprland", "fish"]  # fish is installed here
-        r = S.resolve(self.repo, self.cfg)
-        self.assertIn("hyprland", r["paru_demote"])
-        self.assertNotIn("fish", r["paru_demote"])
-        self.assertNotIn("hyprland", r["paru_remove"])
 
     def test_keep_is_known_not_installed(self):
         self.repo.packages.setdefault("paru", {})["keep"] = ["base"]
@@ -319,11 +281,15 @@ class ResolveTests(Tmp):
         self.assertEqual(self.cli("report-name", "").returncode, 0)
         self.assertNotIn("name", S.load_local(self.cfg_path)["report"])
 
-    def test_profile_drop_removes_a_shared_package_here_only(self):
+    def test_profile_drop_and_local_remove_leave_a_package_out_and_unlisted(self):
+        # Nothing uninstalls them: not known, so an installed one is offered by prune-unlisted.
         self.repo.profiles["desktop"].setdefault("paru", {})["drop"] = ["steam"]
-        r = S.resolve(self.repo, self.cfg)
-        self.assertNotIn("steam", r["paru_install"])
-        self.assertIn("steam", r["paru_demote"])
+        self.cfg["paru"]["remove"] = ["fish"]
+        out = self.root / "plan"
+        S.write_plan(self.repo, self.cfg, out)
+        self.assertNotIn("steam", (out / "paru-install.list").read_text().split())
+        self.assertEqual(S.unlisted_rows(out, explicit={"steam": "paru", "fish": "paru", "vulkan-radeon": "paru"}),
+                         ["paru\tfish", "paru\tsteam"])
 
     def test_profile_drop_leaves_out_a_shared_extension(self):
         self.repo.packages["codium"] = {"install": ["a.ext", "b.ext"]}
@@ -483,8 +449,7 @@ class UnusedTests(unittest.TestCase):
             installed = {"steam": {"steam"}, "gimp": {"org.gimp.gimp", "gimp"},
                          "stray": {"stray"}, "vim": set()}
             now = time.mktime(time.strptime("2026-03-10", "%Y-%m-%d"))
-            (t / "ignore.list").write_text("base\n")
-            (t / "paru-demote.list").write_text("old\n")
+            (t / "ignore.list").write_text("base\nold\n")
             explicit = {"steam", "gimp", "stray", "vim", "base", "old", "com.x.Y"}
             lines = S.report(t, 30, now, installed, seen, explicit)
             self.assertEqual(lines[0], "3 installed but in no package list: "
@@ -565,7 +530,6 @@ class CommandTests(Tmp):
         r = self.cli("add", "profile", "paru", "x", "")
         self.assertEqual(r.returncode, 2)
         self.assertIn("sysup --profile", r.stderr)
-        self.assertEqual(self.cli("add", "remove", "flatpak", "com.x.Y").returncode, 2)
         self.assertFalse(self.cfg_path.exists())
 
     def test_choose_validates_and_saves(self):

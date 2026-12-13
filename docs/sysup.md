@@ -64,17 +64,14 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   `/2`, taken before deploy, dms-import and git export; the oldest is dropped.
   Only when the set changed. Never pushed. `sysup --restore 1|2` puts one back
   (working tree only; the replaced state becomes backup 1, so it can be undone).
-- **Flatpak apps**: an app replaced for good goes in `packages.toml`
-  `[flatpak].remove` (uninstalled after the installs).
+- **Removing software**: there are no removal lists. Anything installed but in no
+  list is offered by the unlisted-apps picker at the end of an interactive `--update`
+  (`sysup --actions prune-unlisted`); nothing is pre-marked. Listed packages pacman
+  calls orphans are kept and shown as warnings.
 - **Conflicting packages**: a listed package that conflicts with an installed
   one replaces it in the same pacman transaction, so a failed build removes
   nothing. Protected packages (kernels, glibc, pacman…) are never swapped.
 
-
-Flatpak IDs in `[flatpak].remove` are explicitly retired. A migration under
-`[flatpak.replace]` names the replacement as `flatpak:APP_ID` or `paru:PACKAGE`.
-The removal waits for that replacement to be installed. An app still selected
-for installation is kept.
 
 ## Re-applying dotfiles (existing machine)
 
@@ -204,8 +201,6 @@ Borrowed from aconfmgr, decman, metapac, dotbot and other dotfile repos (2026-10
 - **Offline:** without DNS sysup waits up to 50 s, then skips every network
   step (sources, upgrade, installs, flatpak, project pulls, tool updates) with one
   `offline (DNS)` warning; only cache cleanup runs. Rerun when online.
-- **No removal before download:** `[paru].remove` packages are force-removed only
-  after their replacements downloaded; a failed download keeps them.
 - **Protected packages:** kernels, firmware, microcode, limine, base, glibc,
   pacman and keyrings are never removed by any path.
 - **AUR update review:** before each upgrade, every pending AUR update's

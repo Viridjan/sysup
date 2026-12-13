@@ -218,92 +218,6 @@ install = [
     "gnuplot",
 ]
 
-# Force-removed (pacman -Rdd) before installing. Usually unneeded now: a
-# listed package that conflicts with an installed one replaces it in the same
-# transaction (paru --ask=4), and nothing is removed if the build fails. List
-# here only what must go first (e.g. tlp) or has no direct conflict.
-remove = [
-    # one app per scope (2026-12-08): Spotify app, Brave, Nautilus, MailCraft, sysup, Dolphin, Steam
-    "spotify-player",
-    "chromium",
-    "dux-files-bin",
-    "thunderbird",
-    "shelly",
-    "cachy-update",
-    "cachyos-hello",
-    "cachyos-kernel-manager",
-    "cachyos-packageinstaller",
-    "emudeck-bin",
-    "rmpc",
-    "mpd",
-    "nirius",  # only the dropped Mod+Alt app binds used it (2026-12-08)
-    "freecad",  # unused: SolidCraft is the CAD app (2026-12-08)
-    "deadbeef",  # removed: use the existing media players
-    "opensnitch",  # connection pop-ups too noisy (2026-12-02)
-    # unused file managers; Nautilus is the file manager (2026-12-08)
-    "yazi",
-    "dolphin",
-    # broke Vesktop streams: two pending casts, wrong-stream signal closes the session (2026-11-10)
-    "niri-autoselect-portal-git",
-    # tlp: power-profiles-daemon.service has Conflicts=tlp.service (2026-11-01)
-    "tlp",
-    "tlp-rdw",
-    # vim → micro (2026-11-01). cachyos-zsh-config requires vim; zsh stays plain.
-    "vim",
-    "vim-runtime",
-    "cachyos-zsh-config",
-    # Plain nodejs conflicts with the listed nodejs-lts-jod (pacman
-    # --noconfirm declines the swap prompt); the LTS package provides nodejs.
-    "nodejs",
-    # oniri: auto-maximized a workspace's lone window; dropped 2026-10-31
-    "oniri",
-    "sddm",
-    "libreoffice-fresh",
-    "libreoffice-still",
-    # KiCad: unused since first launch 2026-06-21 (removed 2026-10-30)
-    "kicad",
-    "kicad-library",
-    "bambustudio-appimage",
-    "ghostty",
-    "cachyos-niri-noctalia",
-    "noctalia-qs",
-    "noctalia-shell",
-    "wine",
-    "cachyos-gaming-applications",
-    "heroic-games-launcher",
-    "lutris",
-    "nodejs-lts-krypton",
-    "brave-bin",
-    "gomuks",
-    "gomuks-web-bin",
-    "proton-cachyos",
-    "proton-cachyos-native",
-    "electron37",
-    "xorg-server",
-    "xf86-input-libinput",
-    "adw-gtk-theme",
-    "capitaine-cursors",
-    "cachyos-alacritty-config",
-    "wlr-randr",
-    "brightnessctl",
-    "gpsd",
-]
-# Uninstalled only when nothing installed still needs them (pacman -D --asdeps, then -Rns
-# of what became an orphan); a package something requires stays, with a warning.
-# Other compositors (2026-12-08, user): only niri and KDE Plasma stay as sessions.
-# CachyOS editions ship them (Plancia's greeter listed Hyprland, Hyprland uwsm, Sway).
-drop = [
-    "hyprland", "cachyos-hyprland-settings", "xdg-desktop-portal-hyprland",
-    "hyprlock", "hypridle", "hyprpaper", "uwsm",
-    "sway", "swaybg", "swaylock", "swayidle", "xdg-desktop-portal-wlr", "waybar", "wofi",
-    # Apps the one-app-per-scope cleanups dropped (2026-10-30, 2026-12-08) that machines still had
-    # (Surface ignored them locally): Brave, Spotify flatpak, MailCraft, Dux Calendar, Bambu
-    # Studio flatpak and the uv graphifyy cover their jobs.
-    "firefox", "btop", "goverlay", "meld", "protonup-qt", "zathura", "zathura-pdf-poppler",
-    "vial-appimage", "xclicker", "orca-bambustudio-appimage", "spotify-launcher",
-    "proton-mail-bin", "khal", "graphify-bin",
-]
-
 hold = [
     # Installed normally, but excluded from automatic upgrades and rebuilds.
     # Upgrade by hand after reviewing the PKGBUILD and upstream release.
@@ -365,12 +279,6 @@ install = [
     # Emulators
     "org.DolphinEmu.dolphin-emu",
 ]
-# Explicit retirements. A selected install always keeps the app.
-remove = ["com.usebottles.bottles"]
-
-# Switch to the selected Dolphin build only after it is installed.
-[flatpak.replace]
-"io.github.shiiion.primehack" = "flatpak:org.DolphinEmu.dolphin-emu"
 
 [systemd]
 # Enabled (systemctl enable --now). Dropping a unit from these lists disables
