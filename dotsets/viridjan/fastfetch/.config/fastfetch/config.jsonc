@@ -71,9 +71,10 @@
       "keyColor": "yellow"
     },
     {
-      "type": "packages",
+      "type": "command",
       "key": "├─",
-      "keyColor": "yellow"
+      "keyColor": "yellow",
+      "text": "echo \"$(pacman -Qqn | wc -l) (pacman), $(pacman -Qqm | wc -l) (aur), $(flatpak list --app 2>/dev/null | wc -l) (flatpak)\""
     },
     {
       "type": "shell",
