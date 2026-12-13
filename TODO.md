@@ -9,6 +9,13 @@
       (root port `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8,
       test the card straight in the slot (16 there = riser fault). Check:
       `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`. x8 costs ~1-2%, fine to leave.
+- [ ] rclone `gdrive` remote: own Google client ID (2026-12-13). Scope already set to `drive` (was `drive.readonly`),
+      but `rclone config reconnect gdrive:` fails: shared client_id hits `Error 403: rate_limit_exceeded` and is being
+      retired. In https://console.cloud.google.com/: new project, enable Google Drive API, OAuth consent screen External
+      (scope `.../auth/drive`, own Gmail as test user), Credentials → OAuth client ID → Desktop app. Then in a terminal:
+      `rclone config update gdrive client_id <ID> client_secret <SECRET>` and `rclone config reconnect gdrive:`
+      (refresh token: y, browser: y, "unverified app" → Advanced → continue, Shared Drive: n). Check:
+      `rclone copy "Supernote/Document/Economy of Fun.pdf" gdrive:Supernote/Document/ --dry-run` in `~/Projects/economy_of_fun`.
 
 ## Plancia, once each
 
