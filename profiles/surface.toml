@@ -44,11 +44,21 @@ install = [
     "lib32-vulkan-intel",
     "intel-media-driver",
     "intel-compute-runtime",
+
+    # Supernote tablet
+    "imagemagick",  # montage: page sheets for second_brain's /supernote skill (desktop + Surface)
 ]
 
 [systemd]
 # iptsd is a template (iptsd@<dev>) started by udev; nothing to enable.
 enable = ["iio-sensor-proxy", "thermald"]
+
+# Supernote tablet, desktop + Surface only (2026-12-13, user); setup_claude registers the MCP.
+[npm]
+install = ["supernote-mcp"]
+
+[uv]
+install = ["supernotelib"]  # supernote-tool: .note -> PNG/PDF, for second_brain's /supernote skill
 
 [autostart]
 # Login commands (niri spawn-sh-at-startup); see profiles/vj_desktop.toml.

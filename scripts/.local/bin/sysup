@@ -3658,6 +3658,7 @@ setup_claude() {
 
     _setup_rea
     _setup_rag
+    _setup_supernote
 
     # No statusline wiring here on purpose. settings.json is stowed and points at
     # ~/.claude/statusline.sh, which globs the version-hashed plugin paths at
@@ -3731,6 +3732,22 @@ _setup_rag() {
             _failw claude "$name Codex MCP registration failed"
         fi
     done
+}
+
+# Supernote tablet MCP (supernote-mcp, [npm].install of vj_desktop and surface). It finds the
+# tablet on the local network by itself; nothing is contacted until a tool is called.
+_setup_supernote() {
+    grep -qxF supernote-mcp "$SYSUP_PLAN_DIR/npm-install.list" 2>/dev/null || return 0
+    local bin out
+    bin=$(command -v supernote-mcp) || { warn "supernote-mcp not installed — supernote MCP skipped (install phase)"; return 0; }
+    if claude mcp get supernote &>/dev/null; then
+        ok "already registered: supernote (MCP)"
+    elif out=$(claude mcp add -s user supernote -- "$bin" 2>&1); then
+        ok "registered: supernote (MCP)"
+    else
+        _show_install_error "$out"
+        _failw claude "supernote MCP registration failed"
+    fi
 }
 
 # ─── Phase 8b: caveman-code ──────────────────────────────

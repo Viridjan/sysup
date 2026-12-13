@@ -153,6 +153,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
+- **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
+  `imagemagick` in both profiles; `_setup_supernote` registers the MCP when the profile lists it. The `/supernote` skill
+  is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;
   other failures retain the retry and include the last package error in the

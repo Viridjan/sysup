@@ -627,6 +627,22 @@ class LinkTests(ExtrasCase):
         self.assertNotIn("remove", self.calls())
         self.assertNotIn("uninstall", self.calls())
 
+    def supernote(self, listed):
+        self.plan("npm-install.list", "supernote-mcp\n" if listed else "other-tool\n")
+        self.recorder("supernote-mcp")
+        self.recorder("claude", '[ "$2" != get ] || exit 1')
+        return self.shell("_setup_supernote; echo FAILED=$_FAILED")
+
+    def test_supernote_mcp_is_registered_only_where_the_profile_lists_it(self):
+        r = self.supernote(True)
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn(f"claude mcp add -s user supernote -- {self.bin}/supernote-mcp", self.calls())
+
+    def test_supernote_mcp_is_skipped_elsewhere(self):
+        r = self.supernote(False)
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertEqual(self.calls(), "")
+
     def test_prune_removes_only_dead_links_into_repo(self):
         self.link("find", "readlink", "realpath")
         cfg = self.home / ".config/app"

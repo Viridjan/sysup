@@ -21,6 +21,15 @@ First index per repo, by hand: ask the agent to `index_codebase` the repo (Claud
 Context); for LightRAG upload docs at http://127.0.0.1:9621 or drop them in
 `~/.local/share/lightrag/summit/inputs/` and scan.
 
+**Supernote tablet** (desktop and Surface profiles only): `supernotelib` (uv, command
+`supernote-tool`) converts `.note` notebooks for the `/supernote` skill in the second_brain
+repo, and setup registers the `supernote` MCP server (`supernote-mcp`, npm) for Claude Code.
+The MCP needs Screen Mirroring or Browse & Access open on the tablet, same Wi-Fi, no VPN.
+On a machine set up earlier: `sysup --actions install,repos,claude` (the claude action does not
+repeat in `--update`). The skill copies notebooks with the rclone `gdrive` remote: run `rclone config` once on each
+machine (its token is not in this repo). The Joplin plugin "Supernote Sync" goes on the
+desktop only: on two machines it would create every note twice.
+
 Always open Claude Code from `~/Projects`, not from `~/Projects/sysup`:
 
 ```bash

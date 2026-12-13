@@ -37,6 +37,8 @@ install = [
     # Reverse engineering, this machine only (2026-12-13, user)
     "ghidra",  # native backend for REA (rea-agents, [npm] below); pulls a JDK
 
+    "imagemagick",  # montage: page sheets for second_brain's /supernote skill (desktop + Surface)
+
     # Games: launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
     "quiver-launcher-bin",
 
@@ -65,11 +67,13 @@ install = [
     "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
     "@coding-solo/godot-mcp",      # run/inspect Godot projects
     "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it
+    "supernote-mcp",               # Supernote tablet MCP, desktop + Surface (2026-12-13, user); setup_claude registers it
 ]
 
 [uv]
 install = [
     "lightrag-hku[api] --with ollama",  # graph + vector RAG over docs, lightrag.service (server crashes without ollama)
+    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
 ]
 
 [autostart]
