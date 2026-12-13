@@ -202,6 +202,20 @@ install = [
     "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
     "tesseract",
     "tesseract-data-ita",
+    "texlive-basic",
+    "texlive-latex",
+    "texlive-latexrecommended",
+    "texlive-binextra",
+    "perl-yaml-tiny",
+    "perl-file-homedir",
+    "texlive-latexextra",
+    "texlive-fontsrecommended",
+    "texlive-mathscience",
+    "texlive-pictures",
+    "texlive-bibtexextra",
+    "biber",
+    "texlive-langitalian",
+    "gnuplot",
 ]
 
 # Force-removed (pacman -Rdd) before installing. Usually unneeded now: a
