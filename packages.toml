@@ -58,7 +58,6 @@ install = [
     "micro",  # the editor; vim is in [paru].remove
     "zsh",    # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
     "tree",
-    "ghidra",  # native backend for REA (rea-agents, [npm]); pulls a JDK
     "bitwarden",
     "bitwarden-cli",  # bw: sysup wifi-export / wifi-import
     "stow",
@@ -301,9 +300,7 @@ user = ["dms.service", "psd", "sysup-check.timer", "dsearch", "dcal"]
 [npm]
 # Global npm tools (prefix ~/.local, see CLAUDE.md). Installed if missing.
 # caveman-code has its own action (setup_caveman_code), so it is not listed.
-install = [
-    "rea-agents",  # REA reverse-engineering MCP; setup_claude registers it
-]
+install = []
 
 [uv]
 # uv tools (uv tool install). Installed if missing.

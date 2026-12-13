@@ -604,6 +604,29 @@ class LinkTests(ExtrasCase):
         self.assertEqual(self.calls(), "")
         self.assertTrue(self.unit.exists())
 
+    def rea(self, listed):
+        self.plan("npm-install.list", "rea-agents\n" if listed else "other-tool\n")
+        for name in ("rea", "claude", "codex"):
+            self.recorder(name)
+        self.recorder("npm", f'[ "$1" != uninstall ] || rm -f "{self.bin}/rea"')
+        return self.shell("_no_rea; _setup_rea; echo FAILED=$_FAILED")
+
+    def test_rea_is_removed_where_the_profile_does_not_list_it(self):
+        r = self.rea(False)
+        calls = self.calls()
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn("claude mcp remove rea -s user", calls)
+        self.assertIn("codex mcp remove rea\n", calls)
+        self.assertIn("npm uninstall -g rea-agents", calls)
+        self.assertNotIn("rea uninstall", calls)  # deletes the skill through the folded link
+        self.assertNotIn("rea setup", calls)
+
+    def test_rea_stays_where_the_profile_lists_it(self):
+        r = self.rea(True)
+        self.assertIn("already registered: rea", r.stdout, r.stderr)
+        self.assertNotIn("remove", self.calls())
+        self.assertNotIn("uninstall", self.calls())
+
     def test_prune_removes_only_dead_links_into_repo(self):
         self.link("find", "readlink", "realpath")
         cfg = self.home / ".config/app"

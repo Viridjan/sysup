@@ -122,3 +122,6 @@ graphify-out/
 dotsets/*/claude/.claude/telemetry/
 # Syntax files a CachyOS install puts in ~/.config/micro (cachyos-micro-settings); refolding copied them into the repo on Plancia
 dotsets/*/micro/.config/micro/syntax/
+
+# REA skill: written by `rea setup`, desktop only. Tracked, it reached every machine.
+dotsets/*/claude/.claude/skills/reverse-engineer-anything/

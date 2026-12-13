@@ -135,7 +135,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `ollama` and `cave`
   packages only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
-  there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex, REA) stay everywhere.
+  there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
+  REA is desktop only too: `rea-agents` + `ghidra` in the profile; a profile that doesn't list `rea-agents` gets
+  `_no_rea` (unregister from Claude/Codex, npm uninstall; never `rea uninstall`: it deletes the skill inside the repo).
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the
@@ -147,9 +149,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Setup checks:** Claude setup checks `plugin list --json` at user scope
   before installing plugins; Graphify is a CLI-installed skill, checked via
   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
-  plugin. REA (`rea-agents` in `[npm]`, `ghidra` backend in `[paru]`): `_setup_rea`
+  plugin. REA (`rea-agents` in vj_desktop's `[npm]`, `ghidra` backend in its `[paru]`): `_setup_rea`
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
-  fails; MCP entries are untracked, the skill is tracked. Keep installation error output visible. Empty `[once]` history does
+  fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;

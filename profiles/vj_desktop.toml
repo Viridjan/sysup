@@ -34,6 +34,9 @@ install = [
     # AI / local LLM
     "ollama-rocm",
 
+    # Reverse engineering, this machine only (2026-12-13, user)
+    "ghidra",  # native backend for REA (rea-agents, [npm] below); pulls a JDK
+
     # Games: launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
     "quiver-launcher-bin",
 
@@ -61,6 +64,7 @@ user = ["lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer", "sysup-
 install = [
     "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
     "@coding-solo/godot-mcp",      # run/inspect Godot projects
+    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it
 ]
 
 [uv]
