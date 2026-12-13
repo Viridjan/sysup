@@ -6,8 +6,8 @@ metadata:
 ---
 
 - Profile `desktop` renamed `vj_desktop` (user); hostname set to `vj-desktop` by sysup (`set_hostname`;
-  "_" invalid in hostnames). `PROFILE_RENAMES` migrates local configs; `dotsets/viridjan/desktop` is a
-  temporary symlink — delete once the desktop ran `--actions stow-symlinks,services` (TODO.md).
+  "_" invalid in hostnames). `PROFILE_RENAMES` migrates local configs; the temporary
+  symlink `dotsets/viridjan/desktop` was deleted 2026-12-13 (desktop relinked, hostname set).
 - Plancia: never logged in to GitHub or Claude (user) → feature `no-dev-logins`; don't suggest gh/ssh/claude
   logins there. Secure Boot stays off (user) → feature `no-secure-boot`; never suggest enabling it.
 - Unlisted packages are sorted into shared lists, not local ignores: installer base system → `[paru].keep`,

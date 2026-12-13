@@ -230,8 +230,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `load_local` maps `dots` → `sysup` in `[select] repos`. Unchanged on purpose: `~/.local/state/dots`, the LightRAG set
   `dots` (units `lightrag@dots`, `lightrag-index@dots` reach the repo through the link), `SYSUP_DOTS`/`DOTS_DIR`.
 - **Profile rename (2026-12-08):** `desktop` → `vj_desktop`. `PROFILE_RENAMES` in sysup.py rewrites a local
-  config's old name (`effective`); `dotsets/viridjan/desktop` is a compatibility symlink (symlinked dirs are
-  never stow packages) until the desktop has relinked; profile `set_hostname = "vj-desktop"` → plan env
+  config's old name (`effective`); the compatibility symlink `dotsets/viridjan/desktop` was deleted 2026-12-13,
+  after the desktop relinked (symlinked dirs are never stow packages); profile `set_hostname = "vj-desktop"` → plan env
   `SYSUP_SET_HOSTNAME` → `_set_hostname` (start of the services action, `hostnamectl hostname`).
 - **Adding a friend:** `profiles/<name>.toml` for their hardware and/or
   `dotsets/<name>/` with their stow packages (+ `<profile>/` dirs for niri
