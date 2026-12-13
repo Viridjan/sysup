@@ -723,6 +723,17 @@ echo "uv $*" >> "$CALLS"''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("install", self.calls())
 
+    def test_installs_only_missing_codium_extensions(self):
+        self.plan("codium-install.list", "James-Yu.latex-workshop\nfoo.new-ext\n")
+        self.mock("codium", '''
+[[ "$1" == --list-extensions ]] && { echo james-yu.latex-workshop; exit 0; }
+echo "codium $*" >> "$CALLS"''')
+        r = self.shell("install_user_tools")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        calls = self.calls()
+        self.assertIn("codium --install-extension foo.new-ext", calls)
+        self.assertNotIn("latex-workshop", calls)  # IDs compare case-insensitively
+
 
 class ClaudePluginTests(ExtrasCase):
     def test_existing_plugins_and_graphify_skill_are_not_reinstalled(self):

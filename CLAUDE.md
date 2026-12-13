@@ -127,7 +127,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   package. `[flatpak].remove` → `flatpak-remove.list`, uninstalled after installs; `[flatpak.replace]` `"old" = "flatpak:ID"|"paru:NAME"` waits until the replacement is installed (`_remove_flatpaks`). A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't, and one during the installs isn't retried behind a mirror refresh. `_PROTECTED_PKG_RE` (kernels, firmware,
   ucode, limine, base, glibc, pacman, keyrings…) is never removed by any path.
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
-  enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`),
+  enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the
   services action; add-only) —
   repo + profile, no local overrides. `ignore.list` = local `[ignored]`.
@@ -539,6 +539,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | `packages.toml` / profile `[systemd].enable` / `.user` | Units enabled by "Enable system services"; dropping one disables it next time (state: `~/.local/state/dots/managed-units`; first run disables nothing) |
 | `packages.toml` / profile `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | `packages.toml` `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase) |
+| `packages.toml` `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |
 | `.dms-plugins.list` | DankMaterialShell plugins |
 | `.install-scripts.list` | Scripts run during bootstrap |

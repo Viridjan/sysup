@@ -358,7 +358,7 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     # Lists with no local overrides: repo + profile, deduped.
     for key, (src, fld) in {"systemd_enable": ("systemd", "enable"), "systemd_user": ("systemd", "user"),
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
-                            "ufw_allow": ("ufw", "allow")}.items():
+                            "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow")}.items():
         out[key] = _uniq(pk.get(src, {}).get(fld, []) + prof.get(src, {}).get(fld, []))
     # Login commands (niri spawn-sh-at-startup): repo + profile + local add − local remove.
     auto = cfg["autostart"]
@@ -467,7 +467,8 @@ def preview_text(plan: Path, profile: str, dotset: str, feats: list, width: int 
         by.setdefault(groups.get(n, "Added on this machine"), []).append(n)
     for head in sorted(by, key=lambda h: (h == "Added on this machine", h.lower())):
         out += _grid(head, sorted(by[head]), width)
-    tools = [(n, "npm") for n in rd("npm-install")] + [(n, "uv") for n in rd("uv-install")]
+    tools = [(n, "npm") for n in rd("npm-install")] + [(n, "uv") for n in rd("uv-install")] \
+        + [(n, "codium") for n in rd("codium-install")]
     out += _table("Command-line tools", ("tool", "installer"), tools, width)
     installed = installed_names() if installed is None else installed
     out += _grid("To uninstall now: pacman, forced (conflicts, retired apps)",
@@ -510,7 +511,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "paru-demote.list": r["paru_demote"], "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "ufw-allow.list": r["ufw_allow"],
+        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"],
         "flatpak-install.list": r["flatpak_install"], "flatpak-remove.list": r["flatpak_remove"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],

@@ -1845,10 +1845,11 @@ _import_aur_keys() {
     done < <(git -C "$clone" show '@{u}:.SRCINFO' 2>/dev/null | sed -n 's/^[[:space:]]*validpgpkeys = //p' || true)
 }
 
-# Global npm and uv tools from packages.toml [npm]/[uv]. Install-only: both
-# tools update themselves through their own commands.
+# Global npm and uv tools, VSCodium extensions: packages.toml [npm]/[uv]/[codium].
+# Install-only: all three update themselves through their own commands.
 _npm_have() { npm ls -g --depth=0 --parseable | sed -n 's|.*/node_modules/||p'; }
 _uv_have() { uv tool list | awk '$1 !~ /^-/ {print $1}'; }
+_codium_have() { codium --list-extensions; }
 
 # Install a required package manager even when omitted from the selected plan.
 _ensure_package_command() {
@@ -1911,7 +1912,8 @@ _user_tools() {
         read -ra args <<< "$pkg"
         (( ${#args[@]} )) || continue
         # Listings print bare names: compare without extras (lightrag-hku[api]).
-        if grep -qxF -- "${args[0]%%\[*}" <<< "$have"; then
+        # -i: VSCodium extension IDs are case-insensitive (James-Yu.x = james-yu.x).
+        if grep -qixF -- "${args[0]%%\[*}" <<< "$have"; then
             ok "already installed: $pkg ($tool)"
         elif out=$("$@" "${args[@]}" 2>&1 </dev/null); then
             ok "installed: $pkg ($tool)"
@@ -1925,6 +1927,7 @@ _user_tools() {
 install_user_tools() {
     _user_tools npm npm-install.list _npm_have npm i -g
     _user_tools uv uv-install.list _uv_have uv tool install
+    _user_tools codium codium-install.list _codium_have codium --install-extension
     return 0
 }
 

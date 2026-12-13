@@ -403,6 +403,12 @@ install = [
     "graphifyy",  # /graphify knowledge-graph skill
 ]
 
+[codium]
+# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
+install = [
+    "James-Yu.latex-workshop",  # LaTeX build/preview; TeX Live sets in [paru].install
+]
+
 [ufw]
 # Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
 # one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
