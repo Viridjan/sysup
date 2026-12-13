@@ -957,7 +957,11 @@ def wifi_write(d: Path, entries) -> list:
         ssid, km, psk = e["ssid"], e.get("key_mgmt", ""), e.get("psk", "")
         if ssid in local:
             changed = False
+            supported = False
             for path, cp in local[ssid]:
+                if cp.get("wifi-security", "key-mgmt", fallback="") not in WIFI_KEY_MGMT:
+                    continue
+                supported = True
                 cur = (cp.get("wifi-security", "key-mgmt", fallback=""),
                        _gk_unescape(cp.get("wifi-security", "psk", fallback="")))
                 if cur == (km, psk):
@@ -972,6 +976,9 @@ def wifi_write(d: Path, entries) -> list:
                     cp.remove_section("wifi-security")
                 _write_keyfile(path, cp)
                 changed = True
+            if not supported:
+                out.append(f"skipped {ssid} (unsupported key management)")
+                continue
             out.append(f"{'updated' if changed else 'unchanged'} {ssid}")
             continue
         cp = _keyfile()

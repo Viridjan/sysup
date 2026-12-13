@@ -17,7 +17,9 @@ class ShortcutsTests(unittest.TestCase):
                               capture_output=True, text=True, env=env)
 
     def setUp(self):
-        self.home = tempfile.mkdtemp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = tmp.name
         h = Path(self.home)
         (h / ".config/niri/dms").mkdir(parents=True)
         (h / ".config/niri/config.kdl").write_text(
@@ -46,10 +48,6 @@ class ShortcutsTests(unittest.TestCase):
         r = self.run_it(r"\+P$")
         self.assertEqual(r.stdout.count("\n"), 1, r.stdout)
         self.assertEqual(self.run_it("nomatch").returncode, 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class SplitKeysTests(unittest.TestCase):
@@ -100,3 +98,7 @@ class GroupTests(unittest.TestCase):
             ["", "Edit", "header"], rows[0], rows[2], ["", "File", "header"], rows[1]])
         plain = [["Ctrl+Z", "Undo", "Yes"], ["Ctrl+O", "Open (`file.open`)", "Yes"]]
         self.assertEqual(self.mod.group_by_command_id(plain), plain)
+
+
+if __name__ == "__main__":
+    unittest.main()

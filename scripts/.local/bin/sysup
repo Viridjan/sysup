@@ -2083,19 +2083,29 @@ _refold() {
 #   _backup_dotset head       the last saved state (HEAD), before a git export
 #   _backup_dotset work [why] the working tree, before deploy / restore
 #   _backup_dotset live-dms   working tree + live DMS overrides, before dms-import
-# Never blocks the step it protects: any failure warns and returns 0.
+# Restore requires a rollback snapshot. Other actions use best-effort backups.
 _backup_dotset() {
+    if [[ ${2:-} != restore ]]; then
+        [[ ${SYSUP_DOTSET_DIR:-} == "$DOTS_DIR/"* ]] || return 0
+    fi
+    if ! _snapshot_dotset "$@"; then
+        [[ ${2:-} != restore ]] || return 1
+        warn "dotset backup failed — continuing without it"
+    fi
+}
+
+_snapshot_dotset() {
     local mode="$1" why="${2:-$1}" set rel idx tree commit prev f name failed=false
-    [[ -n "${SYSUP_DOTSET_DIR:-}" ]] || return 0
+    [[ -n "${SYSUP_DOTSET_DIR:-}" ]] || return 1
     rel=${SYSUP_DOTSET_DIR#"$DOTS_DIR"/}
-    [[ "$rel" != "$SYSUP_DOTSET_DIR" ]] || return 0      # set outside the repo
+    [[ "$rel" != "$SYSUP_DOTSET_DIR" ]] || return 1      # set outside the repo
     set=${rel##*/}
-    git -C "$DOTS_DIR" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
+    git -C "$DOTS_DIR" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 1
     if [[ "$mode" == head ]]; then
         commit=$(git -C "$DOTS_DIR" rev-parse HEAD) || failed=true
     else
-        idx=$(mktemp) || return 0
-        export GIT_INDEX_FILE="$idx"
+        idx=$(mktemp) || return 1
+        local -x GIT_INDEX_FILE="$idx"
         git -C "$DOTS_DIR" read-tree HEAD && git -C "$DOTS_DIR" add -A -- "$rel" || failed=true
         if [[ "$mode" == live-dms ]] && ! $failed; then
             for f in "$DOTS_DIR/$rel/niri/.config/niri/dms/"*.kdl; do
@@ -2107,7 +2117,6 @@ _backup_dotset() {
             done
         fi
         $failed || tree=$(git -C "$DOTS_DIR" write-tree) || failed=true
-        unset GIT_INDEX_FILE
         rm -f "$idx"
         # A fresh machine has no git identity yet (git-identity is a later one-time action).
         $failed || commit=$(GIT_AUTHOR_NAME=${GIT_AUTHOR_NAME:-sysup} GIT_AUTHOR_EMAIL=${GIT_AUTHOR_EMAIL:-sysup@localhost} \
@@ -2115,15 +2124,15 @@ _backup_dotset() {
             git -C "$DOTS_DIR" commit-tree "$tree" -p HEAD \
             -m "sysup backup $set $(date '+%F %T') before $why") || failed=true
     fi
-    if $failed; then warn "dotset backup failed — continuing without it"; return 0; fi
+    $failed && return 1
     # Rotate only when the set itself changed since backup 1.
     prev=$(git -C "$DOTS_DIR" rev-parse -q --verify "backup/$set/1:$rel" 2>/dev/null) || prev=""
     [[ "$(git -C "$DOTS_DIR" rev-parse -q --verify "$commit:$rel" 2>/dev/null)" != "$prev" ]] || return 0
     if git -C "$DOTS_DIR" rev-parse -q --verify "refs/tags/backup/$set/1" >/dev/null; then
-        git -C "$DOTS_DIR" tag -f "backup/$set/2" "backup/$set/1" >/dev/null || { warn "dotset backup rotation failed"; return 0; }
+        git -C "$DOTS_DIR" tag -f "backup/$set/2" "backup/$set/1" >/dev/null || return 1
     fi
     git -C "$DOTS_DIR" tag -f "backup/$set/1" "$commit" >/dev/null \
-        && ok "dotset backup: backup/$set/1 (before $why)" || warn "dotset backup failed — continuing without it"
+        && ok "dotset backup: backup/$set/1 (before $why)"
 }
 
 # sysup --restore 1|2: put the active set back to a backup (working tree only,
@@ -2141,7 +2150,7 @@ restore_dotset() {
     git -C "$DOTS_DIR" --no-pager diff --stat "$commit" -- "$rel"
     _confirm "Restore $rel from backup $n? The current state becomes backup 1. [y/N]" \
         || { info "nothing changed"; return 0; }
-    _backup_dotset work restore
+    _backup_dotset work restore || die "backup failed — restore cancelled"
     if git -C "$DOTS_DIR" restore --source="$commit" --worktree -- "$rel"; then
         ok "restored $rel from backup $n (not committed — review with git diff)"
         info "DMS overrides are copies: run 'sysup --actions dms-import' to apply them"

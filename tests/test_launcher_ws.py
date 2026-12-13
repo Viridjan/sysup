@@ -12,7 +12,9 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts/.local/bin/launcher-w
 
 class LauncherWsTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
         bin_ = self.tmp / "bin"
         bin_.mkdir()
         self.calls = self.tmp / "calls"

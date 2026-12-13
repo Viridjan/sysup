@@ -40,6 +40,17 @@ class BackupTests(FixtureCase):
     def tags(self):
         return self.git("tag", "-l", "backup/*").split()
 
+    def test_restore_stops_if_snapshot_fails(self):
+        self.backup()
+        (self.set / "a").write_text("unsaved")
+        self.shell('mktemp() { return 1; }; _confirm() { return 0; }; restore_dotset 1')
+        self.assertEqual((self.set / "a").read_text(), "unsaved")
+
+    def test_backup_preserves_callers_index(self):
+        r = self.shell('export GIT_INDEX_FILE=custom; _backup_dotset work; echo "$GIT_INDEX_FILE"')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[-1], "custom")
+
     def test_rotation_keeps_two_newest(self):
         self.backup()
         self.assertEqual(self.tags(), ["backup/mine/1"])

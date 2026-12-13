@@ -63,7 +63,8 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
 - **Dotset backups:** two local git tags per set, `backup/<set>/1` (newest) and
   `/2`, taken before deploy, dms-import and git export; the oldest is dropped.
   Only when the set changed. Never pushed. `sysup --restore 1|2` puts one back
-  (working tree only; the replaced state becomes backup 1, so it can be undone).
+  (working tree only; the replaced state becomes backup 1, so it can be undone; if that backup
+  fails, the restore is cancelled).
 - **Removing software**: there are no removal lists. Anything installed but in no
   list is offered by the unlisted-apps picker at the end of an interactive `--update`
   (`sysup --actions prune-unlisted`); nothing is pre-marked. Listed packages pacman

@@ -699,9 +699,13 @@ class WifiKeyfileTests(unittest.TestCase):
         with self.assertRaises(S.ConfigError):
             S.wifi_write(self.d, {"ssid": "x"})
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_import_preserves_enterprise_profile(self):
+        path = self.d / "work.nmconnection"
+        body = "[connection]\ntype=wifi\n[wifi]\nssid=work\n[wifi-security]\nkey-mgmt=wpa-eap\n"
+        path.write_text(body)
+        S.wifi_write(self.d, [{"ssid": "work"}])
+        self.assertEqual(path.read_text(), body)
+        self.assertEqual(list(self.d.iterdir()), [path])
 
 
 class RepoMenuTests(Tmp):
@@ -782,3 +786,7 @@ class RepoMenuTests(Tmp):
         self.assertEqual(tomllib.loads(self.cfg_path.read_text())["github"], "Friend-1")
         self.assertEqual(self.cli("account", "bad name").returncode, 2)
         self.assertEqual(self.cli("account", "-x").returncode, 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -2599,10 +2599,6 @@ class GraphicalLoginTests(FixtureCase):
         self.assertIn("niri session missing", r.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class MissingManagersTests(FixtureCase):
     def test_npm_is_installed_before_global_tools(self):
         self.plan("npm-install.list", "example-tool\n")
@@ -3417,3 +3413,6 @@ class ConfigFlagTests(FixtureCase):
         self.assertNotIn("fish", text)
         self.assertNotIn("audit", text)
 
+
+if __name__ == "__main__":
+    unittest.main()

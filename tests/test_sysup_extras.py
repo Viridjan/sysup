@@ -1087,10 +1087,6 @@ esac''')
         self.assertIn("CPU vulnerable — mds: Vulnerable: Clear CPU buffers", r.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DownloadTimeoutTests(ExtrasCase):
     """DisableDownloadTimeout made a stalled download hang forever (2026-11-27)."""
     def test_comments_out_disable_download_timeout_once(self):
@@ -1127,6 +1123,7 @@ printf '%s\n' "bw $*" >> "$CALLS"
 case "$1 $2" in
   "status "*) printf '{"status":"%s"}\n' "$BW_STATE" ;;
   "unlock --raw") echo SESSION-KEY ;;
+  "sync "*) exit "${BW_SYNC_RC:-0}" ;;
   "list items") cat "$BW_STORE" ;;
   "get template") echo '{"type":1,"name":"Item name","notes":"Some notes","login":{"username":"jdoe"},"folderId":null}' ;;
   "get item") jq --arg id "$3" '.[] | select(.id == $id)' "$BW_STORE" ;;
@@ -1193,6 +1190,25 @@ exit 0""")
         r = self.run_action("wifi_import")
         self.assertNotIn("nmcli", self.calls())
 
+    def test_sync_failure_prevents_stale_reads_and_writes(self):
+        self.env["BW_SYNC_RC"] = "1"
+        for action in ("wifi_export", "wifi_import"):
+            self.assertIn("bw sync failed", self.run_action(action).stdout)
+        self.assertNotIn("list items", self.calls())
+        self.assertNotIn("sudo", self.calls())
+
+    def test_export_refuses_ambiguous_or_malformed_note(self):
+        self.keyfile("home", self.PSK)
+        note = {"id": "a", "type": 2, "name": "sysup wifi", "notes": "[]"}
+        for items in ([note, dict(note, id="b")], [dict(note, notes="[{}]")]):
+            with self.subTest(items=items):
+                original = json.dumps(items)
+                self.store.write_text(original)
+                r = self.run_action("wifi_export")
+                self.assertEqual(self.store.read_text(), original)
+                self.assertIn("could not", r.stdout)
+                self.assertNotIn("edit item", self.calls())
+
     def test_import_without_note_warns(self):
         r = self.run_action("wifi_import")
         self.assertIn("run sysup --actions wifi-export", r.stdout)
@@ -1247,3 +1263,7 @@ class NicotineFilterTests(unittest.TestCase):
         hook = SecretHookTests()
         self.assertEqual(hook.run_hook("config", "[server]\npassw = hunter2\n").returncode, 1)
         self.assertEqual(hook.run_hook("config", "[server]\npassw = \n").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -177,6 +177,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `SYSUP_REPORT_URL` = `report_url()`: local `[report] url` (""=off) over `packages.toml` `[report] ntfy` (public
   ntfy.sh topic, no auth). Receiver: `sysup-reports` (scripts) as user unit `sysup-reports.service` (desktop
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.
+  `.last` (the resume id) moves only after the report file is written, so a failed write is retried (2026-12-13);
+  a running listener keeps its old code until `systemctl --user restart sysup-reports`.
 - **Optional features (2026-12-06).** Local `features = [...]` (`sysup --feature NAME on|off`, `sysup.py feature`)
   add to the profile's; `packages.toml` `[feature.<name>] paru/flatpak` lists install when active
   (`feature_pkgs`). `kde`: `plasma-meta` next to niri, untested (README/docs/setup.md ask for issues). dms.service is
@@ -186,7 +188,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `ollama-model`, `windows-vm`, `data-partition` (desktop: dotfiles deploy sets qBittorrent's
   `Session\DefaultSavePath` to `/mnt/data/Downloads`, skipped while qBittorrent runs), `rag-stack` (desktop: `_setup_rag` in the claude action starts
   Milvus from `rag/` and registers the claude-context + godot MCPs for Claude/Codex; npm/uv/
-  `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
+  `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`; unknown flags and two files mapping to one upload name (`a/b.md`, `a_b.md`) exit before any upload; waiting for an idle pipeline has the same deadline as indexing); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
   `lts-kernel` (desktop, plancia, 2026-12-05: optimize's `_limine_lts_default` puts `*lts` first in
   `/etc/default/limine` `BOOT_ORDER` (`SYSUP_LIMINE_DEFAULT`) + `limine-update`; both kernels listed in
   the profile, mainline = fallback entry. Surface: `vjsurface` picks `linux-surface-lts` when
@@ -699,6 +701,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   skipped. Needs `bitwarden-cli` + `bw login` once per machine; a locked vault is unlocked
   (terminal only) and locked again. Secrets go through pipes only, never argv
   (tests: `WifiSyncTests`, `WifiKeyfileTests`).
+  Fails closed (2026-12-13): a failed `bw sync`, two notes with that name or a malformed note stop it, nothing written;
+  import never touches a local profile whose key management it doesn't support (802.1x), even with the same SSID.
 - **Graphical login (2026-12-08).** Plancia booted to a TTY. `_ensure_graphical_login` (end of
   `enable_services`): greetd → `display-manager.service` (`enable -f`, replaces another DM), `set-default
   graphical.target`, `setup_greeter` when `/etc/greetd/config.toml` has no `dms-greeter` command; warns
@@ -811,7 +815,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `work` before deploy and restore, `live-dms` (working tree + live DMS kdl)
   before dms-import. Rotates only when the set's subtree changed. Never
   pushed (commit-tree skips the secret-scan hook). `--restore 1|2`:
-  `git restore --source` of the set, working tree only. Tests:
+  `git restore --source` of the set, working tree only; it is cancelled when the current state can't be
+  snapshotted first (`_snapshot_dotset` fails, 2026-12-13); every other caller warns and continues. Tests:
   `tests/test_sysup_backup.py` (real temp git repo).
 - **DMS restart (2026-11-08).** `_upgrade_system` snapshots `pacman -Q
   dux-shell dux-gop quickshell` before `_syuu` and restarts `dms.service`

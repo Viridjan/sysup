@@ -113,7 +113,10 @@ def busy(server):
 
 
 def wait_idle(server):
+    deadline = time.monotonic() + INDEX_DEADLINE
     while busy(server):
+        if time.monotonic() >= deadline:
+            sys.exit("Timed out waiting for the LightRAG pipeline to become idle.")
         time.sleep(3)
 
 
@@ -127,13 +130,19 @@ def upload(server, root, path, name):
 
 def sync(server, root, files, dry):
     """Upload new/edited/failed docs and delete removed ones. Returns whether anything changed."""
-    names = {p.replace("/", "_"): p for p in files}
+    names = {}
+    for path in files:
+        name = path.replace("/", "_")
+        if name in names:
+            sys.exit(f"Upload name collision: {names[name]} and {path} both map to {name}")
+        names[name] = path
     docs = indexed_docs(server)
     new = [n for n in names if n not in docs]
     edited = [n for n in names if n in docs and os.path.getmtime(os.path.join(root, names[n]))
               > datetime.fromisoformat(docs[n]["created_at"]).timestamp()]
     removed = [n for n in docs if n not in names]
-    failed = [n for n in names if n in docs and docs[n]["status"] == "failed" and n not in edited]
+    edited_names = set(edited)
+    failed = [n for n in names if n in docs and docs[n]["status"] == "failed" and n not in edited_names]
     for label, group in [("new", new), ("edited", edited), ("removed", removed), ("failed before, retried", failed)]:
         for n in group:
             print(f"{label:24} {names.get(n, n)}")
@@ -155,26 +164,29 @@ def sync(server, root, files, dry):
 
 def wait_indexed(server, grace):
     """Wait until every doc is processed or failed and the pipeline is idle; return the failed count."""
-    start, last = time.time(), None
+    start, last = time.monotonic(), None
     while True:
         counts = {k.lower(): v for k, v in call(server, "GET", "/documents/status_counts")["status_counts"].items()}
         finished = counts.get("processed", 0) + counts.get("failed", 0)
-        left = counts.get("all", finished) - finished  # pending, parsing, analyzing, processing, preprocessed...
-        if left == 0 and not busy(server) and time.time() - start >= grace:
+        left = counts.get("all", sum(counts.values())) - finished  # pending, parsing, analyzing, processing, preprocessed...
+        if left == 0 and not busy(server) and time.monotonic() - start >= grace:
             return counts.get("failed", 0)
-        if left and not busy(server) and time.time() - start >= grace:
+        if left and not busy(server) and time.monotonic() - start >= grace:
             # Docs left half-done by a server restart are never resumed on their own.
             print(f"  pipeline idle with {left} doc(s) unfinished: resuming")
             call(server, "POST", "/documents/reprocess_failed", {})
         if left != last:
             print(f"  {left} doc(s) left to index")
             last = left
-        if time.time() - start > INDEX_DEADLINE:
+        if time.monotonic() - start > INDEX_DEADLINE:
             sys.exit(f"Indexing did not finish within {INDEX_DEADLINE // 3600} h: {left} doc(s) still unfinished.")
         time.sleep(10)
 
 
 def main():
+    for arg in sys.argv[1:]:
+        if arg.startswith("--") and arg not in ("--dry-run", "--keep-running"):
+            sys.exit(f"Unknown option: {arg}\n{__doc__}")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     dry, keep = "--dry-run" in sys.argv, "--keep-running" in sys.argv
     if len(args) > 1 or not os.path.isdir((args or ["."])[0]):
