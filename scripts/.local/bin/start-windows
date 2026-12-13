@@ -2,7 +2,7 @@
 # Launch Windows VM (dockur/windows) and open web UI
 set -euo pipefail
 
-COMPOSE_DIR="$HOME/Projects/dots/windows"
+COMPOSE_DIR="$HOME/Projects/sysup/windows"
 
 cd "$COMPOSE_DIR" || { echo "ERROR: $COMPOSE_DIR not found" >&2; exit 1; }
 docker compose up -d

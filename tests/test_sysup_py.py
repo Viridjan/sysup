@@ -31,7 +31,7 @@ def fixture_repo(root: Path) -> Path:
         '[paru]\ninstall = ["vulkan-radeon", "fish"]\n[systemd]\nenable = ["ollama", "cups"]\n[ufw]\nallow = ["from 192.168.1.0/24 to any port 22", "2234/tcp"]\n')
     (d / "profiles/surface.toml").write_text(
         'description = "Tablet"\nhostname = "surface"\ndotset = "mine"\nfeatures = ["linux-surface"]\n')
-    (d / "projects.toml").write_text('[[repo]]\nname = "dots"\nurl = "git@x:dots.git"\n'
+    (d / "projects.toml").write_text('[[repo]]\nname = "sysup"\nurl = "git@x:dots.git"\n'
                                      '[[repo]]\nname = "app"\nurl = "git@x:app.git"\nbuild = "make install"\n')
     for p in ("alacritty", "fish", "desktop", "surface"):
         (d / "dotsets/mine" / p).mkdir(parents=True)
@@ -71,13 +71,20 @@ class ConfigTests(Tmp):
         self.assertEqual(cfg["paru"], {"add": ["obs"], "remove": []})
         self.assertEqual(cfg["flatpak"], {"add": [], "remove": []})
 
+    def test_old_repo_name_in_the_local_selection_is_renamed(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "config.toml"
+            f.write_text('[select]\nrepos = ["dots", "Me/new"]\nrepos_seen = ["dots", "app"]\n')
+            sel = S.load_local(f)["select"]
+        self.assertEqual((sel["repos"], sel["repos_seen"]), (["sysup", "Me/new"], ["sysup", "app"]))
+
     def test_round_trip(self):
         cfg = S.load_local(self.cfg_path)
         cfg.update(profile="desktop", dotset="none")
         cfg["paru"]["add"] = ["obs-studio", 'we"ird']
         cfg["declined"]["flatpak"] = ["com.x.Y"]
         cfg["once"] = {"fish": datetime.date(2026, 10, 21), "keyring-pam": "skip"}
-        cfg["select"] = {"repos": ["dots"]}
+        cfg["select"] = {"repos": ["sysup"]}
         S.save_local(cfg, self.cfg_path)
         self.assertEqual(S.load_local(self.cfg_path), cfg)
 
@@ -105,7 +112,7 @@ class ConfigTests(Tmp):
         self.assertEqual(repo.dotsets, ["mine"])
         self.assertEqual(repo.stow_pkgs("mine"), ["alacritty", "fish"])
         self.assertEqual(repo.stow_pkgs("none"), [])
-        self.assertEqual(repo.projects[0]["name"], "dots")
+        self.assertEqual(repo.projects[0]["name"], "sysup")
         self.assertEqual(repo.packages["paru"]["hold"], ["vectorcraft"])
 
     def test_valid_choice(self):
@@ -240,7 +247,7 @@ class ResolveTests(Tmp):
         read = lambda n: (out / n).read_text().split()
         self.assertEqual(read("paru-install.list"), ["fish", "steam", "vulkan-radeon"])
         self.assertEqual(read("paru-pin.list"), ["extra/go"])
-        self.assertEqual(read("projects.list"), ["dots", "git@x:dots.git", "app", "git@x:app.git"])
+        self.assertEqual(read("projects.list"), ["sysup", "git@x:dots.git", "app", "git@x:app.git"])
         self.assertEqual((out / "project-builds.list").read_text(), "app\tmake install\n")
         self.assertEqual(read("stow.list"), ["alacritty", "fish"])
         self.assertEqual(read("systemd-enable.list"), ["cups", "bluetooth", "ollama"])
@@ -302,14 +309,14 @@ class ResolveTests(Tmp):
         rows = S.unlisted_rows(out, explicit={"fish": "paru", "gimp": "paru", "org.x.App": "flatpak"})
         self.assertEqual(rows, ["paru\tgimp", "flatpak\torg.x.App"])
 
-    def test_without_all_repos_only_dots_is_cloned(self):
+    def test_without_all_repos_only_sysup_is_cloned(self):
         self.repo.profiles["desktop"]["features"] = ["amd-gpu-tuning"]
         out = self.root / "plan"
         S.write_plan(self.repo, self.cfg, out)
-        self.assertEqual((out / "projects.list").read_text().split(), ["dots", "git@x:dots.git"])
+        self.assertEqual((out / "projects.list").read_text().split(), ["sysup", "git@x:dots.git"])
         self.assertEqual((out / "project-builds.list").read_text(), "")
-        S.write_plan(self.repo, self.cfg, out, repos_selected=["dots"], repos_seen=["dots"])
-        self.assertEqual((out / "projects.list").read_text().split(), ["dots", "git@x:dots.git"])  # new app not auto-picked
+        S.write_plan(self.repo, self.cfg, out, repos_selected=["sysup"], repos_seen=["sysup"])
+        self.assertEqual((out / "projects.list").read_text().split(), ["sysup", "git@x:dots.git"])  # new app not auto-picked
         S.write_plan(self.repo, self.cfg, out, repos_selected=["app"])
         self.assertEqual((out / "projects.list").read_text().split(), ["app", "git@x:app.git"])  # menu choice wins
 
@@ -689,7 +696,7 @@ class RepoMenuTests(Tmp):
     def setUp(self):
         super().setUp()
         (self.dots / "projects.toml").write_text(
-            '[[repo]]\nname = "dots"\nurl = "git@github.com:Me/dots.git"\n'
+            '[[repo]]\nname = "sysup"\nurl = "git@github.com:Me/dots.git"\n'
             '[[repo]]\nname = "app"\nurl = "https://github.com/Other/app.git"\nbuild = "make"\n')
         self.repo = S.load_repo(self.dots)
         self.home = self.root / "Projects"
@@ -709,7 +716,7 @@ class RepoMenuTests(Tmp):
     def test_default_marks_projects_toml_and_cloned_account_repos(self):
         rows = self.rows()
         self.assertEqual([(r[0], r[2]) for r in rows],
-                         [("dots", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", "x")])  # Me/dots deduped
+                         [("sysup", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", "x")])  # Me/dots deduped
         self.assertEqual(rows[2][1], "github: Me")
         self.assertEqual(rows[2][3], "new  — fresh")
         self.assertEqual(rows[3][3], "old  (cloned)")
@@ -720,14 +727,14 @@ class RepoMenuTests(Tmp):
     def test_repos_added_after_save_start_ticked(self):
         cfg = S.load_local(self.cfg_path)
         cfg["github"] = "Me"
-        cfg["select"].update(repos=["dots"], repos_seen=["dots", "Me/old"])  # app + Me/new are new
+        cfg["select"].update(repos=["sysup"], repos_seen=["sysup", "Me/old"])  # app + Me/new are new
         rows = S.repo_rows(self.repo, cfg, self.listing, home=self.home)
         self.assertEqual([(r.split("\t")[0], r.split("\t")[2]) for r in rows],
-                         [("dots", "x"), ("app", "x"), ("Me/new", "x"), ("Me/old", " ")])
+                         [("sysup", "x"), ("app", "x"), ("Me/new", "x"), ("Me/old", " ")])
         out = self.root / "plan"
-        S.write_plan(self.repo, cfg, out, repos_selected=["dots"], repos_seen=["dots", "Me/old"])
+        S.write_plan(self.repo, cfg, out, repos_selected=["sysup"], repos_seen=["sysup", "Me/old"])
         self.assertEqual((out / "projects.list").read_text().split(),
-                         ["dots", "git@github.com:Me/dots.git", "app", "https://github.com/Other/app.git"])
+                         ["sysup", "git@github.com:Me/dots.git", "app", "https://github.com/Other/app.git"])
 
     def test_select_repos_rejects_duplicate_clone_directories(self):
         before = self.cfg_path.read_bytes()
@@ -737,10 +744,10 @@ class RepoMenuTests(Tmp):
         self.assertEqual(self.cfg_path.read_bytes(), before)
 
     def test_select_repos_records_seen(self):
-        r = self.cli("select-repos", "dots", "--seen", "dots", "app", "Me/new")
+        r = self.cli("select-repos", "sysup", "--seen", "sysup", "app", "Me/new")
         self.assertEqual(r.returncode, 0, r.stderr)
         sel = tomllib.loads(self.cfg_path.read_text())["select"]
-        self.assertEqual((sel["repos"], sel["repos_seen"]), (["dots"], ["dots", "app", "Me/new"]))
+        self.assertEqual((sel["repos"], sel["repos_seen"]), (["sysup"], ["sysup", "app", "Me/new"]))
         self.assertEqual(self.cli("select-repos", "--seen", "bad name").returncode, 2)
 
     def test_listing_error_is_one_unselectable_row(self):
@@ -749,9 +756,9 @@ class RepoMenuTests(Tmp):
         self.assertIn("gh down", rows[-1][3])
 
     def test_select_repos_validates_and_saves(self):
-        r = self.cli("select-repos", "dots", "Me/new", "Me/new")
+        r = self.cli("select-repos", "sysup", "Me/new", "Me/new")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(tomllib.loads(self.cfg_path.read_text())["select"]["repos"], ["dots", "Me/new"])
+        self.assertEqual(tomllib.loads(self.cfg_path.read_text())["select"]["repos"], ["sysup", "Me/new"])
         for bad in ("nope", "-x", "a/b c", "../etc"):
             self.assertEqual(self.cli("select-repos", bad).returncode, 2, bad)
         self.assertEqual(self.cli("select-repos").returncode, 0)  # nothing marked = clone nothing

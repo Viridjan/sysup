@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-26T10:28:39.575Z
 ---
 
-The user runs Codex CLI (`codex`, self-updating, in `.install-scripts.list`) against `~/Projects/dots` **between my turns**, often asking me to write the review prompt for it and then asking me to check the result. The working tree can differ substantially from what I left — on 2026-09-15 Codex rewrote ~700 lines of `vjupdate` between two of my messages.
+The user runs Codex CLI (`codex`, self-updating, in `.install-scripts.list`) against `~/Projects/sysup` **between my turns**, often asking me to write the review prompt for it and then asking me to check the result. The working tree can differ substantially from what I left — on 2026-09-15 Codex rewrote ~700 lines of `vjupdate` between two of my messages.
 
 **Why:** treating my last-known state as current produces confidently wrong review. Files changed on disk arrive as system notes, but the safe move is always `git diff` / `git status` first.
 

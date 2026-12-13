@@ -181,6 +181,9 @@ def load_local(path: Path | None = None) -> dict:
             cfg[k].update(v)
         else:
             cfg[k] = v
+    for k in ("repos", "repos_seen"):  # this repo was called dots until 2026-12-13
+        if isinstance(cfg["select"].get(k), list):
+            cfg["select"][k] = ["sysup" if r == "dots" else r for r in cfg["select"][k]]
     return cfg
 
 
@@ -357,9 +360,9 @@ def report_url(repo: Repo, cfg: dict) -> str:
 
 def default_repos(repo: Repo, cfg: dict) -> set:
     """projects.toml names cloned without a repo-menu choice: all with feature all-repos
-    (desktop, surface), else only dots (2026-12-08: Plancia gets the dots repo only)."""
+    (desktop, surface), else only sysup (2026-12-08: Plancia gets this repo only)."""
     names = {p["name"] for p in repo.projects}
-    return names if "all-repos" in features(repo, cfg) else names & {"dots"}
+    return names if "all-repos" in features(repo, cfg) else names & {"sysup"}
 
 
 def selected_projects(repo: Repo, cfg: dict, repos_selected, repos_seen) -> tuple:

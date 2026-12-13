@@ -16,7 +16,7 @@ HEAD `7a630fa` → `9a31b66`, force-pushed to origin/main.
 cannot fast-forward. On that machine, after stashing anything uncommitted:
 
 ```bash
-cd ~/Projects/dots && git fetch origin && git reset --hard origin/main
+cd ~/Projects/sysup && git fetch origin && git reset --hard origin/main
 ```
 
 Remove this note once the surface has been reset.

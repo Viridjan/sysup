@@ -1,6 +1,6 @@
 ---
 name: dots-package-preferences
-description: "dots repo (~/Projects/dots) package choices — -bin AUR fine (source rule dropped 2026-10-25), no third-party pacman repos; vjupdate needs sudo password so Claude can't install"
+description: "dots repo (~/Projects/sysup) package choices — -bin AUR fine (source rule dropped 2026-10-25), no third-party pacman repos; vjupdate needs sudo password so Claude can't install"
 metadata:
   node_type: memory
   type: feedback

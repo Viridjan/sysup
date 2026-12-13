@@ -53,7 +53,7 @@ WARNINGS=()
 SYUU_FAIL_DETAIL=""
 
 _SYSUP_SCRIPT=$(readlink -f -- "${BASH_SOURCE[0]}")
-DOTS_DIR=${SYSUP_DOTS:-$HOME/Projects/dots}
+DOTS_DIR=${SYSUP_DOTS:-$HOME/Projects/sysup}
 [[ -n "${SYSUP_DOTS:-}" || "$_SYSUP_SCRIPT" != */scripts/.local/bin/sysup ]] || DOTS_DIR=${_SYSUP_SCRIPT%/scripts/.local/bin/sysup}
 STAMP_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dots"
 INTERACTIVE=true
@@ -462,18 +462,59 @@ _menu_main() {
     _menu
 }
 
+# The repo was ~/Projects/dots (Viridjan/dots) until 2026-12-13. Move the folder once,
+# leave a `dots` link behind for anything that still uses the old path, and repoint the
+# symlinks: stow calls a link through the old path "not owned" and reports a conflict.
+_migrate_repo_folder() {
+    local old="$HOME/Projects/dots" new="$HOME/Projects/sysup" fd url c
+    [[ -z "${SYSUP_DOTS:-}" && "$DOTS_DIR" == "$old" && -d "$old/.git" && ! -L "$old" ]] || return 0
+    if [[ -e "$new" || -L "$new" ]]; then
+        warn "cannot rename ~/Projects/dots: ~/Projects/sysup already exists — move it away, then rerun"; return 0
+    fi
+    mkdir -p "$STAMP_DIR"
+    exec {fd}>"$LOCK_FILE"
+    flock -n "$fd" || { exec {fd}>&-; return 0; }   # another run uses the folder: next time
+    info "renaming ~/Projects/dots to ~/Projects/sysup"
+    mv -T -- "$old" "$new" || { exec {fd}>&-; warn "could not rename ~/Projects/dots"; return 0; }
+    ln -s sysup "$old" || warn "could not leave a link at ~/Projects/dots"
+    url=$(git -C "$new" remote get-url origin 2>/dev/null) || url=""
+    [[ "$url" != *Viridjan/dots* ]] || git -C "$new" remote set-url origin "${url/Viridjan\/dots/Viridjan\/sysup}" \
+        || warn "could not update the origin URL of ~/Projects/sysup"
+    # Claude Code keys sessions and memory by folder path.
+    c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/${HOME//[^a-zA-Z0-9]/-}-Projects"
+    if [[ -d "$c-dots" && ! -L "$c-dots" && ! -e "$c-sysup" ]]; then
+        mv -T -- "$c-dots" "$c-sysup" && ln -s -- "${c##*/}-sysup" "$c-dots" || warn "could not rename $c-dots"
+    fi
+    _relink_repo < <(find "$HOME" -xdev \( -path "$HOME/Projects" -o -path "$HOME/.cache" \) -prune \
+                         -o -type l -lname '*Projects/dots/*' -print0 2>/dev/null
+                     find "$new/dotsets" -type l -lname '*Projects/dots/*' -print0 2>/dev/null)
+    exec {fd}>&-
+    exec "$new/scripts/.local/bin/sysup" "$@"
+}
+
+# Repoint old-path symlinks (NUL-separated on stdin) by rename, so none is ever missing.
+# Usage: _relink_repo [sudo] < list
+_relink_repo() {
+    local l t
+    while IFS= read -r -d '' l; do
+        t=$(readlink -- "$l") || continue
+        t=${t//Projects\/dots\//Projects\/sysup\/}; t=${t//-Projects-dots\//-Projects-sysup\/}
+        "$@" ln -s -- "$t" "$l.sysup-new" && "$@" mv -T -- "$l.sysup-new" "$l" || warn "could not repoint $l"
+    done
+}
+
 _check_repo_current() {
     [[ -z "${SYSUP_SELF_UPDATED:-}" ]] && _fix_tty || return 0
     command -v git >/dev/null || return 0
     git -C "$DOTS_DIR" rev-parse --abbrev-ref '@{u}' &>/dev/null || return 0
     if ! timeout 15 git -C "$DOTS_DIR" fetch --quiet 2>/dev/null; then
-        warn "could not reach the dots remote — update check skipped"; return 0
+        warn "could not reach the sysup remote — update check skipped"; return 0
     fi
     local behind
     behind=$(git -C "$DOTS_DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
     (( behind > 0 )) || return 0
     # -n, not `| head`: head closing the pipe early SIGPIPEs git → pipefail exit 141.
-    info "dots is $behind commit(s) behind — pulling"
+    info "sysup is $behind commit(s) behind — pulling"
     git -C "$DOTS_DIR" log --oneline -n 10 'HEAD..@{u}' | sed 's/^/    /'
     local id=()
     # A fresh machine has no git identity yet; a rebase needs one for the replayed commits.
@@ -488,12 +529,12 @@ _check_repo_current() {
         if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
             # Continuing is no better: sysup.py, packages.toml and stowed configs on disk
             # may now hold conflict markers.
-            die "pulled, but local changes conflict with upstream (conflict markers in the repo) — resolve: git -C ~/Projects/dots status (the rest of your changes: git stash list), then rerun"
+            die "pulled, but local changes conflict with upstream (conflict markers in the repo) — resolve: git -C ~/Projects/sysup status (the rest of your changes: git stash list), then rerun"
         fi
         ok "local commits rebased onto upstream — relaunching"
     else
         git -C "$DOTS_DIR" rebase --abort 2>/dev/null || true
-        warn "pull failed (local commits conflict with upstream) — continuing with this version; fix with: git -C ~/Projects/dots status"
+        warn "pull failed (local commits conflict with upstream) — continuing with this version; fix with: git -C ~/Projects/sysup status"
         return 0
     fi
     export SYSUP_SELF_UPDATED=1
@@ -721,13 +762,13 @@ _run_phase() {
 
 _ensure_dots_repo() {
     if [[ -d "$DOTS_DIR" ]]; then
-        ok "found: dots repo ($DOTS_DIR)"
+        ok "found: sysup repo ($DOTS_DIR)"
         return
     fi
-    info "dots repo not found — cloning from GitHub..."
+    info "sysup repo not found — cloning from GitHub..."
     mkdir -p "$(dirname "$DOTS_DIR")"
-    git clone https://github.com/Viridjan/dots.git "$DOTS_DIR" \
-        || die "Failed to clone dots repo — check network/git access"
+    git clone https://github.com/Viridjan/sysup.git "$DOTS_DIR" \
+        || die "Failed to clone the sysup repo — check network/git access"
     ok "cloned: $DOTS_DIR"
 }
 
@@ -2121,7 +2162,7 @@ deploy_dotfiles() {
     git config filter.nicotine.clean .githooks/nicotine-clean 2>/dev/null || true
 
     # -t "$HOME" is required: stow's default target is the PARENT of the stow dir,
-    # which here is $HOME/Projects (DOTS_DIR=$HOME/Projects/dots), not $HOME.
+    # which here is $HOME/Projects (DOTS_DIR=$HOME/Projects/sysup), not $HOME.
     # Without it, symlinks land in ~/Projects/.config instead of ~/.config.
 
     # Restow each package in one invocation. Stow checks its complete plan for
@@ -2179,6 +2220,9 @@ deploy_dotfiles() {
     #   brave  — managed policy letting discord.com reach Vesktop's local RPC port
     _deploy_root_pkg() {
         local _rpkg="$1"
+        # Links from before the 2026-12-13 folder rename (stow: "not owned").
+        _relink_repo sudo < <(cd "$_rpkg" && find . -mindepth 1 -printf '/%P\0' | while IFS= read -r -d '' l; do
+            [[ ! -L "$l" || "$(readlink -- "$l")" != *Projects/dots/* ]] || printf '%s\0' "$l"; done)
         if $STOW_ADOPT; then
             _adopt_backup -t / "$_rpkg" || { _record "stow:$_rpkg" fail "backup failed"; return 1; }
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
@@ -3663,7 +3707,7 @@ clone_projects() {
             name=${name%.git}
         fi
         target="$HOME/Projects/$name"
-        if [[ "$name" == dots && "$repo" == *@github.com:Viridjan/dots.git ]]; then
+        if [[ "$name" == sysup && "$repo" == *@github.com:Viridjan/sysup.git ]]; then
             ok "already exists: $name ($DOTS_DIR)"
         elif [[ -e "$target/.git" ]]; then
             ok "already exists: $name"
@@ -4540,7 +4584,7 @@ export_dotfiles() {
     _backup_dotset head export
     if [[ -n "$changes" ]]; then
         printf '%s\n' "$changes"
-        if ! _confirm "Stage ALL non-ignored changes in the dots repository for review? [y/N]"; then
+        if ! _confirm "Stage ALL non-ignored changes in the sysup repository for review? [y/N]"; then
             _record "dotfiles-export" skip "staging declined"
             return 0
         fi
@@ -5311,6 +5355,7 @@ if [[ "$ACTION" == help-actions ]]; then
     _py actions "${MENU_ORDER[@]}" 2>/dev/null || printf '%s\n' "${MENU_ORDER[@]}"
     exit 0
 fi
+_migrate_repo_folder "${_ORIG_ARGS[@]}"
 # A machine that never had a first run gets one from bare `sysup` (no fzf needed).
 if [[ -z "$ACTION" && -t 0 && -t 1 && "$(_py first-run 2>/dev/null)" == pending ]]; then
     info "First run on this machine (afterwards bare sysup opens the menu)"

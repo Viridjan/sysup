@@ -21,17 +21,17 @@ First index per repo, by hand: ask the agent to `index_codebase` the repo (Claud
 Context); for LightRAG upload docs at http://127.0.0.1:9621 or drop them in
 `~/.local/share/lightrag/summit/inputs/` and scan.
 
-Always open Claude Code from `~/Projects`, not from `~/Projects/dots`:
+Always open Claude Code from `~/Projects`, not from `~/Projects/sysup`:
 
 ```bash
 cd ~/Projects && claude
 ```
 
 Memory and project context are scoped to the working directory at launch.
-Opening from `~/Projects/dots` creates a separate scope — prior conversation context
+Opening from `~/Projects/sysup` creates a separate scope — prior conversation context
 and memory won't load.
 
-When working on dots inside a Claude session, just `cd ~/Projects/dots` from within it.
+When working on dots inside a Claude session, just `cd ~/Projects/sysup` from within it.
 
 ### Launching Claude
 
@@ -41,7 +41,7 @@ command for tmux that fish rejected (`rc=$?`), causing an immediate `[exited]`.
 Existing fish sessions can reload the fix with:
 
 ```fish
-source ~/Projects/dots/dotsets/viridjan/fish/.config/fish/functions/claude.fish
+source ~/Projects/sysup/dotsets/viridjan/fish/.config/fish/functions/claude.fish
 ```
 
 For a one-off direct launch, use `command claude` in fish.

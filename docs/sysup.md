@@ -21,7 +21,7 @@ actions**, Enter marks an action and Ctrl-R or the Run row starts the selection.
 **Repositories to clone on this PC** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the desktop and the
-Surface (feature `all-repos`) clone every `projects.toml` repo, other machines only `dots`. Save stores the marks for this
+Surface (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
 machine and clones the missing ones (`sysup --actions repos`); unmarking never deletes
 a clone. **Profile** shows the status and changes the GitHub account (default: the
 `gh` login). Esc goes back; a run
@@ -59,7 +59,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   packages, install conflicts, failed AUR builds, pacnew files, orphans) are
   offered one by one after the recap, in a terminal only. Enter skips.
 - **Update check:** as soon as sysup starts (before the menu, in a terminal), it fetches
-  the dots repo and, when behind, pulls and relaunches without asking.
+  its own repo and, when behind, pulls and relaunches without asking.
 - **Dotset backups:** two local git tags per set, `backup/<set>/1` (newest) and
   `/2`, taken before deploy, dms-import and git export; the oldest is dropped.
   Only when the set changed. Never pushed. `sysup --restore 1|2` puts one back
@@ -84,8 +84,8 @@ sysup --actions stow-symlinks
 By hand (packages live in the dotfile set, `scripts` at the repo root):
 
 ```bash
-cd ~/Projects/dots && stow --no-folding --restow -t ~ scripts   # keeps ~/.local/bin a real dir
-cd ~/Projects/dots/dotsets/viridjan
+cd ~/Projects/sysup && stow --no-folding --restow -t ~ scripts   # keeps ~/.local/bin a real dir
+cd ~/Projects/sysup/dotsets/viridjan
 stow --restow -t ~ alacritty DankMaterialShell fish fonts gtk-3.0 gtk-4.0 \
      micro mimeapps paru qt5ct qt6ct vesktop VSCodium claude \
      cave caveman
@@ -93,7 +93,7 @@ stow --restow -t ~ alacritty DankMaterialShell fish fonts gtk-3.0 gtk-4.0 \
 # including the machine files from dotsets/viridjan/<profile>/. Re-run sysup.
 ```
 
-`-t ~` is required: the repo lives at `~/Projects/dots`, so stow's default target
+`-t ~` is required: the repo lives at `~/Projects/sysup`, so stow's default target
 (the parent dir) would be `~/Projects`, not `~`. Always pass `-t ~`.
 
 Or just re-run `bash scripts/.local/bin/sysup` — it's idempotent.
@@ -225,19 +225,19 @@ Borrowed from aconfmgr, decman, metapac, dotbot and other dotfile repos (2026-10
 
 ```bash
 # 1. Create the package structure
-mkdir -p ~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>
+mkdir -p ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>
 
 # 2. Copy the live config into the package
-cp -r ~/.config/<pkg>/. ~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>/
+cp -r ~/.config/<pkg>/. ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>/
 
 # 3. Remove the real directory so stow can create a clean symlink
 rm -rf ~/.config/<pkg>
 
 # 4. Stow it
-cd ~/Projects/dots/dotsets/viridjan && stow -t ~ <pkg>
+cd ~/Projects/sysup/dotsets/viridjan && stow -t ~ <pkg>
 ```
 
-Result: `~/.config/<pkg>` becomes a directory-level symlink to `~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>`.
+Result: `~/.config/<pkg>` becomes a directory-level symlink to `~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>`.
 sysup picks up every folder in the set automatically (leave it out of `[select] dotfiles` to skip).
 Any file the app writes inside it will land directly in the repo.
 
@@ -245,27 +245,27 @@ Any file the app writes inside it will land directly in the repo.
 
 ```bash
 # 1. Copy the new files/dir into the existing package
-cp -r ~/.config/<pkg>/<subdir> ~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>/<subdir>
+cp -r ~/.config/<pkg>/<subdir> ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>/<subdir>
 
 # 2. Remove the real copy
 rm -rf ~/.config/<pkg>/<subdir>
 
 # 3. Restow the package to pick up the new entries
-cd ~/Projects/dots/dotsets/viridjan && stow --restow -t ~ <pkg>
+cd ~/Projects/sysup/dotsets/viridjan && stow --restow -t ~ <pkg>
 ```
 
 (`niri` is the exception — its `dms/` dir is owned by DMS and is not stowed.)
 
 ### Sync changes back to the repo (after an app auto-updates its config)
 
-Nothing to do — because the configs are symlinks into `~/Projects/dots`, any write
+Nothing to do — because the configs are symlinks into `~/Projects/sysup`, any write
 by an app goes directly into the repo. Just `git add` and commit.
 
 ### Remove a package from stow (stop tracking it)
 
 ```bash
-cd ~/Projects/dots/dotsets/viridjan && stow -D -t ~ <pkg>   # removes symlinks, leaves real files in ~/Projects/dots
-rm -rf ~/Projects/dots/dotsets/viridjan/<pkg>          # optionally delete from repo too
+cd ~/Projects/sysup/dotsets/viridjan && stow -D -t ~ <pkg>   # removes symlinks, leaves real files in ~/Projects/sysup
+rm -rf ~/Projects/sysup/dotsets/viridjan/<pkg>          # optionally delete from repo too
 ```
 
 ### Verify symlinks are healthy
@@ -346,7 +346,7 @@ the commit on errors. It is registered automatically by `sysup` (via
 `core.hooksPath`), or by hand:
 
 ```bash
-git -C ~/Projects/dots config core.hooksPath .githooks
+git -C ~/Projects/sysup config core.hooksPath .githooks
 ```
 
 ShellCheck warnings are advisory; only errors block. If `shellcheck` isn't

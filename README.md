@@ -14,10 +14,10 @@ Profiles: **vj_desktop** (tower, RX 6700 XT; hostname vj-desktop), **surface** (
 ### One command (any shell: fish, zsh, bash)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Viridjan/dots/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Viridjan/sysup/main/install.sh | bash
 ```
 
-[`install.sh`](install.sh) clones this repo over HTTPS to `~/Projects/dots` (or pulls it) and
+[`install.sh`](install.sh) clones this repo over HTTPS to `~/Projects/sysup` (or pulls it) and
 runs the first run: `sysup` asks which machine this is (numbered list of `profiles/`; Enter takes
 the one matching the hostname) and whether to add KDE Plasma, then does sources, install (orphans
 removed and the system upgraded before anything new is installed — every `sysup` upgrade does
@@ -32,19 +32,19 @@ only if missing (with a full upgrade, never a partial one). Safe to re-run.
 - `sysup --status` lists the one-time actions still open (SSH key, fingerprint, Bitwarden…).
 - If GitHub access needs manual setup, finish that step and resume setup or select **Repositories to clone on this PC**.
 - To push this repo, switch it to SSH:
-  `git -C ~/Projects/dots remote set-url origin git@github.com:Viridjan/dots.git`.
+  `git -C ~/Projects/sysup remote set-url origin git@github.com:Viridjan/sysup.git`.
 - First-run details, personal steps, optional extras: [docs/setup.md](docs/setup.md).
 
 ### By hand (same result)
 
 ```bash
-git clone https://github.com/Viridjan/dots.git ~/Projects/dots
-bash ~/Projects/dots/scripts/.local/bin/sysup --first-run   # asks the profile, then sets up
+git clone https://github.com/Viridjan/sysup.git ~/Projects/sysup
+bash ~/Projects/sysup/scripts/.local/bin/sysup --first-run   # asks the profile, then sets up
 ```
 
 KDE Plasma can be added next to niri (`sysup --feature kde on`, experimental): see
 [docs/setup.md](docs/setup.md#kde-plasma-experimental); problems →
-[open an issue](https://github.com/Viridjan/dots/issues/new). A failed run sends a masked
+[open an issue](https://github.com/Viridjan/sysup/issues/new). A failed run sends a masked
 report online (no account; [details](docs/setup.md#failure-reports)).
 
 ## Daily use

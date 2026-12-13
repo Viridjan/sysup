@@ -36,18 +36,18 @@ in-place write corrupts a live upgrade. Write a temp file and `mv` it over.
 
 ## Claude Code launch
 
-Always open Claude Code from `~/Projects`, not `~/Projects/dots`:
+Always open Claude Code from `~/Projects`, not `~/Projects/sysup`:
 
 ```bash
 cd ~/Projects && claude
 ```
 
-Memory and project context are scoped to the working directory at launch. Opening from `~/Projects/dots` creates a separate scope — prior conversation context and memory won't load. When working on dots inside a Claude session, just `cd ~/Projects/dots` from within it.
+Memory and project context are scoped to the working directory at launch. Opening from `~/Projects/sysup` creates a separate scope — prior conversation context and memory won't load. When working on dots inside a Claude session, just `cd ~/Projects/sysup` from within it.
 
 ## Repo layout
 
 ```
-dots/
+sysup/
   packages.toml   ← package lists shared by every profile: [paru] install/remove/hold/skip, [flatpak] install
   profiles/       ← one TOML per machine type: description, hostname match, default dotset,
                     features (switches read by sysup's _has_feature), [paru]/[flatpak] install
@@ -222,6 +222,13 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   moves `~/.config/sysup/config.toml` there once (`migrate_config`; `[last]`
   dotfiles/repos → `[select]`), never over an existing new file; `vjsurface`
   reads the old path until then. Saved atomically, whole file: comments are not kept (header says so).
+- **Repo rename (2026-12-13, user):** `~/Projects/dots` + `Viridjan/dots` → `~/Projects/sysup` + `Viridjan/sysup`
+  (GitHub redirects the old URL). `_migrate_repo_folder` (start of every run, before the menu; skipped while another
+  run holds the lock or `~/Projects/sysup` exists) moves the folder, leaves a `~/Projects/dots` → `sysup` link, updates
+  origin, moves Claude's `projects/…-Projects-dots` dir (link left) and repoints every symlink (`_relink_repo`: stow
+  calls a link through the old path "not owned"), then relaunches; `_deploy_root_pkg` repoints the `/etc` ones with sudo.
+  `load_local` maps `dots` → `sysup` in `[select] repos`. Unchanged on purpose: `~/.local/state/dots`, the LightRAG set
+  `dots` (units `lightrag@dots`, `lightrag-index@dots` reach the repo through the link), `SYSUP_DOTS`/`DOTS_DIR`.
 - **Profile rename (2026-12-08):** `desktop` → `vj_desktop`. `PROFILE_RENAMES` in sysup.py rewrites a local
   config's old name (`effective`); `dotsets/viridjan/desktop` is a compatibility symlink (symlinked dirs are
   never stow packages) until the desktop has relinked; profile `set_hostname = "vj-desktop"` → plan env
@@ -237,7 +244,7 @@ Before 2026-09-25 `~/.local/bin` was a folded link into `scripts/.local/bin/`, s
 ```bash
 bash <<'EOF'
 set -eu
-B=~/Projects/dots/scripts/.local/bin
+B=~/Projects/sysup/scripts/.local/bin
 KEEP=" sysup start-windows start-open-notebook start-keep "
 [ -L ~/.local/bin ] || { echo "already unfolded"; exit 0; }
 T=$(mktemp -d ~/.local/bin-migrate.XXXX)
@@ -246,7 +253,7 @@ for f in "$B"/* "$B"/.[!.]*; do
   n=${f##*/}; case "$KEEP" in *" $n "*) continue;; esac
   mv -n -- "$f" "$T/" && [ ! -e "$f" ] && [ ! -L "$f" ] || { echo "FAILED: $n (staging: $T)"; exit 1; }
 done
-cd ~/Projects/dots && stow --no-folding --restow -t ~ scripts
+cd ~/Projects/sysup && stow --no-folding --restow -t ~ scripts
 mv -n -- "$T"/* ~/.local/bin/ && rmdir "$T"
 EOF
 ```
@@ -366,7 +373,7 @@ Both rows were proven empirically on 2026-08-25, not assumed:
 
 ## Stow operations
 
-The repo lives at `~/Projects/dots`, so stow's default target (the parent dir) is `~/Projects`, not `~`. Always pass `-t ~`.
+The repo lives at `~/Projects/sysup`, so stow's default target (the parent dir) is `~/Projects`, not `~`. Always pass `-t ~`.
 
 ```bash
 # Full bootstrap or re-apply everything (idempotent)
@@ -450,12 +457,12 @@ SKIP_PHASES="sources install dotfiles configure audit" sysup
 sysup --actions stow-symlinks
 
 # By hand
-cd ~/Projects/dots && stow --no-folding --restow -t ~ scripts   # keeps ~/.local/bin a real dir
-cd ~/Projects/dots/dotsets/viridjan && stow --restow -t ~ <pkg>
-sudo stow -d ~/Projects/dots/dotsets/viridjan --restow -t / ollama brave   # root target
+cd ~/Projects/sysup && stow --no-folding --restow -t ~ scripts   # keeps ~/.local/bin a real dir
+cd ~/Projects/sysup/dotsets/viridjan && stow --restow -t ~ <pkg>
+sudo stow -d ~/Projects/sysup/dotsets/viridjan --restow -t / ollama brave   # root target
 
 # Remove a package
-cd ~/Projects/dots/dotsets/viridjan && stow -D -t ~ <pkg>
+cd ~/Projects/sysup/dotsets/viridjan && stow -D -t ~ <pkg>
 ```
 
 `niri` is not stowed — DMS owns `~/.config/niri/`. Re-run `sysup` to refresh symlinks.
@@ -464,16 +471,16 @@ cd ~/Projects/dots/dotsets/viridjan && stow -D -t ~ <pkg>
 
 ```bash
 # 1. Create package structure mirroring the target path
-mkdir -p ~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>
+mkdir -p ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>
 
 # 2. Copy live config into the package
-cp -r ~/.config/<pkg>/. ~/Projects/dots/dotsets/viridjan/<pkg>/.config/<pkg>/
+cp -r ~/.config/<pkg>/. ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>/
 
 # 3. Remove the real directory so stow can create the symlink
 rm -rf ~/.config/<pkg>
 
 # 4. Stow it
-cd ~/Projects/dots/dotsets/viridjan && stow -t ~ <pkg>
+cd ~/Projects/sysup/dotsets/viridjan && stow -t ~ <pkg>
 ```
 
 Result: `~/.config/<pkg>` becomes a directory symlink into the repo. App writes go directly into the repo from then on. sysup deploys every dir in the set unless local `[select] dotfiles` lists a subset.
@@ -505,7 +512,7 @@ FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback 
 Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 
-`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `dots` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list).
+`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list).
 Optional `build = "<cmd>"` → plan `project-builds.list` (`name\tcmd`) →
 `update_projects` (install phase + `--update`): `git fetch`, `HEAD..@{u}` checked against `_AUR_REVIEW_RE` (`_review_project`: a hit asks in a terminal, is skipped unattended; diff in `aur-review/project-<name>.diff`), fast-forward merge, then runs
 the command in the repo at lowest priority when HEAD differs from
@@ -575,7 +582,7 @@ Opens Brave (`brave-origin --app`, own profile in `$XDG_RUNTIME_DIR`) at 75% of 
 
 **Windows shared folder**: `~/Shared` on host is mounted into the VM via Samba. Inside Windows, map `\\host.lan\Data` as a network drive (This PC → Map network drive).
 
-Stop Windows VM: `cd ~/Projects/dots/windows && docker compose down`
+Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 
 ## sysup behaviour notes
 
@@ -1015,7 +1022,7 @@ the unittest suite + shellcheck on every push. Fish completions for `sysup`
 (Python, KDL, binaries) are never scanned. It no-ops when shellcheck is absent, so a fresh clone can still commit.
 
 `deploy_dotfiles` runs `git config core.hooksPath .githooks`, so a clone self-registers.
-To register by hand: `git -C ~/Projects/dots config core.hooksPath .githooks`
+To register by hand: `git -C ~/Projects/sysup config core.hooksPath .githooks`
 
 Gotchas when linting these scripts:
 

@@ -17,7 +17,7 @@ What the first run does, the one-time personal steps, optional extras, KDE and f
   so niri and (with `--feature kde on`) Plasma are the only sessions
 - replaces live config files that clash with the repo (old ones kept in
   `~/.local/state/dots/stow-replaced-<time>/`)
-- clones every `projects.toml` repo on the desktop and Surface, only `dots` elsewhere
+- clones every `projects.toml` repo on the desktop and Surface, only `sysup` elsewhere
 - sets up Claude Code plugins
 
 ## Personal setup (after the script)
@@ -51,7 +51,7 @@ Optional, by hand:
 
 ```bash
 # Windows VM — desktop only (web UI: http://localhost:8006, RDP: localhost:3389)
-cd ~/Projects/dots/windows && docker compose up -d
+cd ~/Projects/sysup/windows && docker compose up -d
 # Shared folder: ~/Shared on host → \\host.lan\Data inside Windows (map as network drive)
 ```
 
@@ -77,7 +77,7 @@ sysup --feature kde on && sysup --update     # off: sysup --feature kde off
 ```
 
 It installs the `[feature.kde]` set from `packages.toml` (`plasma-meta`). Not tested on a real
-machine yet: if something breaks, please [open an issue](https://github.com/Viridjan/dots/issues/new)
+machine yet: if something breaks, please [open an issue](https://github.com/Viridjan/sysup/issues/new)
 with the failing step (the failure report below has it).
 
 ## Failure reports

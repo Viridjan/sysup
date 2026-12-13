@@ -9,7 +9,7 @@ metadata:
 
 CachyOS desktop (tower). GPU: AMD RX 6700 XT (Navi 22/gfx1031). Surface Pro 9 is second machine.
 
-Runs niri + DankMaterialShell. Uses stow dotfiles from ~/Projects/dots. vjupdate is the bootstrap/maintenance script.
+Runs niri + DankMaterialShell. Uses stow dotfiles from ~/Projects/sysup. vjupdate is the bootstrap/maintenance script.
 
 Email: bntfnc89@gmail.com. GitHub: Viridjan.
 

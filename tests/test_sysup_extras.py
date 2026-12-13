@@ -584,6 +584,70 @@ class LinkTests(ExtrasCase):
         self.assertTrue((cfg / "alive").is_symlink())
 
 
+class FolderRenameTests(ExtrasCase):
+    """~/Projects/dots → ~/Projects/sysup (2026-12-13)."""
+    def setUp(self):
+        super().setUp()
+        self.link("find", "readlink", "git")
+        del self.env["SYSUP_DOTS"]
+        self.old, self.new = self.home / "Projects/dots", self.home / "Projects/sysup"
+        script = self.old / "scripts/.local/bin/sysup"
+        script.parent.mkdir(parents=True)
+        script.write_text('#!/bin/bash\necho "RELAUNCH $0 $*"\n')
+        script.chmod(0o755)
+        subprocess.run(["git", "init", "-q", str(self.old)], check=True)
+        subprocess.run(["git", "-C", str(self.old), "remote", "add", "origin",
+                        "git@github.com:Viridjan/dots.git"], check=True)
+        (self.old / "app").mkdir()
+        (self.home / ".config").mkdir(parents=True, exist_ok=True)
+        (self.home / ".config/app").symlink_to("../Projects/dots/app")
+        (self.home / ".config/other").symlink_to("/nonexistent/dots/x")
+
+    def migrate(self):
+        return self.shell('DOTS_DIR="$HOME/Projects/dots"; _migrate_repo_folder --update "a b"; echo KEPT')
+
+    def test_moves_the_folder_repoints_links_and_relaunches(self):
+        key = str(self.home).translate({ord(c): "-" for c in "/._"})
+        projects = self.home / ".claude/projects"
+        memory = projects / f"{key}-Projects-dots/memory"
+        memory.mkdir(parents=True)
+        (memory / "a.md").symlink_to(f"/x/Projects/dots/projects/{key}-Projects-dots/memory/a.md")
+        r = self.migrate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"RELAUNCH {self.new}/scripts/.local/bin/sysup --update a b", r.stdout)
+        self.assertNotIn("KEPT", r.stdout)
+        self.assertFalse(self.new.is_symlink())
+        self.assertEqual(self.old.readlink(), Path("sysup"))
+        self.assertEqual((self.home / ".config/app").readlink(), Path("../Projects/sysup/app"))
+        self.assertEqual((self.home / ".config/other").readlink(), Path("/nonexistent/dots/x"))
+        url = subprocess.run(["git", "-C", str(self.new), "remote", "get-url", "origin"],
+                             capture_output=True, text=True).stdout.strip()
+        self.assertEqual(url, "git@github.com:Viridjan/sysup.git")
+        self.assertEqual((projects / f"{key}-Projects-dots").readlink(), Path(f"{key}-Projects-sysup"))
+        self.assertEqual((projects / f"{key}-Projects-sysup/memory/a.md").readlink(),
+                         Path(f"/x/Projects/sysup/projects/{key}-Projects-sysup/memory/a.md"))
+
+    def test_second_run_does_nothing(self):
+        self.migrate()
+        r = self.migrate()
+        self.assertIn("KEPT", r.stdout)
+        self.assertNotIn("RELAUNCH", r.stdout)
+
+    def test_never_overwrites_an_existing_sysup_folder(self):
+        self.new.mkdir()
+        (self.new / "mine").write_text("x")
+        r = self.migrate()
+        self.assertIn("already exists", r.stdout + r.stderr)
+        self.assertIn("KEPT", r.stdout)
+        self.assertTrue((self.old / ".git").is_dir() and not self.old.is_symlink())
+
+    def test_waits_for_a_running_sysup(self):
+        r = self.shell('DOTS_DIR="$HOME/Projects/dots"; mkdir -p "$STAMP_DIR"; exec 9>"$LOCK_FILE"; flock -n 9\n'
+                       '_migrate_repo_folder; echo KEPT')
+        self.assertIn("KEPT", r.stdout)
+        self.assertFalse(self.old.is_symlink())
+
+
 class NiriValidateTests(ExtrasCase):
     def setUp(self):
         super().setUp()
