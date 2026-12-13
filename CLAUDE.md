@@ -64,7 +64,8 @@ dots/
                         functions/claude.fish launches the Claude binary directly; the old tmux retry wrapper
                         used POSIX syntax that fish rejected, closing the session with [exited])
       fastfetch/      → ~/.config/fastfetch/  (config.jsonc: boxed Hardware / Software / Uptime-Age layout (+ title, host, every disk; Software = OS, kernel, WM, pacman/AUR/flatpak counts, terminal + shell
-                        from the process tree, local IP; no theme/icons/cursor/font/locale rows, user) + the vj-logo.txt logo; fish_greeting just runs `fastfetch`, 2026-12-13)
+                        from the process tree, local IP; no theme/icons/cursor/font/locale rows, user; pacman/AUR counts cached in
+                        ~/.cache/fastfetch-pkgs until /var/lib/pacman/local changes: -Qqn/-Qqm took 0.5 s and split the greeting) + the vj-logo.txt logo; fish_greeting just runs `fastfetch`, 2026-12-13)
       fonts/          → ~/.local/share/fonts/  (user fonts)
       gtk-3.0/ gtk-4.0/ micro/ paru/ qt5ct/ qt6ct/ VSCodium/ → ~/.config/<same>/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
@@ -89,7 +90,7 @@ dots/
                     launcher-ws: Mod+Space (and `launcher-ws run [--app-id RE] CMD` shortcuts) record the workspace, `launcher-ws watch` moves the launched app back
                     unless a rule placed it; apps started by claude/codex go unfocused to the agent terminal's workspace; stowed --no-folding,
                     always from the repo root — tooling, not part of a dotfile set)
-                  + ~/.local/share/applications/  (.desktop launchers)
+                  + ~/.local/share/applications/  (.desktop launchers; NoDisplay copies hide duplicates: mpv, vscodium-wayland — Electron 43 is on Wayland already)
                   + ~/.local/share/ollama/  (<name>.Modelfile, rebuilt by setup_ollama)
   windows/        ← NOT a stow package — Docker Compose for Windows 11 VM (dockur/windows, port 8006)
   rag/            ← NOT a stow package — Docker Compose for Milvus (rag-stack, 127.0.0.1:19530)

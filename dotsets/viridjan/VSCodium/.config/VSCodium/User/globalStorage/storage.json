@@ -28,12 +28,27 @@
             "background": "#121314",
             "editorBackground": "#121314",
             "titleBarBackground": "#191a1b",
+            "titleBarInactiveBackground": "#121314",
             "titleBarBorder": "#2a2b2c",
             "activityBarBackground": "#191a1b",
             "activityBarBorder": "#2a2b2c",
+            "modernActivityBarBackground": "#191a1b",
+            "modernActivityBarInactiveBackground": "#191a1b",
+            "modernActivityBarBorder": "#252526",
+            "modernPanelBorder": "#2a2b2c",
+            "modernUIShellBackground": "#191a1b",
+            "modernUIInactiveShellBackground": "#121314",
             "sideBarBackground": "#191a1b",
             "sideBarBorder": "#2a2b2c",
+            "panelBackground": "#191a1b",
+            "editorGroupBorder": "rgba(255, 255, 255, 0.09)",
+            "editorBorder": "#2a2b2c",
+            "surfaceBackground": "#191a1b",
+            "surfaceBorder": "#2a2b2c",
+            "agentsPanelBackground": "#191a1b",
+            "agentsPanelBorder": "#2a2b2c",
             "statusBarBackground": "#191a1b",
+            "statusBarInactiveBackground": "#121314",
             "statusBarBorder": "#2a2b2c",
             "statusBarNoFolderBackground": "#191a1b"
         },
@@ -45,7 +60,9 @@
             "sideBarWidth": 0,
             "auxiliaryBarWidth": 0,
             "statusBarHeight": 22,
-            "windowBorder": false
+            "windowBorder": false,
+            "modernUI": false,
+            "modernUICompact": false
         }
     },
     "windowsState": {
@@ -55,7 +72,7 @@
                 "mode": 1,
                 "x": 10,
                 "y": 10,
-                "width": 1236,
+                "width": 1248,
                 "height": 1432
             }
         },
