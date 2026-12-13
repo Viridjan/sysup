@@ -85,7 +85,7 @@
       "type": "command",
       "key": "├─",
       "keyColor": "yellow",
-      "text": "echo \"$(pacman -Qqn | wc -l) (pacman), $(pacman -Qqm | wc -l) (aur), $(flatpak list --app 2>/dev/null | wc -l) (flatpak)\""
+      "text": "f=${XDG_CACHE_HOME:-$HOME/.cache}/fastfetch-pkgs; [ \"$f\" -nt /var/lib/pacman/local ] || echo \"$(pacman -Qqn | wc -l) (pacman), $(pacman -Qqm | wc -l) (aur)\" > \"$f\"; echo \"$(cat \"$f\"), $(flatpak list --app 2>/dev/null | wc -l) (flatpak)\""
     },
     {
       "type": "command",
