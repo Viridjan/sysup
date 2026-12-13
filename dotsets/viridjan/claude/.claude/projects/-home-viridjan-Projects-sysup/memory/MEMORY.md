@@ -20,6 +20,8 @@
 - [pacman progress under tee](pacman-no-progress-under-tee.md) — fixed 2026-11-24: _paru runs paru in a script pty; _clean_log before log parsing
 - [device missing after kernel upgrade](device-missing-after-kernel-upgrade.md) — "not detected" → compare uname -r vs /usr/lib/modules; reboot after kernel upgrade
 - [package preferences](dots-package-preferences.md) — -bin AUR fine (source rule was update misconception, dropped 2026-10-25); no third-party repos; swap via [paru].remove; give `! paru` cmds
+- [repo renamed sysup](repo-rename-sysup.md) — 2026-12-13 ~/Projects/dots + Viridjan/dots → sysup; keep the dots link; Surface/Plancia self-migrate
+- [review before add -A](feedback-review-before-add-all.md) — public repo: app state lands in it via folded links; commit named paths, never `commit -a`
 - [sysup rename](sysup-rename.md) — 2026-11-08 vjupdate→sysup, vj deleted; Surface/Plancia runbook pending (vj-tui-rewrite.md is history)
 - [vjupdate 2026-10-27 cleanup](vjupdate-2026-10-27-cleanup.md) — bash menu gone (vjupdate → vj), AUDIT_CHECKS, weekly check timer, last-check in vj
 - [ollama limits](ollama-limits.md) — desktop only, no local AI (ollama, OpenClaw, cave) on other profiles; qwen3.5 only, DeepSeek removed 2026-10-30; qwen VRAM-capped num_gpu 26 (no prompt; user flip-flopped on speed, ask before changing); CPU/RAM soft caps

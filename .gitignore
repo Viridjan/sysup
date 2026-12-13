@@ -21,6 +21,16 @@ dotsets/*/VSCodium/.config/VSCodium/Session Storage/
 dotsets/*/VSCodium/.config/VSCodium/Trust Tokens
 dotsets/*/VSCodium/.config/VSCodium/Trust Tokens-journal
 
+# VSCodium web storage written since 2026-12: same class, plus runtime lock/WAL files
+dotsets/*/VSCodium/.config/VSCodium/WebStorage/
+dotsets/*/VSCodium/.config/VSCodium/Service Worker/
+dotsets/*/VSCodium/.config/VSCodium/*-wal
+dotsets/*/VSCodium/.config/VSCodium/code.lock
+
+# VSCodium local history — full copies of every file edited, from any project
+# (paper drafts were about to be published, 2026-12-13)
+dotsets/*/VSCodium/.config/VSCodium/User/History/
+
 # VSCodium — per-workspace SQLite state; extensions (e.g. OpenVSX marketplace)
 # store access tokens in here (caused a leaked-secret incident 2026-07-28)
 dotsets/*/VSCodium/.config/VSCodium/User/workspaceStorage/

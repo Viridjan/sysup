@@ -565,7 +565,7 @@ The second test is about **churn rate, not size** — a payload written once is 
 Currently ignored (secrets audited 2026-06-21, no secrets found elsewhere):
 - Credentials: `claude/.claude/.credentials.json`, `cave/.cave/agent/auth.json`
 - Session/auth tokens: `cave/.cave/agent/sessions/`, `vesktop/.config/vesktop/sessionData/` (Discord token)
-- VSCodium cookie/token/web-storage stores; `fish_history`; `Crashpad/` dirs (memory dumps)
+- VSCodium cookie/token/web-storage stores and `User/History/` (full copies of files edited in any project, 2026-12-13); `fish_history`; `Crashpad/` dirs (memory dumps)
 - Continuously regenerated: `VSCodium/.config/VSCodium/{Cache,CachedData,CachedProfilesData,CachedExtensionVSIXs,GPUCache,DawnGraphiteCache,DawnWebGPUCache,Code Cache}/` — VSCodium rebuilds them on first start; `User/` keeps the real config
 - Claude Code synced account skills: `claude/.claude/skills/synced/` — re-downloaded by Claude Code per account (UUID-keyed dirs)
 - Non-secret exceptions kept ignored: `vesktop/.config/vesktop/Singleton*` (stale single-instance lock breaks launch), `vesktop/.config/vesktop/state.json` (window-bounds churn)

@@ -4,7 +4,8 @@ Local AI, Btrfs snapshots and the CachyOS optimisations sysup applies.
 
 ## Local AI (ollama)
 
-Desktop only (`ollama-model` feature). sysup enables `ollama.service`,
+Desktop only (`ollama-model` feature); on every other profile `sysup --update` unlinks the Ollama and Cave
+configs and uninstalls OpenClaw. REA and Ghidra are desktop only too. sysup enables `ollama.service`,
 pulls `qwen3.5` (6.6 GB), then rebuilds each
 `scripts/.local/share/ollama/<name>.Modelfile` as model `<name>`; install and
 `--update` runs do both, so revised tags arrive automatically. Add a model to
