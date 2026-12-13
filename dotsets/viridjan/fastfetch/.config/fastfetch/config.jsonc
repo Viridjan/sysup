@@ -91,7 +91,7 @@
       "type": "command",
       "key": "├─",
       "keyColor": "yellow",
-      "text": "echo \"${TERM%%-*} + $(basename \"$SHELL\")\""
+      "text": "c(){ ps -o comm= -p \"$1\"; }; u(){ ps -o ppid= -p \"$1\" | tr -d \" \"; }; s=$(u $PPID); t=$s; while [ \"${t:-1}\" -gt 1 ]; do case $(c $t) in fish|bash|zsh|sh|dash|tmux*|script|sudo) t=$(u $t);; *) break;; esac; done; echo \"$(c $t) + $(c $s)\""
     },
     {
       "type": "localip",
