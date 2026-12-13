@@ -4558,10 +4558,10 @@ check_arch_audit() {
 print_recap() {
     # Same layout for every command: the steps that ran, one totals line, the warnings.
     _banner "$CYN" "Results"
-    local i mark col n_ok=0 n_skip=0 n_fail=0
+    local i mark col n_skip=0 n_fail=0
     for i in "${!_RESULT_NAMES[@]}"; do
         case "${_RESULT_STATES[$i]}" in
-            ok)   mark="✓"; col="$GRN"; (( ++n_ok )) ;;
+            ok)   mark="✓"; col="$GRN" ;;
             fail) mark="✗"; col="$RED"; (( ++n_fail )) ;;
             *)    mark="–"; col="$YEL"; (( ++n_skip )) ;;
         esac
@@ -4571,8 +4571,8 @@ print_recap() {
     done
     (( ${#_RESULT_NAMES[@]} )) || echo "  (nothing to do)"
     col=$GRN; (( ${#WARNINGS[@]} + n_skip )) && col=$YEL; (( n_fail )) && col=$RED
-    printf '\n%b  %d ok · %d skipped · %d failed · %d warnings%b\n' \
-        "$col" "$n_ok" "$n_skip" "$n_fail" "${#WARNINGS[@]}" "$NC"
+    printf '\n%b  %d skipped · %d failed · %d warnings%b\n' \
+        "$col" "$n_skip" "$n_fail" "${#WARNINGS[@]}" "$NC"
     if (( ${#WARNINGS[@]} )); then
         _banner "$YEL" "⚠  Warnings / Errors (${#WARNINGS[@]})"
         for w in "${WARNINGS[@]}"; do

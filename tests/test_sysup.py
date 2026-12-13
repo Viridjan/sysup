@@ -212,9 +212,9 @@ print_recap
         self.assertNotIn("phase:", r.stdout)
         self.assertNotIn("action:", r.stdout)
         self.assertIn("✓ optimize", r.stdout)
-        self.assertIn("1 ok · 0 skipped · 0 failed · 1 warnings", r.stdout)
+        self.assertIn("0 skipped · 0 failed · 1 warnings", r.stdout)
         self.assertIn("(nothing to do)", r.stdout)
-        self.assertIn("0 ok · 0 skipped · 0 failed · 0 warnings", r.stdout)
+        self.assertIn("0 skipped · 0 failed · 0 warnings", r.stdout)
 
     def test_backup_failure_prevents_adoption(self):
         self.fixture_repo()
