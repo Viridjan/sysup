@@ -291,7 +291,7 @@ bash scripts/.local/bin/sysup
 Stow packages of the `viridjan` dotfile set (`dotsets/viridjan/<pkg>/`); `scripts` lives at the repo root.
 Package *lists* (what gets installed) are in `packages.toml` and `profiles/<name>.toml`:
 `[paru]` / `[flatpak]` packages, `[systemd]` units to enable (dropping one
-disables it on the next run), `[npm]` / `[uv]` global tools, and `[ufw] allow`
+disables it on the next run), `[npm]` / `[uv]` global tools, `[codium]` VSCodium extensions, and `[ufw] allow`
 firewall rules (one `ufw allow <rule>` each, applied with the services; add-only).
 `[paru].pin` takes `repo/name` entries (e.g. `extra/go`): that package is always
 installed and upgraded from that repo, even when another repo has a newer build.
