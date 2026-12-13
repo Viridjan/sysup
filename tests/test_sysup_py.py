@@ -325,6 +325,11 @@ class ResolveTests(Tmp):
         self.assertNotIn("steam", r["paru_install"])
         self.assertIn("steam", r["paru_demote"])
 
+    def test_profile_drop_leaves_out_a_shared_extension(self):
+        self.repo.packages["codium"] = {"install": ["a.ext", "b.ext"]}
+        self.repo.profiles["desktop"]["codium"] = {"drop": ["a.ext"]}
+        self.assertEqual(S.resolve(self.repo, self.cfg)["codium_install"], ["b.ext"])
+
     def test_unlisted_rows(self):
         out = self.root / "plan"
         S.write_plan(self.repo, self.cfg, out)

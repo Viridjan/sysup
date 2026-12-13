@@ -30,7 +30,29 @@ install = [
 ]
 
 # Shared packages not wanted here: uninstalled when nothing needs them (2026-12-08, user).
-drop = ["vesktop-bin"]
+drop = [
+    "vesktop-bin",
+    # No editing or LaTeX here (2026-12-13, user): VSCodium + the shared TeX Live set.
+    "vscodium",
+    "texlive-basic",
+    "texlive-latex",
+    "texlive-latexrecommended",
+    "texlive-binextra",
+    "perl-yaml-tiny",
+    "perl-file-homedir",
+    "texlive-latexextra",
+    "texlive-fontsrecommended",
+    "texlive-mathscience",
+    "texlive-pictures",
+    "texlive-bibtexextra",
+    "biber",
+    "texlive-langitalian",
+    "gnuplot",
+]
+
+[codium]
+# Shared VSCodium extensions not installed here (no VSCodium).
+drop = ["James-Yu.latex-workshop"]
 
 [systemd]
 # limine-snapper-sync: limine machines only (the Surface boots via GRUB)

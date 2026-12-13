@@ -355,11 +355,12 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     out["paru_hold"] = list(pk.get("paru", {}).get("hold", []))
     out["paru_pin"] = list(pk.get("paru", {}).get("pin", []))
     out["paru_skip"] = list(skip)
-    # Lists with no local overrides: repo + profile, deduped.
+    # Lists with no local overrides: repo + profile, deduped, minus the profile's [<src>].drop.
     for key, (src, fld) in {"systemd_enable": ("systemd", "enable"), "systemd_user": ("systemd", "user"),
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow")}.items():
-        out[key] = _uniq(pk.get(src, {}).get(fld, []) + prof.get(src, {}).get(fld, []))
+        out[key] = [p for p in _uniq(pk.get(src, {}).get(fld, []) + prof.get(src, {}).get(fld, []))
+                    if p not in prof.get(src, {}).get("drop", [])]
     # Login commands (niri spawn-sh-at-startup): repo + profile + local add − local remove.
     auto = cfg["autostart"]
     out["autostart"] = [c for c in _uniq(pk.get("autostart", {}).get("apps", [])
