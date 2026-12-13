@@ -132,6 +132,10 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   Listed packages pacman reports as orphans are kept but warned once per run (`_warn_listed_orphans`,
   2026-12-13: "we shouldn't use orphaned packages"; `_mark_listed_explicit` removed). `_PROTECTED_PKG_RE` (kernels, firmware,
   ucode, limine, base, glibc, pacman, keyrings…) is never removed by any path.
+- **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `ollama` and `cave`
+  packages only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
+  removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
+  there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex, REA) stay everywhere.
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the

@@ -568,6 +568,42 @@ class LinkTests(ExtrasCase):
         self.assertIn("niri is unticked but stays linked", r.stdout)
         self.assertTrue(r.stdout.rstrip().endswith("fish"))
 
+    def local_ai(self, features=""):
+        dotset = Path(self.env["SYSUP_DOTSET_DIR"])
+        for pkg in ("cave", "ollama", "fish"):
+            (dotset / pkg).mkdir(parents=True, exist_ok=True)
+        state = self.home / ".state/dots"
+        state.mkdir(parents=True)
+        (state / "stowed-pkgs").write_text("cave\nollama\nfish\n")
+        self.plan("stow.list", "fish\n")
+        self.unit = self.home / ".config/systemd/user/openclaw-gateway.service"
+        self.unit.parent.mkdir(parents=True)
+        self.unit.write_text("[Unit]\n")
+        (self.home / ".openclaw").mkdir()
+        self.link("find")
+        for name in ("stow", "sudo", "systemctl", "openclaw"):
+            self.recorder(name)
+        self.recorder("npm", f'[ "$1" != uninstall ] || rm -f "{self.bin}/openclaw"')
+        return self.shell(f'SYSUP_FEATURES="{features}"; _no_local_ai; echo FAILED=$_FAILED')
+
+    def test_local_ai_is_removed_where_the_profile_has_none(self):
+        r = self.local_ai()
+        calls, dotset = self.calls(), self.env["SYSUP_DOTSET_DIR"]
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn("systemctl --user disable --now openclaw-gateway.service", calls)
+        self.assertIn("npm uninstall -g openclaw", calls)
+        self.assertIn(f"stow -D -d {dotset} -t {self.home} cave", calls)
+        self.assertIn(f"sudo stow -D -d {dotset} -t / ollama", calls)
+        self.assertNotIn("fish", calls)
+        self.assertFalse(self.unit.exists())
+        self.assertTrue((self.home / ".openclaw").is_dir())
+
+    def test_local_ai_stays_on_the_profile_that_runs_it(self):
+        r = self.local_ai("ollama-model")
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertEqual(self.calls(), "")
+        self.assertTrue(self.unit.exists())
+
     def test_prune_removes_only_dead_links_into_repo(self):
         self.link("find", "readlink", "realpath")
         cfg = self.home / ".config/app"

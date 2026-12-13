@@ -1594,6 +1594,7 @@ install_all() {
     fi
     if ! $_UPGRADE_FAILED && _has_feature nvidia; then _nvidia_setup; fi
     update_ollama
+    _no_local_ai
     if ! ${_DEFER_PROJECT_BUILDS:-false}; then update_projects; fi
     update_claude_plugins
 
@@ -2220,9 +2221,7 @@ deploy_dotfiles() {
     #   brave  — managed policy letting discord.com reach Vesktop's local RPC port
     _deploy_root_pkg() {
         local _rpkg="$1"
-        # Links from before the 2026-12-13 folder rename (stow: "not owned").
-        _relink_repo sudo < <(cd "$_rpkg" && find . -mindepth 1 -printf '/%P\0' | while IFS= read -r -d '' l; do
-            [[ ! -L "$l" || "$(readlink -- "$l")" != *Projects/dots/* ]] || printf '%s\0' "$l"; done)
+        _relink_root_pkg "$_rpkg"
         if $STOW_ADOPT; then
             _adopt_backup -t / "$_rpkg" || { _record "stow:$_rpkg" fail "backup failed"; return 1; }
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
@@ -2286,8 +2285,36 @@ deploy_dotfiles() {
     return 0
 }
 
+# /etc links from before the 2026-12-13 folder rename (stow: "not owned"). Usage: _relink_root_pkg DIR
+_relink_root_pkg() {
+    local l
+    _relink_repo sudo < <(cd "$1" && find . -mindepth 1 -printf '/%P\0' | while IFS= read -r -d '' l; do
+        [[ ! -L "$l" || "$(readlink -- "$l")" != *Projects/dots/* ]] || printf '%s\0' "$l"; done)
+}
+
+# Local AI runs on the desktop only (user, 2026-12-13). On every other profile each
+# install/--update unlinks its configs (sysup.py STOW_FEATURE) and removes OpenClaw, a
+# hand-installed npm tool no list knows. ~/.openclaw (its data) stays. Local AI packages
+# such as ollama are unlisted there: prune-unlisted offers them.
+_no_local_ai() {
+    ! _has_feature ollama-model || return 0
+    _unstow_unticked
+    local unit="$HOME/.config/systemd/user/openclaw-gateway.service" out
+    if [[ -e "$unit" ]]; then
+        systemctl --user disable --now openclaw-gateway.service &>/dev/null || true
+        rm -f -- "$unit" && ok "removed: OpenClaw service" || _failw openclaw "could not remove $unit"
+        systemctl --user daemon-reload &>/dev/null || true
+    fi
+    command -v openclaw &>/dev/null || return 0
+    if out=$(npm uninstall -g openclaw 2>&1) && hash -r && ! command -v openclaw &>/dev/null; then
+        ok "uninstalled: openclaw (npm); its data stays in ~/.openclaw"
+    else
+        _failw openclaw "could not uninstall openclaw: $(grep . <<< "$out" | tail -n 1)"
+    fi
+}
+
 # Packages sysup linked on an earlier run but that are unticked now
-# (local config [select] dotfiles) get unlinked. Only packages recorded in the state file are
+# (local config [select] dotfiles, or STOW_FEATURE) get unlinked. Only packages recorded in the state file are
 # touched, so a package that was never deployed here is left alone. niri is
 # never unlinked: niri without config.kdl starts with defaults.
 _unstow_unticked() {
@@ -2299,7 +2326,7 @@ _unstow_unticked() {
             grep -qxF "$pkg" <<< "$now" && continue
             case "$pkg" in
                 niri) warn "niri is unticked but stays linked (unlinking would leave niri without config)"; continue ;;
-                ollama|brave|ollama@*|brave@*) sudo stow -D -d "$SYSUP_DOTSET_DIR" -t / "$pkg" ;;
+                ollama|brave|ollama@*|brave@*) _relink_root_pkg "$SYSUP_DOTSET_DIR/$pkg"; sudo stow -D -d "$SYSUP_DOTSET_DIR" -t / "$pkg" ;;
                 *) stow -D -d "$SYSUP_DOTSET_DIR" -t "$HOME" "$pkg" ;;
             esac && ok "unlinked (unticked): $pkg" || { warn "could not unlink unticked package: $pkg"; left+=("$pkg"); }
         done < "$state"

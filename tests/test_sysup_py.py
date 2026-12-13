@@ -1,4 +1,5 @@
 """sysup.py: config, resolution, run plan, unused report, flag commands."""
+import copy
 import datetime
 import importlib.util
 import os
@@ -332,6 +333,17 @@ class ResolveTests(Tmp):
         S.write_plan(self.repo, self.cfg, out, repos_selected=["app", "Someone/tool"])
         self.assertEqual((out / "projects.list").read_text().split(),
                          ["app", "git@x:app.git", "tool", "git@github.com:Someone/tool.git"])
+
+    def test_local_ai_configs_only_deploy_with_the_ollama_feature(self):
+        for pkg in ("ollama", "cave"):
+            (self.repo.root / "dotsets/mine" / pkg).mkdir()
+        for feats, want in (([], False), (["ollama-model"], True)):
+            cfg = {**copy.deepcopy(self.cfg), "dotset": "mine", "features": feats}
+            with tempfile.TemporaryDirectory() as out:
+                S.write_plan(self.repo, cfg, Path(out))
+                stow = (Path(out) / "stow.list").read_text().split()
+            self.assertEqual(("ollama" in stow, "cave" in stow), (want, want))
+            self.assertIn("alacritty", stow)
 
     def test_profile_variant_replaces_package(self):
         mine = self.dots / "dotsets/mine"

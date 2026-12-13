@@ -14,3 +14,6 @@ Limits (current): `limits.conf` drop-in (CPUQuota=800% = 8 threads, MemoryHigh=6
 **How to apply:** prefer soft limits (MemoryHigh, throttling) over hard kill limits. Per-model `num_gpu` works (check `ollama ps` CPU/GPU split); it trades speed for VRAM. GPU compute is capped only via HSA_CU_MASK (unverified). With OLLAMA_NUM_PARALLEL=1 a request queues behind an open chat and looks hung. Related: [[claude-auto-retry]].
 
 Surface: no Ollama at all (user decision 2026-11-10). Never propose a Surface model; desktop only.
+
+User 2026-12-13: no local AI (OpenClaw, Ollama, Cave config) on any profile but `vj_desktop`. sysup enforces it
+(`STOW_FEATURE`, `_no_local_ai`). OpenClaw is still installed on the desktop, its gateway service disabled.

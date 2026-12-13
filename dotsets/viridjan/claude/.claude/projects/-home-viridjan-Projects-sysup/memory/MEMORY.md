@@ -22,7 +22,7 @@
 - [package preferences](dots-package-preferences.md) — -bin AUR fine (source rule was update misconception, dropped 2026-10-25); no third-party repos; swap via [paru].remove; give `! paru` cmds
 - [sysup rename](sysup-rename.md) — 2026-11-08 vjupdate→sysup, vj deleted; Surface/Plancia runbook pending (vj-tui-rewrite.md is history)
 - [vjupdate 2026-10-27 cleanup](vjupdate-2026-10-27-cleanup.md) — bash menu gone (vjupdate → vj), AUDIT_CHECKS, weekly check timer, last-check in vj
-- [ollama limits](ollama-limits.md) — desktop only, no Ollama on Surface; qwen3.5 only, DeepSeek removed 2026-10-30; qwen VRAM-capped num_gpu 26 (no prompt; user flip-flopped on speed, ask before changing); CPU/RAM soft caps
+- [ollama limits](ollama-limits.md) — desktop only, no local AI (ollama, OpenClaw, cave) on other profiles; qwen3.5 only, DeepSeek removed 2026-10-30; qwen VRAM-capped num_gpu 26 (no prompt; user flip-flopped on speed, ask before changing); CPU/RAM soft caps
 - [claude-auto-retry](claude-auto-retry.md) — fish `claude` wrapper + tmux + StopFailure hook; npm 0.7.3 since npm 12 blocks git/tarball
 - [Scripts never abort](scripts-never-abort.md) — idempotent steps, warn and continue, exit 0 with summary
 - [Push after changes](push-after-changes.md) — desktop/Surface sync via GitHub; commit + push finished work

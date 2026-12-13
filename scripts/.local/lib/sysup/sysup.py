@@ -457,6 +457,10 @@ def preview_text(plan: Path, profile: str, dotset: str, feats: list, width: int 
     return "\n".join(out).rstrip() + "\n"
 
 
+# Local AI configs, deployed only where local models run (user, 2026-12-13: vj_desktop only).
+STOW_FEATURE = {"ollama": "ollama-model", "cave": "ollama-model"}
+
+
 def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_selected=None,
                repos_seen=None) -> None:
     """The list files sysup reads, plus a sourceable `env`."""
@@ -464,7 +468,9 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     outdir.mkdir(parents=True, exist_ok=True)
     r = resolve(repo, cfg)
     dotset = cfg.get("dotset")
-    stow = repo.stow_pkgs(dotset, cfg.get("profile"))
+    feats = features(repo, cfg)
+    stow = [p for p in repo.stow_pkgs(dotset, cfg.get("profile"))
+            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)]
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
