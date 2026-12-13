@@ -68,45 +68,35 @@
     },
     {
       "type": "os",
-      "key": " OS",
+      "key": " OS",
       "keyColor": "yellow"
     },
     {
       "type": "kernel",
-      "key": "├─",
+      "key": "├─",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "wm",
+      "key": "├─",
       "keyColor": "yellow"
     },
     {
       "type": "command",
-      "key": "├─",
+      "key": "├─",
       "keyColor": "yellow",
       "text": "echo \"$(pacman -Qqn | wc -l) (pacman), $(pacman -Qqm | wc -l) (aur), $(flatpak list --app 2>/dev/null | wc -l) (flatpak)\""
     },
     {
-      "type": "shell",
-      "key": "└─",
-      "keyColor": "yellow"
-    },
-    "break",
-    {
-      "type": "wm",
-      "key": "├─",
-      "keyColor": "blue"
+      "type": "command",
+      "key": "├─",
+      "keyColor": "yellow",
+      "text": "echo \"${TERM%%-*} + $(basename \"$SHELL\")\""
     },
     {
       "type": "localip",
-      "key": "├─",
-      "keyColor": "blue"
-    },
-    {
-      "type": "locale",
-      "key": "├─",
-      "keyColor": "blue"
-    },
-    {
-      "type": "terminal",
-      "key": "└─",
-      "keyColor": "blue"
+      "key": "└─",
+      "keyColor": "yellow"
     },
     {
       "type": "custom",
