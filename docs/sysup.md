@@ -22,8 +22,8 @@ actions**, Enter marks an action and Ctrl-R or the Run row starts the selection.
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the desktop and the
 Surface (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
-machine and clones the missing ones (`sysup --actions repos`); unmarking never deletes
-a clone. **Profile** shows the status and changes the GitHub account (default: the
+machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
+unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** shows the status and changes the GitHub account (default: the
 `gh` login). Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 

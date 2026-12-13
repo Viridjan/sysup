@@ -638,6 +638,36 @@ class LinkTests(ExtrasCase):
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertIn(f"claude mcp add -s user supernote -- {self.bin}/supernote-mcp", self.calls())
 
+    def test_update_clones_missing_repos_and_registers_supernote(self):
+        self.plan("npm-install.list", "supernote-mcp\n")
+        self.plan("flatpak-install.list", "")
+        self.link("chmod")
+        self.recorder("flatpak")
+        self.plan("projects.list", "brain\tgit@github.com:me/brain.git\nhere\tgit@github.com:me/here.git\n")
+        (self.home / "Projects/here/.git").mkdir(parents=True)
+        self.recorder("claude", '[ "$2" != get ] || exit 1')
+        self.recorder("git")
+        self.recorder("paru")
+        stubs = """
+_wait_online() { :; }; _upgrade_system() { :; }; _install_list() { :; }; update_claude_plugins() { :; }
+install_codex() { :; }; clean_caches() { :; }; _no_local_ai() { :; }
+install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
+"""
+        self.env["TOOL"] = str(self.bin / "supernote-mcp")
+        r = self.shell(stubs + "install_all; echo FAILED=$_FAILED")
+        calls = self.calls()
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn(f"git clone -- git@github.com:me/brain.git {self.home}/Projects/brain", calls)
+        self.assertNotIn("me/here.git", calls)
+        self.assertNotIn("already exists", r.stdout)
+        self.assertIn("claude mcp add -s user supernote", calls)
+        # First run: the repos and claude actions come later (SSH key, Claude itself).
+        Path(self.env["CALLS"]).unlink()
+        (self.bin / "claude").unlink()
+        r = self.shell(stubs + "_DEFER_PROJECT_BUILDS=true; install_all; echo FAILED=$_FAILED")
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertNotIn("git clone", self.calls())
+
     def test_supernote_mcp_is_skipped_elsewhere(self):
         r = self.supernote(False)
         self.assertIn("FAILED=0", r.stdout, r.stderr)

@@ -154,7 +154,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
-  `imagemagick` in both profiles; `_setup_supernote` registers the MCP when the profile lists it. The `/supernote` skill
+  `imagemagick` in both profiles; `_setup_supernote` registers the MCP when the profile lists it (claude action and, after the npm tools, every `--update`). The `/supernote` skill
   is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;
@@ -523,7 +523,7 @@ FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback 
 Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 
-`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list).
+`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list). Every install/`--update` clones the missing ones too (`clone_projects missing`, 2026-12-13, user), so a deleted clone comes back unless unmarked in the menu; deferred when the `repos` action follows (first run: SSH key first).
 Optional `build = "<cmd>"` → plan `project-builds.list` (`name\tcmd`) →
 `update_projects` (install phase + `--update`): `git fetch`, `HEAD..@{u}` checked against `_AUR_REVIEW_RE` (`_review_project`: a hit asks in a terminal, is skipped unattended; diff in `aur-review/project-<name>.diff`), fast-forward merge, then runs
 the command in the repo at lowest priority when HEAD differs from

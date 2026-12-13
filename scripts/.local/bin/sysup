@@ -1596,10 +1596,14 @@ install_all() {
     update_ollama
     _no_local_ai
     _no_rea
-    if ! ${_DEFER_PROJECT_BUILDS:-false}; then update_projects; fi
+    if ! ${_DEFER_PROJECT_BUILDS:-false}; then
+        clone_projects missing
+        update_projects
+    fi
     update_claude_plugins
 
     install_user_tools
+    _setup_supernote   # after its npm install; the claude action doesn't repeat in --update
     install_codex
     clean_caches
     # Failures above are recorded; print_recap turns them into the exit status.
@@ -3457,7 +3461,7 @@ update_projects() {
     while IFS=$'\t' read -r -u 3 name cmd || [[ -n "$name" ]]; do
         [[ -n "$name" && -n "$cmd" ]] || continue
         dir="$HOME/Projects/$name"
-        [[ -e "$dir/.git" ]] || continue  # the repos action clones missing projects
+        [[ -e "$dir/.git" ]] || continue  # clone_projects failed or was skipped
         if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
             warn "$name: local changes — not pulled or rebuilt"
             continue
@@ -3738,6 +3742,7 @@ _setup_rag() {
 # tablet on the local network by itself; nothing is contacted until a tool is called.
 _setup_supernote() {
     grep -qxF supernote-mcp "$SYSUP_PLAN_DIR/npm-install.list" 2>/dev/null || return 0
+    command -v claude &>/dev/null || return 0   # first run: the claude action comes later
     local bin out
     bin=$(command -v supernote-mcp) || { warn "supernote-mcp not installed — supernote MCP skipped (install phase)"; return 0; }
     if claude mcp get supernote &>/dev/null; then
@@ -3773,11 +3778,12 @@ setup_caveman_code() {
 }
 
 # ─── Phase 8: Projects ───────────────────────────────────
+# clone_projects [missing]: with "missing" (every --update) repos already here print nothing.
 clone_projects() {
-    local list="$SYSUP_PLAN_DIR/projects.list" name repo target
+    local list="$SYSUP_PLAN_DIR/projects.list" name repo target only_missing=${1:-}
     [[ -f "$list" ]] || { warn "projects.list not in run plan — skipping"; return; }
 
-    info "Cloning projects into ~/Projects/..."
+    [[ -n "$only_missing" ]] || info "Cloning projects into ~/Projects/..."
     mkdir -p "$HOME/Projects"
     while IFS=$'\t' read -r name repo; do
         [[ -z "$name" || "$name" == \#* ]] && continue
@@ -3788,9 +3794,9 @@ clone_projects() {
         fi
         target="$HOME/Projects/$name"
         if [[ "$name" == sysup && "$repo" == *@github.com:Viridjan/sysup.git ]]; then
-            ok "already exists: $name ($DOTS_DIR)"
+            [[ -n "$only_missing" ]] || ok "already exists: $name ($DOTS_DIR)"
         elif [[ -e "$target/.git" ]]; then
-            ok "already exists: $name"
+            [[ -n "$only_missing" ]] || ok "already exists: $name"
         elif GIT_TERMINAL_PROMPT=0 git clone -- "$repo" "$target" </dev/null; then
             ok "cloned: $name"
         else
