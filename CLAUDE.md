@@ -703,8 +703,10 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   Overrides `SYSUP_ETC`/`SYSUP_SESSIONS`/`SYSUP_GREETER_CACHE` (tests: `GraphicalLoginTests`).
 - **greetd config ownership (2026-11-28).** DMS's greeter autologin toggle (`greeterAutoLogin`,
   shared settings.json) `mv`s a user-owned 0600 temp file over `/etc/greetd/config.toml`; greetd runs
-  as root, so that is a user→root path. `_greetd_config_owner` (start of `_system_hardening`)
-  restores root:root 0644. Only the toggle writes `[initial_session]`; the setting alone doesn't.
+  as root, so that is a user→root path. `_greetd_config_owner` (start of `_system_hardening`,
+  and before `_ensure_graphical_login` reads the file) restores root:root 0644; it checked only the owner until
+  2026-12-13, so a root-owned 0600 file made a configured greeter look missing and `services` ran its setup again
+  (`setup_greeter` exports `DMS_PRIVESC=sudo`: no sudo/run0 question). Only the toggle writes `[initial_session]`; the setting alone doesn't.
   `fingerprint-delete` action: `fprintd-delete` only; `fingerprint-reset`: delete then `fprintd-enroll` (terminal only).
 - **Guards added 2026-11-01 (Surface incidents).** `_warn_unfolded` (after each
   home package stows): warns when a target is a real dir instead of a folded

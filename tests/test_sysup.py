@@ -2534,7 +2534,8 @@ class GraphicalLoginTests(FixtureCase):
         self.env.update(SYSUP_ETC=str(self.etc), SYSUP_SESSIONS=str(self.sessions),
                         SYSUP_GREETER_CACHE=str(self.cache), USER="me")
         self.mock("sudo", '[ "$1" = cat ] && exec "$@"; printf "%s\\n" "sudo $*" >> "$CALLS"')
-        self.mock("dms-greeter", 'printf "%s\\n" "dms-greeter $*" >> "$CALLS"')
+        self.mock("dms-greeter", 'printf "%s\\n" "dms-greeter $* privesc=$DMS_PRIVESC" >> "$CALLS"')
+        self.mock("stat", 'echo "root:root 644"')
 
     def run_check(self, default_target):
         self.mock("systemctl", f'[ "$1" = get-default ] && echo {default_target}; exit 0')
@@ -2549,7 +2550,21 @@ class GraphicalLoginTests(FixtureCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("sudo systemctl enable -f greetd.service", calls)
         self.assertIn("sudo systemctl set-default graphical.target", calls)
-        self.assertIn("dms-greeter install --yes", calls)
+        self.assertIn("dms-greeter install --yes privesc=sudo", calls)
+        self.assertIn("dms-greeter sync privesc=sudo", calls)
+
+    def test_unreadable_greetd_config_is_repaired_not_set_up_again(self):
+        (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/greetd.service")
+        conf = self.etc / "greetd/config.toml"
+        conf.write_text('command = "dms-greeter"\n')
+        conf.chmod(0)
+        self.mock("stat", 'echo "root:root 600"')
+        self.mock("sudo", '[ "$1" = cat ] && exec "$@"; printf "%s\\n" "sudo $*" >> "$CALLS"\n'
+                          '[ "$1" != chmod ] || /usr/bin/chmod "${@:2}"')
+        r, calls = self.run_check("graphical.target")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"sudo chmod 644 {conf}", calls)
+        self.assertNotIn("dms-greeter install", calls)
 
     def test_configured_machine_changes_nothing(self):
         mem = self.cache / ".local/state/memory.json"

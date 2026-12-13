@@ -2481,6 +2481,9 @@ _ensure_graphical_login() {
         sudo systemctl set-default graphical.target && ok "login: boots to graphical.target" \
             || _failw login "could not set the default target to graphical.target"
     fi
+    # At 0600 (DMS's autologin toggle) neither this check nor dms-greeter can read it, and a
+    # configured greeter looked missing (2026-12-13).
+    _greetd_config_owner
     if ! grep -q '^command *=.*dms-greeter' "$etc/greetd/config.toml" 2>/dev/null; then
         info "greetd has no DMS greeter configured — setting it up"
         setup_greeter
@@ -2572,6 +2575,7 @@ setup_greeter() {
         return
     fi
     info "Configuring DMS greeter (greetd)..."
+    local -x DMS_PRIVESC=sudo   # with run0 installed too it asks which one to use
     dms-greeter install --yes && ok "configured: greeter" || _failw greeter "greeter: install failed — run: dms-greeter install"
     sudo mkdir -p /var/cache/dms-greeter && sudo chown greeter:greeter /var/cache/dms-greeter \
         || _failw greeter "greeter: cannot prepare /var/cache/dms-greeter"
@@ -2892,10 +2896,10 @@ skip-test=FILE-6344
 # config lets any user process get root at the next login (2026-11-28).
 _greetd_config_owner() {
     local f=${SYSUP_ETC:-/etc}/greetd/config.toml
-    [[ -f "$f" && "$(stat -c %U:%G "$f")" != root:root ]] || return 0
+    [[ -f "$f" && "$(stat -c '%U:%G %a' "$f")" != "root:root 644" ]] || return 0
     sudo chown root:root "$f" && sudo chmod 644 "$f" \
-        && ok "greetd config owned by root again" \
-        || warn "greetd: $f is not root-owned; run: sudo chown root:root $f"
+        && ok "greetd config is root:root 0644 again" \
+        || warn "greetd: $f must be root:root 0644; run: sudo chown root:root $f && sudo chmod 644 $f"
 }
 
 _system_hardening() {
