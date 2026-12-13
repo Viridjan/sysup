@@ -63,7 +63,7 @@ dots/
       fish/           → ~/.config/fish/  (fastfetch logo = vj-logo.txt, set in the fastfetch package, "Vj" in figlet Slant Relief, used as given minus each row's first and last character and with every `_` turned into a space (2026-11-29) — see fish_greeting in config.fish;
                         functions/claude.fish launches the Claude binary directly; the old tmux retry wrapper
                         used POSIX syntax that fish rejected, closing the session with [exited])
-      fastfetch/      → ~/.config/fastfetch/  (config.jsonc: boxed Hardware / Software / Uptime-Age layout with Nerd Font
+      fastfetch/      → ~/.config/fastfetch/  (config.jsonc: boxed Hardware / Software / Uptime-Age layout (+ title, host, every disk, local IP, locale, colours, pacman/AUR/flatpak counts) with Nerd Font
                         icons + the vj-logo.txt logo; fish_greeting just runs `fastfetch`, 2026-12-13)
       fonts/          → ~/.local/share/fonts/  (user fonts)
       gtk-3.0/ gtk-4.0/ micro/ paru/ qt5ct/ qt6ct/ VSCodium/ → ~/.config/<same>/

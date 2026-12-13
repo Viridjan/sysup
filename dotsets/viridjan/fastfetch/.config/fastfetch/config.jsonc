@@ -15,9 +15,16 @@
     }
   },
   "modules": [
+    "title",
+    "break",
     {
       "type": "custom",
       "format": "{#green}┌───────────────── Hardware ─────────────────┐"
+    },
+    {
+      "type": "host",
+      "key": "├─",
+      "keyColor": "green"
     },
     {
       "type": "cpu",
@@ -38,8 +45,7 @@
     {
       "type": "disk",
       "key": "├─",
-      "keyColor": "green",
-      "folders": "/:/mnt/data"
+      "keyColor": "green"
     },
     {
       "type": "memory",
@@ -108,6 +114,16 @@
       "keyColor": "blue"
     },
     {
+      "type": "localip",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
+      "type": "locale",
+      "key": "├─",
+      "keyColor": "blue"
+    },
+    {
       "type": "terminal",
       "key": "└─",
       "keyColor": "blue"
@@ -135,6 +151,8 @@
     {
       "type": "custom",
       "format": "{#magenta}└────────────────────────────────────────────┘"
-    }
+    },
+    "break",
+    "colors"
   ]
 }
