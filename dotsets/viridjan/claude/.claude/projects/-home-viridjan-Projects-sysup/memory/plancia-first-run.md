@@ -10,7 +10,7 @@ keyserver outage no longer aborts keyrings; `_ensure_graphical_login` (greetd = 
 graphical.target, dms-greeter, niri preselected in `/var/cache/dms-greeter/.local/state/memory.json`);
 `dms.service` in `[systemd].user` (niri came up empty without it); stow repo-wins + refold; libs via
 `$SYSUP_LIB`; backup/rebase work without a git identity; self-update rebases diverged clones; only `dots`
-cloned without feature `all-repos`; Hyprland/Sway in `[paru].drop`. Plancia works in niri as of that evening.
+cloned without feature `all-repos`; Hyprland/Sway in no list (`drop` lists gone since 2026-12-14). Plancia works in niri as of that evening.
 
 **Why:** a fresh machine must come up with one sysup run; each of these stopped it.
 **How to apply:** for other-machine trouble read the ntfy report first ([[feedback-report-vs-log]]). Plancia's
@@ -18,5 +18,5 @@ agreety shell lacks ~/.local/bin on PATH — use `$HOME/Projects/sysup/scripts/.
 `sudo: timed out reading password` mid-upgrade (cause unknown). See [[feedback-stow-repo-wins]].
 
 State 2026-12-08 23:11: Plancia audit clean (0 failed, 0 warnings). Plancia keeps Codex, drops Vesktop
-(profile `[paru].drop`), has `gtk-3.0@plancia` (bookmark Scaricati). Its local repo edits arrive via the
+(not in `apps/plancia.toml`), has `gtk-3.0@plancia` (bookmark Scaricati). Its local repo edits arrive via the
 `--check` report diff; turn them into commits here.

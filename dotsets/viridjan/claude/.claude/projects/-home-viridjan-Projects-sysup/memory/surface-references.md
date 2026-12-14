@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-Surface (profile `surface`, feature `linux-surface`, `vjsurface`) upstreams:
+Surface (machine `vj_surface`, feature `linux-surface`, `vjsurface`) upstreams:
 - https://github.com/linux-surface/linux-surface — kernel patches, iptsd, secure-boot MOK, wiki (device support, install).
 - https://github.com/jonpetersathan/linux-cachyos-surface — CachyOS kernel with linux-surface patches.
 
