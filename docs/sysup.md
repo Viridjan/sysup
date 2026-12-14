@@ -5,7 +5,7 @@ Command line, re-applying dotfiles, stow and package lists.
 ## sysup — command line
 
 ```bash
-sysup --update                  # upgrade + install every missing listed package (= --actions install), clean caches (the common one)
+sysup --update                  # upgrade + install every missing listed package (= --actions install), link dotfiles, apply niri binds, clean caches (the common one)
 sysup --check                   # audit only, report
 sysup --actions install,audit   # run exactly these action IDs
 sysup --plan                    # preview this machine’s resolved selections
@@ -134,13 +134,14 @@ It does not copy DMS overrides; conflicts remain untouched unless `--adopt` was
 explicitly passed. Optional **DMS settings & Git** actions are:
 
 - **Save live DMS settings to repository** — copy overrides except curated colors.
-- **Apply repository DMS settings** — overwrite all seven live overrides, including colors.
+- **Apply repository DMS settings** — overwrite the live overrides that differ, including colors (an empty repo file is skipped).
 - **Review and upload Git changes** — review changes, commit and push with confirmations.
 - **Install DMS plugins** — install configured plugins.
 
 There is one DMS import entry. Save/export runs before Git upload, followed by
 configuration links and DMS import. DMS import neither pulls Git nor deploys links.
-Noninteractive `--yes` retains its existing dotfiles phase (links plus DMS import).
+Noninteractive `--yes` retains its existing dotfiles phase (links plus DMS import). `--update` does
+both too: save live DMS edits first (`sysup --actions export`, then commit), or the repository copy replaces them.
 
 Upload first asks whether to stage **all non-ignored repository changes**, then
 shows the staged diff, asks for a commit message, and confirms commit/push to

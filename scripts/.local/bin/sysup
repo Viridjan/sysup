@@ -3248,11 +3248,19 @@ dms_import() {
         return
     fi
     _dms_repo || return 0
+    # Only what differs, so a routine --update doesn't rotate the backups. An empty repo
+    # copy holds no override: never blank a live file DMS generated (cursor.kdl, 2026-12-14).
+    local f files=()
+    for f in "${DMS_MANUAL[@]}" "${DMS_AUTO[@]}"; do
+        [[ -f "$DMS_REPO/$f" && ! -s "$DMS_REPO/$f" && -e "$DMS_LIVE/$f" ]] && continue
+        cmp -s "$DMS_REPO/$f" "$DMS_LIVE/$f" || files+=("$f")
+    done
+    (( ${#files[@]} )) || { ok "DMS overrides up to date"; return 0; }
     _backup_dotset live-dms dms-import
     info "Importing DMS manual overrides: repo → live..."
     # DMS_AUTO included here on purpose: DMS regenerates these live, so pushing
     # the repo's curated copy back is the only way manual theme overrides stick.
-    _dms_copy "$DMS_REPO" "$DMS_LIVE" imported "not in repo" "${DMS_MANUAL[@]}" "${DMS_AUTO[@]}"
+    _dms_copy "$DMS_REPO" "$DMS_LIVE" imported "not in repo" "${files[@]}"
 }
 
 # ─── Phase 7b: DMS Plugins ───────────────────────────────
@@ -4981,6 +4989,10 @@ update() {
     # The install action: upgrade, then every listed package/flatpak/tool that is
     # missing (replacements for removed conflicts too), ollama/projects/plugins, caches.
     install_all
+    # The pull brought new dotfiles too: link them and apply the niri binds (2026-12-14:
+    # machines had the packages of a new shortcut, but neither its script nor the bind).
+    deploy_dotfiles
+    if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     check_held_updates
     check_flatpak_orphans
     _prune_after_update
@@ -5330,7 +5342,7 @@ usage() {
     echo "  --first-run         New-machine setup: asks the profile (+ KDE), then sources, install,"
     echo "                      links, DMS, services + every one-time action never run. Bare sysup"
     echo "                      starts it by itself until it has run once (install.sh starts it)"
-    echo "  --update, -u        Upgrade + install listed packages, clean caches"
+    echo "  --update, -u        Upgrade + install listed packages, link dotfiles, apply niri binds, clean caches"
     echo "  --check, -c         Audit: orphans, rebuilds, pacnew, firmware"
     echo ""
     echo "Configuration (edit config files only, run nothing):"

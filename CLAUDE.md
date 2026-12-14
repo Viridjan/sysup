@@ -393,7 +393,8 @@ bash scripts/.local/bin/sysup
 # Same, non-interactive (no prompts)
 sysup --yes
 
-# Update = the install action (upgrade + install every missing listed package/flatpak/tool) + clean caches
+# Update = the install action (upgrade + install every missing listed package/flatpak/tool) + clean caches,
+# then stow-symlinks + dms-import (2026-12-14)
 sysup --update
 
 # Audit installed software: orphans, rebuilds, pacnew, firmware
@@ -856,8 +857,10 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   bootstrap's malware gate (it dies without fresh definitions). Offline → one `network` failure
   (`offline (DNS): skipped …`), only `clean_caches` runs. Tests mock `getent` (fixture default: online).
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
-  `refresh_mirrors`, `install_all` (the `install` action), `check_held_updates`,
-  `check_flatpak_orphans`. So newly listed packages and conflict replacements land in
+  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `check_held_updates`,
+  `check_flatpak_orphans`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
+  run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
+  backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
   `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.
   `_remove_orphans` (2026-12-06: orphans broke upgrades on stale machines; never protected or
   `known-packages.list` names; shared with the audit and the post-run fix) runs inside
