@@ -244,6 +244,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   config's old name (`effective`); the compatibility symlink `dotsets/viridjan/desktop` was deleted 2026-12-13,
   after the desktop relinked (symlinked dirs are never stow packages); profile `set_hostname = "vj-desktop"` → plan env
   `SYSUP_SET_HOSTNAME` → `_set_hostname` (start of the services action, `hostnamectl hostname`).
+  Chromium/Electron apps lock their profile as `<hostname>-<pid>`, so after a rename they quit silently (Spotify,
+  2026-12-14): `_stale_app_locks` (every `--update`) removes `Singleton*` links with another hostname, only those
+  older than this boot (a running app may still hold one).
 - **Adding a friend:** `profiles/<name>.toml` for their hardware and/or
   `dotsets/<name>/` with their stow packages (+ `<profile>/` dirs for niri
   machine files). `.gitignore` secret rules use `dotsets/*/`, so they apply to

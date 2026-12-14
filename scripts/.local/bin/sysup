@@ -2519,6 +2519,21 @@ _set_hostname() {
     fi
 }
 
+# Chromium/Electron apps lock their profile as <hostname>-<pid>. After a rename the old lock
+# reads as "open on another computer" and the app quits silently (Spotify, 2026-12-14).
+# Only locks older than this boot: a running app may still hold one with the old name.
+_stale_app_locks() {
+    local l host boot d
+    host=$(uname -n) && boot=$(awk '$1 == "btime" { print $2 }' /proc/stat) && [[ -n "$host" && -n "$boot" ]] || return 0
+    while IFS= read -r -d '' l; do
+        [[ "$(readlink -- "$l")" =~ ^(.+)-[0-9]+$ && "${BASH_REMATCH[1]}" != "$host" ]] || continue
+        d=${l%/*}
+        rm -f -- "$d"/Singleton{Lock,Socket,Cookie} && ok "removed app lock from old hostname ${BASH_REMATCH[1]}: ${d/#"$HOME"/\~}" \
+            || warn "could not remove the old app lock $l"
+    done < <(find "$HOME"/{.config,.var/app,.local/share,.cache} -maxdepth 6 -type l -name SingletonLock ! -newermt "@$boot" -print0 2>/dev/null)
+    return 0
+}
+
 # Boot into the greeter, not a text console (Plancia booted to a TTY, 2026-12-08):
 # greetd must own display-manager.service (`enable` fails while another display
 # manager holds the alias), the default target must be graphical, and greetd must
@@ -4993,6 +5008,7 @@ update() {
     # machines had the packages of a new shortcut, but neither its script nor the bind).
     deploy_dotfiles
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
+    _stale_app_locks
     check_held_updates
     check_flatpak_orphans
     _prune_after_update

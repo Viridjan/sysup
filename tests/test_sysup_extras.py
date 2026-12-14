@@ -4,6 +4,7 @@ unticked packages, dead-link pruning, staged niri validation, AUR update
 review + source keys, npm/uv tools, pinned installers, config drift, DMS
 owner, login checklist, disk space."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -687,6 +688,35 @@ install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
         self.assertFalse((cfg / "dead-repo").is_symlink())
         self.assertTrue((cfg / "dead-other").is_symlink())
         self.assertTrue((cfg / "alive").is_symlink())
+
+
+class StaleAppLockTests(ExtrasCase):
+    """Chromium/Electron profile locks left under an old hostname (Spotify, 2026-12-14)."""
+    def lock(self, rel, target, old=True):
+        d = self.home / rel
+        d.mkdir(parents=True)
+        for name, to in (("Lock", target), ("Socket", "/tmp/x/SingletonSocket"), ("Cookie", "123")):
+            (d / f"Singleton{name}").symlink_to(to)
+            if old:
+                os.utime(d / f"Singleton{name}", (1e9, 1e9), follow_symlinks=False)
+        (d / "Preferences").write_text("keep")
+        return d
+
+    def test_update_removes_only_old_host_locks_from_before_this_boot(self):
+        self.link("find", "readlink")
+        self.recorder("uname", "echo new-host")
+        stale = self.lock(".var/app/com.spotify.Client/cache/spotify", "old-host-4")
+        kept = [self.lock(".config/current", "new-host-9"),            # this machine's name
+                self.lock(".config/running", "old-host-7", old=False), # app open since before the rename
+                self.lock(".config/odd", "no_pid_here")]               # not a Chromium lock
+        r = self.shell("""
+detect_machine() { :; }; _wait_online() { return 1; }; install_all() { :; }; deploy_dotfiles() { :; }
+dms_import() { :; }; check_held_updates() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
+update""")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual([p.name for p in stale.iterdir()], ["Preferences"], r.stdout + r.stderr)
+        for d in kept:
+            self.assertEqual(len(list(d.iterdir())), 4, d)
 
 
 class FolderRenameTests(ExtrasCase):
