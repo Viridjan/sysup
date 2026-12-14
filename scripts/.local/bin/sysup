@@ -547,10 +547,16 @@ _TEE_PID=""
 _redact() {
     local user=${USER:-$(id -un 2>/dev/null)} host
     host=$(uname -n 2>/dev/null)
+    # A value is masked by what it is called, whatever it looks like (2026-12-14, user); SECRET_RE by its
+    # format. shortcut: only values on the same line as their name.
+    local name="[A-Za-z0-9_.-]*(${SECRET_NAME_RE})[A-Za-z0-9_.-]*"
     local h=${HOME//./\\.} u=${user//./\\.} n=${host//./\\.}
     sed -E -e '/-----BEGIN [A-Z ]*PRIVATE KEY-----/,/-----END [A-Z ]*PRIVATE KEY-----/c\[redacted private key]' \
         -e "s#${h}#~#g" ${u:+-e "s#${u}#<user>#g"} ${n:+-e "s#${n}#<host>#g"} -e "s#${SECRET_RE}#[redacted]#g" \
-        -e 's#(://)[^/@ ]+@#\1[redacted]@#g' -e 's#(Bearer )[A-Za-z0-9._~+/=-]+#\1[redacted]#g'
+        -e 's#(://)[^/@ ]+@#\1[redacted]@#g' -e 's#(Bearer )[A-Za-z0-9._~+/=-]+#\1[redacted]#g' \
+        -e "s#(${name}([\"']?[[:space:]]*[:=>][[:space:]]*|[[:space:]]+))(\"([^\"\\\\]|\\\\.)*\"|'[^']*')#\1\x01#Ig" \
+        -e "s#(${name}[\"']?[[:space:]]*[:=>][[:space:]]*)[^[:space:]\x01].*#\1\x01#I" \
+        -e "s#((--|set -[a-z]+ )${name} +)[^[:space:]\x01].*#\1\x01#I" -e 's#\x01#[redacted]#g'
 }
 _send_report() {
     local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who reviewed

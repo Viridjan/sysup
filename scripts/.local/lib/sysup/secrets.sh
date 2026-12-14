@@ -8,3 +8,7 @@ SECRET_RE+='|sk-(ant-|proj-)?[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Z
 SECRET_RE+='|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}'
 SECRET_RE+='|^passw = [^[:space:]]'  # nicotine+ password (clean filter missing)
 SECRET_RE+='|"(access_?token|refresh_?token|api_?key|client_secret|password)"[[:space:]]*:[[:space:]]*"[^"]{16,}"'
+# Setting names whose value never goes into a report, short or not. A plain "key" is left out:
+# keyboard shortcuts must stay readable.
+# shellcheck disable=SC2034
+SECRET_NAME_RE='passw|passphrase|pwd|secret|token|credential|cookie|authorization|psk|(api|private|access|client|encryption|license)[_-]?key'

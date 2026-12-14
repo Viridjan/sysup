@@ -186,7 +186,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   audits also run `check_local_changes`: `git diff @{u}` (minus build-times.tsv) + new file NAMES only, staged ones too (`--diff-filter=a`; contents would reach the public topic unfiltered, 2026-12-09), capped
   3000 lines, into the report's `== Local repo changes` section (machines that can't push, e.g. Plancia);
   `curl -T` of a `_redact`ed report (failed `_record`s, `WARNINGS`, `tail -200` log; `$HOME`→`~`, `$USER`→`<user>`,
-  `SECRET_RE` from `scripts/.local/lib/sysup/secrets.sh`, also sourced by `.githooks/pre-commit`) to plan env
+  `SECRET_RE` from `scripts/.local/lib/sysup/secrets.sh`, also sourced by `.githooks/pre-commit`; values by setting name: `SECRET_NAME_RE`, 2026-12-14, a plain `key` stays readable) to plan env
   `SYSUP_REPORT_URL` = `report_url()`: local `[report] url` (""=off) over `packages.toml` `[report] ntfy` (public
   ntfy.sh topic, no auth). Receiver: `sysup-reports` (scripts) as user unit `sysup-reports.service` (desktop
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.

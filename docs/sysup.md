@@ -140,8 +140,8 @@ It always runs before the upgrade and before anything is linked or applied; if s
 
 - A file that is only an older repo version was not changed on this PC: the newer repo version stays.
 - DMS settings changed here are added to what the repo got since the last import. Where both changed the same line, this PC wins.
-- The report goes to the public topic (see [setup.md](setup.md#failure-reports)): anyone can read it. Strings that look like
-  passwords are masked, and new files are listed by name only.
+- The report goes to the public topic (see [setup.md](setup.md#failure-reports)): anyone can read it. Values of settings named like
+  password, token or secret are masked, and new files are listed by name only.
 
 Backups go to unique `~/.local/state/dots/adopt-backup-<timestamp>-<suffix>/`
 directories, outside the tracked tree. `live/` and `repo/` preserve both versions

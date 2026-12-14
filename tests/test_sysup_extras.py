@@ -829,6 +829,21 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         self.assertIn("BEFORE\nAFTER\nLAST", sent)
         self.assertNotIn("private-repo", sent)
 
+    def test_report_masks_values_by_their_name(self):
+        self.link("sed", "uname", "id")
+        hidden = ["password = cat123", "+passw = cat123", '-  "token": "cat123",', "wifi-psk=cat123", "password: two cat123",
+                  'password "cat123"', "<password>cat123</password>", "API_KEY='cat123'", "set -gx MY_TOKEN cat123",
+                  "curl --password cat123", '"secret": ["cat123"]', '"password": "a\\"cat123"', "pin_token = 1 # cat123"]
+        shown = ['+    Mod+Return hotkey-overlay-title="Open Terminal" { spawn "alacritty"; }', 'key = "Return"', "gaps 4",
+                 "a failed password prompt", '"monkeys": "banana"']
+        both = '"token": "cat123", "theme": "dark"'
+        (self.home / "in").write_text("\n".join([*hidden, *shown, both]) + "\n")
+        r = self.shell('source "$SYSUP_LIB/secrets.sh"; _redact < "$HOME/in"')
+        self.assertNotIn("cat123", r.stdout, r.stderr)
+        self.assertEqual(r.stdout.count("[redacted]"), len(hidden) + 1, r.stdout)
+        for line in (*shown, '"token": [redacted], "theme": "dark"', "password = [redacted]"):
+            self.assertIn(line, r.stdout.splitlines())
+
     def test_main_menu_order_and_ticks(self):
         # Enter on --clean, then quit: the second screen shows it ticked, with the cursor still on it.
         r = self.shell("""_first_run_pending() { return 1; }
