@@ -82,6 +82,7 @@ install = [
 # Placement comes from the window rules in config.kdl.
 apps = [
     "mailcraft", "whatsie", "Telegram",
+    "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
     "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
     "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
     "steam", "flatpak run com.spotify.Client",
