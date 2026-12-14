@@ -402,7 +402,7 @@ bash scripts/.local/bin/sysup
 # Same, non-interactive (no prompts)
 sysup --yes
 
-# Update = the install action (upgrade + install every missing listed package/flatpak/tool) + clean caches,
+# Update = the install action (upgrade + install every missing listed package/flatpak/tool),
 # then stow-symlinks + dms-import (2026-12-14)
 sysup --update
 
@@ -464,8 +464,10 @@ sysup --actions pacnew-merge
 # ~/.local/state/dots/adopt-backup-<ts>/ first)
 sysup --adopt
 
-# Also wipe ~/.cache/paru and ~/.cache/yay during cleanup
-sysup --clean
+# Cleaning is opt-in since 2026-12-14 (user): old package downloads, stale AUR clones, unused flatpak runtimes
+sysup --update --clean
+# ... and wipe ~/.cache/paru + ~/.cache/yay (what --clean did until 2026-12-14)
+sysup --update --clean-aur
 
 # Skip specific bootstrap phases (space-separated).
 # ONLY these five names work — they are matched against the phase names passed
@@ -763,9 +765,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `_offer_fixes` (terminal stdin only; never `--yes`, timer, or an
   aborted run): stow conflict (identical → link; differs → diff, repo/live wins,
   backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
-  shared|profile|local|ignore, or uninstall), install conflict (`_conflict_names`
+  shared|profile|local|ignore), install conflict (`_conflict_names`
   → `-Rdd` + retry), failed AUR build (log in `$STAMP_DIR/paru-fail.log`,
-  retry), pending pacnew, orphans. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Exit status is unchanged by fixes. New kind =
+  retry), pending pacnew. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Exit status is unchanged by fixes. New kind =
   `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
   read the loop from another fd. Before any run with a terminal,
   `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); a conflict aborts the rebase, warns and continues; a conflicting autostash pop, which git reports as success, stops the run, 2026-12-12)
@@ -787,7 +789,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` adopt, `[ ]` clean) / `[ ]` Dotfiles (`--actions dotfiles`) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` `--clean`, `[ ]` `--clean-aur`) / `[ ]` Dotfiles (`--actions dotfiles`; under it `[ ]` adopt, passed to the update too) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -816,7 +818,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `_menu_actions` is `fzf --multi` (grouped by `GROUPS`, cursor moves skip group headers; Enter marks, the top
   `▶ Run` row or Ctrl-R runs) over `sysup.py menu "${MENU_ORDER[@]}"`
   (feature-gated one-time actions hidden, `[once]` state shown).
-  The option rows toggle `--adopt` / `--clean` in place (cursor stays, `start:pos`), added
+  The option rows toggle `--clean` / `--clean-aur` / `--adopt` in place (cursor stays, `start:pos`), added
   to every later run until the menu quits. `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and
@@ -844,8 +846,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
   then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), recap. A prompt inside a `--check` check would be invisible.
 - **Audit list.** `AUDIT_CHECKS` is the one list `phase_audit` and `--check`
-  run (`_run_audit_checks`). `phase_audit` also runs `check_flatpak_orphans`
-  (uninstalls runtimes); `--check` stays report-only. `--check` saves its
+  run (`_run_audit_checks`). Checks uninstall nothing (2026-12-14, user):
+  `_warn_to_remove` names the apps marked to remove and still installed (`review-pending`) in the recap and the ntfy message. `--check` saves its
   results (`name\tstate` + `@warnings\tN`) to `$STAMP_DIR/last-check.tsv`;
   `sysup --status` shows it (`last_check` in sysup.py).
 - **Weekly check timer.** Dotset package `systemd-user` ships
@@ -867,10 +869,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   malware pull + mirror ranking, at the top of `install_all` and `phase_sources` (offline,
   `reset_keyrings` would wipe the keyring with no re-import), and as the last condition of
   bootstrap's malware gate (it dies without fresh definitions). Offline → one `network` failure
-  (`offline (DNS): skipped …`), only `clean_caches` runs. Tests mock `getent` (fixture default: online).
+  (`offline (DNS): skipped …`), only `clean_caches` runs (with `--clean`). Tests mock `getent` (fixture default: online).
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
-  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `check_held_updates`,
-  `check_flatpak_orphans`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
+  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `check_held_updates`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
   run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
   backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
   `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.
@@ -953,7 +954,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   skills; on a folded ~/.claude it showed up untracked in the repo, 2026-12-04).
   `_prune_aur_clones` (every `clean_caches`) deletes clone dirs none of whose
   `.SRCINFO` pkgnames (dir name if none) is installed — e.g. unsloth's 823 MB,
-  2026-11-14. `--clean` (renamed from `--clean-aggressive`) wipes paru/yay caches.
+  2026-11-14. `clean_caches` (incl. `check_flatpak_orphans`) runs only with `--clean`; `--clean-aur` also wipes paru/yay caches.
   Failed cleanup commands record `cache-cleanup` as failed and suppress the
   success message. Independent work can continue; the final recap returns
   nonzero. Both paccache operations are attempted even if the first fails.

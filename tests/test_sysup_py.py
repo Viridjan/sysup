@@ -249,6 +249,10 @@ class ResolveTests(Tmp):
             self.cfg["paru"]["remove"] = cfg["paru"]["remove"]
             self.assertNotIn("steam", S.resolve(self.repo, self.cfg)["paru_install"])
             self.assertEqual(self.cli("review-list").stdout, "to remove: gone steam org.x.App\nto keep: fish\n")
+            # "gone" is no longer installed: nothing left to uninstall for it.
+            with patch.object(S, "detect_explicit", lambda: explicit), patch("builtins.print") as out:
+                S.main(["review-pending"])
+            out.assert_called_once_with("steam org.x.App")
             S.review_save([["steam", "keep"], ["fish", ""], ["org.x.App", ""]], explicit)
             cfg = S.load_local()
             self.assertEqual((cfg["paru"]["remove"], cfg["flatpak"]["remove"], cfg["evaluator"]["ignore"]),
@@ -501,6 +505,8 @@ class UnusedTests(unittest.TestCase):
             self.assertNotIn("steam", lines[1])
             self.assertNotIn("vim", lines[1])  # terminal app: not trackable
             self.assertNotIn("stray", S.report(t, 30, now, installed, seen, explicit, keep=["stray"])[1])
+            self.assertIn("2 installed but in no package list: com.x.Y vim",
+                          S.report(t, 30, now, installed, seen, explicit, marked=["stray"])[0])
             # Tracking younger than the window → no idle verdicts yet.
             lines = S.report(t, 100, now, installed, seen, explicit)
             self.assertTrue(lines[1].startswith("Unused-app check starts 2026-04-11"))

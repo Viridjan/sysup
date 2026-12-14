@@ -144,6 +144,9 @@ to keep, and asks `[y/N/h]`: `y` lists the ones to review, `h` the hidden ones m
 - `k` = **to keep**: the app is no longer scored or reported as unused. Apps kept on every machine are in
   `packages.toml` `[evaluator] keep`; take an app out there to have it scored again.
 
+The check itself uninstalls nothing. Apps marked to remove that are still installed are named in the last section and
+in the report's notification, with the PC's profile.
+
 The same key again clears the mark; marks are shown again at the next check. Both lists are at the top of every
 online report from that machine, which is public. The scores themselves are never sent.
 

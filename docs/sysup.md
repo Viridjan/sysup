@@ -5,7 +5,7 @@ Command line, re-applying dotfiles, stow and package lists.
 ## sysup — command line
 
 ```bash
-sysup --update                  # upgrade + install every missing listed package (= --actions install), link dotfiles, apply niri binds, clean caches (the common one)
+sysup --update                  # upgrade + install every missing listed package (= --actions install), link dotfiles, apply niri binds (the common one); add --clean to clean caches
 sysup --check                   # audit only, report
 sysup --actions install,audit   # run exactly these action IDs
 sysup --plan                    # preview this machine’s resolved selections
@@ -15,7 +15,7 @@ sysup --help                    # everything else
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box, in the order you would do them: **System check**, **Upgrade + install** (the only one
-ticked at the start, with its two options below it) and **Dotfiles**. Enter ticks or unticks; the **Run** row at the
+ticked at the start, with the two cleaning options below it) and **Dotfiles** (with the adopt option). Enter ticks or unticks; the **Run** row at the
 top starts the ticked ones one after the other. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. In **Advanced
@@ -58,7 +58,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   `sysup --skip-once ID`. "never run" means no successful run was recorded; the
   feature may already be configured.
 - **Fixes after a run:** problems with a known fix (stow conflicts, unlisted
-  packages, install conflicts, failed AUR builds, pacnew files, orphans) are
+  packages, install conflicts, failed AUR builds, pacnew files) are
   offered one by one before the results, in a terminal only. Enter skips.
 - **Update check:** as soon as sysup starts (before the menu, in a terminal), it fetches
   its own repo and, when behind, pulls and relaunches without asking.
@@ -177,8 +177,8 @@ Installer pipelines report download failures even when the receiving shell
 exits successfully. Failed cache cleanup is recorded in the recap and does not
 print “caches cleaned”; independent work can continue, with a nonzero final
 status. AUR sources of installed packages are kept; clones of uninstalled ones
-are deleted on every cleanup, as is Claude Code's removed-skills folder
-(`~/.claude/skills/.trash`). `--clean` wipes the whole paru/yay cache.
+are deleted on every cleanup (`--clean`; nothing is cleaned without it), as is Claude Code's removed-skills folder
+(`~/.claude/skills/.trash`). `--clean-aur` also wipes the whole paru/yay cache.
 
 Kernel removal checks which package owns the running kernel image. It refuses
 to remove that package, or to proceed when ownership cannot be determined.
@@ -204,7 +204,7 @@ Borrowed from aconfmgr, decman, metapac, dotbot and other dotfile repos (2026-10
   password) and removes it on exit, or after 6 h if sysup was killed.
 - **Offline:** without DNS sysup waits up to 50 s, then skips every network
   step (sources, upgrade, installs, flatpak, project pulls, tool updates) with one
-  `offline (DNS)` warning; only cache cleanup runs. Rerun when online.
+  `offline (DNS)` warning; only cache cleanup runs, if asked for. Rerun when online.
 - **Protected packages:** kernels, firmware, microcode, limine, base, glibc,
   pacman and keyrings are never removed by any path.
 - **AUR update review:** before each upgrade, every pending AUR update's

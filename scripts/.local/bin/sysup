@@ -62,7 +62,8 @@ CONFIGURE_PROMPTED=false
 AUDIT_ORPHAN_REMOVAL=false
 AUDIT_REBUILD=false
 AUDIT_PACNEW=false
-CLEAN=false
+CLEAN=false       # --clean: caches and unused flatpak runtimes; never without it (2026-12-14, user)
+CLEAN_AUR=false   # --clean-aur: also the whole AUR download cache
 STOW_ADOPT=false
 LOG_FILE="$STAMP_DIR/sysup.log"
 LOCK_FILE="$STAMP_DIR/sysup.lock"
@@ -323,20 +324,13 @@ _fix_stow() {
 _fix_unlisted() {
     local p="$1" src=flatpak
     [[ "$(pacman -Qq -- "$p" 2>/dev/null)" == "$p" ]] && src=paru
-    _ask "unlisted $src package $p: [p]ackages.toml / pro[f]ile ${MACHINE:-?} / [m] this machine / [i]gnore / [u]ninstall / [s]kip"
+    _ask "unlisted $src package $p: [p]ackages.toml / pro[f]ile ${MACHINE:-?} / [m] this machine / [i]gnore / [s]kip"
     case "$FIX_REPLY" in
         p) _py add shared "$src" "$p" && ok "$p → packages.toml (commit it)" ;;
         f) [[ -n "${MACHINE:-}" ]] || { warn "no active profile"; return 1; }
            _py add profile "$src" "$p" "$MACHINE" && ok "$p → profiles/$MACHINE.toml (commit it)" ;;
         m) _py add local "$src" "$p" && ok "$p kept on this machine (local config)" ;;
         i) _py add ignore "$src" "$p" && ok "$p ignored on this machine" ;;
-        u) if [[ "$src" == flatpak ]]; then
-               flatpak uninstall -y -- "$p" && ok "uninstalled: $p"
-           elif _is_protected "$p"; then
-               warn "protected, not removed: $p"; return 1
-           else
-               sudo pacman -Rns -- "$p" && ok "uninstalled: $p"
-           fi ;;
         *) return 1 ;;
     esac
 }
@@ -383,11 +377,6 @@ _fix_firmware() {
         || { warn "fwupdmgr update failed — run it by hand to see why"; return 1; }
 }
 
-_fix_orphans() {
-    _ask "orphans: $1. Remove? [y/N]"
-    [[ "$FIX_REPLY" == y ]] || return 1
-    _remove_orphans "$1"
-}
 
 # Orphans (dependencies nothing needs any more) break upgrades: stale deps conflict
 # or block -Syuu on a machine that wasn't updated for a while (2026-12-06). So
@@ -597,7 +586,7 @@ _send_report() {
     if curl -fsS --max-time 20 -T "$body" \
         -H "Title: $title" -H "Tags: $tag" \
         -H "Filename: sysup-${SYSUP_PROFILE:-unknown}-$(date +%F-%H%M).txt" \
-        -H "Message: ${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})" \
+        -H "Message: ${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})${_TO_REMOVE:+. Apps to remove on $tagline: $_TO_REMOVE}" \
         "$url" >/dev/null 2>&1; then
         { printf 'sysup: report sent (%s)\n' "$url" >/dev/tty; } 2>/dev/null || true
     fi
@@ -1522,7 +1511,7 @@ _wait_online() {
 
 install_all() {
     if ! _wait_online; then
-        clean_caches
+        ! $CLEAN || clean_caches
         return 0
     fi
     command -v paru &>/dev/null || die "paru not found — run sources phase first"
@@ -1614,7 +1603,7 @@ install_all() {
     install_user_tools
     _setup_supernote   # after its npm install; the claude action doesn't repeat in --update
     install_codex
-    clean_caches
+    ! $CLEAN || clean_caches
     # Failures above are recorded; print_recap turns them into the exit status.
     # Returning non-zero here would trip errexit and abort every later phase.
     return 0
@@ -3898,10 +3887,7 @@ _record_upgrade_failure() {
 
 # ─── Maintenance: flatpak unused runtimes ────────────────
 check_flatpak_orphans() {
-    if ! command -v flatpak &>/dev/null; then
-        warn "flatpak not installed — skipping"
-        return
-    fi
+    command -v flatpak &>/dev/null || return 0
     info "Removing unused flatpak runtimes..."
     flatpak uninstall --unused --assumeyes --noninteractive \
         && ok "removed: unused flatpak runtimes" \
@@ -3948,12 +3934,12 @@ clean_caches() {
 
     # ~/.cache/paru/clone holds the AUR checkouts paru reuses and
     # _review_aur_updates diffs against, so only clones of packages no longer
-    # installed go; --clean wipes the whole paru/yay cache.
+    # installed go; --clean-aur wipes the whole paru/yay cache.
     local _paru_cache="$HOME/.cache/paru" _summary="pacman; AUR sources of installed packages kept"
-    if $CLEAN; then
+    if $CLEAN_AUR; then
         rm -rf "$_paru_cache" "$HOME/.cache/yay" \
             || { _cache_ok=false; warn "AUR cache removal failed"; }
-        _summary="--clean: AUR sources removed, next build re-clones"
+        _summary="--clean-aur: AUR sources removed, next build re-clones"
     else
         _prune_aur_clones "$_paru_cache/clone" || { _cache_ok=false; warn "could not prune stale AUR clones"; }
     fi
@@ -3961,6 +3947,7 @@ clean_caches() {
     # through the folded ~/.claude link it lands in the repo as untracked files.
     rm -rf "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/.trash" \
         || { _cache_ok=false; warn "could not remove Claude skills trash"; }
+    check_flatpak_orphans
     if $_cache_ok; then
         _record "cache-cleanup" ok
         ok "caches cleaned ($_summary)"
@@ -4108,12 +4095,18 @@ _offer_app_review() {
         done < <(awk -F'\t' '$2 != ""' "$f")
         if _py review-save < "$f"; then
             ok "app review saved"; _py review-list
-            ! grep -q $'\tremove\t' "$f" || info "the next 'sysup --update' offers to uninstall the apps to remove"
         else
             warn "app review: could not save the choices"
         fi
     fi
     rm -f "$f" "$f.new"
+}
+
+# Checks uninstall nothing (2026-12-14, user): name the apps marked to remove that are still
+# installed, here and in the report's notification (_send_report).
+_warn_to_remove() {
+    _TO_REMOVE=$(_py review-pending 2>/dev/null) || _TO_REMOVE=""
+    [[ -z "$_TO_REMOVE" ]] || warn "to remove from this PC: $_TO_REMOVE (Upgrade + install offers to uninstall them)"
 }
 
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
@@ -4194,7 +4187,6 @@ check_foreign_orphans() {
     fi
     echo "$orphans"
     if ! $AUDIT_ORPHAN_REMOVAL; then
-        _queue_fix orphans "$(echo $orphans)"
         # Not a warning (2026-12-08, user: it showed in every report): --update removes
         # orphans before upgrading anyway (_remove_orphans).
         local -a ol; read -ra ol <<< "${orphans//$'\n'/ }"
@@ -4722,6 +4714,7 @@ print_recap() {
     # Questions first, so the results stay the last thing on screen (2026-12-14, user).
     _offer_fixes
     _offer_app_review
+    ! ${_REPORT_AUDIT:-false} || _warn_to_remove
     # Same layout for every command, one section (2026-12-14, user): steps, warnings, totals line.
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
@@ -4992,7 +4985,6 @@ _save_last_check() {   # $1: first result index of the audit (bootstrap records 
 phase_audit() {
     _REPORT_AUDIT=true
     local start=${#_RESULT_NAMES[@]}
-    ${_CHECK_ONLY:-false} || check_flatpak_orphans   # --check stays report-only
     _run_audit_checks
     _save_last_check "$start"
     return 0
@@ -5123,7 +5115,6 @@ update() {
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     _stale_app_locks
     check_held_updates
-    check_flatpak_orphans
     _apply_kde_theme
     _prune_after_update
     print_recap
@@ -5321,27 +5312,29 @@ _menu() {
                 profile  "Profile >" \
                     "Show this PC's profile and features | Show one-time actions and the last check | Choose the desktop | Change the GitHub account" \
                 check    "[ ] System check" \
-                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Only reports, repairs nothing" \
+                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Uninstalls nothing: apps to remove are named in the report" \
                 update   "[ ] Upgrade + install" \
-                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
-                --adopt  "      [ ] Keep this PC's config files (adopt)" \
-                    "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Works with: Upgrade + install, Dotfiles, first run" \
-                --clean  "      [ ] Empty the AUR download cache (clean)" \
-                    "On: deletes all saved AUR downloads, to free disk space | Off: keeps those of installed apps, so updates are faster | Works with: Upgrade + install, first run" \
+                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Offers unlisted apps to uninstall" \
+                --clean  "      [ ] Clean caches" \
+                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
+                --clean-aur "      [ ] Clean caches, and empty the AUR download cache" \
+                    "All of Clean caches | Also deletes every saved AUR download, so the next AUR updates take longer and skip the review of what changed" \
                 dotfiles "[ ] Dotfiles" \
                     "Links the configuration files and applies the DMS settings | Upgrade + install already does this | Saving or uploading your changes: Advanced actions" \
+                --adopt  "      [ ] Keep this PC's config files (adopt)" \
+                    "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Upgrade + install links the config files too, so this applies there as well" \
                 repos    "Repositories to clone on this PC >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 actions  "Advanced actions >" \
                     "Pick single steps to run | Dotfiles, kernels, services, fingerprint, launchers and more")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
-        mode=$(fzf "${_MENU_ONE[@]}" --height=~22 --bind="start:pos($pos)" \
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~23 --bind="start:pos($pos)" \
                   --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
-        opts=(); for o in --adopt --clean; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
+        opts=(); for o in --clean --clean-aur --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
         case "$mode" in
-            check|update|dotfiles|--adopt|--clean)
+            check|update|dotfiles|--adopt|--clean|--clean-aur)
                 if [[ "$on" == *" $mode "* ]]; then on=${on/ $mode / }; else on+="$mode "; fi ;;
             profile) _menu_profile ;;
             # A run ends the menu: return its exit status.
@@ -5350,8 +5343,13 @@ _menu() {
                 for id in check update dotfiles; do
                     [[ "$on" == *" $id "* ]] || continue
                     (( rc >= 0 )) || rc=0
-                    r=0; args=("--$id"); [[ $id != dotfiles ]] || args=(--actions dotfiles)
-                    _menu_run "$self" "${args[@]}" "${opts[@]}" || r=$?
+                    r=0
+                    case "$id" in
+                        check)    args=(--check) ;;
+                        update)   args=(--update "${opts[@]}") ;;
+                        dotfiles) args=(--actions dotfiles); [[ "$on" != *" --adopt "* ]] || args+=(--adopt) ;;
+                    esac
+                    _menu_run "$self" "${args[@]}" || r=$?
                     (( r < 128 )) || return "$r"     # Ctrl-C: the rest too
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
@@ -5507,7 +5505,7 @@ usage() {
     echo "  --first-run         New-machine setup: asks the profile (+ KDE), then sources, install,"
     echo "                      links, DMS, services + every one-time action never run. Bare sysup"
     echo "                      starts it by itself until it has run once (install.sh starts it)"
-    echo "  --update, -u        Upgrade + install listed packages, link dotfiles, apply niri binds, clean caches"
+    echo "  --update, -u        Upgrade + install listed packages, link dotfiles, apply niri binds"
     echo "  --check, -c         Audit: orphans, rebuilds, pacnew, firmware"
     echo ""
     echo "Configuration (edit config files only, run nothing):"
@@ -5531,10 +5529,11 @@ usage() {
     echo "                      Off by default: adoption overwrites the tracked"
     echo "                      copy with whatever is live. Conflicting files are"
     echo "                      copied to \$STAMP_DIR/adopt-backup-<ts>/ first."
-    echo "  --clean             Also delete ~/.cache/paru and ~/.cache/yay during"
-    echo "                      cleanup. Default keeps AUR clones of installed"
-    echo "                      packages (reused by paru and the AUR review) and"
-    echo "                      removes only those of uninstalled packages."
+    echo "  --clean             With an install or --update: also clean caches (old package"
+    echo "                      downloads, AUR clones of uninstalled packages, unused"
+    echo "                      flatpak runtimes). Nothing is cleaned without it."
+    echo "  --clean-aur         --clean, and delete ~/.cache/paru and ~/.cache/yay too"
+    echo "                      (AUR clones of installed packages: the AUR review uses them)."
     echo ""
     echo "Environment:"
     echo "  SKIP_PHASES=\"...\"   Space-separated phases to skip. Valid names:"
@@ -5585,6 +5584,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --adopt)            STOW_ADOPT=true ;;
         --clean)            CLEAN=true ;;
+        --clean-aur)        CLEAN=true; CLEAN_AUR=true ;;
         --help|-h)          ACTION=help ;;
         --help-actions|-ha) ACTION=help-actions ;;
         --restore)

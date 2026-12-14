@@ -51,7 +51,7 @@ report online (no account; [details](docs/setup.md#failure-reports)).
 
 ```bash
 sysup              # menu (in a terminal)
-sysup --update     # upgrade + install everything listed, clean caches
+sysup --update     # upgrade + install everything listed (--clean: also clean caches)
 sysup --check      # audit: orphans, rebuilds, pacnew, security
 sysup --status     # profile, features, one-time actions, last check
 sysup --help       # every option; sysup -ha lists the action IDs

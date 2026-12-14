@@ -772,7 +772,6 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
         self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["nicotine+", "keep"]])
         self.assertIn("3 to review, 1 marked to keep", r.stdout)
         self.assertIn("limine-snapper-sync is part of the system", r.stdout)
-        self.assertIn("offers to uninstall", r.stdout)
         self.assertNotIn("cups", (self.home / "shown").read_text())   # marked to keep: hidden
 
     def test_h_reviews_only_the_hidden_apps(self):
@@ -789,7 +788,7 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
 
     def test_check_shows_every_result_after_the_last_check(self):
         self.link("stty")
-        head = """_fix_tty() { :; }; _py() { echo "PLAN $*"; }; _offer_fixes() { echo FIXES; }; _offer_app_review() { echo REVIEW; }
+        head = """_fix_tty() { :; }; _py() { [ "$1" = review-pending ] && echo "gparted kid3" || echo "PLAN $*"; }; _offer_fixes() { echo FIXES; }; _offer_app_review() { echo REVIEW; }
 one() { info "Checking one"; echo "detail one"; ok "one ok"; }; two() { info "Checking two"; warn "two bad"; %s }
 AUDIT_CHECKS=(one two); _init_runtime; check"""
         for crash in ("", "false;"):   # a check that aborts must not swallow the results
@@ -799,11 +798,25 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "Warnings / Errors", "  [!] two bad", "1 warnings")]
+            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "Warnings / Errors", "  [!] two bad", "  [!] to remove from this PC: gparted kid3", "2 warnings")]
             self.assertEqual(order, sorted(order), rest)
             self.assertNotIn("  Results", r.stdout)
             self.assertEqual(rest.count("Warnings / Errors"), 1, rest)
             self.assertEqual(r.returncode != 0, bool(crash))
+
+    def test_check_uninstalls_nothing_and_notifies_what_to_remove(self):
+        self.mock("paru", 'echo old-orphan')
+        self.plan("known-packages.list", "")
+        self.recorder("sudo")
+        r = self.shell('check_foreign_orphans; echo "FIXES ${_FIXES[*]}"; FIX_REPLY=u; _ask() { echo "$1"; }; _fix_unlisted foo || true')
+        self.assertIn("1 orphan(s) left", r.stdout, r.stderr)
+        self.assertIn("FIXES \n", r.stdout)
+        self.assertNotIn("uninstall", r.stdout)
+        self.assertNotIn("sudo", self.calls())
+        self.link("tail", "uname")
+        self.mock("curl", 'printf "%s\\n" "$@" > "$HOME/args"')
+        self.shell('SYSUP_REPORT_URL=https://x.invalid/t SYSUP_PROFILE=surface LOG_FILE=/dev/null; _py() { echo "gparted kid3"; }; _warn_to_remove; _send_report 0')
+        self.assertIn("Message: 0 failed, 1 warnings (profile surface). Apps to remove on surface: gparted kid3\n", (self.home / "args").read_text())
 
     def test_online_report_leaves_the_plan_out(self):
         self.link("tail", "uname")
@@ -820,11 +833,11 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         r = self.shell("""_first_run_pending() { return 1; }
 fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && return 1; : > "$HOME/again"; echo --clean; }; _menu""")
         rows = [line.split("\t")[:2] for line in (self.home / "rows").read_text().splitlines()]
-        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "update", "--adopt", "--clean",
-                                                "dotfiles", "repos", "actions"], r.stderr)
+        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "update", "--clean", "--clean-aur",
+                                                "dotfiles", "--adopt", "repos", "actions"], r.stderr)
         self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--clean"])
-        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--adopt", "dotfiles"])
-        self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 6)
+        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--clean-aur", "dotfiles", "--adopt"])
+        self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 5)
 
 
 class KdeThemeTests(ExtrasCase):

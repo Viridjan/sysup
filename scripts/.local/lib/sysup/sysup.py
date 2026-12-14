@@ -9,6 +9,7 @@ Commands:
   evaluate                            app evaluator: best and worst 10 (hours, launches, days not opened, score)
   score-rows                          app review rows, worst first (TSV: app mark label; mark: keep, remove or empty)
   review-save                         score-rows on stdin: save their marks
+  review-pending                      apps marked to remove that are still installed (one line)
   review-list                         this machine's own apps to remove and to keep (not the shared keep list)
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
@@ -73,7 +74,7 @@ GROUPS = ["packages", "health", "dotfiles", "launchers", "system", "apps", "acco
 # Every ID in sysup's MENU_ORDER: (group, label, description) for the menu and --status.
 ACTIONS = {
     "sources": ("packages", "Refresh package sources", "Prepare paru, keys and package mirrors."),
-    "install": ("packages", "Upgrade and install packages", "Upgrade packages, install configured lists, then clean package caches."),
+    "install": ("packages", "Upgrade and install packages", "Upgrade packages, install configured lists. Cleans caches only with --clean."),
     "services": ("system", "Enable system services", "Enable configured system/user services and ufw rules; may ask for sudo."),
     "snapper": ("system", "Configure filesystem snapshots", "Create the root Snapper configuration if absent."),
     "automount": ("system", "Configure disk automounting", "Choose partitions and confirm /etc/fstab changes; a backup is kept."),
@@ -683,7 +684,8 @@ def unlisted_rows(plan: Path, explicit=None) -> list:
     return [f"{src}\t{n}" for n, src in sorted(explicit.items()) if n not in listed]
 
 
-def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None, keep=()) -> list:
+def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None, keep=(),
+           marked=()) -> list:
     """Lines to print; empty when nothing to report. `explicit`: every explicitly
     installed package/flatpak (unlisted check); `installed`: apps with a launcher."""
     explicit = set(detect_explicit()) if explicit is None else explicit
@@ -691,7 +693,7 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     now = time.time() if now is None else now
     listed = listed_names(plan)
     lines = []
-    unlisted = sorted(a for a in explicit if a not in listed)
+    unlisted = sorted(a for a in explicit if a not in listed and a not in marked)   # marked to remove: own warning
     if unlisted:
         lines.append(f"{len(unlisted)} installed but in no package list: " + " ".join(unlisted))
     cutoff = now - days * 86400
@@ -1122,6 +1124,11 @@ def main(argv) -> int:
     if cmd == "review-save" and not args:
         review_save([line.rstrip("\n").split("\t")[:2] for line in sys.stdin], detect_explicit(), shared_keep())
         return 0
+    if cmd == "review-pending" and not args:
+        cfg = load_local()
+        explicit = detect_explicit() if cfg["paru"]["remove"] + cfg["flatpak"]["remove"] else {}
+        print(" ".join(a for src in ("paru", "flatpak") for a in cfg[src]["remove"] if explicit.get(a) == src))
+        return 0
     if cmd == "review-list" and not args:
         cfg = load_local()
         for label, names in (("to remove", cfg["paru"]["remove"] + cfg["flatpak"]["remove"]),
@@ -1131,7 +1138,8 @@ def main(argv) -> int:
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
-                               keep=load_local()["evaluator"]["ignore"] + shared_keep())))
+                               keep=load_local()["evaluator"]["ignore"] + shared_keep(),
+                               marked=load_local()["paru"]["remove"] + load_local()["flatpak"]["remove"])))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)
