@@ -757,7 +757,7 @@ class AppEvaluatorTests(ExtrasCase):
     def review(self, answer="y", fzf=":", shown="true"):
         """fzf is replaced by shell code that marks rows the way the r and k keys do."""
         return self.shell(f"""_SCORES_SHOWN={shown}; INTERACTIVE=true; _fix_tty() {{ :; }}
-_ask() {{ echo ASKED; FIX_REPLY={answer}; }}
+_ask() {{ echo "ASKED $*"; FIX_REPLY={answer}; }}
 _py() {{ echo "py $*" >> "$CALLS"; case "$1" in
   score-rows) printf 'gparted\\t\\t -177  gparted\\nlimine-snapper-sync\\t\\t  -51  limine\\ncups\\tkeep\\t  -51  cups\\nnicotine+\\t\\t  -27  nicotine+\\n' ;;
   review-save) cat > "$HOME/saved" ;; esac; }}
@@ -766,13 +766,19 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
 
     def test_marks_are_saved_and_system_packages_are_kept(self):
         r = self.review(fzf='_review_mark "$f" gparted remove; _review_mark "$f" limine-snapper-sync remove; '
-                            '_review_mark "$f" cups keep; _review_mark "$f" nicotine+ remove; _review_mark "$f" nicotine+ keep')
+                            '_review_mark "$f" nicotine+ remove; _review_mark "$f" nicotine+ keep')
         self.assertEqual(r.stdout.count("ASKED"), 1, r.stdout + r.stderr)
         marks = [line.split("\t")[:2] for line in (self.home / "saved").read_text().splitlines()]
-        self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["cups", ""], ["nicotine+", "keep"]])
+        self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["nicotine+", "keep"]])
+        self.assertIn("3 to review, 1 marked to keep", r.stdout)
         self.assertIn("limine-snapper-sync is part of the system", r.stdout)
         self.assertIn("offers to uninstall", r.stdout)
-        self.assertIn("keep        -51  cups", (self.home / "shown").read_text())
+        self.assertNotIn("cups", (self.home / "shown").read_text())   # marked to keep: hidden
+
+    def test_h_reviews_only_the_hidden_apps(self):
+        r = self.review("h", '_review_mark "$f" cups remove')
+        self.assertEqual((self.home / "shown").read_text(), "cups\tkeep        -51  cups\n", r.stdout + r.stderr)
+        self.assertEqual((self.home / "saved").read_text(), "cups\tremove\t  -51  cups\n")
 
     def test_no_answer_or_cancel_saves_nothing(self):
         for answer, fzf in (("n", ":"), ("y", '_review_mark "$f" gparted remove; return 130')):
@@ -783,7 +789,7 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
 
     def test_check_shows_every_result_after_the_last_check(self):
         self.link("stty")
-        head = """_fix_tty() { :; }; _py() { echo "PLAN $*"; }; _offer_fixes() { :; }; _offer_app_review() { :; }
+        head = """_fix_tty() { :; }; _py() { echo "PLAN $*"; }; _offer_fixes() { echo FIXES; }; _offer_app_review() { echo REVIEW; }
 one() { info "Checking one"; echo "detail one"; ok "one ok"; }; two() { info "Checking two"; warn "two bad"; %s }
 AUDIT_CHECKS=(one two); _init_runtime; check"""
         for crash in ("", "false;"):   # a check that aborts must not swallow the results
@@ -793,8 +799,10 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "Results")]
+            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "Warnings / Errors", "  [!] two bad", "1 warnings")]
             self.assertEqual(order, sorted(order), rest)
+            self.assertNotIn("  Results", r.stdout)
+            self.assertEqual(rest.count("Warnings / Errors"), 1, rest)
             self.assertEqual(r.returncode != 0, bool(crash))
 
     def test_online_report_leaves_the_plan_out(self):

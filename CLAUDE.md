@@ -759,7 +759,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   clash or a running Claude). Never aborts, always exits 0, prints a summary.
   Paths overridable (`VJS_*`) for `tests/test_vjsurface.py`.
 - **Post-run fixes + update check (2026-11-07).** Problems with a known fix are
-  queued (`_queue_fix kind payload`) and offered one by one after the recap by
+  queued (`_queue_fix kind payload`) and offered one by one before the recap (2026-12-14, user: results last) by
   `_offer_fixes` (terminal stdin only; never `--yes`, timer, or an
   aborted run): stow conflict (identical → link; differs → diff, repo/live wins,
   backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
@@ -842,7 +842,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27).
 - **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
-  then plan (terminal runs; `_send_report` cuts it from the public report), reports, recap. A prompt inside a `--check` check would be invisible.
+  then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), recap. A prompt inside a `--check` check would be invisible.
 - **Audit list.** `AUDIT_CHECKS` is the one list `phase_audit` and `--check`
   run (`_run_audit_checks`). `phase_audit` also runs `check_flatpak_orphans`
   (uninstalls runtimes); `--check` stays report-only. `--check` saves its
@@ -989,12 +989,12 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10. `_offer_app_review` (after the recap, terminal + fzf; keys r/k edit a rows file, `_review_mark`) → `review-save`:
+  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; `[y/N/h]`: y = apps not marked to keep, h = the kept (hidden) ones; keys r/k edit a rows file, `_review_mark`) → `review-save`:
   to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the shared `packages.toml` `[evaluator] keep`
   (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
   warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an
-interactive `--update`: `_prune_after_update`, after the recap, only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`
+interactive `--update`: `_prune_after_update`, before the recap, only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`
   rows in `_menu_pick`, nothing pre-marked (2026-12-09, user), `_SYSTEM_PKG_RE` matches in their own group, protected skipped; marked paru →
   `_demote_packages` (temp plan dir), flatpak → uninstall; unmarked stay unlisted (offered again; ignoring = `sysup --pkg ignore` or the post-run fix). Unlisted = every explicit package/flatpak
   in no plan list (incl. remove/demote/`ignore.list`); idle = only apps with a
@@ -1016,8 +1016,8 @@ interactive `--update`: `_prune_after_update`, after the recap, only with a term
 - **Exit status is meaningful.** Phases record ok/fail/skip; `print_recap`
   prints the table and returns non-zero if anything failed. Same layout for every
   command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
-  omitted, a phase row only when the phase recorded nothing itself, then one
-  `N skipped · N failed · N warnings` line (no ok count, 2026-12-13, user) and the warnings. Unexpected phase
+  omitted, a phase row only when the phase recorded nothing itself, then the warnings and one
+  `N skipped · N failed · N warnings` line (no ok count, 2026-12-13, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). Unexpected phase
   failures abort and print a recap through the runtime ERR trap. Never wrap
   the phase invocation in `if` or `||`: that disables errexit for the whole
   call tree, allowing failed keyring operations to be stamped successful.

@@ -191,7 +191,7 @@ update
 ''')
         self.assertIn("CLEANUP_REACHED", r.stdout)
         self.assertNotEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(r.stdout.count("  Results"), 1, r.stdout)
+        self.assertEqual(r.stdout.count("  Warnings / Errors"), 1, r.stdout)
 
     def test_recap_layout_is_the_same_for_every_command(self):
         # Unselected phases and the phase:/action: prefixes never show; every
@@ -1625,7 +1625,7 @@ class RunPlanTests(FixtureCase):
         self.mock("flatpak", '[ "$1" = info ] && exit 1\n[ "$1" = install ] && { echo "error: No remote refs found for broken.App"; exit 1; }\nexit 0')
         r = self.shell('_syuu() { return 0; }\n_estimate_aur_builds() { :; }\nclean_caches() { :; }\nupdate_ollama() { :; }\n'
                        'MACHINE=desktop; install_all; print_recap')
-        self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("Results")[-1], r.stdout + r.stderr)
+        self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("Warnings / Errors")[-1], r.stdout + r.stderr)
 
 
     def test_check_saves_results_for_vj(self):
@@ -2176,7 +2176,7 @@ print_recap
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
         self.assertIn("CLEANED", r.stdout)
-        recap = r.stdout.split("Results")[-1]
+        recap = r.stdout.split("Warnings / Errors")[-1]
         self.assertIn("conflicting dependencies", recap)
 
     def test_aur_build_failure_skips_mirror_retry(self):
@@ -2184,14 +2184,14 @@ print_recap
         r = self.run_install("error: packages failed to build: dux-shell-1.0-1")
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
-        self.assertIn("AUR build failed", r.stdout.split("Results")[-1])
+        self.assertIn("AUR build failed", r.stdout.split("Warnings / Errors")[-1])
 
     def test_paru_aur_conflict_skips_mirror_retry(self):
         # paru's own AUR conflict check, not pacman's wording (2026-11-01 log).
         r = self.run_install("error: can not install conflicting packages with --noconfirm")
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
-        self.assertIn("conflicting packages", r.stdout.split("Results")[-1])
+        self.assertIn("conflicting packages", r.stdout.split("Warnings / Errors")[-1])
 
     def test_recorded_package_failure_does_not_abort_the_run(self):
         # A failure already recorded in the recap must not trip errexit/the ERR
@@ -2218,7 +2218,7 @@ print_recap
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 2)
-        self.assertIn("failed retrieving file", r.stdout.split("Results")[-1])
+        self.assertIn("failed retrieving file", r.stdout.split("Warnings / Errors")[-1])
 
 
     def test_download_failure_after_conflict_check_line_is_not_a_conflict(self):
@@ -2256,7 +2256,7 @@ clean_caches() { echo CLEANED; }
             self.assertNotIn(word, r.stdout)
         self.assertIn("CLEANED", r.stdout)
         self.assertNotIn("flatpak", Path(self.env["CALLS"]).read_text() if Path(self.env["CALLS"]).exists() else "")
-        self.assertIn("offline (DNS)", r.stdout.split("Results")[-1])
+        self.assertIn("offline (DNS)", r.stdout.split("Warnings / Errors")[-1])
         self.assertEqual(self.getent_calls(), 3)
 
     def test_dns_back_after_retry_runs_everything(self):
@@ -2466,7 +2466,7 @@ deploy_dotfiles() { :; }; dms_import() { :; }
 update
 """)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("could not uninstall app", r.stdout.split("Results")[-1])
+        self.assertIn("could not uninstall app", r.stdout.split("Warnings / Errors")[-1])
 
     def test_offline_audit_runs_local_checks(self):
         r = self.shell("""
@@ -2547,7 +2547,8 @@ class LocalChangesTests(FixtureCase):
         g("add", "fish/staged.fish")   # a cancelled export review leaves new files staged
         self.env.update(GIT_CONFIG_GLOBAL="/dev/null")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cp "$2" "$CALLS.body"; shift; done')
-        r = self.shell('SYSUP_REPORT_URL=https://ntfy.sh/t; check_local_changes; set +e; _send_report 0')
+        r = self.shell('SYSUP_REPORT_URL=https://ntfy.sh/t; check_local_changes; echo "WARN ${WARNINGS[*]}"; set +e; _send_report 0')
+        self.assertRegex(r.stdout, r'WARN repo: \d+ file\(s\) changed here and not on GitHub: \S')
         self.assertIn("3 file(s) changed here", r.stdout + r.stderr, r.stdout + r.stderr)
         self.assertTrue(Path(self.env["CALLS"] + ".body").exists(), r.stdout + r.stderr)
         body = Path(self.env["CALLS"] + ".body").read_text()
@@ -3387,7 +3388,7 @@ class SurfaceKeyTests(FixtureCase):
                        'reset_keyrings; echo DONE; [[ -f $STAMP_DIR/keyrings ]] && echo STAMPED; print_recap')
         self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
         self.assertNotIn("STAMPED", r.stdout)
-        self.assertIn("linux-surface key", r.stdout.split("Results")[-1])
+        self.assertIn("linux-surface key", r.stdout.split("Warnings / Errors")[-1])
 
 
 class AurClonePruneTests(FixtureCase):

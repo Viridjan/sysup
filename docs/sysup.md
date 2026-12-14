@@ -57,7 +57,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   feature may already be configured.
 - **Fixes after a run:** problems with a known fix (stow conflicts, unlisted
   packages, install conflicts, failed AUR builds, pacnew files, orphans) are
-  offered one by one after the recap, in a terminal only. Enter skips.
+  offered one by one before the results, in a terminal only. Enter skips.
 - **Update check:** as soon as sysup starts (before the menu, in a terminal), it fetches
   its own repo and, when behind, pulls and relaunches without asking.
 - **Dotset backups:** two local git tags per set, `backup/<set>/1` (newest) and
