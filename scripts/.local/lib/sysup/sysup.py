@@ -6,6 +6,7 @@ Commands:
   plan DIR                            write the run plan sysup reads
   preview                             show selections without changing config
   unused PLANDIR [DAYS]               unlisted / unused apps (default 60 days)
+  evaluate                            app evaluator table: hours, launches, days not opened, score
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [PROFILE]        WHERE: shared profile local remove ignore; SRC: paru flatpak
@@ -95,6 +96,7 @@ ACTIONS = {
     "dms-import": ("dotfiles", "Apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
     "audit": ("health", "Check system health", "Inspect packages, firmware, malware and database integrity."),
     "prune-unlisted": ("packages", "Uninstall unlisted apps", "Pick from every installed app no package list knows; nothing starts marked; marked ones are uninstalled (only if nothing needs them), the rest are offered again next time."),
+    "app-evaluator": ("packages", "App evaluator", "Score every app: +1 per hour used, +1 per launch, -1 per day not opened. Report only."),
     "orphan-removal": ("packages", "Remove orphan packages", "Remove unused dependencies. Also runs the system health check."),
     "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded. Runs the health check."),
     "pacnew-merge": ("health", "Merge pending configuration files", "Review .pacnew files interactively with pacdiff. Runs the health check."),
@@ -565,21 +567,22 @@ def detect_explicit() -> dict:
     return found
 
 
-def last_seen(state: Path = STATE) -> tuple:
-    """({lowercased id: unix seconds}, first tracked day or None)."""
-    seen = {}
+def usage(state: Path = STATE) -> dict:
+    """What DMS recorded, by lowercased id: `seen` (unix seconds), `launches` (count),
+    `secs` ({id: {day: focused seconds}}); `first` = first tracked day or None."""
+    out = {"seen": {}, "launches": {}, "secs": {}, "first": None}
 
     def put(key, t):
-        k = key.lower()
-        seen[k] = max(seen.get(k, 0), t)
+        out["seen"][key] = max(out["seen"].get(key, 0), t)
 
     try:
         rank = json.loads((state / "appusage.json").read_text()).get("appUsageRanking", {})
     except (OSError, ValueError):
         rank = {}
     for key, v in rank.items():
+        key = key.lower()
         put(key, v.get("lastUsed", 0) / 1000)
-    first = None
+        out["launches"][key] = out["launches"].get(key, 0) + v.get("usageCount", 0)
     try:
         # ponytail: regex over the BoltDB file instead of a bolt reader; values
         # are plain JSON. Breaks if DMS changes the record shape → empty result.
@@ -587,15 +590,25 @@ def last_seen(state: Path = STATE) -> tuple:
     except OSError:
         raw = b""
     for date, apps_json in DAY.findall(raw):
+        date = date.decode()
         try:   # a stale bolt page can hold a cut-off record: skip it, don't fail the audit
-            day = time.mktime(time.strptime(date.decode(), "%Y-%m-%d")) + 86399
-            apps = json.loads(apps_json)
+            day = time.mktime(time.strptime(date, "%Y-%m-%d")) + 86399
+            rec = json.loads(apps_json)
         except ValueError:
             continue
-        first = min(first or date.decode(), date.decode())
-        for app in apps:
-            put(app, day)
-    return seen, first
+        out["first"] = min(out["first"] or date, date)
+        for app, secs in rec.items():
+            put(app.lower(), day)
+            # Old pages repeat a day with smaller totals: the largest is the final one.
+            days = out["secs"].setdefault(app.lower(), {})
+            days[date] = max(days.get(date, 0), secs)
+    return out
+
+
+def last_seen(state: Path = STATE) -> tuple:
+    """({lowercased id: unix seconds}, first tracked day or None)."""
+    u = usage(state)
+    return u["seen"], u["first"]
 
 
 def desktop_keys(path: Path) -> set | None:
@@ -696,6 +709,38 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     if idle:
         lines.append(f"Not used in {days} days (last seen): " + ", ".join(idle))
     return lines
+
+
+def install_days(log: Path = Path("/var/log/pacman.log")) -> dict:
+    """{package: "YYYY-MM-DD" of its latest install} (upgrades don't count)."""
+    try:
+        text = log.read_text(errors="replace")
+    except OSError:
+        return {}
+    return {m[2]: m[1] for m in re.finditer(r"^\[(\d{4}-\d\d-\d\d)[^\]]*\] \[ALPM\] installed (\S+) ", text, re.M)}
+
+
+def evaluate(used: dict, installed: dict, since: dict, today: datetime.date) -> list:
+    """Table lines, best score first: +1 per hour used, +1 per launch, -1 per day not opened.
+    A never-opened app counts its days from its install or the first tracked day, the later one."""
+    if not used["first"]:
+        return ["No usage data yet: DMS window tracking has not recorded a day."]
+    rows = []
+    for app, keys in installed.items():
+        if not keys:
+            continue  # terminal app: no window of its own to track
+        hours = sum(sum(used["secs"].get(k, {}).values()) for k in keys) / 3600
+        launches = sum(used["launches"].get(k, 0) for k in keys)
+        last = max(used["seen"].get(k, 0) for k in keys)
+        day = datetime.date.fromtimestamp(last) if last else \
+            datetime.date.fromisoformat(max(used["first"], since.get(app, "")))
+        idle = max(0, (today - day).days)
+        rows.append((hours + launches - idle, app, hours, launches, idle, "" if last else "never opened"))
+    rows.sort(key=lambda r: (-r[0], r[1]))
+    return _table("App evaluator", ("App", "Hours used", "Launches", "Days not opened", "Score", ""),
+                  [(a, f"{h:10.1f}", f"{n:8}", f"{i:15}", f"{s:5.0f}", note) for s, a, h, n, i, note in rows], 90) + [
+        "Score = hours used + launches - days not opened. Lowest scores are at the bottom.",
+        f"Hours since {used['first']}; launches count only the app launcher. Terminal apps are not tracked."]
 
 
 # ─── Status ──────────────────────────────────────────────
@@ -1025,6 +1070,9 @@ def main(argv) -> int:
         return 0
     if cmd == "unlisted" and len(args) == 1:
         print("\n".join(unlisted_rows(Path(args[0]))))
+        return 0
+    if cmd == "evaluate" and not args:
+        print("\n".join(evaluate(usage(), apps(), install_days(), datetime.date.today())))
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60)))

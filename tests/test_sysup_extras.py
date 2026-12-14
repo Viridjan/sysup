@@ -719,6 +719,15 @@ update""")
             self.assertEqual(len(list(d.iterdir())), 4, d)
 
 
+class AppEvaluatorTests(ExtrasCase):
+    def test_action_prints_the_table_and_records_a_failure(self):
+        r = self.shell('_py() { echo "TABLE $*"; }; report_app_scores; echo FAILED=$_FAILED')
+        self.assertIn("TABLE evaluate", r.stdout, r.stderr)
+        self.assertIn("FAILED=0", r.stdout)
+        r = self.shell('_py() { return 1; }; report_app_scores; echo FAILED=$_FAILED')
+        self.assertIn("FAILED=1", r.stdout, r.stderr)
+
+
 class KdeThemeTests(ExtrasCase):
     """Feature kde: pinned Windows 11 theme for Plasma (2026-12-14)."""
     def setUp(self):

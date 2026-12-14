@@ -492,6 +492,27 @@ class UnusedTests(unittest.TestCase):
             self.assertEqual(first, "2026-02-01")
             self.assertIn("gimp", seen)
 
+    def test_app_evaluator_scores(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "wellbeing").mkdir()
+            # The same day twice (stale page, smaller total): only the larger one counts.
+            (t / "wellbeing/db").write_bytes(b'{"date":"2026-03-01","active":5,"apps":{"Steam":3600}}'
+                                             b'\xff{"date":"2026-03-01","active":5,"apps":{"Steam":7200}}'
+                                             b'{"date":"2026-03-08","active":5,"apps":{"steam":3600}}')
+            (t / "appusage.json").write_text('{"appUsageRanking":{"steam":{"lastUsed":1000,"usageCount":4}}}')
+            (t / "log").write_text("[2026-01-01T10:00:00+0100] [ALPM] installed old (1-1)\n"
+                                   "[2026-03-09T10:00:00+0100] [ALPM] installed new (1-1)\n"
+                                   "[2026-03-10T10:00:00+0100] [ALPM] upgraded old (1-1 -> 2-1)\n")
+            installed = {"old": {"old"}, "new": {"new"}, "steam": {"steam"}, "vim": set()}
+            lines = S.evaluate(S.usage(t), installed, S.install_days(t / "log"), S.datetime.date(2026, 3, 11))
+            rows = [l.split() for l in lines[3:6]]
+            self.assertEqual(rows[0], ["steam", "3.0", "4", "3", "4"])
+            self.assertEqual(rows[1], ["new", "0.0", "0", "2", "-2", "never", "opened"])
+            self.assertEqual(rows[2], ["old", "0.0", "0", "10", "-10", "never", "opened"])  # from the first tracked day
+            self.assertNotIn("vim", "\n".join(lines))
+            self.assertIn("No usage data", S.evaluate(S.usage(t / "none"), installed, {}, S.datetime.date(2026, 3, 11))[0])
+
     def test_launcher_scan_skipped_before_tracking_window(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)

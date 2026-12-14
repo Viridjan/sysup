@@ -4052,6 +4052,11 @@ check_logins() {
     (( ${#need[@]} )) || ok "all logins present"
 }
 
+# App evaluator (2026-12-14, user): usage score per app. Report only.
+report_app_scores() {
+    _py evaluate || _failw app-evaluator "could not read app usage"
+}
+
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
 # explicit action (--actions lostfiles), not part of every audit. Report only.
 report_unowned_files() {
@@ -4699,7 +4704,7 @@ phase_sources() {
 phase_install()  { install_all; }
 phase_dotfiles() { deploy_dotfiles; dms_import; }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted app-evaluator rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
@@ -4853,6 +4858,7 @@ phase_configure() {
     # table (which also enables the audit phase); nothing to set here.
     _sel "launchers"       && _act launchers maintain_launchers
     _sel "prune-unlisted"  && _act prune-unlisted prune_unlisted
+    _sel "app-evaluator"   && _act app-evaluator report_app_scores
     _sel "lostfiles"       && _act lostfiles report_unowned_files
     _sel "lynis"           && _act lynis report_lynis
 

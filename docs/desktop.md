@@ -130,6 +130,11 @@ bootloader, CachyOS settings, audio, firmware tools); kernels and other protecte
 never offered. Marked ones are uninstalled (pacman packages only when nothing needs them, then
 their unused dependencies); the rest stay as they are and show up again next time.
 
+**App evaluator** (menu: Advanced actions, or `sysup --actions app-evaluator`) lists every app with hours
+used, launches and days not opened, and a score: +1 per hour, +1 per launch, -1 per day not opened. Lowest
+scores are at the bottom. It removes nothing. Launches count only the app launcher, not login apps or
+shortcuts; an app never opened counts its days from its install or the start of tracking, the later one.
+
 The audit also reports package config files you changed in `/etc` (only ones
 new since the last audit), DMS started twice (service plus niri spawn), and
 missing logins for installed tools (gh, SSH key, Claude, Codex,
