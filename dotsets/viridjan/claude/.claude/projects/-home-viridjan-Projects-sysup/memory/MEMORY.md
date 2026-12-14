@@ -72,3 +72,4 @@
 - [profile names + lists](profile-names-lists.md) — vj_desktop/vj-desktop rename, Plancia no-dev-logins, unlisted → [paru].keep / drop
 - [fixes in sysup](feedback-fixes-in-sysup.md) — report findings (sysup or Codex) become sysup steps, not manual commands; must reach every machine via plain `--update`
 - [unlisted apps](feedback-unlisted-apps.md) — no removal lists since 2026-12-13: prune-unlisted only uninstall path, picker unmarked, listed orphans warned
+- [app review](app-review.md) — 2026-12-14 System check scores apps, then marks to remove / to keep per machine; never auto-apply received reports (public topic)
