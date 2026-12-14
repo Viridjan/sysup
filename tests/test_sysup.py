@@ -1318,6 +1318,9 @@ class ReviewFollowupTests(FixtureCase):
             self.assertEqual(len(got), rows, screen + r.stderr)
             for row in got:
                 self.assertTrue(len(row) == 3 and row[2], row)
+                self.assertLessEqual(len(row[2].split(" | ")), 6, row)     # box height
+            if screen == "_menu":
+                self.assertIn("Upgrades the system | Installs", got[0][2])  # shown as bullets
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 3)
 
     def test_menu_runs_actions_then_exits(self):

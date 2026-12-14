@@ -5161,8 +5161,8 @@ _status() {
 # back. No search line; q (or Esc) quits on the main screen and goes back on the others.
 _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # Single-choice screens: rows are ID, label, description; the description of the selected
-# row shows in a box below the list.
-_MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3}' --preview-window='down,3,wrap')
+# row shows in a box below the list, one bullet per " | "-separated point (at most 6).
+_MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
     local self="${BASH_SOURCE[0]}" mode ids flag o x pos=1 opts=() keep first
     while :; do
@@ -5171,32 +5171,32 @@ _menu() {
             # ">" marks a submenu. Uninstalling unlisted apps is part of the update.
             printf '%s\t%s\t%s\n' \
                 update   "Upgrade + install + clean" \
-                    "Upgrades the system, installs every listed app that is missing, links the dotfiles, applies the niri shortcuts and cleans caches. Ends with the unlisted apps you may uninstall." \
+                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
                 check    "Check system health" \
-                    "Looks for problems: orphans, rebuilds, config files to merge, firmware, malware, security fixes. Only reports, repairs nothing." \
+                    "Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Only reports, repairs nothing" \
                 dotfiles "Dotfiles >" \
-                    "Link the configuration files, apply or save DMS settings, upload repository changes." \
+                    "Link the configuration files | Apply or save DMS settings | Upload repository changes" \
                 repos    "Repositories to clone on this PC >" \
-                    "Mark the git repositories this PC keeps in ~/Projects. Unmarking never deletes a clone." \
+                    "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 profile  "Profile and setup >" \
-                    "Show this PC's profile, features, one-time actions and last check; change the GitHub account." \
+                    "Show this PC's profile and features | Show one-time actions and the last check | Change the GitHub account" \
                 plan     "Preview the current plan" \
-                    "Shows what an update would install, link and enable on this PC. Changes nothing." \
+                    "Shows what an update would install, link and enable on this PC | Changes nothing" \
                 actions  "Advanced actions >" \
-                    "Pick single steps to run: drivers, kernels, services, fingerprint, launchers and more."
+                    "Pick single steps to run | Kernels, services, fingerprint, launchers and more"
             $first && printf '%s\t%s\t%s\n' first "First run or resume setup" \
-                "Sets up a new PC: asks for its profile, then installs, links and configures everything."
+                "Asks for this PC's profile | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             # Run modifiers: Enter toggles, kept until the menu quits.
             for flag in --adopt --clean; do
                 x=" "; [[ " ${opts[*]} " == *" $flag "* ]] && x=x
                 case "$flag" in
                     --adopt) printf '%s\t[%s] adopt\t%s\n' "$flag" "$x" \
-                        "Option for the next run: when a live file blocks a link, move it into the repository instead of keeping the repository copy. Both are backed up first." ;;
+                        "Option for the next run | A live file that blocks a link is moved into the repository | Without it, the repository copy wins | Both are backed up first" ;;
                     *)       printf '%s\t[%s] clean\t%s\n' "$flag" "$x" \
-                        "Option for the next run: also wipe ~/.cache/paru and ~/.cache/yay. AUR packages are downloaded again next time." ;;
+                        "Option for the next run | Also wipes ~/.cache/paru and ~/.cache/yay | AUR packages are downloaded again next time" ;;
                 esac
             done
-            } | fzf "${_MENU_ONE[@]}" --height=~18 --bind="start:pos($pos)" \
+            } | fzf "${_MENU_ONE[@]}" --height=~21 --bind="start:pos($pos)" \
                   --header='Enter: choose/toggle   q: quit') || return 0
         pos=1
         case "${mode%%$'\t'*}" in
@@ -5326,16 +5326,16 @@ _menu_dotfiles() {
     local row
     row=$(printf '%s\t%s\t%s\n' \
         dotfiles "Apply dotfiles and DMS settings" \
-            "Both steps below: refresh the links, then apply the DMS settings." \
+            "Refreshes the configuration links | Then applies the DMS settings" \
         stow-symlinks "Refresh configuration links" \
-            "Links the configuration files and scripts from the repository into your home folder." \
+            "Links configuration files and scripts from the repository into your home folder" \
         dms-import "Apply DMS settings" \
-            "Copies shortcuts, layout and colours from the repository to niri. Replaces live changes you did not save (backed up first)." \
+            "Copies shortcuts, layout and colours from the repository to niri | Replaces live changes you did not save (backed up first)" \
         export "Save live DMS settings to the repository" \
-            "Copies this PC's shortcuts and layout into the repository. Colours are not included. Nothing is uploaded." \
+            "Copies this PC's shortcuts and layout into the repository | Colours are not included | Nothing is uploaded" \
         dotfiles-export "Review and upload repository changes" \
-            "Shows every change, asks for a commit message, then pushes to GitHub after you confirm." \
-        | fzf "${_MENU_ONE[@]}" --height=~13 --header='Enter: choose   q: back') || return 1
+            "Shows every change | Asks for a commit message | Pushes to GitHub after you confirm" \
+        | fzf "${_MENU_ONE[@]}" --height=~16 --header='Enter: choose   q: back') || return 1
     printf '%s\n' "${row%%$'\t'*}"
 }
 
@@ -5345,9 +5345,9 @@ _menu_profile() {
     while :; do
         acct=$(_py account) || acct=""
         pick=$(printf '%s\t%s\t%s\n' \
-                status  "Status" "Shows the profile, features, one-time actions, last check and dotfile backups." \
-                account "GitHub account: ${acct:-none}" "The account whose repositories the repository list shows. Enter changes it." \
-            | fzf "${_MENU_ONE[@]}" --height=~10 --header='Enter: choose   q: back') || return 0
+                status  "Status" "Profile and features | One-time actions | Last check | Dotfile backups" \
+                account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
+            | fzf "${_MENU_ONE[@]}" --height=~13 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
             status)  _status; _menu_pause ;;
             account)

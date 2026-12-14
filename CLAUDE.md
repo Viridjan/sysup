@@ -783,7 +783,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
   main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / check / Dotfiles > / Repositories > / Profile and setup > / preview plan / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
-  rows are ID, label, description, shown in a box below for the selected row, 2026-12-14 — a new row needs all three);
+  rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
   phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles → Apply row)
   + every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
