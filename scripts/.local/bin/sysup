@@ -5190,10 +5190,10 @@ _menu() {
             for flag in --adopt --clean; do
                 x=" "; [[ " ${opts[*]} " == *" $flag "* ]] && x=x
                 case "$flag" in
-                    --adopt) printf '%s\t[%s] adopt\t%s\n' "$flag" "$x" \
-                        "Option for the next run | A live file that blocks a link is moved into the repository | Without it, the repository copy wins | Both are backed up first" ;;
-                    *)       printf '%s\t[%s] clean\t%s\n' "$flag" "$x" \
-                        "Option for the next run | Also wipes ~/.cache/paru and ~/.cache/yay | AUR packages are downloaded again next time" ;;
+                    --adopt) printf '%s\t[%s] Keep this PC'\''s config files (adopt)\t%s\n' "$flag" "$x" \
+                        "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Works with: update, Dotfiles, first run" ;;
+                    *)       printf '%s\t[%s] Empty the AUR download cache (clean)\t%s\n' "$flag" "$x" \
+                        "On: deletes all saved AUR downloads, to free disk space | Off: keeps those of installed apps, so updates are faster | Works with: update, first run" ;;
                 esac
             done
             } | fzf "${_MENU_ONE[@]}" --height=~21 --bind="start:pos($pos)" \
