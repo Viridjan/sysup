@@ -15,7 +15,7 @@ sysup --help                    # everything else
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box, in the order you would do them: **System check**, **Upgrade + install** (the only one
-ticked at the start, with the two cleaning options below it) and **Dotfiles** (with the adopt option). Enter ticks or unticks; the **Run** row at the
+ticked at the start, with **Clean caches** below it) and **Dotfiles** (with the adopt option). Enter ticks or unticks; the **Run** row at the
 top starts the ticked ones one after the other. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. In **Advanced
@@ -178,7 +178,7 @@ exits successfully. Failed cache cleanup is recorded in the recap and does not
 print “caches cleaned”; independent work can continue, with a nonzero final
 status. AUR sources of installed packages are kept; clones of uninstalled ones
 are deleted on every cleanup (`--clean`; nothing is cleaned without it), as is Claude Code's removed-skills folder
-(`~/.claude/skills/.trash`). `--clean-aur` also wipes the whole paru/yay cache.
+(`~/.claude/skills/.trash`).
 
 Kernel removal checks which package owns the running kernel image. It refuses
 to remove that package, or to proceed when ownership cannot be determined.

@@ -466,8 +466,6 @@ sysup --adopt
 
 # Cleaning is opt-in since 2026-12-14 (user): old package downloads, stale AUR clones, unused flatpak runtimes
 sysup --update --clean
-# ... and wipe ~/.cache/paru + ~/.cache/yay (what --clean did until 2026-12-14)
-sysup --update --clean-aur
 
 # Skip specific bootstrap phases (space-separated).
 # ONLY these five names work — they are matched against the phase names passed
@@ -789,7 +787,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` `--clean`, `[ ]` `--clean-aur`) / `[ ]` Dotfiles (`--actions dotfiles`; under it `[ ]` adopt, passed to the update too) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` `--clean`) / `[ ]` Dotfiles (`--actions dotfiles`; under it `[ ]` adopt, passed to the update too) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -818,7 +816,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `_menu_actions` is `fzf --multi` (grouped by `GROUPS`, cursor moves skip group headers; Enter marks, the top
   `▶ Run` row or Ctrl-R runs) over `sysup.py menu "${MENU_ORDER[@]}"`
   (feature-gated one-time actions hidden, `[once]` state shown).
-  The option rows toggle `--clean` / `--clean-aur` / `--adopt` in place (cursor stays, `start:pos`), added
+  The option rows toggle `--clean` / `--adopt` in place (cursor stays, `start:pos`), added
   to every later run until the menu quits. `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and
@@ -954,7 +952,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   skills; on a folded ~/.claude it showed up untracked in the repo, 2026-12-04).
   `_prune_aur_clones` (every `clean_caches`) deletes clone dirs none of whose
   `.SRCINFO` pkgnames (dir name if none) is installed — e.g. unsloth's 823 MB,
-  2026-11-14. `clean_caches` (incl. `check_flatpak_orphans`) runs only with `--clean`; `--clean-aur` also wipes paru/yay caches.
+  2026-11-14. `clean_caches` (incl. `check_flatpak_orphans`) runs only with `--clean`, which no longer wipes the paru/yay caches (2026-12-14: one cleaning option).
   Failed cleanup commands record `cache-cleanup` as failed and suppress the
   success message. Independent work can continue; the final recap returns
   nonzero. Both paccache operations are attempted even if the first fails.

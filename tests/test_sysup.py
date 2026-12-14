@@ -1312,7 +1312,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 11), ("_menu_profile", 3)):
+        for screen, rows in (("_menu", 10), ("_menu_profile", 3)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -3256,11 +3256,6 @@ class SkipUnchangedTests(FixtureCase):
             r = self.shell(f"""_wait_online() {{ [ -n "$NET" ]; }}; clean_caches() {{ echo CLEANED; }}; {clean}
 NET=""; install_all""")
             self.assertEqual(r.stdout.count("CLEANED"), want, r.stdout + r.stderr)
-        cache = self.home / ".cache/paru/clone/pkg"
-        for flags, left in (("", True), ("CLEAN_AUR=true;", False)):   # only --clean-aur drops installed apps' clones
-            cache.mkdir(parents=True, exist_ok=True)
-            self.shell(f"sudo() {{ :; }}; _prune_aur_clones() {{ :; }}; {flags} clean_caches")
-            self.assertEqual(cache.exists(), left)
 
     def test_claude_plugins_once_a_day(self):
         self.mock("claude", 'echo "claude $*" >> "$CALLS"; [[ "$*" == "plugin list --json" ]] && echo "[]"; exit 0')

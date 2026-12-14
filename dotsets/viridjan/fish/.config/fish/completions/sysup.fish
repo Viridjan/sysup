@@ -28,6 +28,5 @@ complete -c sysup -l skip-once -x -a '(__sysup_action_ids)' -d 'Mark one-time ac
 complete -c sysup -l restore -x -a '1 2' -d 'Restore dotset from backup'
 complete -c sysup -l adopt -d 'Adopt conflicting files (backed up)'
 complete -c sysup -l clean -d 'Also clean caches'
-complete -c sysup -l clean-aur -d 'Clean caches and wipe paru/yay caches'
 complete -c sysup -s h -l help -d 'Show help'
 complete -c sysup -o ha -l help-actions -d 'List action IDs'

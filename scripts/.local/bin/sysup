@@ -63,7 +63,6 @@ AUDIT_ORPHAN_REMOVAL=false
 AUDIT_REBUILD=false
 AUDIT_PACNEW=false
 CLEAN=false       # --clean: caches and unused flatpak runtimes; never without it (2026-12-14, user)
-CLEAN_AUR=false   # --clean-aur: also the whole AUR download cache
 STOW_ADOPT=false
 LOG_FILE="$STAMP_DIR/sysup.log"
 LOCK_FILE="$STAMP_DIR/sysup.lock"
@@ -3934,15 +3933,8 @@ clean_caches() {
 
     # ~/.cache/paru/clone holds the AUR checkouts paru reuses and
     # _review_aur_updates diffs against, so only clones of packages no longer
-    # installed go; --clean-aur wipes the whole paru/yay cache.
-    local _paru_cache="$HOME/.cache/paru" _summary="pacman; AUR sources of installed packages kept"
-    if $CLEAN_AUR; then
-        rm -rf "$_paru_cache" "$HOME/.cache/yay" \
-            || { _cache_ok=false; warn "AUR cache removal failed"; }
-        _summary="--clean-aur: AUR sources removed, next build re-clones"
-    else
-        _prune_aur_clones "$_paru_cache/clone" || { _cache_ok=false; warn "could not prune stale AUR clones"; }
-    fi
+    # installed go.
+    _prune_aur_clones "$HOME/.cache/paru/clone" || { _cache_ok=false; warn "could not prune stale AUR clones"; }
     # Claude Code moves removed skills into skills/.trash and never empties it;
     # through the folded ~/.claude link it lands in the repo as untracked files.
     rm -rf "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/.trash" \
@@ -3950,7 +3942,7 @@ clean_caches() {
     check_flatpak_orphans
     if $_cache_ok; then
         _record "cache-cleanup" ok
-        ok "caches cleaned ($_summary)"
+        ok "caches cleaned (AUR sources of installed packages kept)"
     else
         _record "cache-cleanup" fail "one or more cleanup operations failed"
     fi
@@ -5317,8 +5309,6 @@ _menu() {
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Offers unlisted apps to uninstall" \
                 --clean  "      [ ] Clean caches" \
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
-                --clean-aur "      [ ] Clean caches, and empty the AUR download cache" \
-                    "All of Clean caches | Also deletes every saved AUR download, so the next AUR updates take longer and skip the review of what changed" \
                 dotfiles "[ ] Dotfiles" \
                     "Links the configuration files and applies the DMS settings | Upgrade + install already does this | Saving or uploading your changes: Advanced actions" \
                 --adopt  "      [ ] Keep this PC's config files (adopt)" \
@@ -5332,9 +5322,9 @@ _menu() {
                   --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
-        opts=(); for o in --clean --clean-aur --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
+        opts=(); for o in --clean --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
         case "$mode" in
-            check|update|dotfiles|--adopt|--clean|--clean-aur)
+            check|update|dotfiles|--adopt|--clean)
                 if [[ "$on" == *" $mode "* ]]; then on=${on/ $mode / }; else on+="$mode "; fi ;;
             profile) _menu_profile ;;
             # A run ends the menu: return its exit status.
@@ -5532,8 +5522,6 @@ usage() {
     echo "  --clean             With an install or --update: also clean caches (old package"
     echo "                      downloads, AUR clones of uninstalled packages, unused"
     echo "                      flatpak runtimes). Nothing is cleaned without it."
-    echo "  --clean-aur         --clean, and delete ~/.cache/paru and ~/.cache/yay too"
-    echo "                      (AUR clones of installed packages: the AUR review uses them)."
     echo ""
     echo "Environment:"
     echo "  SKIP_PHASES=\"...\"   Space-separated phases to skip. Valid names:"
@@ -5584,7 +5572,6 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --adopt)            STOW_ADOPT=true ;;
         --clean)            CLEAN=true ;;
-        --clean-aur)        CLEAN=true; CLEAN_AUR=true ;;
         --help|-h)          ACTION=help ;;
         --help-actions|-ha) ACTION=help-actions ;;
         --restore)

@@ -833,10 +833,10 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         r = self.shell("""_first_run_pending() { return 1; }
 fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && return 1; : > "$HOME/again"; echo --clean; }; _menu""")
         rows = [line.split("\t")[:2] for line in (self.home / "rows").read_text().splitlines()]
-        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "update", "--clean", "--clean-aur",
+        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "update", "--clean",
                                                 "dotfiles", "--adopt", "repos", "actions"], r.stderr)
         self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--clean"])
-        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--clean-aur", "dotfiles", "--adopt"])
+        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "dotfiles", "--adopt"])
         self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 5)
 
 
