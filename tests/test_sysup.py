@@ -1308,6 +1308,18 @@ class ReviewFollowupTests(FixtureCase):
         self.assertIn("MENU_RETURNED", r.stdout)
         return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ")]
 
+    def test_every_single_choice_row_has_a_description(self):
+        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
+        for screen, rows in (("_menu", 10), ("_menu_dotfiles", 5), ("_menu_profile", 2)):
+            r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
+            out = Path(self.env["CALLS"] + ".rows")
+            got = [l.split("\t") for l in out.read_text().splitlines()]
+            out.unlink()
+            self.assertEqual(len(got), rows, screen + r.stderr)
+            for row in got:
+                self.assertTrue(len(row) == 3 and row[2], row)
+        self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 3)
+
     def test_menu_runs_actions_then_exits(self):
         calls = self.menu("actions check ESC", pick="sources fish")
         self.assertIn("py menu sources install", calls[0])  # whole MENU_ORDER

@@ -13,7 +13,7 @@ sysup --status                  # profile, features, one-time actions + dates, b
 sysup --help                    # everything else
 ```
 
-After initial setup, bare `sysup` opens the menu in a terminal with `fzf`.
+After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 **Upgrade + install + clean** ends with the unlisted-apps picker when there are any:
 apps start marked (uninstalled, pacman ones only if nothing needs them), system
 packages unmarked; whatever stays unmarked is ignored on this machine from then on. **Dotfiles** groups apply, save, and upload actions. In **Advanced
