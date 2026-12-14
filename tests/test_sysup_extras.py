@@ -789,6 +789,7 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
     def test_check_shows_every_result_after_the_last_check(self):
         self.link("stty")
         head = """_fix_tty() { :; }; _py() { [ "$1" = review-pending ] && echo "gparted kid3" || echo "PLAN $*"; }; _offer_fixes() { echo FIXES; }; _offer_app_review() { echo REVIEW; }
+_status() { printf "profile: x\ncheck today: ok\n\nbackups\n"; }
 one() { info "Checking one"; echo "detail one"; ok "one ok"; }; two() { info "Checking two"; warn "two bad"; %s }
 AUDIT_CHECKS=(one two); _init_runtime; check"""
         for crash in ("", "false;"):   # a check that aborts must not swallow the results
@@ -798,7 +799,7 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "Warnings / Errors", "  [!] two bad", "  [!] to remove from this PC: gparted kid3", "2 warnings")]
+            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "── Status: this PC\nprofile: x\nbackups\n── End of status", "Warnings / Errors", "  [!] two bad", "  [!] to remove from this PC: gparted kid3", "2 warnings")]
             self.assertEqual(order, sorted(order), rest)
             self.assertNotIn("  Results", r.stdout)
             self.assertEqual(rest.count("Warnings / Errors"), 1, rest)
@@ -822,10 +823,10 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         self.link("tail", "uname")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
         log = self.root / "run.log"
-        log.write_text("BEFORE\n── Plan: x\nprivate-repo\n── End of plan\nAFTER\n")
+        log.write_text("BEFORE\n── Plan: x\nprivate-repo\n── End of plan\nAFTER\n── Status: this PC\nyubikey-pin\n── End of status\nLAST\n")
         self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE="{log}"; _send_report 0')
         sent = (self.home / "sent").read_text()
-        self.assertIn("BEFORE\nAFTER", sent)
+        self.assertIn("BEFORE\nAFTER\nLAST", sent)
         self.assertNotIn("private-repo", sent)
 
     def test_main_menu_order_and_ticks(self):

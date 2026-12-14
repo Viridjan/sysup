@@ -9,7 +9,7 @@ sysup --update                  # upgrade + install every missing listed package
 sysup --check                   # audit only, report
 sysup --actions install,audit   # run exactly these action IDs
 sysup --plan                    # preview this machine’s resolved selections
-sysup --status                  # profile, features, one-time actions + dates, backups
+sysup --status                  # profile, features, one-time actions + dates, backups (also at the end of --check)
 sysup --help                    # everything else
 ```
 
@@ -25,7 +25,7 @@ actions** (single steps, also saving and uploading dotfiles), Enter marks an act
 pre-marked and repos added since then start marked. Without a choice, the desktop and the
 Surface (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
 machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
-unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** shows the status and changes the GitHub account (default: the
+unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** chooses the desktop and changes the GitHub account (default: the
 `gh` login). Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 

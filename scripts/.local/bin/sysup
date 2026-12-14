@@ -572,9 +572,9 @@ _send_report() {
         echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}"
         if [[ -s "${_LOCAL_DIFF:-}" ]]; then echo; echo "== Local repo changes (git diff against upstream)"; cat "$_LOCAL_DIFF"; fi
         echo; echo "== Last 200 log lines"
-        # The topic is public: app usage and the plan (private repository names) stay here.
+        # The topic is public: app usage, the plan (private repository names) and the status stay here.
         # Cut before tail, so no half table slips through.
-        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
+        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^── Status: /,/^── End of status/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline="${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}"
     local title="sysup failed on $tagline: ${fails[*]:-exit $rc}" tag=warning
@@ -4101,6 +4101,15 @@ _warn_to_remove() {
     [[ -z "$_TO_REMOVE" ]] || warn "to remove from this PC: $_TO_REMOVE (Upgrade + install offers to uninstall them)"
 }
 
+# --check's recap opens with sysup --status (2026-12-14, user), without its last-check line: the
+# section below is that check. _send_report cuts it by its first and last line: keep both.
+_show_status() {
+    { $INTERACTIVE && _fix_tty; } || return 0
+    echo; echo "── Status: this PC"
+    _status | sed '/^check /,+1d' || warn "status: could not be read"
+    echo "── End of status"
+}
+
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
 # explicit action (--actions lostfiles), not part of every audit. Report only.
 report_unowned_files() {
@@ -4707,6 +4716,7 @@ print_recap() {
     _offer_fixes
     _offer_app_review
     ! ${_REPORT_AUDIT:-false} || _warn_to_remove
+    ! ${_CHECK_ONLY:-false} || _show_status
     # Same layout for every command, one section (2026-12-14, user): steps, warnings, totals line.
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
@@ -5302,9 +5312,9 @@ _menu() {
                 "Asks for this PC's profile | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "Show this PC's profile and features | Show one-time actions and the last check | Choose the desktop | Change the GitHub account" \
+                    "Choose the desktop | Change the GitHub account | This PC's status is in System check" \
                 check    "[ ] System check" \
-                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Uninstalls nothing: apps to remove are named in the report" \
+                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 update   "[ ] Upgrade + install" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Offers unlisted apps to uninstall" \
                 --clean  "      [ ] Clean caches" \
@@ -5455,13 +5465,11 @@ _menu_profile() {
         acct=$(_py account) || acct=""
         kde=off; [[ "$(_py status 2>/dev/null)" =~ features:[^$'\n']*\ kde ]] && kde=on
         pick=$(printf '%s\t%s\t%s\n' \
-                status  "Status" "Profile and features | One-time actions | Last check | Dotfile backups" \
                 desktop "Desktop: $([[ $kde == on ]] && echo "niri + KDE Plasma" || echo "niri only")" \
                     "Enter switches between niri only and niri + KDE Plasma | Plasma gets a Windows 11 look; niri stays as it is | Takes effect with the next update | You choose the desktop on the login screen" \
                 account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
             | fzf "${_MENU_ONE[@]}" --height=~13 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
-            status)  _status; _menu_pause ;;
             desktop)
                 if [[ $kde == on ]]; then
                     _py feature kde off >/dev/null && ok "Desktop: niri only. The next update offers Plasma for removal (unlisted apps)"

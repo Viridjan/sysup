@@ -808,7 +808,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
   entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
-  (`_menu_profile`): status + change the GitHub account (`sysup.py account NAME`).
+  (`_menu_profile`): desktop switch + change the GitHub account (`sysup.py account NAME`).
   Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
@@ -842,7 +842,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27).
 - **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
-  then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), recap. A prompt inside a `--check` check would be invisible.
+  then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), `_show_status` (`--status`, also cut from the report), recap. A prompt inside a `--check` check would be invisible.
 - **Audit list.** `AUDIT_CHECKS` is the one list `phase_audit` and `--check`
   run (`_run_audit_checks`). Checks uninstall nothing (2026-12-14, user):
   `_warn_to_remove` names the apps marked to remove and still installed (`review-pending`) in the recap and the ntfy message. `--check` saves its
