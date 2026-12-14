@@ -46,13 +46,14 @@ true''')
 
     def test_demote_removes_only_new_orphans_and_skips_protected(self):
         # already-dep: demoted on an earlier run, so no repeat warning every run.
-        self.plan("paru-demote.list", "obs\nkicad\nlinux\nabsent\nalready-dep\n")
+        self.plan("paru-demote.list", "obs\nyad\nkicad\nlinux\nabsent\nalready-dep\n")
         self.mock("pacman", '''
 printf "%s\\n" "pacman $*" >> "$CALLS"
 case "$*" in
   "-Qqe absent"|"-Qqe already-dep") exit 1 ;;
   -Qqe*) echo "$2"; exit 0 ;;
   -Qdtq) echo obs; echo unrelated-orphan ;;
+  -Qdttq) echo obs; echo yad; echo unrelated-orphan ;;   # yad: optional for another package
   "-Qi kicad") echo "Required By     : kicad-library" ;;
   "-Qq kicad") echo kicad ;;
 esac
@@ -61,8 +62,8 @@ exit 0''')
         r = self.shell('_demote_packages; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = self.calls()
-        self.assertIn("pacman -D --asdeps obs kicad\n", calls)
-        self.assertIn("pacman -Rns --noconfirm obs", calls)
+        self.assertIn("pacman -D --asdeps obs yad kicad\n", calls)
+        self.assertIn("pacman -Rns --noconfirm obs yad\n", calls)
         self.assertNotIn("unrelated-orphan", calls.replace("-Qdtq", ""))
         self.assertNotIn("-Rdd", calls)
         self.assertIn("protected, not removed: linux", r.stdout)
