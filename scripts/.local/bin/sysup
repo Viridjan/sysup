@@ -561,7 +561,7 @@ _redact() {
         -e 's#(://)[^/@ ]+@#\1[redacted]@#g' -e 's#(Bearer )[A-Za-z0-9._~+/=-]+#\1[redacted]#g'
 }
 _send_report() {
-    local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who ignored
+    local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who reviewed
     [[ -n "$url" ]] && command -v curl &>/dev/null || return 0
     # shellcheck source=scripts/.local/lib/sysup/secrets.sh
     source "$SYSUP_LIB/secrets.sh" 2>/dev/null || return 0
@@ -574,9 +574,9 @@ _send_report() {
         if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
         echo "from: $who   profile: ${SYSUP_PROFILE:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
         echo "repo: $(git -C "$DOTS_DIR" log -1 --format='%h %cs %s' 2>/dev/null)"
-        # Near the top and in every report: the profile lists are edited from it. This run's choice wins.
-        ignored=${_SCORES_IGNORED:-${SYSUP_SCORES_IGNORED:-}}
-        if [[ -n "$ignored" ]]; then echo; echo "== App evaluator: apps to ignore"; echo "$ignored"; fi
+        # Near the top and in every report: the profile lists are edited from it.
+        reviewed=$(_py review-list) || reviewed=""
+        if [[ -n "$reviewed" ]]; then echo; echo "== App review"; echo "$reviewed"; fi
         echo; echo "== Failed"
         for i in "${!_RESULT_NAMES[@]}"; do
             [[ "${_RESULT_STATES[$i]}" == fail ]] && echo "${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}"
@@ -4064,26 +4064,43 @@ check_app_scores() {
     if _py evaluate; then _SCORES_SHOWN=true; else warn "app evaluator: could not read app usage"; fi
 }
 
-# After the recap of a check run in a terminal: choose the apps the evaluator leaves out. Saved
-# in the local config; a changed list also goes into this run's online report (names only).
-_offer_score_ignores() {
+# After the results: mark apps "to remove" (dropped from this machine's install list; the next
+# update offers to uninstall them) or "to keep" (left out of the evaluator and the unused check).
+# _review_show and _review_mark run inside fzf, on FILE = app, mark, label rows.
+_review_show() { awk -F'\t' '{ printf "%s\t%-9s %s\n", $1, $2, $3 }' "$1"; }
+_review_mark() {   # FILE APP MARK: the same mark twice clears it
+    APP="$2" MARK="$3" awk -F'\t' -v OFS='\t' '$1 == ENVIRON["APP"] { $2 = ($2 == ENVIRON["MARK"] ? "" : ENVIRON["MARK"]) } 1' \
+        "$1" > "$1.new" && mv -f "$1.new" "$1"
+}
+_offer_app_review() {
     ${_SCORES_SHOWN:-false} && $INTERACTIVE && _fix_tty && command -v fzf &>/dev/null || return 0
     _SCORES_SHOWN=false
-    local rows input marks out apps=()
-    _ask "App evaluator: choose apps to ignore? [y/N]"
+    local f app mark label
+    _ask "Review the apps: mark them to remove or to keep? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 0
-    rows=$(_py score-rows) && [[ -n "$rows" ]] || { info "no apps to choose from"; return 0; }
-    input=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Save ignored apps\t\n" } { printf "%s\t   %s\t%s\n", $1, $3, $1 }' <<< "$rows")
-    marks=$(awk -F'\t' '$2 == "x" { printf "pos(%d)+toggle+", NR + 1 }' <<< "$rows")
-    out=$(_menu_pick "Save" "echo 'Marked apps are left out of the app evaluator'" --bind="load:${marks}first" <<< "$input") \
-        || { info "nothing changed"; return 0; }
-    [[ -z "$out" ]] || mapfile -t apps <<< "$out"
-    if _py score-ignore "${apps[@]}"; then
-        _SCORES_IGNORED=${apps[*]:-none}
-        ok "app evaluator ignores: $_SCORES_IGNORED"
+    f=$(mktemp) || return 0
+    if ! _py score-rows > "$f" || [[ ! -s "$f" ]]; then
+        warn "app review: could not read the apps"
+    elif ! ( export -f _review_show _review_mark
+             _review_show "$f" | fzf "${_MENU_FZF[@]}" --no-multi --height=80% --with-shell='bash -c' \
+                 --header='r: to remove   k: to keep   (again: clear)   Enter: save   q: cancel' \
+                 --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f')+down" \
+                 --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f')+down" >/dev/null ); then
+        info "app review: nothing changed"
     else
-        warn "app evaluator: could not save the ignored apps"
+        while IFS=$'\t' read -r app mark label; do
+            [[ "$mark" == remove ]] && _is_protected "$app" || continue
+            warn "app review: $app is part of the system, kept"
+            _review_mark "$f" "$app" keep
+        done < <(awk -F'\t' '$2 != ""' "$f")
+        if _py review-save < "$f"; then
+            ok "app review saved"; _py review-list
+            ! grep -q $'\tremove\t' "$f" || info "the next 'sysup --update' offers to uninstall the apps to remove"
+        else
+            warn "app review: could not save the choices"
+        fi
     fi
+    rm -f "$f" "$f.new"
 }
 
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
@@ -4714,7 +4731,7 @@ print_recap() {
     fi
     echo ""
     _offer_fixes
-    _offer_score_ignores
+    _offer_app_review
     # Exit status reflects whether the requested work actually succeeded, so a
     # failed run is visible to a caller/cron after recoverable failures too.
     (( _FAILED != 0 )) && _RECAP_FAILURE_REPORTED=true
@@ -5254,16 +5271,14 @@ _menu() {
             printf '%s\t%s\t%s\n' \
                 update   "Upgrade + install + clean" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
-                check    "Check system health" \
-                    "Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | App evaluator: your 10 best and 10 worst scoring apps | Only reports, repairs nothing" \
+                check    "System check" \
+                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Only reports, repairs nothing" \
                 dotfiles "Dotfiles >" \
                     "Link the configuration files | Apply or save DMS settings | Upload repository changes" \
                 repos    "Repositories to clone on this PC >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 profile  "Profile and setup >" \
                     "Show this PC's profile and features | Show one-time actions and the last check | Change the GitHub account" \
-                plan     "Preview the current plan" \
-                    "Shows what an update would install, link and enable on this PC | Changes nothing" \
                 actions  "Advanced actions >" \
                     "Pick single steps to run | Kernels, services, fingerprint, launchers and more"
             $first && printf '%s\t%s\t%s\n' first "First run or resume setup" \
@@ -5285,16 +5300,16 @@ _menu() {
             # A run ends the menu: return its exit status.
             first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
             update)  _menu_run "$self" --update "${opts[@]}" || return; return 0 ;;
-            check)   _menu_run "$self" --check "${opts[@]}" || return; return 0 ;;
+            # Printed outside the run: its log goes into the public report.
+            check)   _py preview || true; _menu_run "$self" --check "${opts[@]}" || return; return 0 ;;
             actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" "${opts[@]}" || return; return 0 ;;
             dotfiles)
                 ids=$(_menu_dotfiles) || continue
                 _menu_run "$self" --actions "$ids" "${opts[@]}" || return
                 return 0 ;;
-            plan)    _py preview; _menu_pause ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos "${opts[@]}" || return; return 0 ;;
             --adopt|--clean)
-                flag=${mode%%$'\t'*}; [[ $flag == --adopt ]] && pos=8 || pos=9
+                flag=${mode%%$'\t'*}; [[ $flag == --adopt ]] && pos=7 || pos=8
                 $first && pos=$((pos + 1))
                 if [[ " ${opts[*]} " == *" $flag "* ]]; then
                     keep=(); for o in "${opts[@]}"; do [[ "$o" == "$flag" ]] || keep+=("$o"); done

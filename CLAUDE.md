@@ -787,7 +787,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / check / Dotfiles > / Repositories > / Profile and setup > / preview plan / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / System check (2026-12-14: `preview` outside the run, its log is public, then `--check`) / Dotfiles > / Repositories > / Profile and setup > / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -987,7 +987,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10; `_offer_score_ignores` (after the recap, terminal + fzf) saves local `[evaluator] ignore`; every report lists it near the top (plan env `SYSUP_SCORES_IGNORED`, a choice made in the run wins).
+  Best + worst 10. `_offer_app_review` (after the recap, terminal + fzf; keys r/k edit a rows file, `_review_mark`) → `review-save`:
+  to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`
+  (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
   warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an
 interactive `--update`: `_prune_after_update`, after the recap, only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`

@@ -7,8 +7,9 @@ Commands:
   preview                             show selections without changing config
   unused PLANDIR [DAYS]               unlisted / unused apps (default 60 days)
   evaluate                            app evaluator: best and worst 10 (hours, launches, days not opened, score)
-  score-rows                          evaluator picker rows, worst first (TSV: app ignored-mark label)
-  score-ignore [APP...]               replace the list of apps the evaluator leaves out
+  score-rows                          app review rows, worst first (TSV: app mark label; mark: keep, remove or empty)
+  review-save                         score-rows on stdin: save their marks
+  review-list                         this machine's apps to remove and to keep
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [PROFILE]        WHERE: shared profile local remove ignore; SRC: paru flatpak
@@ -63,7 +64,7 @@ DEFAULTS = {
     "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy); name: shown in reports (default anonymous)
     "autostart": {"add": [], "remove": []},  # login commands on top of the repo + profile lists
     "display": {},  # text_scale (applied by the dotfiles deploy)
-    "evaluator": {"ignore": []},  # apps the app evaluator leaves out
+    "evaluator": {"ignore": []},  # apps marked "to keep": never scored or reported unused
     "github": None,  # account the repo menu lists; unset = the gh login
 }
 
@@ -97,7 +98,7 @@ ACTIONS = {
     "dotfiles-export": ("dotfiles", "Review and upload Git changes", "Review, stage, commit and push repo changes; each step asks for confirmation."),
     "stow-symlinks": ("dotfiles", "Refresh configuration links", "Refresh Stow/niri links. Conflicts stay unless --adopt was passed."),
     "dms-import": ("dotfiles", "Apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
-    "audit": ("health", "Check system health", "Inspect packages, firmware, malware and database integrity; score apps by use."),
+    "audit": ("health", "System check (without the plan)", "Inspect packages, firmware, malware and database integrity; score apps by use."),
     "prune-unlisted": ("packages", "Uninstall unlisted apps", "Pick from every installed app no package list knows; nothing starts marked; marked ones are uninstalled (only if nothing needs them), the rest are offered again next time."),
     "orphan-removal": ("packages", "Remove orphan packages", "Remove unused dependencies. Also runs the system health check."),
     "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded. Runs the health check."),
@@ -510,7 +511,6 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
            # Failure reports (ntfy topic); a local `[report] url = ""` turns them off.
            "SYSUP_REPORT_URL": report_url(repo, cfg),
            "SYSUP_REPORT_NAME": str(cfg["report"].get("name", "")),  # reports are anonymous unless set
-           "SYSUP_SCORES_IGNORED": " ".join(cfg["evaluator"]["ignore"]),  # listed in every report
            # profile set_hostname: the services action makes it this machine's hostname
            "SYSUP_SET_HOSTNAME": str(repo.profiles.get(cfg.get("profile"), {}).get("set_hostname", ""))}
     (outdir / "env").write_text("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items()))
@@ -683,7 +683,7 @@ def unlisted_rows(plan: Path, explicit=None) -> list:
     return [f"{src}\t{n}" for n, src in sorted(explicit.items()) if n not in listed]
 
 
-def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None) -> list:
+def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None, keep=()) -> list:
     """Lines to print; empty when nothing to report. `explicit`: every explicitly
     installed package/flatpak (unlisted check); `installed`: apps with a launcher."""
     explicit = set(detect_explicit()) if explicit is None else explicit
@@ -704,8 +704,8 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     installed = apps() if installed is None else installed   # pacman -Ql over everything: only when used
     idle = []
     for app, keys in sorted(installed.items()):
-        if not keys:
-            continue  # terminal app: not trackable
+        if not keys or app in keep:
+            continue  # terminal app: not trackable; or marked to keep in the app review
         t = max(seen.get(k, 0) for k in keys)
         if t < cutoff:
             idle.append(f"{app} ({time.strftime('%Y-%m-%d', time.localtime(t)) if t else 'never'})")
@@ -751,8 +751,22 @@ def evaluate(rows: list, ignored: list, first: str | None, top: int = 10) -> lis
     best, worst = rows[:top], rows[top:][-top:]
     # sysup's _send_report finds this block by its first title and its last line.
     return _table("App evaluator: best", header, best, 90) + _table("App evaluator: worst", header, worst, 90) + [
-        f"Score = hours used + launches - days not opened. {len(rows)} apps scored, {len(ignored)} ignored.",
+        f"Score = hours used + launches - days not opened. {len(rows)} apps scored, {len(ignored)} marked to keep.",
         f"Hours since {first}; launches count only the app launcher. Terminal apps are not tracked."]
+
+
+def review_save(rows: list, explicit: dict) -> None:
+    """Store [app, mark] rows. Apps not in rows (uninstalled since) keep what was saved."""
+    cfg = load_local()
+    for app, mark in rows:
+        if app not in explicit:
+            raise ConfigError(f"{app} is not installed")
+        for names, want in ((cfg[explicit[app]]["remove"], "remove"), (cfg["evaluator"]["ignore"], "keep")):
+            if mark == want and app not in names:
+                names.append(app)
+            elif mark != want and app in names:
+                names.remove(app)
+    save_local(cfg)
 
 
 # ─── Status ──────────────────────────────────────────────
@@ -1089,17 +1103,25 @@ def main(argv) -> int:
                                  load_local()["evaluator"]["ignore"], used["first"])))
         return 0
     if cmd == "score-rows" and not args:
-        ignored = load_local()["evaluator"]["ignore"]
-        for score, app, _, _, _, note in reversed(score_rows(usage(), apps(), install_days(), datetime.date.today())):
-            print(f"{app}\t{'x' if app in ignored else ' '}\t{score:5.0f}  {app}  {note}".rstrip())
-        return 0
-    if cmd == "score-ignore":
         cfg = load_local()
-        cfg["evaluator"]["ignore"] = sorted(set(args))
-        save_local(cfg)
+        marks = dict.fromkeys(cfg["evaluator"]["ignore"], "keep") | \
+            dict.fromkeys(cfg["paru"]["remove"] + cfg["flatpak"]["remove"], "remove")
+        for score, app, _, _, _, note in reversed(score_rows(usage(), apps(), install_days(), datetime.date.today())):
+            print(f"{app}\t{marks.get(app, '')}\t{score:5.0f}  {app}  {note}".rstrip())
+        return 0
+    if cmd == "review-save" and not args:
+        review_save([line.rstrip("\n").split("\t")[:2] for line in sys.stdin], detect_explicit())
+        return 0
+    if cmd == "review-list" and not args:
+        cfg = load_local()
+        for label, names in (("to remove", cfg["paru"]["remove"] + cfg["flatpak"]["remove"]),
+                             ("to keep", cfg["evaluator"]["ignore"])):
+            if names:
+                print(f"{label}: {' '.join(names)}")
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
-        print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60)))
+        print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
+                               keep=load_local()["evaluator"]["ignore"])))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)

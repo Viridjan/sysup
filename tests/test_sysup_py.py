@@ -236,10 +236,25 @@ class ResolveTests(Tmp):
         self.assertEqual(self.cli("feature", "kde", "off").returncode, 0)
         self.assertEqual(S.load_local(self.cfg_path)["features"], [])
         self.assertEqual(self.cli("feature", "kde", "maybe").returncode, 2)
-        self.assertEqual(self.cli("score-ignore", "cups", "nicotine+", "cups").returncode, 0)
-        self.assertEqual(S.load_local(self.cfg_path)["evaluator"]["ignore"], ["cups", "nicotine+"])
-        self.assertEqual(self.cli("score-ignore").returncode, 0)   # nothing marked: list cleared
-        self.assertEqual(S.load_local(self.cfg_path)["evaluator"]["ignore"], [])
+
+    def test_app_review_saves_marks_and_changes_the_install_list(self):
+        explicit = {"steam": "paru", "fish": "paru", "org.x.App": "flatpak"}
+        with patch.dict(os.environ, {"SYSUP_CONFIG": str(self.cfg_path)}):
+            cfg = S.load_local(); cfg["paru"]["remove"] = ["gone"]; S.save_local(cfg)
+            S.review_save([["steam", "remove"], ["fish", "keep"], ["org.x.App", "remove"]], explicit)
+            cfg = S.load_local()
+            # "gone" was uninstalled after an earlier review: its mark must survive, or it is reinstalled.
+            self.assertEqual((cfg["paru"]["remove"], cfg["flatpak"]["remove"], cfg["evaluator"]["ignore"]),
+                             (["gone", "steam"], ["org.x.App"], ["fish"]))
+            self.cfg["paru"]["remove"] = cfg["paru"]["remove"]
+            self.assertNotIn("steam", S.resolve(self.repo, self.cfg)["paru_install"])
+            self.assertEqual(self.cli("review-list").stdout, "to remove: gone steam org.x.App\nto keep: fish\n")
+            S.review_save([["steam", "keep"], ["fish", ""], ["org.x.App", ""]], explicit)
+            cfg = S.load_local()
+            self.assertEqual((cfg["paru"]["remove"], cfg["flatpak"]["remove"], cfg["evaluator"]["ignore"]),
+                             (["gone"], [], ["steam"]))
+            with self.assertRaises(S.ConfigError):
+                S.review_save([["ghost", "remove"]], explicit)
 
     def test_features(self):
         self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos"])
@@ -265,9 +280,6 @@ class ResolveTests(Tmp):
         env = subprocess.run(["bash", "-c", f'source "{out}/env"; echo "$SYSUP_PROFILE|$SYSUP_DOTSET|$SYSUP_DOTSET_DIR|$SYSUP_FEATURES"'],
                              capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning all-repos")
-        self.cfg["evaluator"] = {"ignore": ["cups", "gparted"]}
-        S.write_plan(self.repo, self.cfg, out)
-        self.assertIn("SYSUP_SCORES_IGNORED='cups gparted'\n", (out / "env").read_text())
 
     def test_keep_is_known_not_installed(self):
         self.repo.packages.setdefault("paru", {})["keep"] = ["base"]
@@ -484,6 +496,7 @@ class UnusedTests(unittest.TestCase):
             self.assertIn("stray (never)", lines[1])
             self.assertNotIn("steam", lines[1])
             self.assertNotIn("vim", lines[1])  # terminal app: not trackable
+            self.assertNotIn("stray", S.report(t, 30, now, installed, seen, explicit, keep=["stray"])[1])
             # Tracking younger than the window → no idle verdicts yet.
             lines = S.report(t, 100, now, installed, seen, explicit)
             self.assertTrue(lines[1].startswith("Unused-app check starts 2026-04-11"))
@@ -527,7 +540,7 @@ class UnusedTests(unittest.TestCase):
         text = "\n".join(S.evaluate(rows, ["app00", "app24"], "2026-01-01"))
         shown = S.re.findall(r"app\d\d", text)
         self.assertEqual(shown, [f"app{i:02}" for i in [*range(1, 11), *range(14, 24)]])
-        self.assertIn("23 apps scored, 2 ignored", text)
+        self.assertIn("23 apps scored, 2 marked to keep", text)
         shown = S.re.findall(r"app\d\d", "\n".join(S.evaluate(rows[:13], [], "2026-01-01")))
         self.assertEqual(shown, [f"app{i:02}" for i in range(13)])   # few apps: none listed twice
 

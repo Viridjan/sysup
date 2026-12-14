@@ -744,41 +744,55 @@ class AppEvaluatorTests(ExtrasCase):
             self.assertEqual("AFTER" in sent, lines is table)
             self.assertNotIn("apps to ignore", sent)
 
-    def test_every_report_starts_with_the_ignored_apps(self):
+    def test_every_report_starts_with_the_app_review(self):
         self.link("tail", "uname")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
-        for now, shown in (("", "cups gparted"), ("cups", "cups"), ("none", "none")):   # this run's choice wins
-            r = self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE=/dev/null SYSUP_SCORES_IGNORED="cups gparted" _SCORES_IGNORED="{now}"; _send_report 0')
+        for body, shown in (('[ "$1" = review-list ] && printf "to remove: gparted\\nto keep: cups\\n"', True), ("return 1", False)):
+            r = self.shell(f'_py() {{ {body}; }}; SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE=/dev/null; _send_report 0')
             sent = (self.home / "sent").read_text()
-            self.assertIn(f"== App evaluator: apps to ignore\n{shown}\n", sent, r.stderr)
-            self.assertLess(sent.index("apps to ignore"), sent.index("== Failed"))
+            self.assertEqual("== App review\nto remove: gparted\nto keep: cups\n\n== Failed" in sent, shown, sent + r.stderr)
+            self.assertIn("== Failed", sent)
 
-    def offer(self, answer, pick, shown="true"):
-        return self.shell(f"""_SCORES_SHOWN={shown}; INTERACTIVE=true; _fix_tty() {{ :; }}; fzf() {{ :; }}
+    def review(self, answer="y", fzf=":", shown="true"):
+        """fzf is replaced by shell code that marks rows the way the r and k keys do."""
+        return self.shell(f"""_SCORES_SHOWN={shown}; INTERACTIVE=true; _fix_tty() {{ :; }}
 _ask() {{ echo ASKED; FIX_REPLY={answer}; }}
-_py() {{ echo "py $*" >> "$CALLS"; [ "$1" != score-rows ] || printf 'cups\\tx\\t -51  cups\\nnicotine+\\t \\t -27  nicotine+\\n'; }}
-_menu_pick() {{ echo "pick $*" >> "$CALLS"; cat > "$HOME/rows"; {pick}; }}
-_offer_score_ignores; _offer_score_ignores; echo "SENT=${{_SCORES_IGNORED:-}}"
-""")
+_py() {{ echo "py $*" >> "$CALLS"; case "$1" in
+  score-rows) printf 'gparted\\t\\t -177  gparted\\nlimine-snapper-sync\\t\\t  -51  limine\\ncups\\tkeep\\t  -51  cups\\nnicotine+\\t\\t  -27  nicotine+\\n' ;;
+  review-save) cat > "$HOME/saved" ;; esac; }}
+fzf() {{ cat > "$HOME/shown"; {fzf}; }}
+_offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
 
-    def test_ignored_apps_are_saved_and_reported(self):
-        r = self.offer("y", "printf 'cups\\nnicotine+\\n'")
+    def test_marks_are_saved_and_system_packages_are_kept(self):
+        r = self.review(fzf='_review_mark "$f" gparted remove; _review_mark "$f" limine-snapper-sync remove; '
+                            '_review_mark "$f" cups keep; _review_mark "$f" nicotine+ remove; _review_mark "$f" nicotine+ keep')
         self.assertEqual(r.stdout.count("ASKED"), 1, r.stdout + r.stderr)
-        self.assertIn("py score-ignore cups nicotine+\n", self.calls())
-        self.assertIn("load:pos(2)+toggle+first", self.calls())   # RUN row, then cups (already ignored)
-        self.assertIn("SENT=cups nicotine+", r.stdout)
+        marks = [line.split("\t")[:2] for line in (self.home / "saved").read_text().splitlines()]
+        self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["cups", ""], ["nicotine+", "keep"]])
+        self.assertIn("limine-snapper-sync is part of the system", r.stdout)
+        self.assertIn("offers to uninstall", r.stdout)
+        self.assertIn("keep        -51  cups", (self.home / "shown").read_text())
 
-    def test_no_answer_or_escape_changes_nothing(self):
-        for answer, pick in (("n", "echo cups"), ("y", "return 1")):
-            r = self.offer(answer, pick)
-            self.assertNotIn("score-ignore", self.calls())
-            self.assertTrue(r.stdout.endswith("SENT=\n"), r.stdout + r.stderr)
-        self.assertNotIn("ASKED", self.offer("y", "echo cups", shown="false").stdout)
+    def test_no_answer_or_cancel_saves_nothing(self):
+        for answer, fzf in (("n", ":"), ("y", '_review_mark "$f" gparted remove; return 130')):
+            r = self.review(answer, fzf)
+            self.assertIn("WARN", r.stdout, r.stderr)
+            self.assertFalse((self.home / "saved").exists())
+        self.assertNotIn("ASKED", self.review(shown="false").stdout)
 
-    def test_unmarking_everything_clears_the_list(self):
-        r = self.offer("y", ":")
-        self.assertIn("py score-ignore\n", self.calls())
-        self.assertIn("SENT=none", r.stdout, r.stderr)
+    def test_menu_system_check_shows_the_plan_then_checks(self):
+        r = self.shell("""_first_run_pending() { return 1; }; fzf() { cat > "$HOME/rows"; echo check; }
+_py() { echo "PY $*"; }; _menu_run() { echo "RUN ${*:2}"; }; _menu""")
+        self.assertIn("PY preview\nRUN --check", r.stdout, r.stderr)
+        rows = (self.home / "rows").read_text()
+        self.assertIn("check\tSystem check\t", rows)
+        self.assertNotIn("Preview the current plan", rows)
+
+    def test_menu_cursor_stays_on_a_toggled_option(self):
+        r = self.shell("""_first_run_pending() { return 1; }; n=0
+fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && return 1; : > "$HOME/again"; echo --clean; }; _menu""")
+        pos = int(self.calls().split("start:pos(")[2].split(")")[0])
+        self.assertTrue((self.home / "rows").read_text().splitlines()[pos - 1].startswith("--clean\t[x]"), r.stderr)
 
 
 class KdeThemeTests(ExtrasCase):

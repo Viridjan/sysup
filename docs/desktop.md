@@ -130,13 +130,17 @@ bootloader, CachyOS settings, audio, firmware tools); kernels and other protecte
 never offered. Marked ones are uninstalled (pacman packages only when nothing needs them, then
 their unused dependencies); the rest stay as they are and show up again next time.
 
-**App evaluator** (part of the health check: menu **Check system health**, or `sysup --check`) shows the 10
-best and 10 worst scoring apps: +1 per hour used, +1 per launch, -1 per day not opened. It removes nothing.
+**App evaluator** (part of **System check** in the menu, or `sysup --check`) shows the 10 best and 10 worst
+scoring apps: +1 per hour used, +1 per launch, -1 per day not opened. It removes nothing.
 Launches count only the app launcher, not login apps or shortcuts; an app never opened counts its days from
-its install or the start of tracking, the later one. After the results it asks whether to choose apps to
-ignore (worst first, ignored ones already marked). The list is saved on this machine (`[evaluator] ignore`
-in `~/.config/sysup/config.toml`), and listed at the top of every online report from it, which is public.
-The scores themselves are never sent.
+its install or the start of tracking, the later one. After the results it offers to review the apps, worst first:
+
+- `r` = **to remove**: the app leaves this machine's install list (`remove` in `~/.config/sysup/config.toml`),
+  and the next `sysup --update` offers to uninstall it. System packages cannot be marked to remove.
+- `k` = **to keep**: the app is no longer scored or reported as unused.
+
+The same key again clears the mark; marks are shown again at the next check. Both lists are at the top of every
+online report from that machine, which is public. The scores themselves are never sent.
 
 The audit also reports package config files you changed in `/etc` (only ones
 new since the last audit), DMS started twice (service plus niri spawn), and
