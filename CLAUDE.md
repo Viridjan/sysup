@@ -185,7 +185,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Optional features (2026-12-06).** Local `features = [...]` (`sysup --feature NAME on|off`, `sysup.py feature`)
   add to the profile's; `packages.toml` `[feature.<name>] paru/flatpak` lists install when active
   (`feature_pkgs`). `kde`: `plasma-meta` next to niri (`kvantum` is shared since 2026-12-14) (README/docs/setup.md ask for issues). dms.service is
-  wanted by `niri.service`, so it doesn't start in Plasma. Menu: Profile and setup > Desktop toggles it.
+  wanted by `niri.service`, so it doesn't start in Plasma. Menu: Profile > Desktop toggles it.
   Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
   `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
   `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its
@@ -787,11 +787,11 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / System check (`--check`) / Dotfiles > / Repositories > / Profile and setup > / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` adopt, `[ ]` clean) / `[ ]` Dotfiles (`--actions dotfiles`) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
-  phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles → Apply row)
+  phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles row)
   + every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
   starts with `_first_run_setup` (numbered profile picker from `sysup.py profiles`, KDE y/N → `sysup.py
   feature`; moved here from install.sh). It stamps `first_run = "in-progress"` first and the date

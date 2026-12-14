@@ -5309,60 +5309,56 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids flag o x pos=1 opts=() keep first
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows args=() opts=() on=" update " rc r
     while :; do
-        first=false; _first_run_pending && first=true
-        mode=$({
-            # ">" marks a submenu. Uninstalling unlisted apps is part of the update.
+        # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
+        # starts the ticked activities top to bottom. ">" marks a submenu.
+        rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
+                "Starts the ticked activities, from top to bottom | Then the menu closes"
+            ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
+                "Asks for this PC's profile | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
-                update   "Upgrade + install + clean" \
-                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
-                check    "System check" \
+                profile  "Profile >" \
+                    "Show this PC's profile and features | Show one-time actions and the last check | Choose the desktop | Change the GitHub account" \
+                check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Only reports, repairs nothing" \
-                dotfiles "Dotfiles >" \
-                    "Link the configuration files | Apply or save DMS settings | Upload repository changes" \
+                update   "[ ] Upgrade + install" \
+                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
+                --adopt  "      [ ] Keep this PC's config files (adopt)" \
+                    "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Works with: Upgrade + install, Dotfiles, first run" \
+                --clean  "      [ ] Empty the AUR download cache (clean)" \
+                    "On: deletes all saved AUR downloads, to free disk space | Off: keeps those of installed apps, so updates are faster | Works with: Upgrade + install, first run" \
+                dotfiles "[ ] Dotfiles" \
+                    "Links the configuration files and applies the DMS settings | Upgrade + install already does this | Saving or uploading your changes: Advanced actions" \
                 repos    "Repositories to clone on this PC >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
-                profile  "Profile and setup >" \
-                    "Show this PC's profile and features | Show one-time actions and the last check | Change the GitHub account" \
                 actions  "Advanced actions >" \
-                    "Pick single steps to run | Kernels, services, fingerprint, launchers and more"
-            $first && printf '%s\t%s\t%s\n' first "First run or resume setup" \
-                "Asks for this PC's profile | Installs the apps | Links the dotfiles | Configures services and one-time steps"
-            # Run modifiers: Enter toggles, kept until the menu quits.
-            for flag in --adopt --clean; do
-                x=" "; [[ " ${opts[*]} " == *" $flag "* ]] && x=x
-                case "$flag" in
-                    --adopt) printf '%s\t[%s] Keep this PC'\''s config files (adopt)\t%s\n' "$flag" "$x" \
-                        "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Works with: update, Dotfiles, first run" ;;
-                    *)       printf '%s\t[%s] Empty the AUR download cache (clean)\t%s\n' "$flag" "$x" \
-                        "On: deletes all saved AUR downloads, to free disk space | Off: keeps those of installed apps, so updates are faster | Works with: update, first run" ;;
-                esac
-            done
-            } | fzf "${_MENU_ONE[@]}" --height=~21 --bind="start:pos($pos)" \
-                  --header='Enter: choose/toggle   q: quit') || return 0
-        pos=1
-        case "${mode%%$'\t'*}" in
-            # A run ends the menu: return its exit status.
-            first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
-            update)  _menu_run "$self" --update "${opts[@]}" || return; return 0 ;;
-            check)   _menu_run "$self" --check "${opts[@]}" || return; return 0 ;;
-            actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" "${opts[@]}" || return; return 0 ;;
-            dotfiles)
-                ids=$(_menu_dotfiles) || continue
-                _menu_run "$self" --actions "$ids" "${opts[@]}" || return
-                return 0 ;;
-            repos)   _menu_repos || continue; _menu_run "$self" --actions repos "${opts[@]}" || return; return 0 ;;
-            --adopt|--clean)
-                flag=${mode%%$'\t'*}; [[ $flag == --adopt ]] && pos=7 || pos=8
-                $first && pos=$((pos + 1))
-                if [[ " ${opts[*]} " == *" $flag "* ]]; then
-                    keep=(); for o in "${opts[@]}"; do [[ "$o" == "$flag" ]] || keep+=("$o"); done
-                    opts=("${keep[@]}")
-                else
-                    opts+=("$flag")
-                fi ;;
+                    "Pick single steps to run | Dotfiles, kernels, services, fingerprint, launchers and more")
+        rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~22 --bind="start:pos($pos)" \
+                  --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
+        mode=${mode%%$'\t'*}
+        pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
+        opts=(); for o in --adopt --clean; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
+        case "$mode" in
+            check|update|dotfiles|--adopt|--clean)
+                if [[ "$on" == *" $mode "* ]]; then on=${on/ $mode / }; else on+="$mode "; fi ;;
             profile) _menu_profile ;;
+            # A run ends the menu: return its exit status.
+            run)
+                rc=-1
+                for id in check update dotfiles; do
+                    [[ "$on" == *" $id "* ]] || continue
+                    (( rc >= 0 )) || rc=0
+                    r=0; args=("--$id"); [[ $id != dotfiles ]] || args=(--actions dotfiles)
+                    _menu_run "$self" "${args[@]}" "${opts[@]}" || r=$?
+                    (( r < 128 )) || return "$r"     # Ctrl-C: the rest too
+                    (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
+                done
+                (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
+            first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
+            actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" "${opts[@]}" || return; return 0 ;;
+            repos)   _menu_repos || continue; _menu_run "$self" --actions repos "${opts[@]}" || return; return 0 ;;
             *)       return 0 ;;
         esac
     done
@@ -5462,23 +5458,6 @@ _menu_repos() {
     seen=$(awk -F'\t' '$1 != "" { print $1 }' <<< "$rows")
     # shellcheck disable=SC2086 # one owner/name or projects.toml name per word
     _py select-repos $keys --seen $seen
-}
-
-_menu_dotfiles() {
-    local row
-    row=$(printf '%s\t%s\t%s\n' \
-        dotfiles "Apply dotfiles and DMS settings" \
-            "Refreshes the configuration links | Then applies the DMS settings" \
-        stow-symlinks "Refresh configuration links" \
-            "Links configuration files and scripts from the repository into your home folder" \
-        dms-import "Apply DMS settings" \
-            "Copies shortcuts, layout and colours from the repository to niri | Replaces live changes you did not save (backed up first)" \
-        export "Save live DMS settings to the repository" \
-            "Copies this PC's shortcuts and layout into the repository | Colours are not included | Nothing is uploaded" \
-        dotfiles-export "Review and upload repository changes" \
-            "Shows every change | Asks for a commit message | Pushes to GitHub after you confirm" \
-        | fzf "${_MENU_ONE[@]}" --height=~16 --header='Enter: choose   q: back') || return 1
-    printf '%s\n' "${row%%$'\t'*}"
 }
 
 # Profile screen: status, and the GitHub account the repo list shows. q: back.

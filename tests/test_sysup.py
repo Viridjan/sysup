@@ -1311,7 +1311,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 9), ("_menu_dotfiles", 5), ("_menu_profile", 3)):
+        for screen, rows in (("_menu", 10), ("_menu_profile", 3)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1321,8 +1321,8 @@ class ReviewFollowupTests(FixtureCase):
                 self.assertTrue(len(row) == 3 and row[2], row)
                 self.assertLessEqual(len(row[2].split(" | ")), 6, row)     # box height
             if screen == "_menu":
-                self.assertIn("Upgrades the system | Installs", got[0][2])  # shown as bullets
-        self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 3)
+                self.assertIn("Upgrades the system | Installs", dict((r[0], r[2]) for r in got)["update"])  # shown as bullets
+        self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 2)
 
     def test_menu_switches_the_desktop(self):
         for features, want in (("ollama-model", "on"), ("ollama-model kde", "off")):
@@ -1342,9 +1342,17 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_returns_the_run_status(self):
         self._menu_fzf()
-        self.env.update(KEYS="check ESC")
-        r = self.shell(self.MENU_PY + '_menu_run() { return 3; }\n_menu || echo "RC=$?"')
-        self.assertIn("RC=3", r.stdout, r.stderr)
+        # A failed check does not skip the upgrade; its status is still the menu's.
+        self.env.update(KEYS="check run")
+        r = self.shell(self.MENU_PY + '_menu_run() { echo "RAN $2"; [ "$2" != --check ] || return 3; }\n_menu || echo "RC=$?"')
+        self.assertIn("RAN --check\nRAN --update\nRC=3", r.stdout, r.stderr)
+
+    def test_menu_runs_ticked_activities_in_order(self):
+        for keys, want in (("run", ["--update"]),                         # only the upgrade starts ticked
+                           ("dotfiles check run", ["--check", "--update", "--actions dotfiles"]),
+                           ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
+            self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_first_run_ids_add_never_run_once_actions(self):
         # fish is "never run" in MENU_PY; sources has no state
@@ -1370,7 +1378,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_options_toggle_and_pass_through(self):
         # on the main screen: adopt on, clean on, adopt off again, update
-        calls = self.menu("--adopt --clean --adopt update")
+        calls = self.menu("--adopt --clean --adopt run")
         self.assertEqual(calls, ["run --update --clean"])
 
     def test_menu_repos_saves_marks_then_clones(self):

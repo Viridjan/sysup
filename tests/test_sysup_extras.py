@@ -815,19 +815,16 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         self.assertIn("BEFORE\nAFTER", sent)
         self.assertNotIn("private-repo", sent)
 
-    def test_menu_has_one_system_check_entry(self):
-        r = self.shell("""_first_run_pending() { return 1; }; fzf() { cat > "$HOME/rows"; echo check; }
-_py() { echo "PY $*"; }; _menu_run() { echo "RUN ${*:2}"; }; _menu""")
-        self.assertIn("RUN --check", r.stdout, r.stderr)
-        rows = (self.home / "rows").read_text()
-        self.assertIn("check\tSystem check\t", rows)
-        self.assertNotIn("Preview the current plan", rows)
-
-    def test_menu_cursor_stays_on_a_toggled_option(self):
-        r = self.shell("""_first_run_pending() { return 1; }; n=0
+    def test_main_menu_order_and_ticks(self):
+        # Enter on --clean, then quit: the second screen shows it ticked, with the cursor still on it.
+        r = self.shell("""_first_run_pending() { return 1; }
 fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && return 1; : > "$HOME/again"; echo --clean; }; _menu""")
-        pos = int(self.calls().split("start:pos(")[2].split(")")[0])
-        self.assertTrue((self.home / "rows").read_text().splitlines()[pos - 1].startswith("--clean\t[x]"), r.stderr)
+        rows = [line.split("\t")[:2] for line in (self.home / "rows").read_text().splitlines()]
+        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "update", "--adopt", "--clean",
+                                                "dotfiles", "repos", "actions"], r.stderr)
+        self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--clean"])
+        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--adopt", "dotfiles"])
+        self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 6)
 
 
 class KdeThemeTests(ExtrasCase):

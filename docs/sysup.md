@@ -14,10 +14,12 @@ sysup --help                    # everything else
 ```
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
-**Upgrade + install + clean** ends with the unlisted-apps picker when there are any:
-apps start marked (uninstalled, pacman ones only if nothing needs them), system
-packages unmarked; whatever stays unmarked is ignored on this machine from then on. **Dotfiles** groups apply, save, and upload actions. In **Advanced
-actions**, Enter marks an action and Ctrl-R or the Run row starts the selection.
+Activities have a tick box, in the order you would do them: **System check**, **Upgrade + install** (the only one
+ticked at the start, with its two options below it) and **Dotfiles**. Enter ticks or unticks; the **Run** row at the
+top starts the ticked ones one after the other. Entries ending in `>` open another screen.
+**Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
+ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. In **Advanced
+actions** (single steps, also saving and uploading dotfiles), Enter marks an action and Ctrl-R or the Run row starts the selection.
 **Repositories to clone on this PC** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the desktop and the
