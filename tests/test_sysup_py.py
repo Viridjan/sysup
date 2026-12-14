@@ -692,7 +692,7 @@ class CommandTests(Tmp):
         self.assertTrue(all(len(row) == 5 for row in rows))
         self.assertEqual(rows[0][1:4], ["not done yet", "Configure fish and tide", "never run"])
         self.assertEqual((rows[1][1], rows[1][3]), ("done or skipped", f"done {datetime.date.today()}"))
-        self.assertEqual(self.cli("menu", "kernels").stdout.split("\t")[1:4], ["any time", "Manage kernels", ""])
+        self.assertEqual(self.cli("menu", "dotfiles-export").stdout.split("\t")[1:4], ["any time", "Review and upload Git changes", ""])
         r = self.cli("menu", "sources", "nope")
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
@@ -706,13 +706,14 @@ class CommandTests(Tmp):
         accounts = got["setup-accounts"][3].split(",")
         self.assertNotIn("surface-secureboot", accounts)                  # not for this PC
         self.assertIn(f"({len(accounts)} to do)", got["setup-accounts"][1])
-        self.cli("once-skip", "fingerprint")
-        self.cli("once-done", *[i for i in accounts if i not in ("fingerprint", "ssh-key")])
+        self.assertNotIn("fingerprint", accounts)                        # Profile screen
+        self.cli("once-skip", "bitwarden")
+        self.cli("once-done", *[i for i in accounts if i not in ("bitwarden", "ssh-key")])
         self.assertEqual(rows()["setup-accounts"][3], "ssh-key")
         self.cli("once-done", "ssh-key")
         row = rows()["setup-accounts"]
         self.assertIn("(done)", row[1])
-        self.assertEqual(row[3].split(","), [i for i in accounts if i != "fingerprint"])
+        self.assertEqual(row[3].split(","), [i for i in accounts if i != "bitwarden"])
         # Every one-time step has a row.
         self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.SETUP_GROUPS))
 
@@ -724,7 +725,8 @@ class CommandTests(Tmp):
         self.assertTrue({g for g, _, _ in S.ACTIONS.values()} <= set(S.GROUPS))
         # Every step is in PC setup or part of a row of the main menu.
         main_menu = {"sources", "install", "audit", "orphan-removal", "prune-unlisted", "pacnew-merge", "rebuild",  # check, update
-                     "lostfiles", "lynis", "launchers", "stow-settings", "export", "stow-symlinks", "dms-import", "repos"}
+                     "lostfiles", "lynis", "launchers", "stow-settings", "export", "stow-symlinks", "dms-import", "repos",
+                     "fingerprint-delete", "fingerprint-reset"}  # Profile
         self.assertEqual(set(ids) - set(S.ONCE) - set(S.SETUP_ANY), main_menu)
 
     def test_migrates_old_config_once(self):

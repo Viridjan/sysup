@@ -418,9 +418,6 @@ sysup --update
 # Audit installed software: orphans, rebuilds, pacnew, firmware
 sysup --check
 
-# Interactively install/remove CachyOS kernels
-sysup --actions kernels
-
 # Detect internal partitions and add to /etc/fstab interactively
 sysup --actions automount
 
@@ -725,7 +722,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   and before `_ensure_graphical_login` reads the file) restores root:root 0644; it checked only the owner until
   2026-12-13, so a root-owned 0600 file made a configured greeter look missing and `services` ran its setup again
   (`setup_greeter` exports `DMS_PRIVESC=sudo`: no sudo/run0 question). Only the toggle writes `[initial_session]`; the setting alone doesn't.
-  `fingerprint-delete` action: `fprintd-delete` only; `fingerprint-reset`: delete then `fprintd-enroll` (terminal only).
+  `fingerprint-delete` action: `fprintd-delete` only; `fingerprint-reset`: delete then `fprintd-enroll` (terminal only). Rows of the Profile screen (2026-12-14), not of PC setup or Accounts + keys; the first run still enrolls.
 - **Guards added 2026-11-01 (Surface incidents).** `_warn_unfolded` (after each
   home package stows): warns when a target is a real dir instead of a folded
   link (stow then links file by file and new files never reach git; skips
@@ -959,11 +956,6 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Installer pipelines use `bash -o pipefail -c`.** Child shells do not
   inherit pipefail. Without it, a failed download piped into an empty successful
   installer was reported as done. Each installer outcome is recorded.
-- **Running-kernel protection uses package ownership.** `manage_kernels` asks
-  `pacman -Qoq /usr/lib/modules/$(uname -r)/vmlinuz` for the owning package.
-  Comparing `uname -r` with `pacman -Q` version text is invalid: their formats
-  differ. Removal is refused if ownership is unknown or matches the requested
-  package. An upgrade may remove the old module tree; reboot before retrying.
 - **Audit-dependent actions live in one table** (`AUDIT_ACTIONS`, top of the
   file) mapping checklist name → flag var. `_enable_audit_action` sets the flag
   *and* un-skips the audit phase, so an action can't be selected into a phase

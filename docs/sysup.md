@@ -21,14 +21,14 @@ ticked at the start) and **Dotfiles**. Their options are below them: **Deep chec
 top starts the ticked ones one after the other, except that **Stow settings** always goes first. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. **PC setup**
-lists the one-time steps not done yet, steps for any time (kernels, fingerprint, Git upload) and the ones already done;
+lists the one-time steps not done yet, steps for any time (Git upload) and the ones already done;
 Enter marks a step and Ctrl-R or the Run row starts the selection.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the app sets
 `viridjan` and `viridjan_light` (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
 machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
-unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop) and the GitHub account (default: the
+unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop), the fingerprint (enroll, reset, delete) and the GitHub account (default: the
 `gh` login); a change takes effect with the next **Upgrade + install**. Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 

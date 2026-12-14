@@ -4384,55 +4384,6 @@ check_rebuilds() {
     else _failw rebuild "rebuild failed: $packages"; fi
 }
 
-# ─── Maintenance: kernel management ─────────────────────
-manage_kernels() {
-    info "Installed kernels:"
-    pacman -Q | grep "^linux-cachyos" || echo "  (none)"
-    echo ""
-    info "Available CachyOS kernels:"
-    pacman -Ss "^linux-cachyos" 2>/dev/null \
-        | grep "^cachyos" \
-        | grep -v "headers\|docs\|nvidia\|zfs\|virtualbox" \
-        || echo "  (run 'pacman -Ss linux-cachyos' to see all)"
-    echo ""
-
-    if [[ "$_NET_STATE" != offline ]] && _confirm "Install a kernel? [y/N]:"; then
-        read -rp "Package name (e.g. linux-cachyos-lts): " kernel_pkg
-        # paru self-escalates; running it under sudo breaks makepkg (refuses root)
-        if [[ -n "$kernel_pkg" ]] && ! _paru -S "$kernel_pkg" "${kernel_pkg}-headers"; then
-            _failw kernel-install "could not install $kernel_pkg"
-        fi
-    fi
-
-    if _confirm "Remove a kernel? [y/N]:"; then
-        read -rp "Package name to remove: " remove_pkg
-        if [[ -n "$remove_pkg" ]]; then
-            local running_kernel running_pkg
-            running_kernel=$(uname -r)
-            # uname's release string is not pacman's package version. Resolve
-            # the owner of the running kernel image instead. After an upgrade
-            # its old module tree may be gone; refuse removal if ownership is
-            # unavailable rather than guessing that the package is safe.
-            if ! running_pkg=$(pacman -Qoq "/usr/lib/modules/$running_kernel/vmlinuz" 2>/dev/null) \
-                || [[ -z "$running_pkg" || "$running_pkg" == *$'\n'* ]]; then
-                warn "Cannot identify package owning running kernel ($running_kernel) — reboot before removing kernels"
-                _record "kernel-removal" fail "running kernel owner unknown"
-                return 1
-            fi
-            if [[ "$remove_pkg" == "$running_pkg" ]]; then
-                warn "Cannot remove running kernel ($running_kernel) — reboot first"
-                _record "kernel-removal" fail "requested package owns the running kernel"
-                return 1
-            else
-                local rm_pkgs=("$remove_pkg")
-                pacman -Qq -- "${remove_pkg}-headers" &>/dev/null && rm_pkgs+=("${remove_pkg}-headers")
-                sudo pacman -R -- "${rm_pkgs[@]}" || _failw kernel-removal "could not remove ${rm_pkgs[*]}"
-            fi
-        fi
-    fi
-    ok "kernel management done"
-}
-
 # ─── Maintenance: pacnew files ───────────────────────────
 # pacnew's 'o' (overwrite) replaced pacman.conf with the stock Arch file
 # (CachyOS repos and multilib gone) and the mirrorlist with an all-commented
@@ -4908,7 +4859,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
@@ -5037,7 +4988,6 @@ phase_configure() {
     _sel "automount"       && _act automount automount_disks
     _sel "optimize"        && _act optimize optimize_system
     _sel "keyboard"        && _act keyboard setup_keyboard
-    _sel "kernels"         && _act kernels manage_kernels
     _sel "greeter"         && _act greeter setup_greeter
     _sel "keyring-pam"     && _act keyring-pam setup_keyring_pam
     _sel "nvidia-niri"     && _act nvidia-niri setup_nvidia_niri
@@ -5188,12 +5138,12 @@ bootstrap() {
         _ensure_dots_repo
         if ! _skipped configure; then _DEFER_PROJECT_BUILDS=true; fi
     fi
-    # Gate package mutations, including rebuilds and the optional kernel action.
+    # Gate package mutations, including rebuilds.
     # A dotfiles-only run still needs no network. The post-audit scan is too late
     # to guard rebuilds because they execute before it.
     if { { ! _skipped install || ! _skipped sources; } \
         || { ! _skipped "audit" && $AUDIT_ORPHAN_REMOVAL; } \
-        || { ! _skipped "configure" && { _selected_action kernels "$CONFIGURE_ITEMS" || _selected_action rebuild "$CONFIGURE_ITEMS"; }; }; } \
+        || { ! _skipped "configure" && _selected_action rebuild "$CONFIGURE_ITEMS"; }; } \
         && _wait_online; then
         _package_preflight
     fi
@@ -5479,7 +5429,7 @@ _menu() {
                 "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account" \
+                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account | Fingerprint: enroll, reset or delete" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
@@ -5500,7 +5450,7 @@ _menu() {
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 actions  "PC setup >" \
-                    "Setup steps one at a time, also to run them again | Kernels | Delete or reset the fingerprint | Commit and push this repository to GitHub")
+                    "Setup steps one at a time, also to run them again | Commit and push this repository to GitHub")
         rows=$(S="$setup" awk -F'\t' '$1 != "SETUP" { print; next }
             { n = split(ENVIRON["S"], l, "\n"); for (i = 1; i <= n; i++) if (split(l[i], f, "\t") > 3) print f[1] "\t" f[2] "\t" f[3] }' <<< "$rows" \
             | awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1')
@@ -5640,8 +5590,9 @@ _menu_pick() {
 _menu_actions() {
     local rows ids
     rows=$(_py menu "${MENU_ORDER[@]}") || return 1
-    # Display column: label + one-time state; field 3 = description.
+    # Display column: label + one-time state; field 3 = description. Fingerprint: in the Profile screen.
     ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
+            $1 == "fingerprint" { next }
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
             { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
         | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}") || return 1
@@ -5684,11 +5635,15 @@ _menu_profile() {
                 desktops "Desktop: ${desk:-niri}" \
                     "niri, KDE Plasma (with a Windows 11 look) or both | With both you choose on the login screen | Takes effect with the next Upgrade + install" \
                 account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
-            | fzf "${_MENU_ONE[@]}" --height=~15 --header='Enter: choose   q: back') || return 0
+                fingerprint "Enroll fingerprint" "Adds your fingerprint when none is saved yet | Needs a fingerprint reader" \
+                fingerprint-reset "Reset fingerprint" "Deletes your saved fingerprints, then adds a new one | Needs a fingerprint reader" \
+                fingerprint-delete "Delete fingerprint" "Deletes your saved fingerprints" \
+            | fzf "${_MENU_ONE[@]}" --height=~18 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
             machines) _menu_choice machines choose "$machine" ;;
             apps)     _menu_choice apps choose-apps "$apps" ;;
             desktops) _menu_desktops ;;
+            fingerprint*) _menu_run "${BASH_SOURCE[0]}" --actions "${pick%%$'\t'*}" || true; _menu_pause ;;
             account)
                 read -rp "GitHub account [${acct:-none}] (empty keeps it): " new < /dev/tty || new=""
                 [[ -n "$new" ]] && { _py account "$new" >/dev/null && ok "GitHub account: $new" || _menu_pause; } ;;

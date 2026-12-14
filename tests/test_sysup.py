@@ -330,18 +330,18 @@ check_held_updates() { :; }; _apply_choices() { :; }; _stale_app_locks() { :; };
 deploy_dotfiles() { echo LINK; }; maintain_launchers() { echo LAUNCH; }
 """
 
-    def test_configure_kernel_action_scans_first(self):
+    def test_configure_rebuild_action_scans_first(self):
         r = self.shell('''
-SYSUP_ACTIONS=kernels
+SYSUP_ACTIONS=rebuild
 detect_machine() { MACHINE=desktop; }
 _ensure_dots_repo() { :; }
 _check_packages_against_malware() { :; }
 check_aur_malware() { echo GATE; exit 7; }
-manage_kernels() { echo BAD_KERNEL; }
+rebuild_packages() { echo BAD_REBUILD; }
 bootstrap
 ''')
         self.assertEqual(r.returncode, 7, r.stdout + r.stderr)
-        self.assertNotIn("BAD_KERNEL", r.stdout)
+        self.assertNotIn("BAD_REBUILD", r.stdout)
 
 
 class FollowupFixTests(FixtureCase):
@@ -366,35 +366,6 @@ print_recap
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertTrue(link.is_symlink(), r.stdout + r.stderr)
         self.assertEqual(link.read_text(), 'working config')
-
-    def test_running_kernel_cannot_be_removed(self):
-        r = self.shell('''
-uname() { echo 6.12.1-1-cachyos; }
-pacman() {
-    if [[ "$1" == -Qoq ]]; then echo linux-cachyos;
-    else echo 'linux-cachyos 6.12.1-1'; fi
-}
-_confirm() { [[ "$1" == Remove* ]]; }
-sudo() { echo BAD_REMOVAL; }
-manage_kernels <<< linux-cachyos
-''')
-        self.assertNotIn('BAD_REMOVAL', r.stdout)
-        self.assertIn('Cannot remove running kernel', r.stdout)
-
-    def test_unknown_running_kernel_owner_blocks_removal(self):
-        r = self.shell('''
-uname() { echo 6.12.1-1-cachyos; }
-pacman() {
-    [[ "$1" == -Qoq ]] && return 1
-    echo 'linux-cachyos 6.12.2-1'
-}
-_confirm() { [[ "$1" == Remove* ]]; }
-sudo() { echo BAD_REMOVAL; }
-manage_kernels <<< linux-cachyos
-print_recap
-''')
-        self.assertNotIn('BAD_REMOVAL', r.stdout)
-        self.assertNotEqual(r.returncode, 0, r.stdout)
 
     def test_failed_installer_pipeline_is_not_success(self):
         repo = self.fixture_repo()
@@ -588,20 +559,6 @@ phase_configure
 
 class SafetyChecks(FixtureCase):
     # Preservation checks, not regressions claimed to fail pre-fix.
-    def test_nonrunning_kernel_can_be_removed(self):
-        r = self.shell('''
-uname() { echo 6.12.1-1-cachyos; }
-pacman() {
-    if [[ "$1" == -Qoq ]]; then echo linux-cachyos;
-    else echo 'linux-cachyos-lts 6.6.1-1'; fi
-}
-_confirm() { [[ "$1" == Remove* ]]; }
-sudo() { echo "REMOVAL: $*"; }
-manage_kernels <<< linux-cachyos-lts
-''')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('REMOVAL: pacman -R -- linux-cachyos-lts linux-cachyos-lts-headers', r.stdout)
-
     def test_successful_install_and_cleanup(self):
         repo = self.fixture_repo()
         (repo / '.install-scripts.list').write_text('true | true\n')
@@ -1329,7 +1286,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 13), ("_menu_profile", 4)):
+        for screen, rows in (("_menu", 13), ("_menu_profile", 7)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1413,6 +1370,15 @@ class ReviewFollowupTests(FixtureCase):
                            ("--rebuild update run check run", ["--check"])):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
+
+    def test_fingerprint_is_in_the_profile_screen_only(self):
+        self.assertIn("run --actions fingerprint-reset", self.menu("profile fingerprint-reset ESC ESC"))
+        Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
+        self.MENU_PY = self.MENU_PY.replace("nfish\\ttools\\tFish", "nfingerprint\\ttools\\tFinger")
+        self.assertEqual([c for c in self.menu("actions ESC", pick="fingerprint sources") if c.startswith("run")],
+                         ["run --actions sources"])
+        # The first run still enrolls one.
+        self.assertIn(",fingerprint", self.shell(self.MENU_PY + "_first_run_ids").stdout)
 
     def test_menu_setup_rows_run_last_in_one_go(self):
         py = self.MENU_PY

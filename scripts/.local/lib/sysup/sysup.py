@@ -81,7 +81,6 @@ ACTIONS = {
     "automount": ("system", "Configure disk automounting", "Choose partitions and confirm /etc/fstab changes; a backup is kept."),
     "optimize": ("system", "Apply system tuning", "Tune CPU/GPU performance, system services and the mirror timer."),
     "keyboard": ("system", "Configure keyboard layout", "Set the X11/XWayland keyboard to US international."),
-    "kernels": ("packages", "Manage kernels", "Interactively install or remove kernels; the running kernel is protected."),
     "greeter": ("system", "Configure login screen", "Install and synchronize the DMS greeter configuration."),
     "keyring-pam": ("system", "Configure login keyring", "Add gnome-keyring integration to the greetd PAM configuration."),
     "nvidia-niri": ("system", "Apply niri NVIDIA VRAM fix", "Install the GLVidHeapReuseRatio=0 NVIDIA application profile for niri."),
@@ -824,7 +823,7 @@ def once_state(cfg: dict, i: str) -> str:
 
 
 # "PC setup" steps that no row of the main menu covers and that are not one-time.
-SETUP_ANY = ["kernels", "dotfiles-export", "fingerprint-delete", "fingerprint-reset"]
+SETUP_ANY = ["dotfiles-export"]
 
 
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
@@ -846,10 +845,10 @@ SETUP_GROUPS = {"system": "System setup", "apps": "App setup", "accounts": "Acco
 
 def setup_rows(repo: Repo, cfg: dict) -> list:
     """TSV rows setup-GROUP, label, description, IDs to run: the open steps, or every done one
-    again when none is open. Skipped steps stay skipped."""
+    again when none is open. Skipped steps stay skipped; the fingerprint has its own rows in Profile."""
     out = []
     for g, label in SETUP_GROUPS.items():
-        ids = [i for i in ONCE if ACTIONS[i][0] == g and offered(repo, cfg, i) and cfg["once"].get(i) != "skip"]
+        ids = [i for i in ONCE if ACTIONS[i][0] == g and i != "fingerprint" and offered(repo, cfg, i) and cfg["once"].get(i) != "skip"]
         todo = [i for i in ids if i not in cfg["once"]]
         if ids:
             run = todo or ids
