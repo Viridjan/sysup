@@ -27,6 +27,9 @@ install = [
     "nvidia-utils",
     "lib32-nvidia-utils",  # Steam / 32-bit games
     "egl-wayland",         # Wayland EGL on NVIDIA (niri)
+    # Only on this PC (2026-12-14, user).
+    "deckcraft-bin",  # presentations, PowerPoint alternative
+    "cadcraft-bin",   # 2D CAD, AutoCAD alternative
 ]
 
 # Shared packages not installed here (2026-12-08, user); installed ones show up in prune-unlisted.

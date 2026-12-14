@@ -189,8 +189,6 @@ install = [
     "wordcraft-bin",
     "photocraft-bin",
     "designcraft-bin",
-    "deckcraft-bin",
-    "cadcraft-bin",
     "figcraft-bin",
     "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
     "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
