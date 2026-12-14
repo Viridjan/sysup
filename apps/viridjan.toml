@@ -15,7 +15,6 @@ install = [
     "zsh",  # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
     "tree",
     "bitwarden",
-    "bitwarden-cli",  # bw: sysup wifi-export / wifi-import
     "ffmpegthumbnailer",
 
     # Applications

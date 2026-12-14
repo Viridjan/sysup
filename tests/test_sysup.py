@@ -1414,6 +1414,17 @@ class ReviewFollowupTests(FixtureCase):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
 
+    def test_menu_setup_rows_run_last_in_one_go(self):
+        py = self.MENU_PY
+        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf 'setup-system\\t[ ] System setup (1 to do)\\td\\tsnapper\\n"""
+                                  """setup-accounts\\t[ ] Accounts + keys (done)\\td\\tssh-key,bitwarden\\n'; return 0; }\n[ "$1" = menu ] ||""")
+        for keys, want in (("run", ["--update --launchers"]),
+                           ("setup-accounts dotfiles setup-system run", ["--update --launchers", "--actions dotfiles --launchers",
+                                                                         "--actions snapper,ssh-key,bitwarden"]),
+                           ("update setup-system run", ["--actions snapper"])):
+            self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
+
     def test_menu_saves_settings_before_anything_else(self):
         # Shown under Dotfiles, run first; alone it runs alone.
         for keys, want in (("--adopt dotfiles check run", ["--actions stow-settings", "--check", "--update --launchers",
@@ -1434,7 +1445,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_repos_saves_marks_then_clones(self):
         self._menu_fzf()
         self.env.update(KEYS="repos", PICK="Me/new dots", HDR="1")
-        py = ('_py() { printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
+        py = ('_py() { [ "$1" != setup-rows ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
               "printf 'dots\\tprojects.toml\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
               '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n')
         r = self.shell(py + '_menu\necho MENU_RETURNED')
@@ -1448,7 +1459,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_repos_escape_saves_nothing(self):
         self._menu_fzf()
         self.env.update(KEYS="repos ESC", PICK="ESC")
-        py = '_py() { printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
+        py = '_py() { [ "$1" != setup-rows ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
         self.shell(py + '_menu')
         calls = [c for c in Path(self.env["CALLS"]).read_text().splitlines()
                  if not c.startswith(("fzf ", "py first-run"))]   # main screen asks first-run state

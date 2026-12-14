@@ -64,7 +64,7 @@ install = [
     "fprintd",
 
     # Development
-    "nodejs-lts-jod",  # Node 22 LTS: bitwarden-cli depends on it (krypton broke it, 2026-11-28)
+    "nodejs-lts-jod",  # Node 22 LTS
     "npm",
     "uv",  # runs the [uv] tools (graphifyy)
     "github-cli",

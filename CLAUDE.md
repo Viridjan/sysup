@@ -711,18 +711,6 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
 - **OpenSnitch removed (2026-12-02).** Its pop-ups were too noisy (user). UI spawn, `_opensnitch_defaults`, `_SNITCH_ALLOW` rules, rule export,
   `snitch-report` and the settings package are gone. `lynis` runs via `sysup --actions lynis`.
-- **Wifi passwords (2026-11-27).** `sysup --actions wifi-export` / `wifi-import`
-  (`scripts/.local/lib/sysup/wifi.sh`, loaded on use) sync NetworkManager wifi networks
-  through one Bitwarden secure note `sysup wifi` (JSON list `ssid/key_mgmt/psk/hidden`);
-  nothing secret in git. Export: local wins per SSID; import: the note wins, adds missing
-  keyfiles (600, atomic) and changes only key-mgmt/psk of existing ones, then `nmcli connection
-  reload`. Keyfiles are read/written as root by `sysup.py wifi-read|wifi-write` (`SYSUP_NM_DIR`
-  override). Only open, `wpa-psk` and `sae`; 802.1x, WEP, hotspots and agent-held secrets are
-  skipped. Needs `bitwarden-cli` + `bw login` once per machine; a locked vault is unlocked
-  (terminal only) and locked again. Secrets go through pipes only, never argv
-  (tests: `WifiSyncTests`, `WifiKeyfileTests`).
-  Fails closed (2026-12-13): a failed `bw sync`, two notes with that name or a malformed note stop it, nothing written;
-  import never touches a local profile whose key management it doesn't support (802.1x), even with the same SSID.
 - **Graphical login (2026-12-08).** Plancia booted to a TTY. `_ensure_graphical_login` (end of
   `enable_services`): greetd → `display-manager.service` (`enable -f`, replaces another DM), `set-default
   graphical.target`, `setup_greeter` when `/etc/greetd/config.toml` has no `dms-greeter` command; warns
@@ -794,7 +782,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update; `[ ]` `--adopt` = "Stow settings") / Repos > / PC setup >. Ticking an option ticks its activity (not for the two under Dotfiles), unticking the activity drops them. Run does stow-settings (own child; a failure ends everything), check, update, dotfiles; a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update; `[ ]` `--adopt` = "Stow settings") / `[ ]` System setup, App setup, Accounts + keys (`sysup.py setup-rows`, 2026-12-14: one-time steps by `ACTIONS` group, label counts the open ones; runs those, or all again when none is open; last, as one `--actions` child) / Repos > / PC setup >. Ticking an option ticks its activity (not for the two under Dotfiles), unticking the activity drops them. Run does stow-settings (own child; a failure ends everything), check, update, dotfiles; a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the

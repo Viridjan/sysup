@@ -697,6 +697,25 @@ class CommandTests(Tmp):
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
 
+    def test_setup_rows_run_open_steps_then_everything_again(self):
+        self.cli("choose", "desktop")
+        rows = lambda: {l.split("\t")[0]: l.split("\t") for l in self.cli("setup-rows").stdout.splitlines()}
+        got = rows()
+        self.assertEqual(list(got), ["setup-system", "setup-apps", "setup-accounts"])
+        self.assertTrue(all(len(row) == 4 for row in got.values()), got)
+        accounts = got["setup-accounts"][3].split(",")
+        self.assertNotIn("surface-secureboot", accounts)                  # not for this PC
+        self.assertIn(f"({len(accounts)} to do)", got["setup-accounts"][1])
+        self.cli("once-skip", "fingerprint")
+        self.cli("once-done", *[i for i in accounts if i not in ("fingerprint", "ssh-key")])
+        self.assertEqual(rows()["setup-accounts"][3], "ssh-key")
+        self.cli("once-done", "ssh-key")
+        row = rows()["setup-accounts"]
+        self.assertIn("(done)", row[1])
+        self.assertEqual(row[3].split(","), [i for i in accounts if i != "fingerprint"])
+        # Every one-time step has a row.
+        self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.SETUP_GROUPS))
+
     def test_every_menu_order_id_has_a_menu_entry(self):
         script = (ROOT / "scripts/.local/bin/sysup").read_text()
         ids = next(l for l in script.splitlines() if l.startswith("MENU_ORDER=("))[12:-1].split()
@@ -750,66 +769,6 @@ class CommandTests(Tmp):
         self.cli("plan", str(self.root / "plan"), cfg=False)
         self.assertIn("desktop", (xdg / "sysup/config.toml").read_text())
         self.assertTrue((xdg / "vjupdate/config.toml").exists())
-
-
-class WifiKeyfileTests(unittest.TestCase):
-    def setUp(self):
-        t = tempfile.TemporaryDirectory()
-        self.addCleanup(t.cleanup)
-        self.d = Path(t.name)
-
-    def keyfile(self, name, body):
-        (self.d / name).write_text(body)
-
-    def test_read_skips_eap_wep_hotspot_and_agent_secrets(self):
-        self.keyfile("home.nmconnection", "[connection]\nid=home\ntype=wifi\n[wifi]\nmode=infrastructure\nssid=Home Net.x\nhidden=true\n"
-                     "[wifi-security]\nkey-mgmt=wpa-psk\npsk=a:b=c\\\\d\n")
-        self.keyfile("open.nmconnection", "[connection]\ntype=wifi\n[wifi]\nssid=118;106;\n")
-        self.keyfile("work.nmconnection", "[connection]\ntype=wifi\n[wifi]\nssid=work\n[wifi-security]\nkey-mgmt=wpa-eap\n")
-        self.keyfile("wep.nmconnection", "[connection]\ntype=wifi\n[wifi]\nssid=old\n[wifi-security]\nkey-mgmt=none\nwep-key0=x\n")
-        self.keyfile("ap.nmconnection", "[connection]\ntype=wifi\n[wifi]\nmode=ap\nssid=hotspot\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=12345678\n")
-        self.keyfile("agent.nmconnection", "[connection]\ntype=wifi\n[wifi]\nssid=agent\n[wifi-security]\nkey-mgmt=sae\npsk-flags=1\n")
-        self.keyfile("eth.nmconnection", "[connection]\ntype=ethernet\n")
-        got = S.wifi_read(self.d)
-        self.assertEqual(got, [{"ssid": "Home Net.x", "key_mgmt": "wpa-psk", "psk": "a:b=c\\d", "hidden": True},
-                               {"ssid": "vj", "key_mgmt": "", "psk": "", "hidden": False}])
-
-    def test_write_adds_then_round_trips_unchanged(self):
-        nets = [{"ssid": "Home Net", "key_mgmt": "wpa-psk", "psk": " sp:a=ce\\", "hidden": True},
-                {"ssid": "cafe", "key_mgmt": "", "psk": "", "hidden": False}]
-        self.assertEqual(S.wifi_write(self.d, nets), ["added Home Net", "added cafe"])
-        for f in self.d.glob("*.nmconnection"):
-            self.assertEqual(f.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(S.wifi_read(self.d), nets)
-        self.assertEqual(S.wifi_write(self.d, nets), ["unchanged Home Net", "unchanged cafe"])
-        self.assertEqual(sorted(f.name for f in self.d.iterdir()), ["Home Net.nmconnection", "cafe.nmconnection"])
-
-    def test_write_updates_only_the_password(self):
-        self.keyfile("x.nmconnection", "[connection]\nid=mine\nuuid=u-1\ntype=wifi\nautoconnect-priority=5\n"
-                     "[wifi]\nssid=home\ncloned-mac-address=stable\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=old-pass\n")
-        out = S.wifi_write(self.d, [{"ssid": "home", "key_mgmt": "sae", "psk": "new-pass"}])
-        self.assertEqual(out, ["updated home"])
-        text = (self.d / "x.nmconnection").read_text()
-        for line in ("id=mine", "uuid=u-1", "autoconnect-priority=5", "cloned-mac-address=stable",
-                     "key-mgmt=sae", "psk=new-pass"):
-            self.assertIn(line + "\n", text)
-        self.assertNotIn("old-pass", text)
-
-    def test_write_skips_invalid_entries(self):
-        bad = [{"ssid": "", "key_mgmt": "", "psk": ""}, {"ssid": "w", "key_mgmt": "wpa-eap", "psk": "x"},
-               {"ssid": "n", "key_mgmt": "wpa-psk", "psk": ""}, "junk", {"ssid": "../etc", "key_mgmt": "", "psk": ""}]
-        self.assertEqual(S.wifi_write(self.d, bad), ["added ../etc"])
-        self.assertEqual([f.name for f in self.d.iterdir()], ["_etc.nmconnection"])
-        with self.assertRaises(S.ConfigError):
-            S.wifi_write(self.d, {"ssid": "x"})
-
-    def test_import_preserves_enterprise_profile(self):
-        path = self.d / "work.nmconnection"
-        body = "[connection]\ntype=wifi\n[wifi]\nssid=work\n[wifi-security]\nkey-mgmt=wpa-eap\n"
-        path.write_text(body)
-        S.wifi_write(self.d, [{"ssid": "work"}])
-        self.assertEqual(path.read_text(), body)
-        self.assertEqual(list(self.d.iterdir()), [path])
 
 
 class RepoMenuTests(Tmp):

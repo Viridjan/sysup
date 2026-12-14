@@ -8,7 +8,7 @@ metadata:
 The user wanted one menu option (under Dotfiles) that saves a PC's settings into the repo and sends a report online, to read
 it on the desktop and update the repo from there. Menu position and run order are separate things: it is shown under
 Dotfiles, but runs before check, update and links, because applying the repo first would defeat the purpose.
-"Clean launchers" is also under Dotfiles and on by default. "Advanced actions" became "PC setup".
+"Clean launchers" is also under Dotfiles and on by default. "Advanced actions" became "PC setup"; the one-time steps are also three tick rows below Dotfiles (System setup, App setup, Accounts + keys).
 
 **Why:** the other PCs can't push (Plancia has no GitHub login); their settings were overwritten by updates.
 **How to apply:** when a "sysup settings of X" report arrives, read the diff in `~/.local/state/dots/reports/`, show it and only

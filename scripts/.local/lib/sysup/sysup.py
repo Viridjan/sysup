@@ -23,16 +23,14 @@ Commands:
   first-run [start|done]              show or record setup progress
   status                              machine, app set, desktop, features, one-time actions, last check
   menu ID...                          menu rows (TSV: id group label state description)
+  setup-rows                          main menu rows of the one-time steps (TSV: id label description IDs)
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
   repos                               repo menu rows (TSV: key group mark label)
   select-repos KEY... [--seen KEY...] save the repos to clone (projects.toml names, owner/name);
                                       --seen = every repo shown, so later additions start ticked
-  wifi-read [DIR]                     saved wifi networks as JSON (run as root; secrets on stdout)
-  wifi-write [DIR]                    JSON list on stdin → add/update NetworkManager keyfiles (root)
 """
-import configparser
 import copy
 import datetime
 import json
@@ -46,7 +44,6 @@ import sys
 import tempfile
 import time
 import tomllib
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -115,8 +112,6 @@ ACTIONS = {
     "fingerprint-delete": ("accounts", "Delete fingerprint", "Delete your enrolled fingerprints (needs the device)."),
     "fingerprint-reset": ("accounts", "Reset fingerprint", "Delete your enrolled fingerprints, then enroll again (needs the device and a terminal)."),
     "bitwarden": ("accounts", "Log in to Bitwarden", "Open Bitwarden if no account is logged in."),
-    "wifi-export": ("accounts", "Save wifi passwords to Bitwarden", "Copy saved wifi networks into the Bitwarden note \"sysup wifi\" (needs bw login)."),
-    "wifi-import": ("accounts", "Add wifi passwords from Bitwarden", "Add or update the networks in the Bitwarden note \"sysup wifi\" on this machine."),
     "yubikey-pin": ("accounts", "Set YubiKey FIDO PIN", "Set the YubiKey FIDO2 PIN (needs the key)."),
     "surface-secureboot": ("accounts", "Enroll linux-surface Secure Boot key", "Install linux-surface-secureboot-mok when Secure Boot is on."),
 }
@@ -829,7 +824,7 @@ def once_state(cfg: dict, i: str) -> str:
 
 
 # "PC setup" steps that no row of the main menu covers and that are not one-time.
-SETUP_ANY = ["kernels", "dotfiles-export", "fingerprint-delete", "fingerprint-reset", "wifi-export", "wifi-import"]
+SETUP_ANY = ["kernels", "dotfiles-export", "fingerprint-delete", "fingerprint-reset"]
 
 
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
@@ -843,6 +838,26 @@ def menu_rows(repo: Repo, cfg: dict, ids) -> list:
               "done or skipped": [i for i in ONCE if i in cfg["once"]]}
     return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i) if i in ONCE else "", ACTIONS[i][2]))
             for g, group in groups.items() for i in group if i in ids and offered(repo, cfg, i)]
+
+
+# Main menu rows that run the one-time steps of one ACTIONS group.
+SETUP_GROUPS = {"system": "System setup", "apps": "App setup", "accounts": "Accounts + keys"}
+
+
+def setup_rows(repo: Repo, cfg: dict) -> list:
+    """TSV rows setup-GROUP, label, description, IDs to run: the open steps, or every done one
+    again when none is open. Skipped steps stay skipped."""
+    out = []
+    for g, label in SETUP_GROUPS.items():
+        ids = [i for i in ONCE if ACTIONS[i][0] == g and offered(repo, cfg, i) and cfg["once"].get(i) != "skip"]
+        todo = [i for i in ids if i not in cfg["once"]]
+        if ids:
+            run = todo or ids
+            out.append("\t".join((f"setup-{g}", f"[ ] {label} ({f'{len(todo)} to do' if todo else 'done'})",
+                                  ("Runs the steps not done yet: " if todo else "Everything is done; runs it all again: ")
+                                  + ", ".join(ACTIONS[i][1] for i in run)
+                                  + " | Asks when a step needs you | One step at a time: PC setup", ",".join(run))))
+    return out
 
 
 def actions_table(ids) -> list:
@@ -975,156 +990,13 @@ def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
         save_local(cfg)
 
 
-# ─── Wifi networks (NetworkManager keyfiles) ─────────────────────────────
-# wifi-read/wifi-write run as root; secrets go through stdin/stdout only.
-NM_DIR = "/etc/NetworkManager/system-connections"
-WIFI_KEY_MGMT = ("", "wpa-psk", "sae")  # "" = open; WEP (none) and 802.1x (wpa-eap) are not synced
-_GK_UNESC = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
-
-
-def _gk_unescape(v: str) -> str:
-    return re.sub(r"\\(.)", lambda m: _GK_UNESC.get(m.group(1), m.group(0)), v)
-
-
-def _gk_escape(v: str) -> str:
-    v = v.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
-    return "\\s" + v[1:] if v.startswith(" ") else v
-
-
-def _keyfile() -> configparser.ConfigParser:
-    cp = configparser.ConfigParser(interpolation=None, delimiters=("=",), strict=False,
-                                   comment_prefixes=("#",))
-    cp.optionxform = str  # keys are case-sensitive
-    return cp
-
-
-def _ssid(raw: str) -> str:
-    raw = _gk_unescape(raw)
-    if re.fullmatch(r"(\d+;)+\d*", raw):  # byte-list form: 118;106;...
-        return bytes(int(b) for b in raw.split(";") if b).decode("utf-8", "replace")
-    return raw
-
-
-def _wifi_files(d: Path):
-    """(path, parser, ssid) for every infrastructure wifi keyfile in d."""
-    for path in sorted(d.glob("*.nmconnection")):
-        cp = _keyfile()
-        try:
-            cp.read(path, encoding="utf-8")
-        except (configparser.Error, UnicodeDecodeError) as e:
-            print(f"skipped {path.name}: {e.__class__.__name__}", file=sys.stderr)
-            continue
-        if cp.get("connection", "type", fallback="") not in ("wifi", "802-11-wireless"):
-            continue
-        if cp.get("wifi", "mode", fallback="infrastructure") != "infrastructure":
-            continue  # own hotspot / ad-hoc
-        ssid = _ssid(cp.get("wifi", "ssid", fallback=""))
-        if ssid:
-            yield path, cp, ssid
-
-
-def wifi_read(d: Path) -> list:
-    out, seen = [], set()
-    for _, cp, ssid in _wifi_files(d):
-        if ssid in seen:
-            continue
-        km = cp.get("wifi-security", "key-mgmt", fallback="")
-        psk = _gk_unescape(cp.get("wifi-security", "psk", fallback=""))
-        if km not in WIFI_KEY_MGMT:
-            print(f"skipped {ssid}: key-mgmt {km} not synced", file=sys.stderr)
-            continue
-        if km and not psk:
-            print(f"skipped {ssid}: password not saved in the keyfile", file=sys.stderr)
-            continue
-        seen.add(ssid)
-        out.append({"ssid": ssid, "key_mgmt": km, "psk": psk,
-                    "hidden": cp.get("wifi", "hidden", fallback="false") == "true"})
-    return out
-
-
-def _write_keyfile(path: Path, cp: configparser.ConfigParser) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".sysup-", suffix=".tmp")  # mode 600
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            cp.write(f, space_around_delimiters=False)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
-def _valid_wifi(e) -> bool:
-    return (isinstance(e, dict) and isinstance(e.get("ssid"), str) and e["ssid"]
-            and e.get("key_mgmt", "") in WIFI_KEY_MGMT and isinstance(e.get("psk", ""), str)
-            and bool(e.get("key_mgmt")) == bool(e.get("psk")))
-
-
-def wifi_write(d: Path, entries) -> list:
-    """Add missing networks, update the password of existing ones. Returns 'added|updated|unchanged SSID' lines."""
-    if not isinstance(entries, list):
-        raise ConfigError("wifi list must be a JSON list")
-    local = {}
-    for path, cp, ssid in _wifi_files(d):
-        local.setdefault(ssid, []).append((path, cp))
-    out = []
-    for e in entries:
-        if not _valid_wifi(e):
-            print(f"skipped invalid entry {e.get('ssid', '?') if isinstance(e, dict) else '?'}", file=sys.stderr)
-            continue
-        ssid, km, psk = e["ssid"], e.get("key_mgmt", ""), e.get("psk", "")
-        if ssid in local:
-            changed = False
-            supported = False
-            for path, cp in local[ssid]:
-                if cp.get("wifi-security", "key-mgmt", fallback="") not in WIFI_KEY_MGMT:
-                    continue
-                supported = True
-                cur = (cp.get("wifi-security", "key-mgmt", fallback=""),
-                       _gk_unescape(cp.get("wifi-security", "psk", fallback="")))
-                if cur == (km, psk):
-                    continue
-                if km:
-                    if not cp.has_section("wifi-security"):
-                        cp.add_section("wifi-security")
-                    cp["wifi-security"]["key-mgmt"] = km
-                    cp["wifi-security"]["psk"] = _gk_escape(psk)
-                    cp.remove_option("wifi-security", "psk-flags")  # secret now lives in the file
-                else:
-                    cp.remove_section("wifi-security")
-                _write_keyfile(path, cp)
-                changed = True
-            if not supported:
-                out.append(f"skipped {ssid} (unsupported key management)")
-                continue
-            out.append(f"{'updated' if changed else 'unchanged'} {ssid}")
-            continue
-        cp = _keyfile()
-        cp["connection"] = {"id": _gk_escape(ssid), "uuid": str(uuid.uuid4()), "type": "wifi"}
-        cp["wifi"] = {"mode": "infrastructure", "ssid": _gk_escape(ssid)}
-        if e.get("hidden") is True:
-            cp["wifi"]["hidden"] = "true"
-        if km:
-            cp["wifi-security"] = {"key-mgmt": km, "psk": _gk_escape(psk)}
-        cp["ipv4"] = {"method": "auto"}
-        cp["ipv6"] = {"addr-gen-mode": "default", "method": "auto"}
-        name = re.sub(r"[/\x00]", "_", ssid).lstrip(".") or "wifi"
-        path = d / f"{name}.nmconnection"
-        if path.exists():
-            path = d / f"{name}-{cp['connection']['uuid'][:8]}.nmconnection"
-        _write_keyfile(path, cp)
-        local[ssid] = [(path, cp)]
-        out.append(f"added {ssid}")
-    return out
-
-
 def main(argv) -> int:
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
     # Every command: one that writes first (feature, first-run) would create the new
-    # file and strand the old config for good. wifi-* run as root, with root's HOME.
-    if not cmd.startswith("wifi-"):
-        msg = migrate_config()
-        if msg:
-            print(msg, file=sys.stderr)
+    # file and strand the old config for good.
+    msg = migrate_config()
+    if msg:
+        print(msg, file=sys.stderr)
     if (cmd == "plan" and len(args) == 1) or (cmd == "preview" and not args):
         repo = load_repo()
         cfg = effective(repo, persist=cmd == "plan")
@@ -1254,6 +1126,10 @@ def main(argv) -> int:
     if cmd == "actions" and args:
         print("\n".join(actions_table(args)))
         return 0
+    if cmd == "setup-rows" and not args:
+        repo = load_repo()
+        print("\n".join(setup_rows(repo, effective(repo))))
+        return 0
     if cmd == "menu" and args:
         repo = load_repo()
         print("\n".join(menu_rows(repo, effective(repo), args)))
@@ -1289,17 +1165,6 @@ def main(argv) -> int:
             for i in ids:
                 cfg["once"][i] = "skip" if cmd == "once-skip" else datetime.date.today()
             save_local(cfg)
-        return 0
-    if cmd in ("wifi-read", "wifi-write") and len(args) <= 1:
-        d = Path(args[0] if args else NM_DIR)
-        if cmd == "wifi-read":
-            print(json.dumps(wifi_read(d)))
-        else:
-            try:
-                entries = json.load(sys.stdin)
-            except json.JSONDecodeError:
-                raise ConfigError("wifi list on stdin is not JSON") from None
-            print("\n".join(wifi_write(d, entries)))
         return 0
     print(__doc__.split("Commands:")[1].rstrip(), file=sys.stderr)
     return 2

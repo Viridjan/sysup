@@ -2744,12 +2744,6 @@ setup_snapper() {
 _AUTOMOUNT_LIB="$SYSUP_LIB/automount.sh"  # resolved like SYSUP_LIB: `bash sysup` from its own dir broke the relative form (2026-12-08)
 # shellcheck source=scripts/.local/lib/sysup/automount.sh
 automount_disks() { source "$_AUTOMOUNT_LIB" && automount_disks "$@"; }
-# Wifi passwords via Bitwarden (code in ../lib/sysup/wifi.sh, loaded on use).
-_WIFI_LIB="$SYSUP_LIB/wifi.sh"
-# shellcheck source=scripts/.local/lib/sysup/wifi.sh
-wifi_export() { source "$_WIFI_LIB" && wifi_export "$@"; }
-# shellcheck source=scripts/.local/lib/sysup/wifi.sh
-wifi_import() { source "$_WIFI_LIB" && wifi_import "$@"; }
 
 # ─── Phase 7a: Greeter ───────────────────────────────────
 setup_keyboard() {
@@ -4914,7 +4908,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
@@ -5061,8 +5055,6 @@ phase_configure() {
     _sel "fingerprint-delete" && _act fingerprint-delete delete_fingerprint
     _sel "fingerprint-reset" && _act fingerprint-reset reset_fingerprint
     _sel "bitwarden"       && _act bitwarden setup_bitwarden
-    _sel "wifi-export"     && _act wifi-export wifi_export
-    _sel "wifi-import"     && _act wifi-import wifi_import
     _sel "yubikey-pin"     && _act yubikey-pin setup_yubikey_pin
     _sel "surface-secureboot" && _act surface-secureboot setup_surface_secureboot
     # Audit-dependent actions are resolved in bootstrap() from the AUDIT_ACTIONS
@@ -5476,7 +5468,8 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows args=() opts=() on=" update --launchers " rc r p
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup ids_of args=() opts=() on=" update --launchers " rc r p
+    setup=$(_py setup-rows) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
@@ -5503,19 +5496,22 @@ _menu() {
                     "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles" \
                 --adopt  "      [ ] Stow settings" \
                     "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Always runs first, so nothing is replaced before it is saved | Sends the changes as an online report; anyone can read it, passwords are masked | Off: the repository's version wins, this PC's one is backed up | If saving fails, nothing else starts" \
+                SETUP    "" "" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 actions  "PC setup >" \
-                    "Setup steps not done yet on this PC | Kernels, fingerprint, Wi-Fi passwords, upload of the repository | Steps already done, to run them again")
-        rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
-        mode=$(fzf "${_MENU_ONE[@]}" --height=~26 --bind="start:pos($pos)" \
+                    "Setup steps one at a time, also to run them again | Kernels | Delete or reset the fingerprint | Commit and push this repository to GitHub")
+        rows=$(S="$setup" awk -F'\t' '$1 != "SETUP" { print; next }
+            { n = split(ENVIRON["S"], l, "\n"); for (i = 1; i <= n; i++) if (split(l[i], f, "\t") > 3) print f[1] "\t" f[2] "\t" f[3] }' <<< "$rows" \
+            | awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1')
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" \
                   --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
         # For a first run.
         opts=(); for o in --clean --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
         case "$mode" in
-            check|update|dotfiles|--*)
+            check|update|dotfiles|setup-*|--*)
                 case "$mode" in --deep) p=check ;; --clean|--rebuild) p=update ;; *) p="" ;; esac
                 if [[ "$on" != *" $mode "* ]]; then
                     on+="$mode "
@@ -5524,7 +5520,7 @@ _menu() {
                     on=${on/ $mode / }
                     case "$mode" in check) on=${on/ --deep / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / } ;; esac
                 fi ;;
-            profile) _menu_profile ;;
+            profile) _menu_profile; setup=$(_py setup-rows) || setup="" ;;   # other features, other steps
             # A run ends the menu: return its exit status.
             run)
                 rc=-1
@@ -5533,14 +5529,17 @@ _menu() {
                     _menu_run "$self" --actions stow-settings || return
                     rc=0
                 fi
-                for id in check update dotfiles; do
-                    [[ "$on" == *" $id "* ]] || continue
+                ids_of=$(awk -F'\t' -v on="$on" 'index(on, " " $1 " ") { printf "%s%s", sep, $4; sep = "," }' <<< "$setup")
+                for id in check update dotfiles setup; do
+                    if [[ "$id" == setup ]]; then [[ -n "$ids_of" ]] || continue
+                    else [[ "$on" == *" $id "* ]] || continue; fi
                     (( rc >= 0 )) || rc=0
                     r=0
                     case "$id" in
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
                         dotfiles) args=(--actions dotfiles); o="--launchers" ;;
+                        setup)    args=(--actions "$ids_of"); o="" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
