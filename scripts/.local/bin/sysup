@@ -580,7 +580,10 @@ _send_report() {
         done
         echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}"
         if [[ -s "${_LOCAL_DIFF:-}" ]]; then echo; echo "== Local repo changes (git diff against upstream)"; cat "$_LOCAL_DIFF"; fi
-        echo; echo "== Last 200 log lines"; tail -n 200 "${LOG_FILE:-/dev/null}" 2>/dev/null
+        if [[ -n "${_SCORES_IGNORED:-}" ]]; then echo; echo "== App evaluator: apps to ignore"; echo "$_SCORES_IGNORED"; fi
+        echo; echo "== Last 200 log lines"
+        # The topic is public: app usage stays here. Cut before tail, so no half table slips through.
+        sed '/^── App evaluator/,/^Hours since /d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline="${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}"
     local title="sysup failed on $tagline: ${fails[*]:-exit $rc}" tag=warning
@@ -4052,9 +4055,33 @@ check_logins() {
     (( ${#need[@]} )) || ok "all logins present"
 }
 
-# App evaluator (2026-12-14, user): usage score per app. Report only.
-report_app_scores() {
-    _py evaluate || _failw app-evaluator "could not read app usage"
+# App evaluator (2026-12-14, user): usage score per app. Report only, and never in the
+# online report: _send_report cuts the table out of the log by its first and last line.
+check_app_scores() {
+    info "Scoring apps by use..."
+    if _py evaluate; then _SCORES_SHOWN=true; else warn "app evaluator: could not read app usage"; fi
+}
+
+# After the recap of a check run in a terminal: choose the apps the evaluator leaves out. Saved
+# in the local config; a changed list also goes into this run's online report (names only).
+_offer_score_ignores() {
+    ${_SCORES_SHOWN:-false} && $INTERACTIVE && _fix_tty && command -v fzf &>/dev/null || return 0
+    _SCORES_SHOWN=false
+    local rows input marks out apps=()
+    _ask "App evaluator: choose apps to ignore? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 0
+    rows=$(_py score-rows) && [[ -n "$rows" ]] || { info "no apps to choose from"; return 0; }
+    input=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Save ignored apps\t\n" } { printf "%s\t   %s\t%s\n", $1, $3, $1 }' <<< "$rows")
+    marks=$(awk -F'\t' '$2 == "x" { printf "pos(%d)+toggle+", NR + 1 }' <<< "$rows")
+    out=$(_menu_pick "Save" "echo 'Marked apps are left out of the app evaluator'" --bind="load:${marks}first" <<< "$input") \
+        || { info "nothing changed"; return 0; }
+    [[ -z "$out" ]] || mapfile -t apps <<< "$out"
+    if _py score-ignore "${apps[@]}"; then
+        _SCORES_IGNORED=${apps[*]:-none}
+        ok "app evaluator ignores: $_SCORES_IGNORED"
+    else
+        warn "app evaluator: could not save the ignored apps"
+    fi
 }
 
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
@@ -4685,6 +4712,7 @@ print_recap() {
     fi
     echo ""
     _offer_fixes
+    _offer_score_ignores
     # Exit status reflects whether the requested work actually succeeded, so a
     # failed run is visible to a caller/cron after recoverable failures too.
     (( _FAILED != 0 )) && _RECAP_FAILURE_REPORTED=true
@@ -4704,7 +4732,7 @@ phase_sources() {
 phase_install()  { install_all; }
 phase_dotfiles() { deploy_dotfiles; dms_import; }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted app-evaluator rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
@@ -4858,7 +4886,6 @@ phase_configure() {
     # table (which also enables the audit phase); nothing to set here.
     _sel "launchers"       && _act launchers maintain_launchers
     _sel "prune-unlisted"  && _act prune-unlisted prune_unlisted
-    _sel "app-evaluator"   && _act app-evaluator report_app_scores
     _sel "lostfiles"       && _act lostfiles report_unowned_files
     _sel "lynis"           && _act lynis report_lynis
 
@@ -4866,7 +4893,7 @@ phase_configure() {
 }
 # One list for the audit phase and --check, so they can't drift. Each check
 # only reports unless its AUDIT_ACTIONS flag was set (orphans, rebuilds, pacnew).
-AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_rebuilds
+AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_app_scores check_rebuilds
               check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_surface_kernel
               check_logins check_firmware check_aur_malware_report check_aur_health check_pacman_db
               check_secureboot_certs check_cpu_vulns check_arch_audit check_malware_scan check_lynis_age
@@ -5226,7 +5253,7 @@ _menu() {
                 update   "Upgrade + install + clean" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Cleans caches | Offers unlisted apps to uninstall" \
                 check    "Check system health" \
-                    "Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Only reports, repairs nothing" \
+                    "Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | App evaluator: your 10 best and 10 worst scoring apps | Only reports, repairs nothing" \
                 dotfiles "Dotfiles >" \
                     "Link the configuration files | Apply or save DMS settings | Upload repository changes" \
                 repos    "Repositories to clone on this PC >" \

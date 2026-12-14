@@ -6,7 +6,9 @@ Commands:
   plan DIR                            write the run plan sysup reads
   preview                             show selections without changing config
   unused PLANDIR [DAYS]               unlisted / unused apps (default 60 days)
-  evaluate                            app evaluator table: hours, launches, days not opened, score
+  evaluate                            app evaluator: best and worst 10 (hours, launches, days not opened, score)
+  score-rows                          evaluator picker rows, worst first (TSV: app ignored-mark label)
+  score-ignore [APP...]               replace the list of apps the evaluator leaves out
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [PROFILE]        WHERE: shared profile local remove ignore; SRC: paru flatpak
@@ -61,6 +63,7 @@ DEFAULTS = {
     "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy); name: shown in reports (default anonymous)
     "autostart": {"add": [], "remove": []},  # login commands on top of the repo + profile lists
     "display": {},  # text_scale (applied by the dotfiles deploy)
+    "evaluator": {"ignore": []},  # apps the app evaluator leaves out
     "github": None,  # account the repo menu lists; unset = the gh login
 }
 
@@ -94,9 +97,8 @@ ACTIONS = {
     "dotfiles-export": ("dotfiles", "Review and upload Git changes", "Review, stage, commit and push repo changes; each step asks for confirmation."),
     "stow-symlinks": ("dotfiles", "Refresh configuration links", "Refresh Stow/niri links. Conflicts stay unless --adopt was passed."),
     "dms-import": ("dotfiles", "Apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
-    "audit": ("health", "Check system health", "Inspect packages, firmware, malware and database integrity."),
+    "audit": ("health", "Check system health", "Inspect packages, firmware, malware and database integrity; score apps by use."),
     "prune-unlisted": ("packages", "Uninstall unlisted apps", "Pick from every installed app no package list knows; nothing starts marked; marked ones are uninstalled (only if nothing needs them), the rest are offered again next time."),
-    "app-evaluator": ("packages", "App evaluator", "Score every app: +1 per hour used, +1 per launch, -1 per day not opened. Report only."),
     "orphan-removal": ("packages", "Remove orphan packages", "Remove unused dependencies. Also runs the system health check."),
     "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded. Runs the health check."),
     "pacnew-merge": ("health", "Merge pending configuration files", "Review .pacnew files interactively with pacdiff. Runs the health check."),
@@ -720,14 +722,13 @@ def install_days(log: Path = Path("/var/log/pacman.log")) -> dict:
     return {m[2]: m[1] for m in re.finditer(r"^\[(\d{4}-\d\d-\d\d)[^\]]*\] \[ALPM\] installed (\S+) ", text, re.M)}
 
 
-def evaluate(used: dict, installed: dict, since: dict, today: datetime.date) -> list:
-    """Table lines, best score first: +1 per hour used, +1 per launch, -1 per day not opened.
-    A never-opened app counts its days from its install or the first tracked day, the later one."""
-    if not used["first"]:
-        return ["No usage data yet: DMS window tracking has not recorded a day."]
+def score_rows(used: dict, installed: dict, since: dict, today: datetime.date) -> list:
+    """(score, app, hours, launches, idle days, note), best first: +1 per hour used, +1 per launch,
+    -1 per day not opened. A never-opened app counts its days from its install or the first
+    tracked day, the later one."""
     rows = []
     for app, keys in installed.items():
-        if not keys:
+        if not keys or not used["first"]:
             continue  # terminal app: no window of its own to track
         hours = sum(sum(used["secs"].get(k, {}).values()) for k in keys) / 3600
         launches = sum(used["launches"].get(k, 0) for k in keys)
@@ -736,11 +737,21 @@ def evaluate(used: dict, installed: dict, since: dict, today: datetime.date) -> 
             datetime.date.fromisoformat(max(used["first"], since.get(app, "")))
         idle = max(0, (today - day).days)
         rows.append((hours + launches - idle, app, hours, launches, idle, "" if last else "never opened"))
-    rows.sort(key=lambda r: (-r[0], r[1]))
-    return _table("App evaluator", ("App", "Hours used", "Launches", "Days not opened", "Score", ""),
-                  [(a, f"{h:10.1f}", f"{n:8}", f"{i:15}", f"{s:5.0f}", note) for s, a, h, n, i, note in rows], 90) + [
-        "Score = hours used + launches - days not opened. Lowest scores are at the bottom.",
-        f"Hours since {used['first']}; launches count only the app launcher. Terminal apps are not tracked."]
+    return sorted(rows, key=lambda r: (-r[0], r[1]))
+
+
+def evaluate(rows: list, ignored: list, first: str | None, top: int = 10) -> list:
+    """Lines to print: the best and the worst `top` apps, without the ignored ones."""
+    if not first:
+        return ["No usage data yet: DMS window tracking has not recorded a day."]
+    rows = [(a, f"{h:10.1f}", f"{n:8}", f"{i:15}", f"{s:5.0f}", note)
+            for s, a, h, n, i, note in rows if a not in ignored]
+    header = ("App", "Hours used", "Launches", "Days not opened", "Score", "")
+    best, worst = rows[:top], rows[top:][-top:]
+    # sysup's _send_report finds this block by its first title and its last line.
+    return _table("App evaluator: best", header, best, 90) + _table("App evaluator: worst", header, worst, 90) + [
+        f"Score = hours used + launches - days not opened. {len(rows)} apps scored, {len(ignored)} ignored.",
+        f"Hours since {first}; launches count only the app launcher. Terminal apps are not tracked."]
 
 
 # ─── Status ──────────────────────────────────────────────
@@ -1072,7 +1083,19 @@ def main(argv) -> int:
         print("\n".join(unlisted_rows(Path(args[0]))))
         return 0
     if cmd == "evaluate" and not args:
-        print("\n".join(evaluate(usage(), apps(), install_days(), datetime.date.today())))
+        used = usage()
+        print("\n".join(evaluate(score_rows(used, apps(), install_days(), datetime.date.today()),
+                                 load_local()["evaluator"]["ignore"], used["first"])))
+        return 0
+    if cmd == "score-rows" and not args:
+        ignored = load_local()["evaluator"]["ignore"]
+        for score, app, _, _, _, note in reversed(score_rows(usage(), apps(), install_days(), datetime.date.today())):
+            print(f"{app}\t{'x' if app in ignored else ' '}\t{score:5.0f}  {app}  {note}".rstrip())
+        return 0
+    if cmd == "score-ignore":
+        cfg = load_local()
+        cfg["evaluator"]["ignore"] = sorted(set(args))
+        save_local(cfg)
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60)))

@@ -984,8 +984,10 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `aur:<pkg>` in the repo's `build-times.tsv`, including from failed runs.
   `_install_list` / the flatpak loop also record `@pacman-per-pkg` /
   `@flatpak-per-pkg` (one average per call). Commit the file to share history.
-- **App evaluator** (2026-12-14, user): action `app-evaluator` → `sysup.py evaluate`: per app with a launcher,
+- **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
+  `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
+  Best + worst 10; `_offer_score_ignores` (after the recap, terminal + fzf) saves local `[evaluator] ignore` and adds a changed list to the report.
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
   warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an
 interactive `--update`: `_prune_after_update`, after the recap, only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`

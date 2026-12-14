@@ -1061,6 +1061,7 @@ check_python_rebuilds
         return '''
 check_foreign_orphans() { :; }
 check_unused_apps() { :; }
+check_app_scores() { :; }
 check_flatpak_orphans() { :; }
 check_rebuilds() { :; }
 check_python_rebuilds() { :; }

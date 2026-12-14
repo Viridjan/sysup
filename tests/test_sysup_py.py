@@ -236,6 +236,10 @@ class ResolveTests(Tmp):
         self.assertEqual(self.cli("feature", "kde", "off").returncode, 0)
         self.assertEqual(S.load_local(self.cfg_path)["features"], [])
         self.assertEqual(self.cli("feature", "kde", "maybe").returncode, 2)
+        self.assertEqual(self.cli("score-ignore", "cups", "nicotine+", "cups").returncode, 0)
+        self.assertEqual(S.load_local(self.cfg_path)["evaluator"]["ignore"], ["cups", "nicotine+"])
+        self.assertEqual(self.cli("score-ignore").returncode, 0)   # nothing marked: list cleared
+        self.assertEqual(S.load_local(self.cfg_path)["evaluator"]["ignore"], [])
 
     def test_features(self):
         self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos"])
@@ -505,13 +509,24 @@ class UnusedTests(unittest.TestCase):
                                    "[2026-03-09T10:00:00+0100] [ALPM] installed new (1-1)\n"
                                    "[2026-03-10T10:00:00+0100] [ALPM] upgraded old (1-1 -> 2-1)\n")
             installed = {"old": {"old"}, "new": {"new"}, "steam": {"steam"}, "vim": set()}
-            lines = S.evaluate(S.usage(t), installed, S.install_days(t / "log"), S.datetime.date(2026, 3, 11))
+            used = S.usage(t)
+            scored = S.score_rows(used, installed, S.install_days(t / "log"), S.datetime.date(2026, 3, 11))
+            lines = S.evaluate(scored, [], used["first"])
             rows = [l.split() for l in lines[3:6]]
             self.assertEqual(rows[0], ["steam", "3.0", "4", "3", "4"])
             self.assertEqual(rows[1], ["new", "0.0", "0", "2", "-2", "never", "opened"])
             self.assertEqual(rows[2], ["old", "0.0", "0", "10", "-10", "never", "opened"])  # from the first tracked day
             self.assertNotIn("vim", "\n".join(lines))
-            self.assertIn("No usage data", S.evaluate(S.usage(t / "none"), installed, {}, S.datetime.date(2026, 3, 11))[0])
+            self.assertIn("No usage data", S.evaluate([], [], S.usage(t / "none")["first"])[0])
+
+    def test_app_evaluator_shows_best_and_worst_without_ignored_or_repeats(self):
+        rows = [(50 - i, f"app{i:02}", 0.0, 0, 0, "") for i in range(25)]
+        text = "\n".join(S.evaluate(rows, ["app00", "app24"], "2026-01-01"))
+        shown = S.re.findall(r"app\d\d", text)
+        self.assertEqual(shown, [f"app{i:02}" for i in [*range(1, 11), *range(14, 24)]])
+        self.assertIn("23 apps scored, 2 ignored", text)
+        shown = S.re.findall(r"app\d\d", "\n".join(S.evaluate(rows[:13], [], "2026-01-01")))
+        self.assertEqual(shown, [f"app{i:02}" for i in range(13)])   # few apps: none listed twice
 
     def test_launcher_scan_skipped_before_tracking_window(self):
         with tempfile.TemporaryDirectory() as t:

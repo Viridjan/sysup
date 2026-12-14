@@ -720,12 +720,56 @@ update""")
 
 
 class AppEvaluatorTests(ExtrasCase):
-    def test_action_prints_the_table_and_records_a_failure(self):
-        r = self.shell('_py() { echo "TABLE $*"; }; report_app_scores; echo FAILED=$_FAILED')
+    def test_health_check_scores_apps(self):
+        r = self.shell('_py() { echo "TABLE $*"; }; check_app_scores; echo "CHECKS ${AUDIT_CHECKS[*]}"\n'
+                       '_py() { return 1; }; check_app_scores; echo "WARN ${WARNINGS[*]}"')
         self.assertIn("TABLE evaluate", r.stdout, r.stderr)
-        self.assertIn("FAILED=0", r.stdout)
-        r = self.shell('_py() { return 1; }; report_app_scores; echo FAILED=$_FAILED')
-        self.assertIn("FAILED=1", r.stdout, r.stderr)
+        self.assertRegex(r.stdout, r"CHECKS .*check_app_scores")
+        self.assertIn("WARN app evaluator", r.stdout)
+
+    def test_online_report_leaves_the_table_out(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/.local/lib/sysup"))
+        import sysup as S
+        rows = [(-i, f"secretapp{i}", 0.0, 0, i, "") for i in range(300)]
+        table = S.evaluate(rows, [], "2026-01-01", top=150)   # longer than the 200 lines sent
+        log = self.root / "run.log"
+        self.link("tail", "uname")
+        self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
+        for lines in (table, table[:100]):   # whole, and cut short by a crash
+            log.write_text("\n".join(["BEFORE", *lines] + (["AFTER"] if lines is table else [])) + "\n")
+            r = self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE="{log}"; _send_report 1')
+            sent = (self.home / "sent").read_text()
+            self.assertIn("BEFORE", sent, r.stderr)
+            self.assertNotIn("secretapp", sent)
+            self.assertEqual("AFTER" in sent, lines is table)
+            self.assertNotIn("apps to ignore", sent)
+
+    def offer(self, answer, pick, shown="true"):
+        return self.shell(f"""_SCORES_SHOWN={shown}; INTERACTIVE=true; _fix_tty() {{ :; }}; fzf() {{ :; }}
+_ask() {{ echo ASKED; FIX_REPLY={answer}; }}
+_py() {{ echo "py $*" >> "$CALLS"; [ "$1" != score-rows ] || printf 'cups\\tx\\t -51  cups\\nnicotine+\\t \\t -27  nicotine+\\n'; }}
+_menu_pick() {{ echo "pick $*" >> "$CALLS"; cat > "$HOME/rows"; {pick}; }}
+_offer_score_ignores; _offer_score_ignores; echo "SENT=${{_SCORES_IGNORED:-}}"
+""")
+
+    def test_ignored_apps_are_saved_and_reported(self):
+        r = self.offer("y", "printf 'cups\\nnicotine+\\n'")
+        self.assertEqual(r.stdout.count("ASKED"), 1, r.stdout + r.stderr)
+        self.assertIn("py score-ignore cups nicotine+\n", self.calls())
+        self.assertIn("load:pos(2)+toggle+first", self.calls())   # RUN row, then cups (already ignored)
+        self.assertIn("SENT=cups nicotine+", r.stdout)
+
+    def test_no_answer_or_escape_changes_nothing(self):
+        for answer, pick in (("n", "echo cups"), ("y", "return 1")):
+            r = self.offer(answer, pick)
+            self.assertNotIn("score-ignore", self.calls())
+            self.assertTrue(r.stdout.endswith("SENT=\n"), r.stdout + r.stderr)
+        self.assertNotIn("ASKED", self.offer("y", "echo cups", shown="false").stdout)
+
+    def test_unmarking_everything_clears_the_list(self):
+        r = self.offer("y", ":")
+        self.assertIn("py score-ignore\n", self.calls())
+        self.assertIn("SENT=none", r.stdout, r.stderr)
 
 
 class KdeThemeTests(ExtrasCase):
