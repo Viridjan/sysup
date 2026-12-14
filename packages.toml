@@ -72,7 +72,6 @@ install = [
     "rebuild-detector",
     "shellcheck",
     "git",
-    "cmake",
     "gparted",
     # gperf: makedepend for lib32-libid3tag (AUR), pulled in when rebuilding lib32-imlib2
     "gperf",
