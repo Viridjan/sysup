@@ -1310,7 +1310,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 10), ("_menu_dotfiles", 5), ("_menu_profile", 2)):
+        for screen, rows in (("_menu", 10), ("_menu_dotfiles", 5), ("_menu_profile", 3)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1322,6 +1322,17 @@ class ReviewFollowupTests(FixtureCase):
             if screen == "_menu":
                 self.assertIn("Upgrades the system | Installs", got[0][2])  # shown as bullets
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 3)
+
+    def test_menu_switches_the_desktop(self):
+        for features, want in (("ollama-model", "on"), ("ollama-model kde", "off")):
+            self._menu_fzf()
+            self.env.update(KEYS="desktop ESC")
+            py = ('_py() { printf "py %s\\n" "$*" >> "$CALLS"; '
+                  f"[ \"$1\" != status ] || printf 'profile: x\\nfeatures: {features}\\n\\n'; }}\n_menu_pause() {{ :; }}\n")
+            self.shell(py + "_menu_profile")
+            calls = Path(self.env["CALLS"]).read_text()
+            self.assertIn(f"py feature kde {want}\n", calls)
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_runs_actions_then_exits(self):
         calls = self.menu("actions check ESC", pick="sources fish")

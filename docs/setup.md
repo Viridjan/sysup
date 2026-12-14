@@ -67,7 +67,7 @@ touchscreen daemon and relinks dotfile folders that stow split. Every step is
 a no-op when done, a failure never stops the others, and it always ends with a
 summary (log: `~/.local/state/dots/vjsurface.log`).
 
-## KDE Plasma (experimental)
+## niri + KDE Plasma (experimental)
 
 Plasma can be installed **next to** niri: both sessions show at the login screen, and niri/DMS
 stay set up as before. Turn it on per machine (install.sh asks once):
@@ -76,8 +76,18 @@ stay set up as before. Turn it on per machine (install.sh asks once):
 sysup --feature kde on && sysup --update     # off: sysup --feature kde off
 ```
 
-It installs the `[feature.kde]` set from `packages.toml` (`plasma-meta`). Not tested on a real
-machine yet: if something breaks, please [open an issue](https://github.com/Viridjan/sysup/issues/new)
+Same switch in the menu: **Profile and setup > Desktop**. It installs the `[feature.kde]` set from
+`packages.toml` (`plasma-meta`, `kvantum`) and the Windows 11 look from
+[KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern), fixed to a reviewed commit.
+To apply the look, choose Plasma at the login screen and run `sysup --update` there: it asks once,
+then replaces the Plasma panel. KDE's own tray, taskbar, lock and login screens stay.
+
+- Plasma does not sync its theme to GTK apps: those settings are shared with niri through the repo.
+- Login apps from `[autostart]` open in niri only.
+- Back to the standard look: `bash ~/.local/share/windows-modern/src/uninstall.sh all`.
+- Turning the option off uninstalls nothing by itself: the next `--update` lists Plasma under unlisted apps.
+
+If something breaks, please [open an issue](https://github.com/Viridjan/sysup/issues/new)
 with the failing step (the failure report below has it).
 
 ## Failure reports

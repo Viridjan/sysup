@@ -340,4 +340,5 @@ ntfy = "https://ntfy.sh/sysup-83be2bc7db5a4c9b4071bcb2"
 [feature.kde]
 # KDE Plasma next to niri (experimental, 2026-12-06): both sessions at the greeter;
 # niri/DMS stay as they are. Problems: open an issue on GitHub.
-paru = ["plasma-meta"]
+# kvantum draws the Windows 11 theme sysup installs for Plasma (_setup_kde_theme).
+paru = ["plasma-meta", "kvantum"]

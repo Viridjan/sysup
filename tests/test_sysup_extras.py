@@ -719,6 +719,82 @@ update""")
             self.assertEqual(len(list(d.iterdir())), 4, d)
 
 
+class KdeThemeTests(ExtrasCase):
+    """Feature kde: pinned Windows 11 theme for Plasma (2026-12-14)."""
+    def setUp(self):
+        super().setUp()
+        self.state = self.home / ".state/dots"
+        self.recorder("plasmashell")
+        self.recorder("kwriteconfig6")
+        # `git checkout` leaves an installer that records what it is asked to do.
+        self.recorder("git", """case "$*" in
+  *rev-parse*) cat "$HOME/head" 2>/dev/null || exit 1; exit 0 ;;
+  *fetch*) [ -z "$OFFLINE" ] || { echo "no network" >&2; exit 1; } ;;
+  *checkout*) printf '%s\\n' 'echo "theme $1 batch=$WM_BATCH" >> "$CALLS"; [ "$1" != "$BROKEN" ]' > "$2/install.sh"
+              echo "${!#}" > "$HOME/head" ;;
+  init*) mkdir -p "${!#}" ;;
+esac""")
+
+    def setup_theme(self, features="kde", **env):
+        self.env.update({"OFFLINE": "", "BROKEN": "", **env})
+        return self.shell(f'_init_runtime; SYSUP_FEATURES="{features}"; _setup_kde_theme; echo FAILED=$_FAILED REV=$_KDE_THEME_REV')
+
+    def test_installs_the_pinned_commit_once_without_touching_the_session(self):
+        r = self.setup_theme()
+        self.assertIn("FAILED=0", r.stdout, r.stdout + r.stderr)
+        rev = r.stdout.split("REV=")[-1].strip()
+        self.assertRegex(rev, r"^[0-9a-f]{40}$")
+        calls = self.calls()
+        self.assertIn(f"KDE-Windows-Modern {rev}", calls)
+        self.assertIn("theme lookfeel batch=1", calls)
+        self.assertNotIn("batch=\n", calls)
+        for part in ("all", "systray", "icontasks", "sessionlock", "greeter", "apps", "fonts", "shortcuts"):
+            self.assertNotIn(f"theme {part} ", calls)
+        self.assertIn("Module-gtkconfig --key autoload --type bool false", calls)
+        Path(self.env["CALLS"]).unlink()
+        self.setup_theme()
+        self.assertNotIn("theme ", self.calls())
+        self.assertNotIn("fetch", self.calls())
+
+    def test_failure_is_recorded_and_retried_next_time(self):
+        for env, text in (({"OFFLINE": "1"}, "no network"), ({"BROKEN": "icons"}, "icons failed")):
+            r = self.setup_theme(**env)
+            self.assertIn("FAILED=1", r.stdout, r.stdout + r.stderr)
+            self.assertIn(text, r.stdout + r.stderr)
+            self.assertFalse((self.state / "kde-theme").exists())
+        self.assertIn("FAILED=0", self.setup_theme().stdout)
+
+    def test_nothing_without_the_feature_or_plasma(self):
+        self.setup_theme(features="amd-gpu-tuning")
+        (self.bin / "plasmashell").unlink()
+        self.setup_theme()
+        for word in ("git", "theme ", "kwriteconfig6"):
+            self.assertNotIn(word, self.calls())
+
+    def apply(self, desktop="KDE", answer=0):
+        self.env["XDG_CURRENT_DESKTOP"] = desktop
+        return self.shell(f"""_init_runtime; SYSUP_FEATURES=kde; INTERACTIVE=true
+_fix_tty() {{ :; }}; _confirm() {{ echo ASKED; return {answer}; }}; _apply_kde_theme""")
+
+    def test_apply_is_offered_once_and_only_inside_plasma(self):
+        self.setup_theme()
+        Path(self.env["CALLS"]).unlink()
+        self.assertNotIn("ASKED", self.apply(desktop="niri").stdout)
+        self.assertIn("ASKED", self.apply(answer=0).stdout)
+        self.assertIn("theme lookfeel batch=\n", self.calls())
+        self.assertNotIn("ASKED", self.apply().stdout)
+
+    def test_apply_declined_or_already_applied_is_not_asked_again(self):
+        self.setup_theme()
+        self.assertIn("ASKED", self.apply(answer=1).stdout)
+        self.assertNotIn("ASKED", self.apply().stdout)
+        (self.state / "kde-theme-applied").unlink()
+        (self.home / ".config").mkdir(exist_ok=True)
+        (self.home / ".config/plasmarc").write_text("[Theme]\nname=Windows-modern-dark\n")
+        self.assertNotIn("ASKED", self.apply().stdout)
+        self.assertTrue((self.state / "kde-theme-applied").exists())
+
+
 class FolderRenameTests(ExtrasCase):
     """~/Projects/dots → ~/Projects/sysup (2026-12-13)."""
     def setUp(self):

@@ -184,8 +184,14 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.
 - **Optional features (2026-12-06).** Local `features = [...]` (`sysup --feature NAME on|off`, `sysup.py feature`)
   add to the profile's; `packages.toml` `[feature.<name>] paru/flatpak` lists install when active
-  (`feature_pkgs`). `kde`: `plasma-meta` next to niri, untested (README/docs/setup.md ask for issues). dms.service is
-  wanted by `niri.service`, so it doesn't start in Plasma.
+  (`feature_pkgs`). `kde`: `plasma-meta` + `kvantum` next to niri (README/docs/setup.md ask for issues). dms.service is
+  wanted by `niri.service`, so it doesn't start in Plasma. Menu: Profile and setup > Desktop toggles it.
+  Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
+  `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
+  `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its
+  `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
+  a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `kded6rc` Module-gtkconfig is off: Plasma
+  would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
   `ollama-model`, `windows-vm`, `data-partition` (desktop: dotfiles deploy sets qBittorrent's

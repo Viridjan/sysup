@@ -1596,6 +1596,7 @@ install_all() {
     update_ollama
     _no_local_ai
     _no_rea
+    _setup_kde_theme
     if ! ${_DEFER_PROJECT_BUILDS:-false}; then
         clone_projects missing
         update_projects
@@ -2335,6 +2336,51 @@ _no_rea() {
             || _failw rea "could not unregister rea from $c"
     done
     _npm_drop rea rea-agents
+}
+
+# Feature kde (niri + Plasma): Windows 11 look for Plasma, user-level files only (2026-12-14).
+# Pinned to a reviewed commit: read the diff before moving _KDE_THEME_REV. Left out on purpose:
+# its tray/taskbar (root, rebuilt per Plasma version), lock and login screens, and its apps,
+# fonts and shortcuts (they change niri's defaults too).
+_KDE_THEME_URL=https://github.com/Jeysef/KDE-Windows-Modern
+_KDE_THEME_REV=f7f662204d27cceb9c5844c95fa1e721d1969e01
+_KDE_THEME_DIR="$HOME/.local/share/windows-modern/src"
+_setup_kde_theme() {
+    _has_feature kde && command -v plasmashell &>/dev/null || return 0
+    # Plasma would write its theme into gtk-3.0/gtk-4.0, which are links into the repo.
+    kwriteconfig6 --file kded6rc --group Module-gtkconfig --key autoload --type bool false \
+        || _failw kde-gtk "could not turn off Plasma's GTK theme sync"
+    local dir=$_KDE_THEME_DIR rev=$_KDE_THEME_REV part out
+    [[ "$(cat "$STAMP_DIR/kde-theme" 2>/dev/null)" != "$rev" ]] || return 0
+    info "Installing the Windows 11 theme for Plasma..."
+    if [[ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" != "$rev" ]]; then
+        out=$({ git init -q "$dir" && timeout 600 git -C "$dir" fetch -q --depth 1 "$_KDE_THEME_URL" "$rev" \
+            && git -C "$dir" checkout -q -f --detach "$rev"; } 2>&1) \
+            || { _fail_out kde-theme "Plasma theme download failed" "$out"; return 0; }
+    fi
+    for part in themes icons showdesk startmenu digitalclock alttab layout lookfeel; do
+        # WM_BATCH: copy the files only, change nothing in the running session.
+        out=$(WM_BATCH=1 WM_STARTMENU_DEFER=1 bash "$dir/install.sh" "$part" 2>&1 </dev/null) \
+            || { _fail_out kde-theme "Plasma theme: $part failed" "$out"; return 0; }
+    done
+    printf '%s\n' "$rev" > "$STAMP_DIR/kde-theme" || true
+    ok "Windows 11 theme installed (log in to Plasma and run sysup --update there to apply it)"
+}
+
+# Asked once, at the end of an interactive --update inside Plasma: only a running Plasma can
+# rebuild its panel. Never again afterwards, so a theme picked by hand stays.
+_apply_kde_theme() {
+    _has_feature kde && [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* && -s "$STAMP_DIR/kde-theme" \
+        && ! -e "$STAMP_DIR/kde-theme-applied" ]] && $INTERACTIVE && _fix_tty || return 0
+    if ! grep -qs Windows-modern "$HOME/.config/plasmarc" "$HOME/.config/kdedefaults/plasmarc"; then
+        if _confirm "Apply the Windows 11 theme to Plasma now? It replaces the Plasma panel. [y/N]"; then
+            bash "$_KDE_THEME_DIR/install.sh" lookfeel \
+                || { _failw kde-theme "could not apply the Plasma theme"; return 0; }
+        else
+            info "later: System Settings > Global Theme > Windows Modern"
+        fi
+    fi
+    _mark_done kde-theme-applied
 }
 
 # Uninstall a global npm tool if its command exists. Usage: _npm_drop COMMAND PACKAGE
@@ -5011,6 +5057,7 @@ update() {
     _stale_app_locks
     check_held_updates
     check_flatpak_orphans
+    _apply_kde_theme
     _prune_after_update
     print_recap
 }
@@ -5258,7 +5305,7 @@ _first_run_setup() {
     done
     _py choose "$ans" >/dev/null || die "could not save the profile '$ans'"
     ok "profile: $ans"
-    read -rp "  Also install KDE Plasma next to niri (experimental)? [y/N] " kde || kde=""
+    read -rp "  Desktop: niri only, or niri + KDE Plasma with a Windows 11 look? Add Plasma? [y/N] " kde || kde=""
     if [[ "$kde" == [yY]* ]]; then
         _py feature kde on >/dev/null && ok "KDE Plasma: on" || warn "could not save the KDE choice"
     else
@@ -5341,15 +5388,25 @@ _menu_dotfiles() {
 
 # Profile screen: status, and the GitHub account the repo list shows. q: back.
 _menu_profile() {
-    local acct pick new
+    local acct pick new kde
     while :; do
         acct=$(_py account) || acct=""
+        kde=off; [[ "$(_py status 2>/dev/null)" =~ features:[^$'\n']*\ kde ]] && kde=on
         pick=$(printf '%s\t%s\t%s\n' \
                 status  "Status" "Profile and features | One-time actions | Last check | Dotfile backups" \
+                desktop "Desktop: $([[ $kde == on ]] && echo "niri + KDE Plasma" || echo "niri only")" \
+                    "Enter switches between niri only and niri + KDE Plasma | Plasma gets a Windows 11 look; niri stays as it is | Takes effect with the next update | You choose the desktop on the login screen" \
                 account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
             | fzf "${_MENU_ONE[@]}" --height=~13 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
             status)  _status; _menu_pause ;;
+            desktop)
+                if [[ $kde == on ]]; then
+                    _py feature kde off >/dev/null && ok "Desktop: niri only. The next update offers Plasma for removal (unlisted apps)"
+                else
+                    _py feature kde on >/dev/null && ok "Desktop: niri + KDE Plasma. Run the update to install it"
+                fi || warn "could not save the desktop choice"
+                _menu_pause ;;
             account)
                 read -rp "GitHub account [${acct:-none}] (empty keeps it): " new < /dev/tty || new=""
                 [[ -n "$new" ]] && { _py account "$new" >/dev/null && ok "GitHub account: $new" || _menu_pause; } ;;
@@ -5387,7 +5444,7 @@ usage() {
     echo "  --status            Profile, features, one-time actions with dates, last check"
     echo "  --plan              Preview the resolved package, service, dotfile and repository selections"
     echo "  --skip-once ID      Mark a one-time action as skipped"
-    echo "  --feature NAME on|off  Optional feature for this machine (kde: Plasma next to niri)"
+    echo "  --feature NAME on|off  Optional feature for this machine (kde: niri + Plasma, Windows 11 look)"
     echo "  --report-name [NAME]   Name shown in this machine's ntfy reports (none = anonymous)"
     echo "  --restore 1|2       Restore the dotfile set from backup 1 (newest) or 2."
     echo "                      Backups (local git tags backup/<set>/1|2) are taken"

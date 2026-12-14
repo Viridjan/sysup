@@ -42,8 +42,8 @@ git clone https://github.com/Viridjan/sysup.git ~/Projects/sysup
 bash ~/Projects/sysup/scripts/.local/bin/sysup --first-run   # asks the profile, then sets up
 ```
 
-KDE Plasma can be added next to niri (`sysup --feature kde on`, experimental): see
-[docs/setup.md](docs/setup.md#kde-plasma-experimental); problems →
+KDE Plasma with a Windows 11 look can be added next to niri (`sysup --feature kde on`, experimental): see
+[docs/setup.md](docs/setup.md#niri--kde-plasma-experimental); problems →
 [open an issue](https://github.com/Viridjan/sysup/issues/new). A failed run sends a masked
 report online (no account; [details](docs/setup.md#failure-reports)).
 
