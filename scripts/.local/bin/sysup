@@ -838,11 +838,16 @@ reset_keyrings() {
         ok "skipped: keyrings (< 48h)"
         return
     fi
-    info "Resetting pacman keyrings..."
-    sudo rm -rf /etc/pacman.d/gnupg/
-    sudo pacman-key --init
-    sudo pacman-key --populate
-    # CachyOS key, then third-party repo keys: the wipe above drops those, and
+    if _keyrings_ok; then ok "pacman keyrings: fine"; _mark_done keyrings; return; fi
+    info "Repairing pacman keyrings..."
+    # Deleted only when pacman-key can't work with it: a bad connection must not cost the good keys.
+    if ! { sudo pacman-key --init && sudo pacman-key --populate; }; then
+        info "keyring damaged: creating it again"
+        sudo rm -rf /etc/pacman.d/gnupg/
+        sudo pacman-key --init
+        sudo pacman-key --populate
+    fi
+    # CachyOS key, then third-party repo keys: a new keyring has none of those, and
     # without them the next pacman -Syy dies on "unknown trust" before _syuu's
     # auto-recovery runs. A keyserver outage must not abort the run (Plancia
     # 2026-12-08: keyserver.ubuntu.com "Server indicated a failure" killed sources);
@@ -856,7 +861,17 @@ reset_keyrings() {
     fi
     $keys_ok || return 0
     _mark_done keyrings
-    ok "reset: keyrings"
+    ok "repaired: keyrings"
+}
+
+# Every key pacman needs is there and trusted: the installed keyrings' master keys and the repo keys.
+_keyrings_ok() {
+    local key keys
+    keys=$(cut -d: -f1 "${SYSUP_KEYRINGS:-/usr/share/pacman/keyrings}"/*-trusted 2>/dev/null) && [[ -n "$keys" ]] || return 1
+    ! _has_feature linux-surface || keys+=" 56C464BAAC421453"
+    for key in F3B607488DB35A47 "${_REPO_KEYS[@]}" $keys; do
+        LC_ALL=C pacman-key --list-keys "$key" 2>/dev/null | grep -E '^uid +\[ *(full|ultimate) *\]' >/dev/null || return 1
+    done
 }
 
 _import_surface_key() {
@@ -2825,11 +2840,17 @@ setup_git_identity() {
         ok "git identity: $name <$email>"
         return 0
     fi
+    # Suggested only with the owner's app sets: another person's commits must not carry this name.
+    local dname="" dmail=""
+    if [[ "${SYSUP_APPS:-}" == viridjan* ]]; then dname=$GIT_DEFAULT_NAME dmail=$GIT_DEFAULT_EMAIL; fi
     if $INTERACTIVE; then
-        [[ -n "$name" ]] || { read -rp "    git user.name [$GIT_DEFAULT_NAME]: " name; name=${name:-$GIT_DEFAULT_NAME}; }
-        [[ -n "$email" ]] || { read -rp "    git user.email [$GIT_DEFAULT_EMAIL]: " email; email=${email:-$GIT_DEFAULT_EMAIL}; }
-    else
-        name=${name:-$GIT_DEFAULT_NAME}; email=${email:-$GIT_DEFAULT_EMAIL}
+        [[ -n "$name" ]] || read -rp "    git user.name${dname:+ [$dname]}: " name || true
+        [[ -n "$email" ]] || read -rp "    git user.email${dmail:+ [$dmail]}: " email || true
+    fi
+    name=${name:-$dname}; email=${email:-$dmail}
+    if [[ -z "$name" || -z "$email" ]]; then
+        _record git-identity skip "no name or email given"
+        return 0
     fi
     git config --global user.name "$name" && git config --global user.email "$email" \
         && ok "git identity set: $name <$email>" \
@@ -3644,8 +3665,15 @@ _restart_dms_if_changed() {
 
 update_ollama() {
     _has_feature ollama-model && command -v ollama &>/dev/null || return 0
+    # Once a day, or when a Modelfile changed.
+    local start=${#_RESULT_STATES[@]} mf changed=false
+    for mf in "$DOTS_DIR"/scripts/.local/share/ollama/*.Modelfile; do
+        [[ ! "$mf" -nt "$STAMP_DIR/ollama-models" ]] || changed=true
+    done
+    if ! $changed && ! _needs_run ollama-models 86400; then ok "skipped: ollama models (updated < 24h ago)"; return 0; fi
     systemctl is-active -q ollama || { warn "ollama not running — model update skipped"; return 0; }
     setup_ollama
+    [[ " ${_RESULT_STATES[*]:$start} " == *" fail "* ]] || _mark_done ollama-models
 }
 
 # projects.toml `build`: pull each repo (fast-forward only) and rerun its build
@@ -4792,6 +4820,14 @@ check_arch_audit() {
     (( open <= 0 )) || info "arch-audit: $open package(s) with advisories not fixed upstream yet (arch-audit lists them)"
 }
 
+# An upgrade deletes the running kernel's modules: USB devices plugged in later are not detected.
+_warn_reboot() {
+    local k
+    k=$(uname -r 2>/dev/null) && [[ -n "$k" ]] || return 0
+    [[ -d "${SYSUP_MODULES:-/usr/lib/modules}/$k" ]] \
+        || warn "reboot needed: the running kernel ($k) was replaced, new devices may not work until then"
+}
+
 # ─── Warnings recap ──────────────────────────────────────
 print_recap() {
     # Questions first, so the results stay the last thing on screen (2026-12-14, user).
@@ -4799,6 +4835,7 @@ print_recap() {
     _offer_app_review
     ! ${_REPORT_AUDIT:-false} || _warn_to_remove
     ! ${_CHECK_ONLY:-false} || _show_status
+    _warn_reboot
     # Same layout for every command, one section (2026-12-14, user): steps, warnings, totals line.
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
@@ -5439,7 +5476,7 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup ids_of args=() opts=() on=" update --launchers " rc r p
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --launchers " rc r p
     setup=$(_py setup-rows) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
@@ -5467,11 +5504,11 @@ _menu() {
                     "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles" \
                 --adopt  "      [ ] Stow settings" \
                     "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Always runs first, so nothing is replaced before it is saved | Sends the changes as an online report; anyone can read it, passwords are masked | Off: the repository's version wins, this PC's one is backed up | If saving fails, nothing else starts" \
+                --upload "      [ ] Upload to GitHub" \
+                    "Shows what changed in the sysup repository, then commits and pushes it | Asks before each step | Runs right after Stow settings, before the rest | Needs a GitHub login on this PC" \
                 SETUP    "" "" \
                 repos    "Repos >" \
-                    "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
-                actions  "PC setup >" \
-                    "Setup steps one at a time, also to run them again | Commit and push this repository to GitHub")
+                    "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
         rows=$(S="$setup" awk -F'\t' '$1 != "SETUP" { print; next }
             { n = split(ENVIRON["S"], l, "\n"); for (i = 1; i <= n; i++) if (split(l[i], f, "\t") > 3) print f[1] "\t" f[2] "\t" f[3] }' <<< "$rows" \
             | awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1')
@@ -5482,7 +5519,7 @@ _menu() {
         # For a first run.
         opts=(); for o in --clean --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
         case "$mode" in
-            check|update|dotfiles|setup-*|--*)
+            check|update|dotfiles|--*)
                 case "$mode" in --deep) p=check ;; --clean|--rebuild) p=update ;; *) p="" ;; esac
                 if [[ "$on" != *" $mode "* ]]; then
                     on+="$mode "
@@ -5500,17 +5537,15 @@ _menu() {
                     _menu_run "$self" --actions stow-settings || return
                     rc=0
                 fi
-                ids_of=$(awk -F'\t' -v on="$on" 'index(on, " " $1 " ") { printf "%s%s", sep, $4; sep = "," }' <<< "$setup")
-                for id in check update dotfiles setup; do
-                    if [[ "$id" == setup ]]; then [[ -n "$ids_of" ]] || continue
-                    else [[ "$on" == *" $id "* ]] || continue; fi
+                for id in --upload check update dotfiles; do
+                    [[ "$on" == *" $id "* ]] || continue
                     (( rc >= 0 )) || rc=0
                     r=0
                     case "$id" in
+                        --upload) args=(--actions dotfiles-export); o="" ;;
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
                         dotfiles) args=(--actions dotfiles); o="--launchers" ;;
-                        setup)    args=(--actions "$ids_of"); o="" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
@@ -5519,7 +5554,7 @@ _menu() {
                 done
                 (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
             first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
-            actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" || return; return 0 ;;
+            setup-*) ids=$(_menu_steps "$(awk -F'\t' -v id="$mode" '$1 == id { print $4 }' <<< "$setup")") || continue; _menu_run "$self" --actions "$ids" || return; return 0 ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
             *)       return 0 ;;
         esac
@@ -5607,16 +5642,21 @@ _menu_pick() {
         | awk -F'\t' '$1 != "" && $1 != "RUN" { print $1 }'
 }
 
-# Action picker. Prints the marked IDs comma-separated; fails on Esc or no marks.
-_menu_actions() {
-    local rows ids
-    rows=$(_py menu "${MENU_ORDER[@]}") || return 1
-    # Display column: label + one-time state; field 3 = description. Fingerprint: in the Profile screen.
+# awk: n = fzf line of a row, after the RUN row and a header per group (field 2).
+_MENU_POS='NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }'
+
+# One-time steps of a setup row (IDs comma-separated): the ones not done yet start marked.
+# Prints the marked IDs comma-separated; fails on Esc or no marks.
+_menu_steps() {
+    local rows ids marks
+    # shellcheck disable=SC2086 # one ID per word
+    rows=$(_py menu ${1//,/ }) || return 1
+    marks=$(awk -F'\t' "$_MENU_POS"' $4 == "never run" { printf "pos(%d)+toggle+", n }' <<< "$rows")
+    # Display column: label + state; field 3 = description.
     ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
-            $1 == "fingerprint" { next }
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
             { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
-        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}") || return 1
+        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first") || return 1
     [[ -n "$ids" ]] || return 1
     printf '%s\n' "${ids//$'\n'/,}"
 }
@@ -5632,8 +5672,7 @@ _menu_repos() {
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
             { printf "%s\t   %s\t%s\n", $1, $4, $1 }' <<< "$rows")
     # Pre-mark: line numbers (fzf pos) of rows sysup.py marked x.
-    marks=$(awk -F'\t' 'NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }
-            $3 == "x" { printf "pos(%d)+toggle+", n }' <<< "$rows")
+    marks=$(awk -F'\t' "$_MENU_POS"' $3 == "x" { printf "pos(%d)+toggle+", n }' <<< "$rows")
     keys=$(_menu_pick "Save" "[ -n {3} ] && echo {3}" --bind="load:${marks}first" <<< "$input") || return 1
     seen=$(awk -F'\t' '$1 != "" { print $1 }' <<< "$rows")
     # shellcheck disable=SC2086 # one owner/name or projects.toml name per word
@@ -5764,6 +5803,19 @@ usage() {
     echo "Exit status is nonzero if any requested action failed."
 }
 
+# Name the options that do nothing with the chosen action.
+_warn_unused_options() {
+    local acts=" ${SYSUP_ACTIONS:-} " run=other bad=()
+    case "$ACTION" in --update|-u) run=update ;; --yes|-y) run=full ;; --check|-c) run=check ;; --actions) run=actions ;; esac
+    acts=${acts//,/ }
+    ! $CLEAN || [[ $run == @(update|full) || ( $run == actions && "$acts" == *" install "* ) ]] || bad+=(--clean)
+    ! $DEEP || [[ $run == check ]] || bad+=(--deep)
+    ! $REBUILD || [[ $run == update ]] || bad+=(--rebuild)
+    ! $LAUNCHERS || [[ $run == @(update|full) || ( $run == actions && "$acts" == *" dotfiles "* ) ]] || bad+=(--launchers)
+    ! $STOW_ADOPT || [[ $run == @(update|full|actions) ]] || bad+=(--adopt)
+    (( ! ${#bad[@]} )) || warn "ignored, no effect with $ACTION: ${bad[*]}"
+}
+
 # Sourcing the script (for tests) must not run anything. Guard main execution so
 # functions can be exercised in isolation without startup side effects.
 if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
@@ -5876,6 +5928,7 @@ esac
 # Root would write stamps, logs and links into /root; sudo is called per command.
 (( EUID != 0 )) || die "run sysup as your user, not root — it calls sudo itself"
 _check_repo_current "${_ORIG_ARGS[@]}"
+_warn_unused_options
 _ensure_plan
 
 case "$ACTION" in

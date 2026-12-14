@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -1320,10 +1321,20 @@ class ReviewFollowupTests(FixtureCase):
             self.assertEqual("py choose plancia" in Path(self.env["CALLS"]).read_text(), saved, r.stdout + r.stderr)
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
-    def test_menu_runs_actions_then_exits(self):
-        calls = self.menu("actions check ESC", pick="sources fish")
-        self.assertIn("py menu sources install", calls[0])  # whole MENU_ORDER
-        self.assertEqual(calls[1:], ["run --actions sources,fish"])  # no return to the menu
+    def setup_menu(self, keys, pick=""):
+        py = self.MENU_PY
+        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf 'setup-apps\\tApp setup (1 to do) >\\td\\tsources,fish\\n'; return 0; }
+[ "$1" = menu ] ||""")
+        try:
+            return self.menu(keys, pick=pick)
+        finally:
+            self.MENU_PY = py
+
+    def test_menu_setup_row_lists_its_steps_then_exits(self):
+        calls = self.setup_menu("setup-apps check ESC", pick="sources fish")
+        self.assertEqual(calls, ["py menu sources fish", "run --actions sources,fish"])  # no return to the menu
+        fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
+        self.assertIn("load:pos(5)+toggle+first", fzf)  # RUN, header, sources, header, fish (never run: marked)
 
     def test_menu_returns_the_run_status(self):
         self._menu_fzf()
@@ -1373,21 +1384,14 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_fingerprint_is_in_the_profile_screen_only(self):
         self.assertIn("run --actions fingerprint-reset", self.menu("profile fingerprint-reset ESC ESC"))
-        Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         self.MENU_PY = self.MENU_PY.replace("nfish\\ttools\\tFish", "nfingerprint\\ttools\\tFinger")
-        self.assertEqual([c for c in self.menu("actions ESC", pick="fingerprint sources") if c.startswith("run")],
-                         ["run --actions sources"])
         # The first run still enrolls one.
         self.assertIn(",fingerprint", self.shell(self.MENU_PY + "_first_run_ids").stdout)
 
-    def test_menu_setup_rows_run_last_in_one_go(self):
-        py = self.MENU_PY
-        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf 'setup-system\\t[ ] System setup (1 to do)\\td\\tsnapper\\n"""
-                                  """setup-accounts\\t[ ] Accounts + keys (done)\\td\\tssh-key,bitwarden\\n'; return 0; }\n[ "$1" = menu ] ||""")
-        for keys, want in (("run", ["--update --launchers"]),
-                           ("setup-accounts dotfiles setup-system run", ["--update --launchers", "--actions dotfiles --launchers",
-                                                                         "--actions snapper,ssh-key,bitwarden"]),
-                           ("update setup-system run", ["--actions snapper"])):
+    def test_menu_uploads_before_the_rest(self):
+        for keys, want in (("update --upload run", ["--actions dotfiles-export"]),
+                           ("check --upload --adopt run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                                                           "--update --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
@@ -1433,7 +1437,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_escape_goes_back_or_quits(self):
         # q is bound to abort (= Esc, exit 130); no search line on any screen
-        calls = self.menu("actions ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
+        calls = self.setup_menu("setup-apps ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
         self.assertEqual([c for c in calls if c.startswith("run")], [])
         Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         self.assertEqual(self.menu("ESC"), [])  # Esc/q on the main screen quits
@@ -1583,7 +1587,12 @@ class RunPlanTests(FixtureCase):
         self.mock("git", 'f="$HOME/gitcfg"; k=$4; [ "$3" = user.name ] || [ "$3" = user.email ] || exit 1\n'
                          'if [ $# -eq 3 ]; then grep -m1 "^$3=" "$f" 2>/dev/null | cut -d= -f2-; exit 0; fi\n'
                          'echo "$3=$4" >> "$f"')
-        r = self.shell('INTERACTIVE=false; setup_git_identity; setup_git_identity')
+        # Another person's app set: no name suggested, nothing written.
+        for who in ("INTERACTIVE=false", "INTERACTIVE=true"):
+            r = self.shell(who + '; SYSUP_APPS=plancia; setup_git_identity; echo "${_RESULT_STATES[*]}"')
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "skip"), r.stderr)
+        self.assertFalse((self.home / "gitcfg").exists())
+        r = self.shell('INTERACTIVE=false; SYSUP_APPS=viridjan_light; setup_git_identity; setup_git_identity')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cfg = (self.home / "gitcfg").read_text()
         self.assertEqual(cfg, "user.name=Viridjan\nuser.email=viridjan@users.noreply.github.com\n")  # written once
@@ -2172,6 +2181,19 @@ class OllamaUpdateTests(FixtureCase):
         r = self.shell('SYSUP_FEATURES="ollama-model"; update_ollama')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.calls(), ["ollama pull qwen3.5", "ollama create qwen3.5"])
+
+    def test_update_checks_models_once_a_day_or_after_an_edit(self):
+        run = 'SYSUP_FEATURES="ollama-model"; mkdir -p "$STAMP_DIR"; update_ollama'
+        self.shell(run); self.shell(run)
+        self.assertEqual(len(self.calls()), 2)
+        mf = self.home / "Projects/dots/scripts/.local/share/ollama/qwen3.5.Modelfile"
+        os.utime(mf, (time.time() + 5,) * 2)
+        self.shell(run)
+        self.assertEqual(len(self.calls()), 4)
+        self.mock("ollama", "exit 1")   # a failed run is tried again
+        (self.home / ".state/dots/ollama-models").unlink()
+        self.shell(run)
+        self.assertFalse((self.home / ".state/dots/ollama-models").exists())
 
     def test_failed_pull_is_recorded(self):
         self.mock("ollama", 'printf "%s\\n" "ollama $*" >> "$CALLS"; exit 1')
@@ -3652,6 +3674,45 @@ class ScriptReviewTests(FixtureCase):
         r = self.shell(body)
         self.assertIn("NEXT", r.stdout, r.stderr)
         self.assertNotIn("tee -a", Path(self.env["CALLS"]).read_text())
+
+    def test_good_keyring_is_left_alone(self):
+        """Every 48 h the keyring was deleted and downloaded again, also on a bad connection."""
+        rings = self.root / "rings"
+        rings.mkdir()
+        (rings / "archlinux-trusted").write_text("AAAA:4:\n")
+        self.env["SYSUP_KEYRINGS"] = str(rings)
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        run = 'mkdir -p "$STAMP_DIR"; rm -f "$STAMP_DIR/keyrings"; reset_keyrings; [[ -f "$STAMP_DIR/keyrings" ]] && echo STAMP'
+        self.mock("pacman-key", 'echo "uid           [  full  ] x"')
+        self.assertIn("STAMP", self.shell(run).stdout)
+        self.assertFalse(Path(self.env["CALLS"]).exists())
+        # A key without trust: repaired, not deleted.
+        self.mock("pacman-key", '[[ "$2" == AAAA ]] && t=unknown || t=full; echo "uid  [ $t ] x"')
+        self.assertIn("STAMP", self.shell(run).stdout)
+        calls = Path(self.env["CALLS"]).read_text()
+        self.assertIn("--populate", calls)
+        self.assertNotIn("rm -rf", calls)
+        # pacman-key can't work with it: created again.
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$*" != *--init ]] || [[ -e "$HOME/wiped" ]] || exit 1\n'
+                          '[[ "$1" != rm ]] || : > "$HOME/wiped"')
+        self.assertIn("STAMP", self.shell(run).stdout)
+        self.assertIn("rm -rf /etc/pacman.d/gnupg/", Path(self.env["CALLS"]).read_text())
+
+    def test_reboot_is_asked_when_the_running_kernel_is_gone(self):
+        self.mock("uname", "echo 6.1-old")
+        self.env["SYSUP_MODULES"] = str(self.root / "modules")
+        self.assertIn("reboot needed: the running kernel (6.1-old)", self.shell("print_recap").stdout)
+        (self.root / "modules/6.1-old").mkdir(parents=True)
+        self.assertNotIn("reboot", self.shell("print_recap").stdout)
+
+    def test_options_without_effect_are_named(self):
+        every = "CLEAN=true DEEP=true REBUILD=true LAUNCHERS=true STOW_ADOPT=true; "
+        for action, want in (("--check", "--clean --rebuild --launchers --adopt"), ("--update", "--deep"), ("--yes", "--deep --rebuild"),
+                             ("--actions; SYSUP_ACTIONS=fish", "--clean --deep --rebuild --launchers"),
+                             ("--actions; SYSUP_ACTIONS=install,dotfiles", "--deep --rebuild")):
+            r = self.shell(f"{every}ACTION={action}; _warn_unused_options; echo \"[${{WARNINGS[*]##*: }}]\"")
+            self.assertIn(f"[{want}]", r.stdout, action + r.stderr)
+        self.assertEqual(self.shell("ACTION=--check; _warn_unused_options").stdout, "")
 
     def test_snapper_failure_is_recorded(self):
         if Path("/etc/snapper/configs/root").exists():

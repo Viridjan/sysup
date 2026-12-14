@@ -16,13 +16,13 @@ sysup --help                    # everything else
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box, in the order you would do them: **System check**, **Upgrade + install** (the only one
 ticked at the start) and **Dotfiles**. Their options are below them: **Deep check** (Lynis and files no package owns), **Clean caches**,
-**Rebuild packages**, **Clean launchers** (ticked at the start; also runs with the upgrade) and **Stow settings**. Below them, **System setup**, **App setup** and **Accounts + keys** run the one-time steps not done yet
-(when all are done: all of them again). Enter ticks or unticks; the **Run** row at the
-top starts the ticked ones one after the other, except that **Stow settings** always goes first. Entries ending in `>` open another screen.
+**Rebuild packages**, **Clean launchers** (ticked at the start; also runs with the upgrade), **Stow settings** and
+**Upload to GitHub** (shows the repo's changes, commits and pushes; asks before each step). Enter ticks or unticks; the **Run** row at the
+top starts the ticked ones one after the other, except that **Stow settings** and then the upload always go first. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
-ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. **PC setup**
-lists the one-time steps not done yet, steps for any time (Git upload) and the ones already done;
-Enter marks a step and Ctrl-R or the Run row starts the selection.
+ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time.
+**System setup**, **App setup** and **Accounts + keys** list the one-time steps: the ones not done yet are already marked,
+done ones can run again. Enter marks a step and Ctrl-R or the Run row starts the selection.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the app sets

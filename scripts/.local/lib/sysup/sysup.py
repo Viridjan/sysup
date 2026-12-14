@@ -822,40 +822,33 @@ def once_state(cfg: dict, i: str) -> str:
     return "never run" if v is None else "skipped" if v == "skip" else f"done {v}"
 
 
-# "PC setup" steps that no row of the main menu covers and that are not one-time.
-SETUP_ANY = ["dotfiles-export"]
-
-
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
-    """TSV rows id, group, label, state, description for the menu's PC setup screen: open one-time
-    steps, steps for any time, one-time steps already done or skipped. The rest of `ids` is left
-    out: the main menu's activities run it."""
+    """TSV rows id, group, label, state, description of the one-time steps among `ids`: open ones,
+    then those already done or skipped. The other actions have their own rows in the main menu."""
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
-    groups = {"not done yet": [i for i in ONCE if i not in cfg["once"]], "any time": SETUP_ANY,
+    groups = {"not done yet": [i for i in ONCE if i not in cfg["once"]],
               "done or skipped": [i for i in ONCE if i in cfg["once"]]}
-    return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i) if i in ONCE else "", ACTIONS[i][2]))
+    return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i), ACTIONS[i][2]))
             for g, group in groups.items() for i in group if i in ids and offered(repo, cfg, i)]
 
 
-# Main menu rows that run the one-time steps of one ACTIONS group.
+# Main menu rows that list the one-time steps of one ACTIONS group.
 SETUP_GROUPS = {"system": "System setup", "apps": "App setup", "accounts": "Accounts + keys"}
 
 
 def setup_rows(repo: Repo, cfg: dict) -> list:
-    """TSV rows setup-GROUP, label, description, IDs to run: the open steps, or every done one
-    again when none is open. Skipped steps stay skipped; the fingerprint has its own rows in Profile."""
+    """TSV rows setup-GROUP, label, description, IDs of its steps. The fingerprint has its own rows in Profile."""
     out = []
     for g, label in SETUP_GROUPS.items():
-        ids = [i for i in ONCE if ACTIONS[i][0] == g and i != "fingerprint" and offered(repo, cfg, i) and cfg["once"].get(i) != "skip"]
-        todo = [i for i in ids if i not in cfg["once"]]
+        ids = [i for i in ONCE if ACTIONS[i][0] == g and i != "fingerprint" and offered(repo, cfg, i)]
+        todo = sum(i not in cfg["once"] for i in ids)
         if ids:
-            run = todo or ids
-            out.append("\t".join((f"setup-{g}", f"[ ] {label} ({f'{len(todo)} to do' if todo else 'done'})",
-                                  ("Runs the steps not done yet: " if todo else "Everything is done; runs it all again: ")
-                                  + ", ".join(ACTIONS[i][1] for i in run)
-                                  + " | Asks when a step needs you | One step at a time: PC setup", ",".join(run))))
+            out.append("\t".join((f"setup-{g}", f"{label} ({f'{todo} to do' if todo else 'done'}) >",
+                                  "Steps: " + ", ".join(ACTIONS[i][1] for i in ids)
+                                  + " | Opens the list, you mark the ones to run | Steps not done yet are already marked"
+                                  + " | Done ones can run again", ",".join(ids))))
     return out
 
 

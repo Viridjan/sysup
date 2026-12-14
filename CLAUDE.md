@@ -724,7 +724,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   and before `_ensure_graphical_login` reads the file) restores root:root 0644; it checked only the owner until
   2026-12-13, so a root-owned 0600 file made a configured greeter look missing and `services` ran its setup again
   (`setup_greeter` exports `DMS_PRIVESC=sudo`: no sudo/run0 question). Only the toggle writes `[initial_session]`; the setting alone doesn't.
-  `fingerprint-delete` action: `fprintd-delete` only; `fingerprint-reset`: delete then `fprintd-enroll` (terminal only). Rows of the Profile screen (2026-12-14), not of PC setup or Accounts + keys; the first run still enrolls.
+  `fingerprint-delete` action: `fprintd-delete` only; `fingerprint-reset`: delete then `fprintd-enroll` (terminal only). Rows of the Profile screen (2026-12-14), not of Accounts + keys; the first run still enrolls.
 - **Guards added 2026-11-01 (Surface incidents).** `_warn_unfolded` (after each
   home package stows): warns when a target is a real dir instead of a folded
   link (stow then links file by file and new files never reach git; skips
@@ -781,7 +781,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update; `[ ]` `--adopt` = "Stow settings") / `[ ]` System setup, App setup, Accounts + keys (`sysup.py setup-rows`, 2026-12-14: one-time steps by `ACTIONS` group, label counts the open ones; runs those, or all again when none is open; last, as one `--actions` child) / Repos > / PC setup >. Ticking an option ticks its activity (not for the two under Dotfiles), unticking the activity drops them. Run does stow-settings (own child; a failure ends everything), check, update, dotfiles; a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update; `[ ]` `--adopt` = "Stow settings"; `[ ]` `--upload` = `--actions dotfiles-export`, menu only) / System setup >, App setup >, Accounts + keys > (`sysup.py setup-rows`, 2026-12-14: one-time steps by `ACTIONS` group, label counts the open ones) / Repos >. Ticking an option ticks its activity (not for the three under Dotfiles), unticking the activity drops them. Run does stow-settings (own child; a failure ends everything), the upload, check, update, dotfiles; a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -806,10 +806,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
   2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.
-  PC setup (`_menu_actions`, replaced Advanced actions 2026-12-14) is `fzf --multi` (`menu_rows`: not done yet / any time (`SETUP_ANY`) /
-  done or skipped; every other ID must be covered by a main-menu row, a test checks; cursor moves skip group headers; Enter marks, the top
-  `▶ Run` row or Ctrl-R runs) over `sysup.py menu "${MENU_ORDER[@]}"`
-  (feature-gated one-time actions hidden, `[once]` state shown).
+  PC setup is gone (2026-12-14, user: nothing unique left). A setup row opens `_menu_steps` (`fzf --multi` over
+  `sysup.py menu IDS` = `menu_rows`: not done yet, pre-marked / done or skipped; cursor moves skip group headers; Enter
+  marks, the top `▶ Run` row or Ctrl-R runs). Every other ID must be covered by a main-menu row, a test checks.
   Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and
@@ -858,7 +857,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Offline gate (2026-12-04).** `_wait_online` (`getent hosts archlinux.org github.com`, 6 tries
   10 s apart: `SYSUP_NET_TRIES`/`SYSUP_NET_WAIT`, result cached per run) runs before update()'s
   malware pull + mirror ranking, at the top of `install_all` and `phase_sources` (offline,
-  `reset_keyrings` would wipe the keyring with no re-import), and as the last condition of
+  `reset_keyrings` could not fetch missing keys), and as the last condition of
   bootstrap's malware gate (it dies without fresh definitions). Offline → one `network` failure
   (`offline (DNS): skipped …`), only `clean_caches` runs (with `--clean`). Tests mock `getent` (fixture default: online).
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
@@ -902,7 +901,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   so edits need a daemon-reload: `_reload_ollama` (in `deploy_dotfiles`) checks
   `NeedDaemonReload` and try-restarts the service.
   `update_ollama` (install phase + `--update`, silent without the feature or a
-  running service) re-runs `setup_ollama`, so tags stay current.
+  running service) re-runs `setup_ollama` once a day or after a Modelfile edit (stamp `ollama-models`, 2026-12-14), so tags stay current.
 - **Brave policy package (`brave/`, added 2026-10-11).** Stowed to `/` by the
   same root-target loop as `ollama` in `deploy_dotfiles`. It sets
   `LoopbackNetworkAllowedForUrls: ["https://discord.com"]` so Discord invite
@@ -1006,6 +1005,9 @@ interactive `--update`: `_prune_after_update`, before the recap, only with a ter
   ANSI codes and `\r` redraws: `_paru_log LOG args…` tees and `_clean_log`s before any
   grep (`_syuu_fail_detail`, build times, mirrors, conflicts); `_cleanup` cleans the
   main log. Ctrl-C in a pty build goes to paru only, recorded as a failure.
+- **Small guards (2026-12-14).** `_warn_reboot` (in `print_recap`): the running kernel's `/usr/lib/modules` dir is gone → "reboot needed".
+  `_warn_unused_options`: names modifiers that do nothing with the chosen action. `setup_git_identity` suggests the owner's name only
+  with app sets `viridjan*`; left empty = skipped, offered again.
 - **Exit status is meaningful.** Phases record ok/fail/skip; `print_recap`
   prints the table and returns non-zero if anything failed. Same layout for every
   command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
@@ -1024,7 +1026,7 @@ commands mocked and fixtures temporary.
 
 Phases use stamps in `~/.local/state/dots/` — heavy phases skip automatically if run recently: keyrings within 48h, mirror ranking within 30 days. A mirror run that fails on both arch and CachyOS is not stamped, so it retries next run.
 
-The keyrings phase wipes `/etc/pacman.d/gnupg/`, so every third-party pacman repo key must be listed in `_REPO_KEYS` (repo name → key ID): `reset_keyrings` re-imports them all right after the wipe. Each key (CachyOS `F3B607488DB35A47` + `_REPO_KEYS`) goes through `_trust_key`: populated keys are only lsigned, missing ones tried on keyserver.ubuntu.com, keys.openpgp.org, pgp.mit.edu; a failure records `keyrings` failed, the run continues and is not stamped (2026-12-08, Plancia: a keyserver outage aborted sources). `setup_linux_surface_repo` imports its own key first when missing (`_import_surface_key`): no key, no repo (2026-12-14). A failed `_syy` after mirror ranking is recorded, unstamped, and the run goes on. Both `_syy` (mirror database sync) and `_syuu` (system upgrade) attempt one recovery for "unknown trust" using that map; a package name without a mapped key (the `-Syuu` case) gets `pacman-key --populate` + `_trust_key` on every known key (2026-12-09).
+The keyrings phase leaves a good keyring alone (`_keyrings_ok`: every `*-trusted` master key and repo key is there and trusted, 2026-12-14), else repairs it (`--init`, `--populate`, keys) and wipes `/etc/pacman.d/gnupg/` only when pacman-key fails on it. Every third-party pacman repo key must be listed in `_REPO_KEYS` (repo name → key ID): `reset_keyrings` imports them all. Each key (CachyOS `F3B607488DB35A47` + `_REPO_KEYS`) goes through `_trust_key`: populated keys are only lsigned, missing ones tried on keyserver.ubuntu.com, keys.openpgp.org, pgp.mit.edu; a failure records `keyrings` failed, the run continues and is not stamped (2026-12-08, Plancia: a keyserver outage aborted sources). `setup_linux_surface_repo` imports its own key first when missing (`_import_surface_key`): no key, no repo (2026-12-14). A failed `_syy` after mirror ranking is recorded, unstamped, and the run goes on. Both `_syy` (mirror database sync) and `_syuu` (system upgrade) attempt one recovery for "unknown trust" using that map; a package name without a mapped key (the `-Syuu` case) gets `pacman-key --populate` + `_trust_key` on every known key (2026-12-09).
 
 ```
 sources → install → dotfiles → configure → audit
