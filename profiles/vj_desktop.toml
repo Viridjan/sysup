@@ -34,23 +34,13 @@ install = [
     # AI / local LLM
     "ollama-rocm",
 
-    # Reverse engineering, this machine only (2026-12-13, user)
-    "ghidra",  # native backend for REA (rea-agents, [npm] below); pulls a JDK
-
     "imagemagick",  # montage: page sheets for second_brain's /supernote skill (desktop + Surface)
-
-    # Games: launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
-    "quiver-launcher-bin",
 
     # VR: Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
     # Headset client APK must match `pacman -Q alvr-bin`.
     "alvr-bin",
     "dux-shell-plugin-hass-git",
 ]
-
-[flatpak]
-# Desktop only (dropped from Surface/Plancia 2026-11-24)
-install = ["ai.storyteller.craft-anything"]
 
 [systemd]
 # limine-snapper-sync: limine machines only (the Surface boots via GRUB)
@@ -66,7 +56,7 @@ user = ["lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer", "sysup-
 install = [
     "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
     "@coding-solo/godot-mcp",      # run/inspect Godot projects
-    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it
+    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it. No ghidra: no native binaries
     "supernote-mcp",               # Supernote tablet MCP, desktop + Surface (2026-12-13, user); setup_claude registers it
 ]
 
@@ -89,7 +79,6 @@ apps = [
     "/usr/lib/polkit-kde-authentication-agent-1",
     "wl-paste --watch cliphist store",
     "udiskie",
-    "quiver-games",                    # moves windows Quiver Launcher starts to main
     # DMS can push its own VRR IPC; this monitor flickers under VRR (cfg/display.kdl, 2026-08-25).
     "sleep 2 && niri msg output DP-1 vrr off",
 ]

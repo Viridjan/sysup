@@ -72,7 +72,6 @@ install = [
     "rebuild-detector",
     "shellcheck",
     "git",
-    "gparted",
     # gperf: makedepend for lib32-libid3tag (AUR), pulled in when rebuilding lib32-imlib2
     "gperf",
     "rsync",
@@ -95,7 +94,6 @@ install = [
 
     # Music
     "beets",  # music library organizer and tagger (beet)
-    "kid3",  # audio tag editor
     "mpv",  # dux-player playback backend; launcher entry hidden (VLC plays video)
     "playerctl",
     "nicotine+",  # Soulseek client (re-added 2026-11-03)
@@ -166,7 +164,6 @@ install = [
     "rclone",
     "xdotool",
     "xorg-xwininfo",
-    "yad",
     "libdvdcss",
     # Network / firewall
     "ufw",
@@ -190,6 +187,9 @@ install = [
     "photocraft-bin",
     "designcraft-bin",
     "figcraft-bin",
+    "kvantum",  # Qt theme engine: the style qt5ct.conf names; also draws the KDE option's Windows 11 look
+    # Games: launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
+    "quiver-launcher-bin",
     "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
     "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
 
@@ -270,10 +270,6 @@ install = [
     "com.spotify.Client",
     "com.bambulab.BambuStudio",
     # com.ktechpit.whatsie — now installed via AUR (whatsie) instead
-    "org.nomacs.ImageLounge",
-
-    # Emulators
-    "org.DolphinEmu.dolphin-emu",
 ]
 
 [systemd]
@@ -323,6 +319,19 @@ allow = [
 # local config.toml [autostart] add/remove adjusts one machine.
 apps = [
     "mirror-screen --watch",   # second screen plugged in → mirror the built-in one (projector)
+    "quiver-games",            # moves windows Quiver Launcher starts to main
+]
+
+[evaluator]
+# Apps marked "to keep" on every machine (2026-12-14, user): never scored or reported unused by the
+# System check. Each machine adds its own with k in the app review. This list installs nothing.
+keep = [
+    "limine-snapper-sync", "cups", "btrfs-assistant", "figcraft-bin", "designcraft-bin", "godot",
+    "pavucontrol", "dux-calendar-bin", "nicotine+", "photocraft-bin", "mpv", "solidcraft-bin",
+    "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent", "gridcraft-bin", "quiver-launcher-bin",
+    "kvantum", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher", "mailcraft-bin",
+    "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie", "steam",
+    "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
 ]
 
 [report]
@@ -337,5 +346,5 @@ ntfy = "https://ntfy.sh/sysup-83be2bc7db5a4c9b4071bcb2"
 [feature.kde]
 # KDE Plasma next to niri (experimental, 2026-12-06): both sessions at the greeter;
 # niri/DMS stay as they are. Problems: open an issue on GitHub.
-# kvantum draws the Windows 11 theme sysup installs for Plasma (_setup_kde_theme).
-paru = ["plasma-meta", "kvantum"]
+# The Windows 11 look (_setup_kde_theme) is drawn by kvantum, in the shared list.
+paru = ["plasma-meta"]

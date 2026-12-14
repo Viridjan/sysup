@@ -77,7 +77,7 @@ sysup --feature kde on && sysup --update     # off: sysup --feature kde off
 ```
 
 Same switch in the menu: **Profile and setup > Desktop**. It installs the `[feature.kde]` set from
-`packages.toml` (`plasma-meta`, `kvantum`) and the Windows 11 look from
+`packages.toml` (`plasma-meta`) and the Windows 11 look from
 [KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern), fixed to a reviewed commit.
 To apply the look, choose Plasma at the login screen and run `sysup --update` there: it asks once,
 then replaces the Plasma panel. KDE's own tray, taskbar, lock and login screens stay.

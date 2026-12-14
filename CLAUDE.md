@@ -136,7 +136,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   packages only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
   there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
-  REA is desktop only too: `rea-agents` + `ghidra` in the profile; a profile that doesn't list `rea-agents` gets
+  REA is desktop only too: `rea-agents` in the profile (`ghidra` dropped 2026-12-14, user: no native binary analysis); a profile that doesn't list `rea-agents` gets
   `_no_rea` (unregister from Claude/Codex, npm uninstall; never `rea uninstall`: it deletes the skill inside the repo).
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
@@ -149,7 +149,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Setup checks:** Claude setup checks `plugin list --json` at user scope
   before installing plugins; Graphify is a CLI-installed skill, checked via
   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
-  plugin. REA (`rea-agents` in vj_desktop's `[npm]`, `ghidra` backend in its `[paru]`): `_setup_rea`
+  plugin. REA (`rea-agents` in vj_desktop's `[npm]`, without its `ghidra` backend since 2026-12-14): `_setup_rea`
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
@@ -184,7 +184,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.
 - **Optional features (2026-12-06).** Local `features = [...]` (`sysup --feature NAME on|off`, `sysup.py feature`)
   add to the profile's; `packages.toml` `[feature.<name>] paru/flatpak` lists install when active
-  (`feature_pkgs`). `kde`: `plasma-meta` + `kvantum` next to niri (README/docs/setup.md ask for issues). dms.service is
+  (`feature_pkgs`). `kde`: `plasma-meta` next to niri (`kvantum` is shared since 2026-12-14) (README/docs/setup.md ask for issues). dms.service is
   wanted by `niri.service`, so it doesn't start in Plasma. Menu: Profile and setup > Desktop toggles it.
   Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
   `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
@@ -517,11 +517,11 @@ wellbeing, from 2026-12-22). Dropped from the lists and uninstalled: kicad +
 kicad-library, goverlay, protonup-qt, meld, gwenview,
 zathura(-pdf-poppler), btop, unsloth, nicotine+ (re-added 2026-11-03), kolourpaint, firefox, geany,
 vial-appimage, flatpaks xemu/Supermodel/melonDS/RetroArch/PPSSPP/ScummVM/
-protonmail-bridge/xclicker (+ unlisted OrcaSlicer). Kept on purpose: gparted,
-pavucontrol, the `*craft-bin` suite. **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
+protonmail-bridge/xclicker (+ unlisted OrcaSlicer). Kept on purpose:
+pavucontrol, the `*craft-bin` suite. Dropped 2026-12-14 after the app review: gparted, kid3, yad, cmake, ghidra, flatpaks Dolphin/nomacs/Craft Anything (images open in Brave: `mimeapps`). **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
 chromium (start-windows uses `brave-origin --app`), dux-files-bin (Nautilus), thunderbird
 (MailCraft), shelly + cachy-update + cachyos-hello/-kernel-manager/-packageinstaller (sysup),
-emudeck-bin + PrimeHack (Dolphin flatpak), rmpc + mpd + hand-installed cliamp (Dux Player; mpv stays as
+emudeck-bin + PrimeHack, rmpc + mpd + hand-installed cliamp (Dux Player; mpv stays as
 its audio backend, launcher entry hidden by `scripts/.local/share/applications/mpv.desktop`), Bottles + the Battle.net umu prefix launcher (Steam).
 Before adding an app, check nothing installed already covers its scope. (Dolphin file manager dropped
 2026-11-10. Nautilus is the file manager everywhere since 2026-12-02 (unlisted: hard
@@ -988,7 +988,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
   Best + worst 10. `_offer_app_review` (after the recap, terminal + fzf; keys r/k edit a rows file, `_review_mark`) → `review-save`:
-  to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`
+  to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the shared `packages.toml` `[evaluator] keep`
   (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
   warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an

@@ -253,6 +253,10 @@ class ResolveTests(Tmp):
             cfg = S.load_local()
             self.assertEqual((cfg["paru"]["remove"], cfg["flatpak"]["remove"], cfg["evaluator"]["ignore"]),
                              (["gone"], [], ["steam"]))
+            # A shared "keep" is not copied into the local config; marking it to remove still works here.
+            S.review_save([["steam", "keep"], ["fish", "remove"]], explicit, ["steam", "fish"])
+            cfg = S.load_local()
+            self.assertEqual((cfg["paru"]["remove"], cfg["evaluator"]["ignore"]), (["gone", "fish"], []))
             with self.assertRaises(S.ConfigError):
                 S.review_save([["ghost", "remove"]], explicit)
 

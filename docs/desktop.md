@@ -137,7 +137,8 @@ its install or the start of tracking, the later one. After the results it offers
 
 - `r` = **to remove**: the app leaves this machine's install list (`remove` in `~/.config/sysup/config.toml`),
   and the next `sysup --update` offers to uninstall it. System packages cannot be marked to remove.
-- `k` = **to keep**: the app is no longer scored or reported as unused.
+- `k` = **to keep**: the app is no longer scored or reported as unused. Apps kept on every machine are in
+  `packages.toml` `[evaluator] keep`; take an app out there to have it scored again.
 
 The same key again clears the mark; marks are shown again at the next check. Both lists are at the top of every
 online report from that machine, which is public. The scores themselves are never sent.

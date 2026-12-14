@@ -9,7 +9,7 @@ Commands:
   evaluate                            app evaluator: best and worst 10 (hours, launches, days not opened, score)
   score-rows                          app review rows, worst first (TSV: app mark label; mark: keep, remove or empty)
   review-save                         score-rows on stdin: save their marks
-  review-list                         this machine's apps to remove and to keep
+  review-list                         this machine's own apps to remove and to keep (not the shared keep list)
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [PROFILE]        WHERE: shared profile local remove ignore; SRC: paru flatpak
@@ -755,9 +755,19 @@ def evaluate(rows: list, ignored: list, first: str | None, top: int = 10) -> lis
         f"Hours since {first}; launches count only the app launcher. Terminal apps are not tracked."]
 
 
-def review_save(rows: list, explicit: dict) -> None:
-    """Store [app, mark] rows. Apps not in rows (uninstalled since) keep what was saved."""
+def shared_keep() -> list:
+    """packages.toml [evaluator] keep: apps marked "to keep" on every machine."""
+    return load_repo().packages.get("evaluator", {}).get("keep", [])
+
+
+def review_save(rows: list, explicit: dict, shared=()) -> None:
+    """Store [app, mark] rows. Apps not in rows (uninstalled since) keep what was saved;
+    a "keep" the shared list already has is not stored again."""
     cfg = load_local()
+    cleared = [app for app, mark in rows if app in shared and not mark]
+    if cleared:
+        print(f"still kept, on every machine (packages.toml [evaluator] keep): {' '.join(cleared)}")
+    rows = [(app, "" if mark == "keep" and app in shared else mark) for app, mark in rows]
     for app, mark in rows:
         if app not in explicit:
             raise ConfigError(f"{app} is not installed")
@@ -1100,17 +1110,17 @@ def main(argv) -> int:
     if cmd == "evaluate" and not args:
         used = usage()
         print("\n".join(evaluate(score_rows(used, apps(), install_days(), datetime.date.today()),
-                                 load_local()["evaluator"]["ignore"], used["first"])))
+                                 _uniq(load_local()["evaluator"]["ignore"] + shared_keep()), used["first"])))
         return 0
     if cmd == "score-rows" and not args:
         cfg = load_local()
-        marks = dict.fromkeys(cfg["evaluator"]["ignore"], "keep") | \
+        marks = dict.fromkeys(cfg["evaluator"]["ignore"] + shared_keep(), "keep") | \
             dict.fromkeys(cfg["paru"]["remove"] + cfg["flatpak"]["remove"], "remove")
         for score, app, _, _, _, note in reversed(score_rows(usage(), apps(), install_days(), datetime.date.today())):
             print(f"{app}\t{marks.get(app, '')}\t{score:5.0f}  {app}  {note}".rstrip())
         return 0
     if cmd == "review-save" and not args:
-        review_save([line.rstrip("\n").split("\t")[:2] for line in sys.stdin], detect_explicit())
+        review_save([line.rstrip("\n").split("\t")[:2] for line in sys.stdin], detect_explicit(), shared_keep())
         return 0
     if cmd == "review-list" and not args:
         cfg = load_local()
@@ -1121,7 +1131,7 @@ def main(argv) -> int:
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
-                               keep=load_local()["evaluator"]["ignore"])))
+                               keep=load_local()["evaluator"]["ignore"] + shared_keep())))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)
