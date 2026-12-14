@@ -15,11 +15,13 @@ sysup --help                    # everything else
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box, in the order you would do them: **System check**, **Upgrade + install** (the only one
-ticked at the start, with **Clean caches** below it) and **Dotfiles** (with the adopt option). Enter ticks or unticks; the **Run** row at the
-top starts the ticked ones one after the other. Entries ending in `>` open another screen.
+ticked at the start) and **Dotfiles**. Their options are below them: **Deep check** (Lynis and files no package owns), **Clean caches**,
+**Rebuild packages**, **Clean launchers** (ticked at the start; also runs with the upgrade) and **Stow settings**. Enter ticks or unticks; the **Run** row at the
+top starts the ticked ones one after the other, except that **Stow settings** always goes first. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
-ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. In **Advanced
-actions** (single steps, also saving and uploading dotfiles), Enter marks an action and Ctrl-R or the Run row starts the selection.
+ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. **PC setup**
+lists the one-time steps not done yet, steps for any time (kernels, fingerprint, Wi-Fi passwords, Git upload) and the ones already done;
+Enter marks a step and Ctrl-R or the Run row starts the selection.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the app sets
@@ -120,12 +122,26 @@ replaced repo content, and the only evidence was an unexplained `git diff`.
 
 Now the repo wins (2026-12-08): a live file in the way is moved to
 `~/.local/state/dots/stow-replaced-<time>/<package>/` and the repo copy is linked in its place.
-Anything stow still refuses is reported and offered as a fix at the end. To keep the live files
-instead (copy them into the repo):
+Anything stow still refuses is reported and offered as a fix at the end. To keep this PC's version
+instead, use **Stow settings**.
+
+### Stow settings
+
+Saves this PC's settings into the repo folder and sends the changes as an online report, so they can be
+read on another PC and put into the repository there. Nothing is committed or pushed.
 
 ```bash
-sysup --adopt      # backs up every conflicting file first
+sysup --actions stow-settings      # or tick it in the menu, under Dotfiles
 ```
+
+It covers config files that clash with the repo and the live niri/DMS settings (shortcuts, window rules; not the colors).
+It always runs before the upgrade and before anything is linked or applied; if saving fails, the run stops there.
+(`--adopt` with `--update` or an action does the same first.)
+
+- A file that is only an older repo version was not changed on this PC: the newer repo version stays.
+- DMS settings changed here are added to what the repo got since the last import. Where both changed the same line, this PC wins.
+- The report goes to the public topic (see [setup.md](setup.md#failure-reports)): anyone can read it. Strings that look like
+  passwords are masked, and new files are listed by name only.
 
 Backups go to unique `~/.local/state/dots/adopt-backup-<timestamp>-<suffix>/`
 directories, outside the tracked tree. `live/` and `repo/` preserve both versions
@@ -141,8 +157,7 @@ already-working symlinks.
 Run actions by ID, e.g. `sysup --actions export,dotfiles-export`, or mark them in the bare `sysup` menu.
 
 **Refresh configuration links** starts checked so new tracked settings get linked.
-It does not copy DMS overrides; conflicts remain untouched unless `--adopt` was
-explicitly passed. Optional **DMS settings & Git** actions are:
+It does not copy DMS overrides; in a conflict the repo version wins (see Stow settings). Optional **DMS settings & Git** actions are:
 
 - **Save live DMS settings to repository** — copy overrides except curated colors.
 - **Apply repository DMS settings** — overwrite the live overrides that differ, including colors (an empty repo file is skipped).
@@ -152,7 +167,7 @@ explicitly passed. Optional **DMS settings & Git** actions are:
 There is one DMS import entry. Save/export runs before Git upload, followed by
 configuration links and DMS import. DMS import neither pulls Git nor deploys links.
 Noninteractive `--yes` retains its existing dotfiles phase (links plus DMS import). `--update` does
-both too: save live DMS edits first (`sysup --actions export`, then commit), or the repository copy replaces them.
+both too: save live DMS edits first (`sysup --actions stow-settings`), or the repository copy replaces them.
 
 Upload first asks whether to stage **all non-ignored repository changes**, then
 shows the staged diff, asks for a commit message, and confirms commit/push to

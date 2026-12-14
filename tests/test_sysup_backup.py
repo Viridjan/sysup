@@ -6,7 +6,7 @@ from pathlib import Path
 from test_sysup import FixtureCase
 
 
-class BackupTests(FixtureCase):
+class RepoCase(FixtureCase):
     def setUp(self):
         super().setUp()
         (self.bin / "git").unlink()
@@ -29,6 +29,8 @@ class BackupTests(FixtureCase):
         return subprocess.run(["git", "-C", str(self.repo), *args], env=self.env, text=True,
                               capture_output=True, check=True).stdout.strip()
 
+
+class BackupTests(RepoCase):
     def backup(self, mode="work"):
         r = self.shell(f"_backup_dotset {mode}")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

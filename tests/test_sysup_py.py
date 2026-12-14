@@ -688,11 +688,11 @@ class CommandTests(Tmp):
         r = self.cli("menu", "sources", "services", "fish", "surface-secureboot", "ollama")
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [line.split("\t") for line in r.stdout.splitlines()]
-        self.assertEqual([row[0] for row in rows], ["sources", "services", "fish"])  # gated ones hidden
+        self.assertEqual([row[0] for row in rows], ["fish", "services"])  # gated ones hidden, sources = main menu
         self.assertTrue(all(len(row) == 5 for row in rows))
-        self.assertEqual(rows[0][1:4], ["packages", "Refresh package sources", ""])  # repeatable: no state
-        self.assertEqual(rows[1][3], f"done {datetime.date.today()}")
-        self.assertEqual(rows[2][3], "never run")
+        self.assertEqual(rows[0][1:4], ["not done yet", "Configure fish and tide", "never run"])
+        self.assertEqual((rows[1][1], rows[1][3]), ("done or skipped", f"done {datetime.date.today()}"))
+        self.assertEqual(self.cli("menu", "kernels").stdout.split("\t")[1:4], ["any time", "Manage kernels", ""])
         r = self.cli("menu", "sources", "nope")
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
@@ -703,8 +703,10 @@ class CommandTests(Tmp):
         self.assertEqual(sorted(ids), sorted(S.ACTIONS))
         self.assertTrue(set(S.ONCE) <= set(ids))
         self.assertTrue({g for g, _, _ in S.ACTIONS.values()} <= set(S.GROUPS))
-        groups = [l.split("\t")[1] for l in self.cli("menu", *ids).stdout.splitlines()]
-        self.assertEqual(groups, sorted(groups, key=S.GROUPS.index))  # grouped, in GROUPS order
+        # Every step is in PC setup or part of a row of the main menu.
+        main_menu = {"sources", "install", "audit", "orphan-removal", "prune-unlisted", "pacnew-merge", "rebuild",  # check, update
+                     "lostfiles", "lynis", "launchers", "stow-settings", "export", "stow-symlinks", "dms-import", "repos"}
+        self.assertEqual(set(ids) - set(S.ONCE) - set(S.SETUP_ANY), main_menu)
 
     def test_migrates_old_config_once(self):
         xdg = self.root / "xdg"

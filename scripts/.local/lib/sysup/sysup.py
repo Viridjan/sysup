@@ -100,13 +100,14 @@ ACTIONS = {
     "launchers": ("launchers", "Maintain application launchers", "Remove Steam game launchers (Big Picture off) and stale app launchers."),
     "lostfiles": ("health", "Report files owned by no package", "Run pacreport --unowned-files (about a minute, report only)."),
     "lynis": ("health", "Run a Lynis security audit", "sudo lynis audit system: hardening index, warnings, suggestions (a few minutes, report only)."),
+    "stow-settings": ("dotfiles", "Stow settings", "Save this PC's config files and live DMS settings into the repo, then report the changes online. Runs before any other step."),
     "dotfiles-export": ("dotfiles", "Review and upload Git changes", "Review, stage, commit and push repo changes; each step asks for confirmation."),
     "stow-symlinks": ("dotfiles", "Refresh configuration links", "Refresh Stow/niri links. Conflicts stay unless --adopt was passed."),
     "dms-import": ("dotfiles", "Apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
     "audit": ("health", "System check (without the plan)", "Inspect packages, firmware, malware and database integrity; score apps by use."),
     "prune-unlisted": ("packages", "Uninstall unlisted apps", "Pick from every installed app no package list knows; nothing starts marked; marked ones are uninstalled (only if nothing needs them), the rest are offered again next time."),
     "orphan-removal": ("packages", "Remove orphan packages", "Remove unused dependencies. Also runs the system health check."),
-    "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded. Runs the health check."),
+    "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded."),
     "pacnew-merge": ("health", "Merge pending configuration files", "Review .pacnew files interactively with pacdiff. Runs the health check."),
     "git-identity": ("accounts", "Set Git name and email", "Set git user.name/email if unset."),
     "ssh-key": ("accounts", "Create SSH key and add it to GitHub", "ssh-keygen if missing, then gh ssh-key add if GitHub lacks it."),
@@ -827,14 +828,21 @@ def once_state(cfg: dict, i: str) -> str:
     return "never run" if v is None else "skipped" if v == "skip" else f"done {v}"
 
 
+# "PC setup" steps that no row of the main menu covers and that are not one-time.
+SETUP_ANY = ["kernels", "dotfiles-export", "fingerprint-delete", "fingerprint-reset", "wifi-export", "wifi-import"]
+
+
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
-    """TSV rows id, group, label, state, description for the sysup menu, by GROUPS then MENU_ORDER."""
+    """TSV rows id, group, label, state, description for the menu's PC setup screen: open one-time
+    steps, steps for any time, one-time steps already done or skipped. The rest of `ids` is left
+    out: the main menu's activities run it."""
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
-    return ["\t".join((i, *ACTIONS[i][:2], once_state(cfg, i) if i in ONCE else "", ACTIONS[i][2]))
-            for i in sorted(ids, key=lambda i: GROUPS.index(ACTIONS[i][0]))
-            if offered(repo, cfg, i)]
+    groups = {"not done yet": [i for i in ONCE if i not in cfg["once"]], "any time": SETUP_ANY,
+              "done or skipped": [i for i in ONCE if i in cfg["once"]]}
+    return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i) if i in ONCE else "", ACTIONS[i][2]))
+            for g, group in groups.items() for i in group if i in ids and offered(repo, cfg, i)]
 
 
 def actions_table(ids) -> list:

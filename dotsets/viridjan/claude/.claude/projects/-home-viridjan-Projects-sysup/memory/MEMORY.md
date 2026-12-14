@@ -74,3 +74,4 @@
 - [unlisted apps](feedback-unlisted-apps.md) — no removal lists since 2026-12-13: prune-unlisted only uninstall path, picker unmarked, listed orphans warned
 - [app review](app-review.md) — 2026-12-14 System check scores apps, then marks to remove / to keep per machine; never auto-apply received reports (public topic)
 - [compatibility](feedback-compatibility.md) — breaking backward compatibility in sysup is fine, but always tell the user what broke
+- [Stow settings](stow-settings.md) — 2026-12-14 adopt + DMS save + online report in one option; always runs before links/update; launchers cleanup on by default

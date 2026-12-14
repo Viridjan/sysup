@@ -287,7 +287,7 @@ mv -n -- "$T"/* ~/.local/bin/ && rmdir "$T"
 EOF
 ```
 
-`claude` may need `sysup --adopt` on a fresh machine (absorbs existing real files, backing them up first).
+`claude` may need `sysup --actions stow-settings` on a fresh machine (absorbs existing real files, backing them up first).
 `~/.claude` is unfolded (file-level links). Claude Code writing a memory file or plugin script replaces its link with a real file → `stow conflict in 'claude'`. `_warn_unfolded` skips `.claude` (unfolded on purpose). `ponytail-statusline.sh` is untracked + ignored (the plugin rewrites it every session; `statusline.sh` reads the plugin cache copy). If live is newer: `mv` it over the repo copy, then `stow --restow -t ~ claude`.
 
 `vj_desktop/`, `vj_surface/` and `plancia/` inside a set are not stow packages: `_stow_niri_cfg` links the files of the dir named after the active profile.
@@ -469,9 +469,9 @@ sysup --actions rebuild
 # Interactively merge .pacnew files (pacdiff; overwrites keep a .bak)
 sysup --actions pacnew-merge
 
-# Let stow adopt conflicting files (backs them up to
-# ~/.local/state/dots/adopt-backup-<ts>/ first)
-sysup --adopt
+# Stow settings: save this PC's settings (conflicting files + live DMS kdl) into the repo, then report the diff online.
+# Always before install/links/import; `--adopt` with --update or --actions does it first
+sysup --actions stow-settings
 
 # Cleaning is opt-in since 2026-12-14 (user): old package downloads, stale AUR clones, unused flatpak runtimes
 sysup --update --clean
@@ -794,7 +794,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`) / `[x]` Upgrade + install (`--update`; indented under it `[ ]` `--clean`) / `[ ]` Dotfiles (`--actions dotfiles`; under it `[ ]` adopt, passed to the update too) / Repositories > / Advanced actions > (single dotfile steps too). Only the upgrade starts ticked; Run does check, update, dotfiles in that order, a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update; `[ ]` `--adopt` = "Stow settings") / Repos > / PC setup >. Ticking an option ticks its activity (not for the two under Dotfiles), unticking the activity drops them. Run does stow-settings (own child; a failure ends everything), check, update, dotfiles; a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -819,11 +819,11 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
   2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.
-  `_menu_actions` is `fzf --multi` (grouped by `GROUPS`, cursor moves skip group headers; Enter marks, the top
+  PC setup (`_menu_actions`, replaced Advanced actions 2026-12-14) is `fzf --multi` (`menu_rows`: not done yet / any time (`SETUP_ANY`) /
+  done or skipped; every other ID must be covered by a main-menu row, a test checks; cursor moves skip group headers; Enter marks, the top
   `▶ Run` row or Ctrl-R runs) over `sysup.py menu "${MENU_ORDER[@]}"`
   (feature-gated one-time actions hidden, `[once]` state shown).
-  The option rows toggle `--clean` / `--adopt` in place (cursor stays, `start:pos`), added
-  to every later run until the menu quits. `--dry-run` was removed 2026-11-14
+  Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and
   descriptions live in `ACTIONS` in `sysup.py`; a test fails when an ID lacks
@@ -891,9 +891,16 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   saves live DMS settings except colors. Git export follows it and precedes
   Stow and DMS import. It requires interactive staging, diff review, commit-message
   entry and push confirmation; normal hooks stay enabled and local commits survive
-  push failures. Nothing commits or pushes without that confirmation. Configuration-link
-  deployment starts selected; adoption requires explicit `--adopt`. Noninteractive
+  push failures. Nothing commits or pushes without that confirmation. Noninteractive
   `--yes` retains the legacy dotfiles phase (deploy and DMS import).
+- **Stow settings (2026-12-14, user: adopt + save unified; never after the repo version was applied).** `_stow_first` (start of
+  `update()` and of `bootstrap`'s phases, again before the first deploy when stow was only just installed) runs `stow_settings` once:
+  `dms_export`, `deploy_dotfiles` with `STOW_ADOPT`, `check_local_changes`, `_REPORT_STOW` (report title "sysup settings of X");
+  any recorded failure → `die`. Outdated ≠ edited: `_old_repo_version` (live blob is in the file's git history) keeps the repo
+  version, for adopt, DMS and niri files. `dms_export` merges three-way (`git merge-file --ours`) against `$STAMP_DIR/dms-applied/`,
+  written by `dms_import`; a merge niri rejects (`_dms_valid`) falls back to the live file; an empty repo file = left to DMS.
+  `_niri_keep_live`: a real file where a niri link goes is adopted or backed up (`ln -sf` silently lost it before).
+  New files are reported by name only. Tests: `tests/test_sysup_stow_settings.py` (real git + stow).
 - **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls `qwen3.5` (`models=` array; DeepSeek
   and the `dsh` harness were removed the same day at user request). `limits.conf`: `CPUQuota=800%` (8 of 16 threads), `MemoryHigh=60%` — user
   rejected `MemoryMax` because it OOM-kills — `HSA_CU_MASK=0:0-23` (24 of 40 CUs = 60% GPU
@@ -941,8 +948,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   left unfolded (real dir) is refolded by `_refold` (from `_warn_unfolded`): unstow, dir to the backup,
   restow, `cp -an` the non-repo files back (they land in the repo dir); never `.claude`.
   On a folded ~/.claude this replaces newer live memory files too (backup kept).
-- **Stow no longer uses `--adopt` by default.** Remaining conflicts are reported and left
-  untouched; `--adopt` opts in and backs both live and repository versions up to
+- **Stow uses `--adopt` only in Stow settings**, which backs both live and repository versions up to
   unique `~/.local/state/dots/adopt-backup-<ts>-<suffix>/` directories first.
   Backup failures or unknown Stow conflict formats cancel adoption. Both
   conflict wordings are parsed: Stow 2.4 (`cannot stow X over existing target

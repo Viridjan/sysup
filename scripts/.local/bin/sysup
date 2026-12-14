@@ -63,7 +63,10 @@ AUDIT_ORPHAN_REMOVAL=false
 AUDIT_REBUILD=false
 AUDIT_PACNEW=false
 CLEAN=false       # --clean: caches and unused flatpak runtimes; never without it (2026-12-14, user)
-STOW_ADOPT=false
+STOW_ADOPT=false  # --adopt: save this PC's settings into the repo before anything is linked (stow_settings)
+DEEP=false        # --deep: System check also runs Lynis and the unowned-files report
+REBUILD=false     # --rebuild: an update also rebuilds the packages System check reports
+LAUNCHERS=false   # --launchers: an update or dotfiles run also cleans the app launchers
 LOG_FILE="$STAMP_DIR/sysup.log"
 LOCK_FILE="$STAMP_DIR/sysup.lock"
 
@@ -124,7 +127,6 @@ _protected_conflicts() {
 # unchecked because only two of the four lists had been updated.
 declare -A AUDIT_ACTIONS=(
     [orphan-removal]=AUDIT_ORPHAN_REMOVAL
-    [rebuild]=AUDIT_REBUILD
     [pacnew-merge]=AUDIT_PACNEW
 )
 # Enable one action by name, plus the audit phase it depends on.
@@ -318,7 +320,7 @@ _fix_stow() {
     if (cd "$dir" && stow "${args[@]}"); then
         ok "stowed: $pkg"
     else
-        warn "stow '$pkg' still conflicts — rerun or use: sysup --adopt"; return 1
+        warn "stow '$pkg' still conflicts — rerun or use: sysup --actions stow-settings"; return 1
     fi
 }
 
@@ -561,7 +563,7 @@ _send_report() {
     who=${SYSUP_REPORT_NAME:-anonymous}
     body=$(mktemp) || return 0
     {
-        if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
+        if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; elif ${_REPORT_STOW:-false}; then echo "sysup settings of this PC: sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
         echo "from: $who   profile: ${SYSUP_PROFILE:-?}   apps: ${SYSUP_APPS:-?}   desktop: ${SYSUP_DESKTOPS:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
         echo "repo: $(git -C "$DOTS_DIR" log -1 --format='%h %cs %s' 2>/dev/null)"
         # Near the top and in every report: the profile lists are edited from it.
@@ -583,6 +585,7 @@ _send_report() {
     if (( rc == 0 )); then
         title="sysup audit on $tagline: ${#fails[@]} failed, ${#WARNINGS[@]} warnings"
         (( ${#fails[@]} + ${#WARNINGS[@]} )) || tag=white_check_mark
+        ! ${_REPORT_STOW:-false} || { title="sysup settings of $tagline"; tag=white_check_mark; }
     fi
     if curl -fsS --max-time 20 -T "$body" \
         -H "Title: $title" -H "Tags: $tag" \
@@ -590,6 +593,8 @@ _send_report() {
         -H "Message: ${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})${_TO_REMOVE:+. Apps to remove on $tagline: $_TO_REMOVE}" \
         "$url" >/dev/null 2>&1; then
         { printf 'sysup: report sent (%s)\n' "$url" >/dev/tty; } 2>/dev/null || true
+    elif ${_REPORT_STOW:-false}; then
+        { echo "sysup: the settings report could not be sent; the next System check sends the changes too" >/dev/tty; } 2>/dev/null || true
     fi
     rm -f "$body"
     return 0
@@ -608,7 +613,7 @@ _cleanup() {
     fi
     # Report real failures of a run (not Ctrl-C / kill), and every run that audited
     # (--check, the audit phase/action: 2026-12-08, user); never let it change the exit.
-    if $_RUNTIME_READY && (( _rc != 130 && _rc != 143 )) && { (( _rc != 0 )) || ${_REPORT_AUDIT:-false}; }; then
+    if $_RUNTIME_READY && (( _rc != 130 && _rc != 143 )) && { (( _rc != 0 )) || ${_REPORT_AUDIT:-false} || ${_REPORT_STOW:-false}; }; then
         trap - ERR; set +e
         _send_report "$_rc"
     fi
@@ -1976,6 +1981,10 @@ _stow_niri_cfg() {
 
     mkdir -p "$dst/cfg"
     _apply_display
+    _niri_keep_live "$dst/config.kdl" "$src/config.kdl" || return 1
+    for f in "${files[@]}"; do
+        [[ ! -f "$mach_src/cfg/$f.kdl" ]] || _niri_keep_live "$dst/cfg/$f.kdl" "$mach_src/cfg/$f.kdl" || return 1
+    done
 
     # niri reloads on every change and silently keeps the last good config on
     # a parse error, so validate the PROPOSED tree first: a temp dir mirroring
@@ -2032,6 +2041,21 @@ _stow_niri_cfg() {
     # A missing last file must not leave the loop's false test as the return status.
     return 0
 
+}
+
+# LIVE REPO-FILE: a real file where a niri link goes. With --adopt this PC's version goes into
+# the repo, otherwise it is kept in the backup (ln -sf replaced it without a trace until 2026-12-14).
+_niri_keep_live() {
+    local bak
+    [[ -f "$1" && ! -L "$1" ]] && ! cmp -s -- "$1" "$2" || return 0
+    bak=$(mktemp -d "$STAMP_DIR/stow-replaced-$(date '+%Y%m%d-%H%M%S')-niri-XXXXXX") \
+        && cp -a -- "$1" "$bak/live-${1##*/}" && cp -a -- "$2" "$bak/repo-${2##*/}" \
+        || { _failw niri-config "could not back up ${1/#"$HOME"/\~} — niri links unchanged"; return 1; }
+    if $STOW_ADOPT && ! _old_repo_version "$1" "$2"; then
+        cp -- "$1" "$2" && ok "niri: this PC's ${1##*/} saved into the repo"
+    else
+        warn "niri: ${1/#"$HOME"/\~} replaced by the repo version (old one in ${bak/#"$HOME"/\~})"
+    fi
 }
 
 # Stow folds a package dir into one link only when the target doesn't exist
@@ -2217,7 +2241,7 @@ deploy_dotfiles() {
         _record "stow:$label" fail "conflicts"
         local _payload; printf -v _payload '%s\x1f' "$PWD" "$@"
         _queue_fix stow "${_payload%$'\x1f'}"
-        warn "stow conflict in '$label' — fix offered at the end, or run 'sysup --adopt'"
+        warn "stow conflict in '$label' — fix offered at the end, or run 'sysup --actions stow-settings'"
         echo "$_err" | sed 's/^/        /'
         return 1
     }
@@ -2241,7 +2265,7 @@ deploy_dotfiles() {
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
             sudo stow --restow -t / "$_rpkg" && _stowed+=("$_rpkg→/") \
-                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg' — run 'sysup --adopt'"; }
+                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg' — run 'sysup --actions stow-settings'"; }
         fi
     }
 
@@ -2431,6 +2455,15 @@ _prune_dead_links() {
     return 0
 }
 
+# LIVE REPO-FILE: LIVE is byte for byte a version this repo file had in an earlier (or the last) commit.
+_old_repo_version() {
+    local id
+    [[ -f "$1" && ! -L "$1" && -f "$2" ]] || return 1
+    id=$(git -C "${2%/*}" hash-object --path "${2##*/}" --stdin < "$1" 2>/dev/null) || return 1
+    git -C "${2%/*}" log --format= --raw --no-abbrev -- "${2##*/}" 2>/dev/null \
+        | awk -v id="$id" '$4 == id { f = 1 } END { exit !f }'
+}
+
 # Back up every file stow would overwrite, OUTSIDE the tracked tree, before an
 # --adopt run moves it into the repo. Without this, adopting is unrecoverable:
 # the repo copy is gone and the live file has been moved.
@@ -2476,6 +2509,11 @@ _adopt_backup() {
         cp -a -- "$src" "$dest/live/$t" || { warn "Backup failed: $src"; return 1; }
         cp -a -- "$repo_src" "$dest/repo/$t" || { warn "Backup failed: $repo_src"; return 1; }
         ok "backed up live and repo: $t"
+        # Only an outdated copy of the repo file, not an edit: the newer repo version stays.
+        # Moving it away leaves nothing to adopt (root-owned targets are adopted as they are).
+        if [[ "$target" == "$HOME" ]] && _old_repo_version "$src" "$repo_src"; then
+            rm -f -- "$src" && info "$t: older repo version, the current one is kept"
+        fi
     done <<< "$_targets"
     ok "adopt backups in $dest"
 }
@@ -3300,6 +3338,7 @@ _dms_repo() {
 }
 DMS_MANUAL=(alttab.kdl binds.kdl cursor.kdl layout.kdl windowrules.kdl wpblur.kdl)
 DMS_AUTO=(colors.kdl)
+DMS_APPLIED="$STAMP_DIR/dms-applied"   # what the last import left live: tells this PC's edits from outdated copies
 
 # _dms_copy FROM TO VERB MISSING-TEXT FILE...
 _dms_copy() {
@@ -3315,19 +3354,52 @@ _dms_copy() {
 }
 
 dms_export() {
+    _niri_on || { info "KDE only — no DMS settings to save"; return 0; }
     if [[ ! -d "$DMS_LIVE" ]]; then
         warn "DMS live dir not found: $DMS_LIVE — skipping"
         return
     fi
     _dms_repo || return 0
-    info "Exporting DMS config: live → repo..."
+    info "Saving DMS config: live → repo..."
     # Only DMS_MANUAL — a blanket `cp "$DMS_LIVE"/*.kdl` also drags DMS's
     # regenerated colors.kdl into the repo, silently reverting manual theme
     # overrides. That is exactly how the green focus-ring override was lost
     # in ff2cd4e (2026-06-17), unnoticed for two months.
-    _dms_copy "$DMS_LIVE" "$DMS_REPO" exported "not live, not exported" "${DMS_MANUAL[@]}"
+    local f live repo base new n=0
+    new=$(mktemp) || { _failw dms-export "no temporary file"; return 0; }
+    for f in "${DMS_MANUAL[@]}"; do
+        live="$DMS_LIVE/$f"; repo="$DMS_REPO/$f"; base="$DMS_APPLIED/$f"
+        [[ -s "$live" ]] || { [[ -e "$live" ]] || warn "not live, not exported: $f"; continue; }
+        ! cmp -s "$live" "$repo" || continue
+        # An empty repo file leaves it to DMS (cursor.kdl): its generated content is no setting.
+        ! { [[ -f "$repo" && ! -s "$repo" ]] && grep -q 'AUTO-GENERATED BY DMS' "$live"; } || continue
+        if [[ -f "$repo" && -f "$base" ]]; then
+            # Only what changed here since the last import, on top of what the repo got since
+            # (a pulled shortcut must survive); where both changed the same lines, this PC wins.
+            git merge-file -p --ours "$live" "$base" "$repo" > "$new" 2>/dev/null || cp "$live" "$new"
+            cmp -s "$new" "$live" || _dms_valid "$f" "$new" || cp "$live" "$new"
+        elif _old_repo_version "$live" "$repo"; then
+            continue                              # never edited here, only outdated
+        else
+            cp "$live" "$new"
+        fi
+        ! cmp -s "$new" "$repo" || continue
+        if cat "$new" > "$repo"; then ok "saved: $f"; n=$((n + 1)); else _failw dms-export "could not write $f"; fi
+    done
+    rm -f "$new"
     info "skipped (auto-generated, repo copy is authoritative): ${DMS_AUTO[*]}"
-    ok "exported: DMS config (commit niri/dms/)"
+    if (( n )); then ok "DMS config: $n file(s) saved into the repo (commit niri/dms/)"; else ok "DMS config: nothing new here"; fi
+}
+
+# NAME FILE: niri accepts the live config with dms/NAME replaced by FILE (a merge can repeat a shortcut).
+_dms_valid() {
+    local t rc=0
+    command -v niri &>/dev/null || return 0
+    t=$(mktemp -d) || return 1
+    cp -RL "${DMS_LIVE%/dms}/." "$t/" 2>/dev/null || true
+    cp "$2" "$t/dms/$1" && niri validate -c "$t/config.kdl" &>/dev/null || rc=1
+    rm -rf "$t"
+    return $rc
 }
 
 dms_import() {
@@ -3344,12 +3416,20 @@ dms_import() {
         [[ -f "$DMS_REPO/$f" && ! -s "$DMS_REPO/$f" && -e "$DMS_LIVE/$f" ]] && continue
         cmp -s "$DMS_REPO/$f" "$DMS_LIVE/$f" || files+=("$f")
     done
-    (( ${#files[@]} )) || { ok "DMS overrides up to date"; return 0; }
+    (( ${#files[@]} )) || { ok "DMS overrides up to date"; _dms_mark_applied; return 0; }
     _backup_dotset live-dms dms-import
     info "Importing DMS manual overrides: repo → live..."
     # DMS_AUTO included here on purpose: DMS regenerates these live, so pushing
     # the repo's curated copy back is the only way manual theme overrides stick.
     _dms_copy "$DMS_REPO" "$DMS_LIVE" imported "not in repo" "${files[@]}"
+    _dms_mark_applied
+}
+_dms_mark_applied() {
+    local f
+    mkdir -p "$DMS_APPLIED" || return 0
+    for f in "${DMS_MANUAL[@]}"; do
+        ! cmp -s "$DMS_REPO/$f" "$DMS_LIVE/$f" || cp "$DMS_LIVE/$f" "$DMS_APPLIED/$f" || true
+    done
 }
 
 # ─── Phase 7b: DMS Plugins ───────────────────────────────
@@ -4788,9 +4868,47 @@ phase_sources() {
     refresh_mirrors
 }
 phase_install()  { install_all; }
-phase_dotfiles() { deploy_dotfiles; dms_import; }
+phase_dotfiles() {
+    _stow_first
+    deploy_dotfiles; dms_import
+    ! $LAUNCHERS || maintain_launchers
+}
+
+# "Stow settings" (2026-12-14, user): this PC's settings into the repo, then a report online with the
+# changes. Adopt (files that clash with the repo) and the DMS copies are one step, and it runs
+# before anything that writes the repo version over them.
+stow_settings() {
+    local STOW_ADOPT=true
+    info "Stow settings: saving this PC's settings into the repo"
+    dms_export
+    deploy_dotfiles
+    check_local_changes
+    if [[ -z "$_LOCAL_DIFF" ]]; then info "nothing new to report"
+    elif [[ -z "${SYSUP_REPORT_URL:-}" ]]; then warn "reports are off on this PC: the changes are only in the repo folder"
+    else _REPORT_STOW=true; fi
+}
+
+# Once per run, at the first point where stow is installed. A failure ends the run: going on
+# would replace the settings that could not be saved.
+_stow_first() {
+    $STOW_ADOPT && command -v stow &>/dev/null || return 0
+    STOW_ADOPT=false
+    local i=${#_RESULT_STATES[@]}
+    stow_settings
+    for (( ; i < ${#_RESULT_STATES[@]}; i++ )); do
+        [[ "${_RESULT_STATES[$i]}" != fail ]] || die "settings not saved (${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}) — stopped before anything could replace them"
+    done
+    _record action:stow-settings ok
+}
+
+rebuild_packages() {
+    local AUDIT_REBUILD=true
+    _wait_online || { _record rebuild skip "offline"; return 0; }
+    check_rebuilds
+    check_python_rebuilds
+}
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard kernels greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden wifi-export wifi-import yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
@@ -4909,6 +5027,7 @@ phase_configure() {
     if _sel dotfiles; then
         _act dotfiles phase_dotfiles
     else
+        if _sel stow-symlinks || _sel dms-import; then _stow_first; fi
         _sel stow-symlinks && _act stow-symlinks deploy_dotfiles
         _sel dms-import && _act dms-import dms_import
     fi
@@ -4946,6 +5065,7 @@ phase_configure() {
     _sel "prune-unlisted"  && _act prune-unlisted prune_unlisted
     _sel "lostfiles"       && _act lostfiles report_unowned_files
     _sel "lynis"           && _act lynis report_lynis
+    _sel "rebuild"         && _act rebuild rebuild_packages
 
     return 0
 }
@@ -4986,6 +5106,7 @@ check_local_changes() {
     local base files=() names
     [[ -e "$DOTS_DIR/.git" ]] || return 0
     base=$(git -C "$DOTS_DIR" rev-parse -q --verify '@{u}' 2>/dev/null) || base=HEAD
+    [[ -z "$_LOCAL_DIFF" ]] || rm -f "$_LOCAL_DIFF"
     _LOCAL_DIFF=$(mktemp) || return 0
     {
         # Every changed path first (uncapped in practice: one line each), then the diffs.
@@ -5037,6 +5158,7 @@ bootstrap() {
         for _id in ${SYSUP_ACTIONS//,/ }; do
             _id=${ACTION_ALIASES[$_id]:-$_id}
             [[ $_id == dotfiles || " ${MENU_ORDER[*]} " == *" $_id "* ]] || die "unknown action: $_id"
+            if [[ "$_id" == stow-settings ]]; then STOW_ADOPT=true; continue; fi   # always first
             _selected_action "$_id" "$_selected" || _selected+="$_id"$'\n'
         done
         _ensure_dots_repo
@@ -5072,17 +5194,19 @@ bootstrap() {
     # A dotfiles-only run still needs no network. The post-audit scan is too late
     # to guard rebuilds because they execute before it.
     if { { ! _skipped install || ! _skipped sources; } \
-        || { ! _skipped "audit" && { $AUDIT_REBUILD || $AUDIT_ORPHAN_REMOVAL; }; } \
-        || { ! _skipped "configure" && _selected_action kernels "$CONFIGURE_ITEMS"; }; } \
+        || { ! _skipped "audit" && $AUDIT_ORPHAN_REMOVAL; } \
+        || { ! _skipped "configure" && { _selected_action kernels "$CONFIGURE_ITEMS" || _selected_action rebuild "$CONFIGURE_ITEMS"; }; }; } \
         && _wait_online; then
         _package_preflight
     fi
+    _stow_first
     info "phases active: $({ for _p in sources install dotfiles configure audit; do _skipped "$_p" || printf '%s ' "$_p"; done; })"
     _run_phase "sources"   phase_sources
     _run_phase "install"   phase_install
     _run_phase "dotfiles"  phase_dotfiles
     _run_phase "configure" phase_configure
     _run_phase "audit"     phase_audit
+    ! $STOW_ADOPT || _failw stow-settings "settings not saved: stow is not installed (sysup --actions install)"
     _stamp_once
     if ${FIRST_RUN:-false} && (( _FAILED == 0 )); then
         _py first-run "done" >/dev/null || _failw first-run "could not record completed setup"
@@ -5138,6 +5262,7 @@ update() {
     echo ""
 
     detect_machine
+    _stow_first
     # --update runs paru -Syuu, which rebuilds AUR packages from upstream
     # PKGBUILDs. Gate it the same way bootstrap does, before anything is pulled.
     if _wait_online; then
@@ -5147,10 +5272,13 @@ update() {
     # The install action: upgrade, then every listed package/flatpak/tool that is
     # missing (replacements for removed conflicts too), ollama/projects/plugins, caches.
     install_all
+    ! $REBUILD || rebuild_packages
+    _stow_first   # only on a PC where stow was just installed
     # The pull brought new dotfiles too: link them and apply the niri binds (2026-12-14:
     # machines had the packages of a new shortcut, but neither its script nor the bind).
     deploy_dotfiles
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
+    ! $LAUNCHERS || maintain_launchers
     _apply_choices
     _stale_app_locks
     check_held_updates
@@ -5205,9 +5333,12 @@ check() {
 
     local _CHECK_ONLY=true
     info "Running all checks, the results come at the end"
+    # Lynis needs sudo: ask before the output is held back.
+    ! $DEEP || { [[ -t 0 ]] && sudo -v -p "    sudo password for %u (Lynis): "; } || warn "no sudo ticket: Lynis will fail"
     _hold_reports
     _show_plan
     phase_audit
+    ! $DEEP || { report_unowned_files; report_lynis; }
     _show_reports
     print_recap
 }
@@ -5339,12 +5470,12 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows args=() opts=() on=" update " rc r
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows args=() opts=() on=" update --launchers " rc r p
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
-                "Starts the ticked activities, from top to bottom | Then the menu closes"
+                "Starts the ticked activities, from top to bottom | Stow settings always runs first | Then the menu closes"
             ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
                 "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
@@ -5352,48 +5483,68 @@ _menu() {
                     "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
+                --deep   "      [ ] Deep check" \
+                    "Adds a Lynis security audit and the list of files no package owns | Report only, takes a few minutes | Asks for the sudo password" \
                 update   "[ ] Upgrade + install" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts | Offers unlisted apps to uninstall" \
                 --clean  "      [ ] Clean caches" \
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
+                --rebuild "      [ ] Rebuild packages" \
+                    "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
                 dotfiles "[ ] Dotfiles" \
-                    "Links the configuration files and applies the DMS settings | Upgrade + install already does this | Saving or uploading your changes: Advanced actions" \
-                --adopt  "      [ ] Keep this PC's config files (adopt)" \
-                    "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Upgrade + install links the config files too, so this applies there as well" \
+                    "Links the configuration files and applies the DMS settings | Upgrade + install already does this, with the two options below" \
+                --launchers "      [ ] Clean launchers" \
+                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles" \
+                --adopt  "      [ ] Stow settings" \
+                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Always runs first, so nothing is replaced before it is saved | Sends the changes as an online report; anyone can read it, passwords are masked | Off: the repository's version wins, this PC's one is backed up | If saving fails, nothing else starts" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
-                actions  "Advanced actions >" \
-                    "Pick single steps to run | Dotfiles, kernels, services, fingerprint, launchers and more")
+                actions  "PC setup >" \
+                    "Setup steps not done yet on this PC | Kernels, fingerprint, Wi-Fi passwords, upload of the repository | Steps already done, to run them again")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
-        mode=$(fzf "${_MENU_ONE[@]}" --height=~23 --bind="start:pos($pos)" \
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~26 --bind="start:pos($pos)" \
                   --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
+        # For a first run.
         opts=(); for o in --clean --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
         case "$mode" in
-            check|update|dotfiles|--adopt|--clean)
-                if [[ "$on" == *" $mode "* ]]; then on=${on/ $mode / }; else on+="$mode "; fi ;;
+            check|update|dotfiles|--*)
+                case "$mode" in --deep) p=check ;; --clean|--rebuild) p=update ;; *) p="" ;; esac
+                if [[ "$on" != *" $mode "* ]]; then
+                    on+="$mode "
+                    [[ -z "$p" || "$on" == *" $p "* ]] || on+="$p "     # an option needs its activity
+                else
+                    on=${on/ $mode / }
+                    case "$mode" in check) on=${on/ --deep / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / } ;; esac
+                fi ;;
             profile) _menu_profile ;;
             # A run ends the menu: return its exit status.
             run)
                 rc=-1
+                # Shown under Dotfiles, run before everything: an update would replace what it saves.
+                if [[ "$on" == *" --adopt "* ]]; then
+                    _menu_run "$self" --actions stow-settings || return
+                    rc=0
+                fi
                 for id in check update dotfiles; do
                     [[ "$on" == *" $id "* ]] || continue
                     (( rc >= 0 )) || rc=0
                     r=0
                     case "$id" in
-                        check)    args=(--check) ;;
-                        update)   args=(--update "${opts[@]}") ;;
-                        dotfiles) args=(--actions dotfiles); [[ "$on" != *" --adopt "* ]] || args+=(--adopt) ;;
+                        check)    args=(--check); o="--deep" ;;
+                        update)   args=(--update); o="--clean --rebuild --launchers" ;;
+                        dotfiles) args=(--actions dotfiles); o="--launchers" ;;
                     esac
+                    for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
                     (( r < 128 )) || return "$r"     # Ctrl-C: the rest too
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
                 (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
             first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
-            actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" "${opts[@]}" || return; return 0 ;;
-            repos)   _menu_repos || continue; _menu_run "$self" --actions repos "${opts[@]}" || return; return 0 ;;
+            actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" || return; return 0 ;;
+            repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
             *)       return 0 ;;
         esac
     done
@@ -5485,7 +5636,7 @@ _menu_actions() {
     local rows ids
     rows=$(_py menu "${MENU_ORDER[@]}") || return 1
     # Display column: label + one-time state; field 3 = description.
-    ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked actions\t\n" }
+    ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
             { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
         | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}") || return 1
@@ -5612,7 +5763,10 @@ usage() {
     echo "  --help-actions, -ha List the action IDs for --actions"
     echo ""
     echo "Modifiers (combine with the actions above):"
-    echo "  --adopt             Let stow ADOPT conflicting files into the repo."
+    echo "  --adopt             Stow settings first: save this PC's settings into the repo, report them online"
+    echo "  --deep              With --check: also Lynis and files no package owns"
+    echo "  --rebuild           With --update: also rebuild the packages the check reports"
+    echo "  --launchers         With --update or the dotfiles action: also clean app launchers"
     echo "                      Off by default: adoption overwrites the tracked"
     echo "                      copy with whatever is live. Conflicting files are"
     echo "                      copied to \$STAMP_DIR/adopt-backup-<ts>/ first."
@@ -5671,6 +5825,9 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --adopt)            STOW_ADOPT=true ;;
         --clean)            CLEAN=true ;;
+        --deep)             DEEP=true ;;
+        --rebuild)          REBUILD=true ;;
+        --launchers)        LAUNCHERS=true ;;
         --help|-h)          ACTION=help ;;
         --help-actions|-ha) ACTION=help-actions ;;
         --restore)

@@ -313,6 +313,23 @@ _run_phase fixture broken_step
         calls = Path(self.env["CALLS"])
         self.assertFalse(calls.exists() and "BAD_REBUILD" in calls.read_text())
 
+    def test_rebuild_runs_alone_and_with_an_update(self):
+        stubs = 'check_rebuilds() { echo "REBUILD $AUDIT_REBUILD"; }; check_python_rebuilds() { :; }; phase_audit() { echo AUDIT; }; _wait_online() { return 0; }\n'
+        r = self.shell(stubs + 'detect_machine() { :; }; _ensure_dots_repo() { :; }; _package_preflight() { echo GATE; }\n'
+                       'SYSUP_ACTIONS=rebuild; bootstrap')
+        self.assertIn("GATE", r.stdout, r.stderr)
+        self.assertIn("REBUILD true", r.stdout)
+        self.assertNotIn("AUDIT", r.stdout)
+        r = self.shell(self.UPDATE_ALL + stubs + "REBUILD=true LAUNCHERS=true; update")
+        got = [l for l in r.stdout.splitlines() if l.split()[0:1] and l.split()[0] in ("INSTALL", "REBUILD", "LINK", "LAUNCH")]
+        self.assertEqual(got, ["INSTALL", "REBUILD true", "LINK", "LAUNCH"], r.stderr)
+
+    UPDATE_ALL = """
+detect_machine() { :; }; refresh_mirrors() { :; }; _package_preflight() { :; }; install_all() { echo INSTALL; }
+check_held_updates() { :; }; _apply_choices() { :; }; _stale_app_locks() { :; }; _prune_after_update() { :; }
+deploy_dotfiles() { echo LINK; }; maintain_launchers() { echo LAUNCH; }
+"""
+
     def test_configure_kernel_action_scans_first(self):
         r = self.shell('''
 SYSUP_ACTIONS=kernels
@@ -1312,7 +1329,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 10), ("_menu_profile", 4)):
+        for screen, rows in (("_menu", 13), ("_menu_profile", 4)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1359,8 +1376,8 @@ class ReviewFollowupTests(FixtureCase):
         self.assertIn("RAN --check\nRAN --update\nRC=3", r.stdout, r.stderr)
 
     def test_menu_runs_ticked_activities_in_order(self):
-        for keys, want in (("run", ["--update"]),                         # only the upgrade starts ticked
-                           ("dotfiles check run", ["--check", "--update", "--actions dotfiles"]),
+        for keys, want in (("run", ["--update --launchers"]),             # what starts ticked
+                           ("dotfiles check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1390,7 +1407,29 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_options_toggle_and_pass_through(self):
         # on the main screen: adopt on, clean on, adopt off again, update
         calls = self.menu("--adopt --clean --adopt run")
-        self.assertEqual(calls, ["run --update --clean"])
+        self.assertEqual(calls, ["run --update --clean --launchers"])
+        # An option ticks its activity; unticking the activity drops its options.
+        for keys, want in (("--launchers --deep run", ["--check --deep", "--update"]),
+                           ("--rebuild update run check run", ["--check"])):
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
+            self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
+
+    def test_menu_saves_settings_before_anything_else(self):
+        # Shown under Dotfiles, run first; alone it runs alone.
+        for keys, want in (("--adopt dotfiles check run", ["--actions stow-settings", "--check", "--update --launchers",
+                                                           "--actions dotfiles --launchers"]),
+                           ("update --adopt run", ["--actions stow-settings"])):
+            self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
+        # A failed save stops the update that would replace the settings.
+        py = self.MENU_PY
+        self.MENU_PY = py + '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; return 1; }\n'
+        self._menu_fzf()
+        self.env.update(KEYS="--adopt run", PICK="", HDR="1")
+        r = self.shell(self.MENU_PY + "_menu")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual([c for c in Path(self.env["CALLS"]).read_text().splitlines() if c.startswith("run")],
+                         ["run --actions stow-settings"])
 
     def test_menu_repos_saves_marks_then_clones(self):
         self._menu_fzf()
