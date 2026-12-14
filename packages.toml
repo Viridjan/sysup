@@ -1,13 +1,13 @@
-# Package lists shared by every profile. Per-profile lists: profiles/<name>.toml.
-# Per-machine changes go in ~/.config/sysup/config.toml, not here.
+# What every PC needs, whatever its machine, app set or desktop. The rest is split three ways:
+#   profiles/<machine>.toml  what the hardware needs (kernels, drivers, hardware services)
+#   apps/<set>.toml          what the user likes; every set is a complete list of its own
+#   desktops/<name>.toml     niri and/or KDE
+# Per-PC changes go in ~/.config/sysup/config.toml, not here.
 # Install priority: pacman > flatpak > paru (AUR). Check new AUR names against
 # the malware blocklist first (see CLAUDE.md).
 
 [paru]
-# Installed on every machine.
 install = [
-    # Common packages — installed on both desktop and surface
-
     # Gaming
     "cachyos-gaming-meta",
     "gamemode",
@@ -28,45 +28,20 @@ install = [
     # Flatpak runtime
     "flatpak",
 
-    # Wayland / niri desktop stack
-    "niri",  # the session; CachyOS niri installs ship it, other bases may not (2026-12-08)
-    "xwayland-satellite",
-    "wl-mirror",  # mirror-screen (Mod+P): duplicate a screen on a projector; niri can't mirror outputs
-    "xdg-desktop-portal-gtk",
-    "xdg-desktop-portal-gnome",
-    "gnome-keyring",
-    "polkit-kde-agent",
-    "cliphist",
-    "wl-clipboard",
-    "matugen",
-    "qt6-multimedia-ffmpeg",
-
-    # niri IPC helpers (from awesome-niri; started in config.kdl)
-    "nirinit",                     # save/restore window layout (skip list: dotset nirinit)
-
     # System tools
     # cachyos-drm-awaiter: waits for GPU drivers before the greeter; replaces early KMS +
     # nvidia-module-loader (CachyOS 2026-11 release; then `sudo chwd -a -f` once)
     "cachyos-drm-awaiter",
     "fwupd",
     "kimageformats",
-    "cava",
-    "fish",
-    "fisher",
     "cups",
     "cups-pk-helper",
-    "micro",  # the editor; vim is in [paru].remove
-    "zsh",    # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
-    "tree",
-    "bitwarden",
-    "bitwarden-cli",  # bw: sysup wifi-export / wifi-import
     "stow",
     "i2c-tools",
     "profile-sync-daemon",
     "bpftune-git",
     "dmemcg-booster",
     "plasma-foreground-booster",
-    "intel-lpmd",
     "openssh",
     "pacman-contrib",
     "rebuild-detector",
@@ -76,14 +51,7 @@ install = [
     "gperf",
     "rsync",
     "smartmontools",
-    "ffmpegthumbnailer",
     "unrar",
-
-    # Display manager
-    "dux-shell",  # DMS renamed by CachyOS 2026-10-30; still ships dms + dms.service
-    "dux-greeter-bin",  # Dux greeter (-git until 2026-11-10); still ships dms-greeter (install/sync/--command)
-    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
-    "dux-shell-plugins-git",  # first-party plugins in /usr/share/quickshell/dux-shell/plugins; link the ones to enable into ~/.config/dms/plugins
 
     # Btrfs snapshots
     "snapper",
@@ -92,63 +60,14 @@ install = [
     # inotify-tools: required by limine-snapper-watcher (limine-snapper-sync.service)
     "inotify-tools",
 
-    # Music
-    "beets",  # music library organizer and tagger (beet)
-    "mpv",  # dux-player playback backend; launcher entry hidden (VLC plays video)
-    "playerctl",
-    "nicotine+",  # Soulseek client (re-added 2026-11-03)
-
     # Applications
-    "vlc",
-    "vlc-plugins-all",
-    "qbittorrent",
-    "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
-    "udiskie",
-    "joplin-desktop",
-    "poppler-glib",
-    "pavucontrol",
-    "vscodium",
     "fprintd",
 
-    # AUR
-    "quickshell",
-    "dux-gop",  # dgop renamed by CachyOS 2026-10-30
-    "dux-search-bin",  # dsearch-bin renamed (2026-11-10)
-    "whatsie",
-    "telegram-desktop",
-    "claude-code",
-    "tmux",
-    "rofi-ykman-git",
-
-
     # Development
-    "go",  # builds dux-player (projects.toml)
     "nodejs-lts-jod",  # Node 22 LTS: bitwarden-cli depends on it (krypton broke it, 2026-11-28)
     "npm",
     "uv",  # runs the [uv] tools (graphifyy)
-    "git-filter-repo",
     "github-cli",
-    "godot",
-    "rust",
-
-    # Containers (Windows VM, Milvus)
-    "docker",
-    "docker-compose",
-
-    # Spell-check dictionaries (wordcraft, enchant/GTK apps read /usr/share/hunspell)
-    "hunspell-it",
-    "hunspell-en_gb",
-    "hunspell-en_us",
-
-    # Theme extras
-    "satty",
-    "chafa",
-
-    # Terminal & fonts
-    "alacritty",
-    "ttf-meslo-nerd",
-    "ttf-space-mono-nerd",
-    "awesome-terminal-fonts",
 
     # CLI tools
     # jq: used by the Claude Code statusline segments (model, topic, dir)
@@ -156,62 +75,20 @@ install = [
     # fzf: the bare `sysup` menu
     "fzf",
     "ripgrep",
-    "duf",
-    "glances",
-    "fastfetch",
     "plocate",
     "pv",
-    "rclone",
-    "xdotool",
-    "xorg-xwininfo",
-    "libdvdcss",
+
     # Network / firewall
     "ufw",
     "ufw-extras",
+
     # Security audits: arch-audit runs in sysup --check; lynis by hand (sudo lynis audit system)
     "arch-audit",
     "lynis",
     "fail2ban",  # bans repeated failed logins via ufw (jail: sshd); config from sysup _system_hardening
     "clamav",  # weekly scan of Downloads/Shared in sysup --check; no clamd daemon
     "networkmanager-openvpn",
-    "proton-vpn-gtk-app",
     "samba",
-
-    # Editors
-
-    # Graphics
-    "vectorcraft-bin",
-    "gridcraft-bin",
-    "pdfcraft-bin",
-    "wordcraft-bin",
-    "photocraft-bin",
-    "designcraft-bin",
-    "figcraft-bin",
-    "kvantum",  # Qt theme engine: the style qt5ct.conf names; also draws the KDE option's Windows 11 look
-    # Games: launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
-    "quiver-launcher-bin",
-    "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
-    "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
-
-    # Browsers
-    "brave-origin-bin",
-    "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
-    "tesseract",
-    "tesseract-data-ita",
-    "texlive-basic",
-    "texlive-latex",
-    "texlive-latexrecommended",
-    "texlive-binextra",
-    "perl-yaml-tiny",
-    "perl-file-homedir",
-    "texlive-latexextra",
-    "texlive-fontsrecommended",
-    "texlive-mathscience",
-    "texlive-pictures",
-    "texlive-bibtexextra",
-    "biber",
-    "texlive-langitalian",
-    "gnuplot",
 ]
 
 hold = [
@@ -262,16 +139,6 @@ keep = [
     "texinfo", "wget", "which", "xdg-user-dirs",
 ]
 
-[flatpak]
-install = [
-    # Flatpak apps — both machines
-
-    # Applications
-    "com.spotify.Client",
-    "com.bambulab.BambuStudio",
-    # com.ktechpit.whatsie — now installed via AUR (whatsie) instead
-]
-
 [systemd]
 # Enabled (systemctl enable --now). Dropping a unit from these lists disables
 # it on the next "Enable system services" run (sysup tracks what it enabled).
@@ -281,57 +148,16 @@ enable = [
     "snapper-timeline.timer", "snapper-cleanup.timer",
     "clamav-freshclam-once.timer",  # daily ClamAV signature update
     "fail2ban",
-    "greetd", "docker",
 ]
 # User units (systemctl --user). sysup-check.timer: weekly report-only
 # health check, unit files in dotset package systemd-user.
-# dsearch: DMS file search backend; dcal: Dux Calendar sync + reminders (2026-11-10)
-# dms.service: the DMS shell (bar, launcher, wallpaper); WantedBy=niri.service. Not enabled on a
-# fresh install, so niri came up empty on Plancia (2026-12-08).
-user = ["dms.service", "psd", "sysup-check.timer", "dsearch", "dcal"]
-
-[npm]
-# Global npm tools (prefix ~/.local, see CLAUDE.md). Installed if missing.
-# caveman-code has its own action (setup_caveman_code), so it is not listed.
-install = []
-
-[uv]
-# uv tools (uv tool install). Installed if missing.
-install = [
-    "graphifyy",  # /graphify knowledge-graph skill
-]
-
-[codium]
-# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
-install = [
-    "James-Yu.latex-workshop",  # LaTeX build/preview; TeX Live sets in [paru].install
-]
-
-[ufw]
-# Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
-# one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
-allow = [
-    "2234/tcp",  # nicotine+ (Soulseek) listen port: lets peers browse/download your shares
-]
-
-[autostart]
-# Login commands on every profile (niri spawn-sh-at-startup); profiles add theirs,
-# local config.toml [autostart] add/remove adjusts one machine.
-apps = [
-    "mirror-screen --watch",   # second screen plugged in → mirror the built-in one (projector)
-    "quiver-games",            # moves windows Quiver Launcher starts to main
-]
+user = ["psd", "sysup-check.timer"]
 
 [evaluator]
-# Apps marked "to keep" on every machine (2026-12-14, user): never scored or reported unused by the
-# System check. Each machine adds its own with k in the app review. This list installs nothing.
+# Never scored or reported unused by the System check; app sets and desktops have their own
+# list, each PC adds more with k in the app review. This list installs nothing.
 keep = [
-    "limine-snapper-sync", "cups", "btrfs-assistant", "figcraft-bin", "designcraft-bin", "godot",
-    "pavucontrol", "dux-calendar-bin", "nicotine+", "photocraft-bin", "mpv", "solidcraft-bin",
-    "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent", "gridcraft-bin", "quiver-launcher-bin",
-    "kvantum", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher", "mailcraft-bin",
-    "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie", "steam",
-    "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
+    "limine-snapper-sync", "cups", "btrfs-assistant", "steam",
 ]
 
 [report]
@@ -340,11 +166,3 @@ keep = [
 # to the topic). Public topic: reports mask home path, user name, secret-looking strings.
 # One machine off: local config [report] url = "".
 ntfy = "https://ntfy.sh/sysup-83be2bc7db5a4c9b4071bcb2"
-
-# Optional package sets, on when a profile's features or local config.toml
-# features = [...] name them (sysup --feature NAME on|off).
-[feature.kde]
-# KDE Plasma next to niri (experimental, 2026-12-06): both sessions at the greeter;
-# niri/DMS stay as they are. Problems: open an issue on GitHub.
-# The Windows 11 look (_setup_kde_theme) is drawn by kvantum, in the shared list.
-paru = ["plasma-meta"]

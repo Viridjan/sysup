@@ -1,7 +1,13 @@
 # dots
 
 GNU Stow dotfiles for CachyOS + niri, managed by one script, `sysup`.
-Profiles: **vj_desktop** (tower, RX 6700 XT; hostname vj-desktop), **surface** (Surface Pro 9), **plancia** (7900X + RTX 4070 SUPER).
+Each PC has three choices:
+
+- **Machine** (what its hardware needs): **vj_desktop** (tower, RX 6700 XT), **vj_surface** (Surface Pro 9), **plancia** (7900X + RTX 4070 SUPER).
+- **App set** (what you want on it): **viridjan**, **viridjan_light**, **plancia**.
+- **Desktop**: **niri**, **KDE Plasma** or both.
+
+Gaming tools (Steam…) and the system basics are on every PC.
 
 ## Install
 
@@ -18,8 +24,8 @@ curl -fsSL https://raw.githubusercontent.com/Viridjan/sysup/main/install.sh | ba
 ```
 
 [`install.sh`](install.sh) clones this repo over HTTPS to `~/Projects/sysup` (or pulls it) and
-runs the first run: `sysup` asks which machine this is (numbered list of `profiles/`; Enter takes
-the one matching the hostname) and whether to add KDE Plasma, then does sources, install (orphans
+runs the first run: `sysup` asks for the machine (Enter takes the one matching the hostname), the
+app set and the desktop(s), then does sources, install (orphans
 removed and the system upgraded before anything new is installed — every `sysup` upgrade does
 this), links, DMS, services, and pending one-time actions. It attempts selected repository
 clones after SSH setup. On a new machine, plain `sysup` starts setup. If setup is interrupted
@@ -28,9 +34,9 @@ only if missing (with a full upgrade, never a partial one). Safe to re-run.
 
 ### When it's done
 
-- Reboot, then log in to the niri session at the greeter.
+- Reboot, then log in at the greeter.
 - `sysup --status` lists the one-time actions still open (SSH key, fingerprint, Bitwarden…).
-- If GitHub access needs manual setup, finish that step and resume setup or select **Repositories to clone on this PC**.
+- If GitHub access needs manual setup, finish that step and resume setup or select **Repos**.
 - To push this repo, switch it to SSH:
   `git -C ~/Projects/sysup remote set-url origin git@github.com:Viridjan/sysup.git`.
 - First-run details, personal steps, optional extras: [docs/setup.md](docs/setup.md).
@@ -39,11 +45,11 @@ only if missing (with a full upgrade, never a partial one). Safe to re-run.
 
 ```bash
 git clone https://github.com/Viridjan/sysup.git ~/Projects/sysup
-bash ~/Projects/sysup/scripts/.local/bin/sysup --first-run   # asks the profile, then sets up
+bash ~/Projects/sysup/scripts/.local/bin/sysup --first-run   # asks the three choices, then sets up
 ```
 
-KDE Plasma with a Windows 11 look can be added next to niri (`sysup --feature kde on`, experimental): see
-[docs/setup.md](docs/setup.md#niri--kde-plasma-experimental); problems →
+KDE Plasma with a Windows 11 look can run next to niri or alone (`sysup --desktop niri,kde`, experimental): see
+[docs/setup.md](docs/setup.md#kde-plasma-experimental); problems →
 [open an issue](https://github.com/Viridjan/sysup/issues/new). A failed run sends a masked
 report online (no account; [details](docs/setup.md#failure-reports)).
 
@@ -53,7 +59,7 @@ report online (no account; [details](docs/setup.md#failure-reports)).
 sysup              # menu (in a terminal)
 sysup --update     # upgrade + install everything listed (--clean: also clean caches)
 sysup --check      # audit: orphans, rebuilds, pacnew, security
-sysup --status     # profile, features, one-time actions, last check
+sysup --status     # machine, apps, desktop, one-time actions, last check
 sysup --help       # every option; sysup -ha lists the action IDs
 ```
 

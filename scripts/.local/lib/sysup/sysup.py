@@ -13,13 +13,15 @@ Commands:
   review-list                         this machine's own apps to remove and to keep (not the shared keep list)
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
-  add WHERE SRC NAME [PROFILE]        WHERE: shared profile local remove ignore; SRC: paru flatpak
-  choose PROFILE [DOTSET]             set this machine's profile (and dotfile set)
-  feature NAME on|off                 turn an optional feature on/off for this machine (e.g. kde)
+  add WHERE SRC NAME [TARGET]         WHERE: shared machine apps all-apps local remove ignore;
+                                      SRC: paru flatpak; TARGET: the machine or app set name
+  choose MACHINE [DOTSET]             set this PC's machine profile (and dotfile set)
+  choose-apps SET                     set this PC's app set (and its dotfile set, unless another was picked)
+  choose-desktops NAME...             set this PC's desktops (niri kde)
   report-url                          where failure reports go (empty = off)
-  profiles                            profile picker rows (TSV: name description default-mark)
+  choices machines|apps|desktops      picker rows (TSV: name description current-mark hostname-mark)
   first-run [start|done]              show or record setup progress
-  status                              profile, features, one-time actions, last check
+  status                              machine, app set, desktop, features, one-time actions, last check
   menu ID...                          menu rows (TSV: id group label state description)
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
@@ -52,7 +54,9 @@ from pathlib import Path
 DOTS = Path(os.environ["SYSUP_DOTS"]) if os.environ.get("SYSUP_DOTS") else Path(__file__).resolve().parents[4]
 
 DEFAULTS = {
-    "profile": None,
+    "profile": None,   # machine: profiles/<name>.toml
+    "apps": None,      # app set: apps/<name>.toml; unset = the machine's suggestion
+    "desktops": None,  # desktops/<name>.toml, one or more; unset = niri
     "dotset": None,
     "paru": {"add": [], "remove": []},
     "flatpak": {"add": [], "remove": []},
@@ -61,7 +65,7 @@ DEFAULTS = {
     "once": {},
     "select": {},   # dotfiles / repos: subsets to deploy / clone; missing = all
     "first_run": None,  # date the first run finished; unset = bare `sysup` starts it
-    "features": [],  # optional features on top of the profile's (e.g. kde: Plasma next to niri)
+    "features": [],  # switches on top of the machine's and app set's (by hand)
     "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy); name: shown in reports (default anonymous)
     "autostart": {"add": [], "remove": []},  # login commands on top of the repo + profile lists
     "display": {},  # text_scale (applied by the dotfiles deploy)
@@ -119,8 +123,10 @@ ACTIONS = {
 ONCE = ["services", "snapper", "automount", "optimize", "keyboard", "greeter", "keyring-pam",
         "nvidia-niri", "install-scripts", "fish", "claude", "caveman-code", "dms-plugins", "ollama",
         "vms", "git-identity", "ssh-key", "fingerprint", "bitwarden", "yubikey-pin", "surface-secureboot"]
-# Offered only when the profile has this feature.
-ONCE_FEATURE = {"nvidia-niri": "nvidia", "ollama": "ollama-model", "vms": "windows-vm", "surface-secureboot": "linux-surface"}
+# Offered only when this PC has every feature (or desktop) named.
+ONCE_FEATURE = {"nvidia-niri": "nvidia niri", "ollama": "ollama-model", "vms": "windows-vm", "surface-secureboot": "linux-surface",
+                # The DMS greeter and shell run on niri; KDE alone has its own.
+                "greeter": "niri", "keyring-pam": "niri", "dms-plugins": "niri"}
 
 
 class ConfigError(Exception):
@@ -142,7 +148,9 @@ def _toml(path: Path) -> dict:
 class Repo:
     root: Path
     packages: dict = field(default_factory=dict)
-    profiles: dict = field(default_factory=dict)
+    profiles: dict = field(default_factory=dict)   # machines
+    apps: dict = field(default_factory=dict)       # app sets
+    desktops: dict = field(default_factory=dict)
     projects: list = field(default_factory=list)
     dotsets: list = field(default_factory=list)
 
@@ -161,12 +169,14 @@ class Repo:
 
 
 def load_repo(dots: Path = DOTS) -> Repo:
-    profiles = {p.stem: _toml(p) for p in sorted((dots / "profiles").glob("*.toml"))}
+    load = lambda d: {p.stem: _toml(p) for p in sorted((dots / d).glob("*.toml"))}
     sets = dots / "dotsets"
     return Repo(
         root=dots,
         packages=_toml(dots / "packages.toml"),
-        profiles=profiles,
+        profiles=load("profiles"),
+        apps=load("apps"),
+        desktops=load("desktops"),
         projects=_toml(dots / "projects.toml").get("repo", []),
         dotsets=sorted(p.name for p in sets.iterdir() if p.is_dir()) if sets.is_dir() else [],
     )
@@ -190,6 +200,9 @@ def load_local(path: Path | None = None) -> dict:
     for k in ("repos", "repos_seen"):  # this repo was called dots until 2026-12-13
         if isinstance(cfg["select"].get(k), list):
             cfg["select"][k] = ["sysup" if r == "dots" else r for r in cfg["select"][k]]
+    if "kde" in cfg["features"]:   # KDE was a feature until 2026-12-14
+        cfg["features"].remove("kde")
+        cfg["desktops"] = cfg["desktops"] or ["niri", "kde"]
     return cfg
 
 
@@ -220,7 +233,7 @@ def dumps(d: dict) -> str:
 
 
 # sysup rewrites the whole file, so hand-written comments would vanish without notice.
-CONFIG_HEADER = "# Written by sysup (sysup --pkg/--feature/--profile...). Values edited by hand stay; comments are not kept.\n"
+CONFIG_HEADER = "# Written by sysup (sysup --pkg/--profile/--apps...). Values edited by hand stay; comments are not kept.\n"
 
 
 def save_local(cfg: dict, path: Path | None = None) -> None:
@@ -298,10 +311,6 @@ def add_to_list(path: Path, section: str, name: str) -> None:
     os.replace(tmp, path)
 
 
-def valid_choice(cfg: dict, repo: Repo) -> bool:
-    return cfg.get("profile") in repo.profiles and (cfg.get("dotset") == "none" or cfg.get("dotset") in repo.dotsets)
-
-
 def host_profile(repo: Repo, host: str):
     """First profile whose `hostname` is a substring of host."""
     for name, prof in repo.profiles.items():
@@ -316,47 +325,44 @@ def _uniq(items):
     return list(dict.fromkeys(items))
 
 
-def feature_pkgs(repo: Repo, cfg: dict, src: str) -> list:
-    """Packages of every active feature: packages.toml [feature.<name>] paru/flatpak."""
-    sets = repo.packages.get("feature", {})
-    return [p for f in features(repo, cfg) for p in sets.get(f, {}).get(src, [])]
+def layers(repo: Repo, cfg: dict) -> list:
+    """The TOML files this PC's lists add up from: every PC, machine, app set, desktops."""
+    return [repo.packages, repo.profiles.get(cfg.get("profile"), {}), repo.apps.get(cfg.get("apps"), {}),
+            *(repo.desktops.get(d, {}) for d in cfg.get("desktops") or ["niri"])]
+
+
+def layered(repo: Repo, cfg: dict, src: str, fld: str) -> list:
+    """`[src] fld` of every layer, deduped."""
+    return _uniq(x for layer in layers(repo, cfg) for x in layer.get(src, {}).get(fld, []))
 
 
 def resolve(repo: Repo, cfg: dict) -> dict:
-    """install = repo + profile + feature sets + local add − local remove − declined − skip."""
-    prof = repo.profiles.get(cfg.get("profile"), {})
-    pk = repo.packages
-    skip = pk.get("paru", {}).get("skip", [])
+    """install = every layer + local add − local remove − declined − skip."""
     out = {}
+    skip = layered(repo, cfg, "paru", "skip")
     for src in ("paru", "flatpak"):
-        # profile drop / local remove: shared packages not installed on this machine (Plancia:
-        # vesktop-bin). Nothing uninstalls them: installed ones show up in prune-unlisted.
-        drop = (set(cfg[src]["remove"]) | set(cfg["declined"][src]) | (set(skip) if src == "paru" else set())
-                | set(prof.get(src, {}).get("drop", [])))
-        wanted = (pk.get(src, {}).get("install", []) + prof.get(src, {}).get("install", [])
-                  + feature_pkgs(repo, cfg, src) + cfg[src]["add"])
-        out[f"{src}_install"] = [p for p in _uniq(wanted) if p not in drop]
+        # Nothing uninstalls a local remove: an installed one shows up in prune-unlisted.
+        drop = set(cfg[src]["remove"]) | set(cfg["declined"][src]) | (set(skip) if src == "paru" else set())
+        out[f"{src}_install"] = [p for p in _uniq(layered(repo, cfg, src, "install") + cfg[src]["add"]) if p not in drop]
     out["ignore"] = _uniq(cfg["ignored"]["paru"] + cfg["ignored"]["flatpak"])
-    out["paru_hold"] = list(pk.get("paru", {}).get("hold", []))
-    out["paru_pin"] = list(pk.get("paru", {}).get("pin", []))
-    out["paru_skip"] = list(skip)
-    # Lists with no local overrides: repo + profile, deduped, minus the profile's [<src>].drop.
+    out["paru_hold"] = layered(repo, cfg, "paru", "hold")
+    out["paru_pin"] = layered(repo, cfg, "paru", "pin")
+    out["paru_skip"] = skip
+    # Lists with no local overrides.
     for key, (src, fld) in {"systemd_enable": ("systemd", "enable"), "systemd_user": ("systemd", "user"),
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow")}.items():
-        out[key] = [p for p in _uniq(pk.get(src, {}).get(fld, []) + prof.get(src, {}).get(fld, []))
-                    if p not in prof.get(src, {}).get("drop", [])]
-    # Login commands (niri spawn-sh-at-startup): repo + profile + local add − local remove.
+        out[key] = layered(repo, cfg, src, fld)
+    # Login commands (niri spawn-sh-at-startup).
     auto = cfg["autostart"]
-    out["autostart"] = [c for c in _uniq(pk.get("autostart", {}).get("apps", [])
-                                         + prof.get("autostart", {}).get("apps", []) + auto["add"])
+    out["autostart"] = [c for c in _uniq(layered(repo, cfg, "autostart", "apps") + auto["add"])
                         if c not in auto["remove"]]
     return out
 
 
 def features(repo: Repo, cfg: dict) -> list:
-    """The profile's features plus this machine's own (local `features`)."""
-    return _uniq(repo.profiles.get(cfg.get("profile"), {}).get("features", []) + cfg["features"])
+    """Switches of every layer plus this PC's own (local `features`)."""
+    return _uniq([f for layer in layers(repo, cfg) for f in layer.get("features", [])] + cfg["features"])
 
 
 def report_url(repo: Repo, cfg: dict) -> str:
@@ -366,7 +372,7 @@ def report_url(repo: Repo, cfg: dict) -> str:
 
 def default_repos(repo: Repo, cfg: dict) -> set:
     """projects.toml names cloned without a repo-menu choice: all with feature all-repos
-    (desktop, surface), else only sysup (2026-12-08: Plancia gets this repo only)."""
+    (app sets viridjan, viridjan_light), else only sysup."""
     names = {p["name"] for p in repo.projects}
     return names if "all-repos" in features(repo, cfg) else names & {"sysup"}
 
@@ -414,7 +420,7 @@ def _table(title: str, header: tuple, rows: list, width: int) -> list:
 
 def usage_types(*files: Path) -> dict:
     """{name: heading} from the `# Heading` comment above each item of every `install = [`
-    array (the usage groups in packages.toml and the profiles). First comment line wins."""
+    array (the usage groups in the repo lists). First comment line wins."""
     out = {}
     for f in files:
         if not f.exists():
@@ -440,11 +446,11 @@ def usage_types(*files: Path) -> dict:
     return out
 
 
-def preview_text(plan: Path, profile: str, dotset: str, feats: list, width: int = 100,
+def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
                  groups: dict | None = None) -> str:
     """`sysup --plan`: the resolved plan as one table per use (install, services...)."""
     rd = lambda n: [r for r in (plan / f"{n}.list").read_text().splitlines() if r] if (plan / f"{n}.list").exists() else []
-    out = [f"Profile: {profile}   Dotfiles: {dotset}", f"Features: {', '.join(feats) or 'none'}", ""]
+    out = [choice, f"Features: {', '.join(feats) or 'none'}", ""]
     groups = groups or {}
     by = {}
     for n in rd("paru-install") + rd("flatpak-install"):
@@ -476,18 +482,16 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     dotset = cfg.get("dotset")
     feats = features(repo, cfg)
     stow = [p for p in repo.stow_pkgs(dotset, cfg.get("profile"))
-            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)]
+            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)
+            and (p != "niri" or "niri" in (cfg.get("desktops") or ["niri"]))]
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
-    # Audit membership ignores [declined]: a declined package is still known. Profile drop and
-    # local remove are not: installed here, they are unlisted, so prune-unlisted offers them.
-    prof = repo.profiles.get(cfg.get("profile"), {})
+    # Audit membership ignores [declined]: a declined package is still known. A local remove is
+    # not: installed here, it is unlisted, so prune-unlisted offers it.
     known = _uniq([p for src in ("paru", "flatpak")
-                   for p in (repo.packages.get(src, {}).get("install", [])
-                             + prof.get(src, {}).get("install", []) + feature_pkgs(repo, cfg, src)
-                             + cfg[src]["add"] + repo.packages.get(src, {}).get("keep", []))
-                   if p not in cfg[src]["remove"] and p not in prof.get(src, {}).get("drop", [])])
+                   for p in (layered(repo, cfg, src, "install") + cfg[src]["add"] + layered(repo, cfg, src, "keep"))
+                   if p not in cfg[src]["remove"]])
     files = {
         "known-packages.list": known,
         "paru-install.list": r["paru_install"],
@@ -503,11 +507,12 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     for name, items in files.items():
         (outdir / name).write_text("".join(f"{i}\n" for i in items))
     # Included by config.kdl as cfg/autostart.kdl; json.dumps escapes " and \\ the KDL way.
-    (outdir / "autostart.kdl").write_text("// Generated by sysup from [autostart] (packages.toml, profile, local config).\n"
+    (outdir / "autostart.kdl").write_text("// Generated by sysup from [autostart] (desktop, app set, machine, local config).\n"
         + "".join(f"spawn-sh-at-startup {json.dumps(c, ensure_ascii=False)}\n" for c in r["autostart"]))
     set_dir = "" if dotset in (None, "none") else str(repo.root / "dotsets" / dotset)
-    env = {"SYSUP_PROFILE": cfg.get("profile") or "", "SYSUP_DOTSET": dotset or "none",
-           "SYSUP_DOTSET_DIR": set_dir, "SYSUP_FEATURES": " ".join(features(repo, cfg)),
+    env = {"SYSUP_PROFILE": cfg.get("profile") or "", "SYSUP_APPS": cfg.get("apps") or "",
+           "SYSUP_DESKTOPS": " ".join(cfg.get("desktops") or ["niri"]), "SYSUP_DOTSET": dotset or "none",
+           "SYSUP_DOTSET_DIR": set_dir, "SYSUP_FEATURES": " ".join(feats),
            "SYSUP_TEXT_SCALE": str(cfg["display"].get("text_scale", "")),
            # Failure reports (ntfy topic); a local `[report] url = ""` turns them off.
            "SYSUP_REPORT_URL": report_url(repo, cfg),
@@ -518,11 +523,17 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
 
 
 # Renamed profiles: a local config naming the old one is moved to the new name.
-PROFILE_RENAMES = {"desktop": "vj_desktop"}  # 2026-12-08
+PROFILE_RENAMES = {"desktop": "vj_desktop", "surface": "vj_surface"}  # 2026-12-08, 2026-12-14
+
+
+def suggested_dotset(repo: Repo, apps) -> str:
+    name = repo.apps.get(apps, {}).get("dotset", "none")
+    return name if name in repo.dotsets else "none"
 
 
 def effective(repo: Repo, persist=True) -> dict:
-    """Local config with profile/dotset filled from the hostname when unset or stale."""
+    """Local config with every unset or stale choice filled in: the machine from the hostname,
+    the app set from the machine, the dotfile set from the app set."""
     cfg = load_local()
     new = PROFILE_RENAMES.get(cfg.get("profile"))
     if new and new in repo.profiles:
@@ -531,19 +542,17 @@ def effective(repo: Repo, persist=True) -> dict:
             raw = load_local()
             raw["profile"] = new
             save_local(raw)
-    if not valid_choice(cfg, repo):
-        # A valid chosen profile survives a stale dotset (renamed/removed set).
-        name = cfg.get("profile")
-        if name not in repo.profiles:
-            host = os.environ.get("HOSTNAME") or socket.gethostname()
-            name = host_profile(repo, host)
-            if not name:
-                raise ConfigError(f"no profile for host '{host}' — run 'sysup --profile NAME' "
-                                  f"({', '.join(repo.profiles)})")
-        cfg["profile"] = name
-        cfg["dotset"] = repo.profiles[name].get("dotset", "none")
-        if cfg["dotset"] not in repo.dotsets:
-            cfg["dotset"] = "none"
+    if cfg.get("profile") not in repo.profiles:
+        host = os.environ.get("HOSTNAME") or socket.gethostname()
+        cfg["profile"] = host_profile(repo, host)
+        if not cfg["profile"]:
+            raise ConfigError(f"no profile for host '{host}' — run 'sysup --profile NAME' "
+                              f"({', '.join(repo.profiles)})")
+    if cfg["apps"] not in repo.apps:
+        cfg["apps"] = repo.profiles[cfg["profile"]].get("apps")
+    cfg["desktops"] = [d for d in cfg["desktops"] or [] if d in repo.desktops] or ["niri"]
+    if cfg["dotset"] != "none" and cfg["dotset"] not in repo.dotsets:
+        cfg["dotset"] = suggested_dotset(repo, cfg["apps"])
     return cfg
 
 
@@ -685,7 +694,7 @@ def unlisted_rows(plan: Path, explicit=None) -> list:
 
 
 def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None, keep=(),
-           marked=()) -> list:
+           marked=(), tracked=True) -> list:
     """Lines to print; empty when nothing to report. `explicit`: every explicitly
     installed package/flatpak (unlisted check); `installed`: apps with a launcher."""
     explicit = set(detect_explicit()) if explicit is None else explicit
@@ -696,6 +705,8 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     unlisted = sorted(a for a in explicit if a not in listed and a not in marked)   # marked to remove: own warning
     if unlisted:
         lines.append(f"{len(unlisted)} installed but in no package list: " + " ".join(unlisted))
+    if not tracked:   # KDE alone: DMS records nothing, so every app would look unused
+        return lines
     cutoff = now - days * 86400
     if not first or time.mktime(time.strptime(first, "%Y-%m-%d")) > cutoff:
         # Launcher data alone misses keybind/autostart launches: wait for a full window.
@@ -758,8 +769,9 @@ def evaluate(rows: list, ignored: list, first: str | None, top: int = 10) -> lis
 
 
 def shared_keep() -> list:
-    """packages.toml [evaluator] keep: apps marked "to keep" on every machine."""
-    return load_repo().packages.get("evaluator", {}).get("keep", [])
+    """[evaluator] keep of every layer: apps never scored, whatever this PC marked."""
+    repo = load_repo()
+    return layered(repo, effective(repo, persist=False), "evaluator", "keep")
 
 
 def review_save(rows: list, explicit: dict, shared=()) -> None:
@@ -803,8 +815,11 @@ def last_check(path=None, now=None) -> str:
 
 
 def once_tasks(repo: Repo, cfg: dict) -> list:
-    have = set(features(repo, cfg))
-    return [(i, ACTIONS[i][1]) for i in ONCE if ONCE_FEATURE.get(i) in (None, *have)]
+    return [(i, ACTIONS[i][1]) for i in ONCE if offered(repo, cfg, i)]
+
+
+def offered(repo: Repo, cfg: dict, i: str) -> bool:
+    return set(ONCE_FEATURE.get(i, "").split()) <= {*features(repo, cfg), *(cfg.get("desktops") or ["niri"])}
 
 
 def once_state(cfg: dict, i: str) -> str:
@@ -817,10 +832,9 @@ def menu_rows(repo: Repo, cfg: dict, ids) -> list:
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
-    have = set(features(repo, cfg))
     return ["\t".join((i, *ACTIONS[i][:2], once_state(cfg, i) if i in ONCE else "", ACTIONS[i][2]))
             for i in sorted(ids, key=lambda i: GROUPS.index(ACTIONS[i][0]))
-            if ONCE_FEATURE.get(i) in (None, *have)]
+            if offered(repo, cfg, i)]
 
 
 def actions_table(ids) -> list:
@@ -833,8 +847,13 @@ def actions_table(ids) -> list:
     return out + [f"    {i}" for i in ids if i not in ACTIONS]
 
 
+def choice_line(cfg: dict) -> str:
+    return (f"machine: {cfg['profile']}   apps: {cfg['apps'] or 'none'}   "
+            f"desktop: {' + '.join(cfg['desktops'])}   dotfiles: {cfg['dotset']}")
+
+
 def status_lines(repo: Repo, cfg: dict) -> list:
-    out = [f"profile: {cfg['profile']}   dotset: {cfg['dotset']}",
+    out = [choice_line(cfg),
            f"features: {' '.join(features(repo, cfg)) or '-'}", "", "one-time actions (sysup --actions ID):"]
     width = max(len(i) for i in ONCE)
     for i, label in once_tasks(repo, cfg):
@@ -920,22 +939,29 @@ def _once_ids(ids) -> list:
     return [i for i in ids if i in known]
 
 
-def cmd_add(where: str, src: str, name: str, profile: str = "") -> None:
+def _known(what: str, name: str, names) -> None:
+    if name not in names:
+        raise ConfigError(f"unknown {what} '{name}' — choose one of: {', '.join(names)}")
+
+
+def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
     if src not in ("paru", "flatpak"):
         raise ConfigError(f"source must be paru or flatpak, not '{src}'")
-    if where in ("shared", "profile"):
-        if where == "profile" and not profile:
-            raise ConfigError("no profile chosen — run: sysup --profile NAME")
-        path = DOTS / "packages.toml" if where == "shared" else DOTS / "profiles" / f"{profile}.toml"
-        if not path.exists():
-            raise ConfigError(f"{path} does not exist")
-        add_to_list(path, src, name)
+    if where in ("shared", "machine", "apps", "all-apps"):
+        if where in ("machine", "apps") and not to:
+            raise ConfigError(f"no {'machine' if where == 'machine' else 'app set'} chosen — run: sysup --profile NAME")
+        paths = {"shared": [DOTS / "packages.toml"], "machine": [DOTS / "profiles" / f"{to}.toml"],
+                 "apps": [DOTS / "apps" / f"{to}.toml"], "all-apps": sorted((DOTS / "apps").glob("*.toml"))}[where]
+        for path in paths:
+            if not path.exists():
+                raise ConfigError(f"{path} does not exist")
+            add_to_list(path, src, name)
         return
     cfg = load_local()
     target = {"local": cfg[src]["add"], "remove": cfg[src]["remove"],
               "ignore": cfg["ignored"][src]}.get(where)
     if target is None:
-        raise ConfigError(f"unknown target '{where}' (shared profile local remove ignore)")
+        raise ConfigError(f"unknown target '{where}' (shared machine apps all-apps local remove ignore)")
     if name not in target:
         target.append(name)
         save_local(cfg)
@@ -1102,8 +1128,9 @@ def main(argv) -> int:
             with tempfile.TemporaryDirectory(prefix="sysup-preview.") as directory:
                 plan = Path(directory)
                 write_plan(repo, cfg, plan, *picks)
-                files = [repo.root / "packages.toml", repo.root / "profiles" / f"{cfg['profile']}.toml"]
-                print(preview_text(plan, cfg["profile"], cfg["dotset"], features(repo, cfg),
+                files = [repo.root / f for f in ("packages.toml", f"profiles/{cfg['profile']}.toml",
+                                                 f"apps/{cfg['apps']}.toml", *(f"desktops/{d}.toml" for d in cfg["desktops"]))]
+                print(preview_text(plan, choice_line(cfg), features(repo, cfg),
                                    shutil.get_terminal_size((100, 24)).columns, usage_types(*files)))
         return 0
     if cmd == "unlisted" and len(args) == 1:
@@ -1139,22 +1166,43 @@ def main(argv) -> int:
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
                                keep=load_local()["evaluator"]["ignore"] + shared_keep(),
-                               marked=load_local()["paru"]["remove"] + load_local()["flatpak"]["remove"])))
+                               marked=load_local()["paru"]["remove"] + load_local()["flatpak"]["remove"],
+                               tracked="niri" in (load_local()["desktops"] or ["niri"]))))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)
         return 0
     if cmd == "choose" and len(args) in (1, 2):
-        repo = load_repo()
-        if args[0] not in repo.profiles:
-            raise ConfigError(f"unknown profile '{args[0]}' — choose one of: {', '.join(repo.profiles)}")
-        dotset = args[1] if len(args) == 2 else repo.profiles[args[0]].get("dotset", "none")
-        if dotset != "none" and dotset not in repo.dotsets:
-            raise ConfigError(f"unknown dotfile set '{dotset}' — choose one of: none, {', '.join(repo.dotsets)}")
-        cfg = load_local()
-        cfg["profile"], cfg["dotset"] = args[0], dotset
+        repo, cfg = load_repo(), load_local()
+        name = args[0] if args[0] in repo.profiles else PROFILE_RENAMES.get(args[0], args[0])
+        _known("machine", name, repo.profiles)
+        if len(args) == 2:
+            _known("dotfile set", args[1], ["none", *repo.dotsets])
+            cfg["dotset"] = args[1]
+        cfg["profile"] = name
         save_local(cfg)
-        print(f"profile: {args[0]}   dotset: {dotset}")
+        print(choice_line(effective(repo)))
+        return 0
+    if cmd == "choose-apps" and len(args) == 1:
+        repo, cfg = load_repo(), load_local()
+        _known("app set", args[0], repo.apps)
+        try:
+            old = suggested_dotset(repo, effective(repo, persist=False)["apps"])
+        except ConfigError:
+            old = None   # no machine chosen yet
+        cfg["apps"] = args[0]
+        if cfg["dotset"] in (None, old):   # a dotfile set picked by hand stays
+            cfg["dotset"] = suggested_dotset(repo, args[0])
+        save_local(cfg)
+        print(f"apps: {args[0]}")
+        return 0
+    if cmd == "choose-desktops" and args:
+        repo, cfg = load_repo(), load_local()
+        for d in args:
+            _known("desktop", d, repo.desktops)
+        cfg["desktops"] = sorted(set(args), key=lambda d: (d != "niri", d))
+        save_local(cfg)
+        print(f"desktop: {' + '.join(cfg['desktops'])}")
         return 0
     if cmd == "report-name" and len(args) == 1:
         cfg = load_local()
@@ -1165,21 +1213,18 @@ def main(argv) -> int:
         save_local(cfg)
         print(f"reports: {args[0] or 'anonymous'}")
         return 0
-    if cmd == "feature" and len(args) == 2:
-        name, state = args
-        if state not in ("on", "off") or not re.fullmatch(r"[a-z0-9-]+", name):
-            raise ConfigError("usage: feature NAME on|off")
-        cfg = load_local()
-        cfg["features"] = [f for f in cfg["features"] if f != name] + ([name] if state == "on" else [])
-        save_local(cfg)
-        print(f"features: {' '.join(cfg['features']) or '(none)'}")
-        return 0
-    if cmd == "profiles" and not args:
+    if cmd == "choices" and args in (["machines"], ["apps"], ["desktops"]):
         repo, cfg = load_repo(), load_local()
-        default = cfg["profile"] if cfg["profile"] in repo.profiles else \
-            host_profile(repo, os.environ.get("HOSTNAME") or socket.gethostname())
-        for name, p in repo.profiles.items():
-            print(f"{name}\t{p.get('description', '')}\t{'*' if name == default else ''}")
+        host = host_profile(repo, os.environ.get("HOSTNAME") or socket.gethostname())
+        try:
+            now = effective(repo, persist=False)
+        except ConfigError:   # unknown host, nothing chosen yet
+            now = cfg
+        items, current = {"machines": (repo.profiles, [now["profile"]]), "apps": (repo.apps, [now["apps"]]),
+                          "desktops": (repo.desktops, now["desktops"] or ["niri"])}[args[0]]
+        for name in sorted(items, key=lambda n: (n != "niri", n)):
+            print(f"{name}\t{items[name].get('description', '')}\t{'*' if name in current else ''}\t"
+                  f"{'host' if args[0] == 'machines' and name == host else ''}")
         return 0
     if cmd == "first-run" and args in ([], ["start"], ["done"]):
         cfg = load_local()

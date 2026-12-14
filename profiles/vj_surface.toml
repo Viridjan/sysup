@@ -1,10 +1,10 @@
 description = "Surface Pro 9 \u2014 touch, stylus"
 # Substring of the hostname; preselected on first run and used by `sysup` without a config.
 hostname = "surface"
-# Default dotfile set (dotsets/<name>/); each machine may pick another.
-dotset = "viridjan"
-# Behaviour switches read by sysup (_has_feature).
-features = ["linux-surface", "all-repos"]
+# App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
+apps = "viridjan_light"
+# Hardware switches read by sysup (_has_feature).
+features = ["linux-surface"]
 
 [paru]
 install = [
@@ -32,6 +32,7 @@ install = [
 
     # Power management (power-profiles-daemon, shared list, conflicts with tlp)
     "thermald",
+    "intel-lpmd",  # Intel hybrid CPUs only
 
     # Backlight control (niri keybinds)
     "brightnessctl",
@@ -44,22 +45,12 @@ install = [
     "lib32-vulkan-intel",
     "intel-media-driver",
     "intel-compute-runtime",
-
-    # Supernote tablet
-    "imagemagick",  # montage: page sheets for second_brain's /supernote skill (desktop + Surface)
 ]
 
 [systemd]
 # iptsd is a template (iptsd@<dev>) started by udev; nothing to enable.
 enable = ["iio-sensor-proxy", "thermald"]
 
-# Supernote tablet, desktop + Surface only (2026-12-13, user); setup_claude registers the MCP.
-[npm]
-install = ["supernote-mcp"]
-
-[uv]
-install = ["supernotelib"]  # supernote-tool: .note -> PNG/PDF, for second_brain's /supernote skill
-
 [autostart]
-# Login commands (niri spawn-sh-at-startup); see profiles/vj_desktop.toml.
+# Login commands on niri (see desktops/niri.toml).
 apps = ["iio-niri listen --monitor eDP-1"]

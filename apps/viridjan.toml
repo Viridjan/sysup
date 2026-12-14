@@ -1,0 +1,192 @@
+description = "Everything: office, graphics, LaTeX, development, local AI, VR, Windows VM"
+# Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
+dotset = "viridjan"
+# Switches read by sysup (_has_feature): ollama-model + rag-stack = local AI, windows-vm = Windows 11 VM,
+# all-repos = clone every projects.toml repo.
+features = ["ollama-model", "rag-stack", "windows-vm", "all-repos"]
+
+# A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
+[paru]
+install = [
+    # System tools
+    "fish",
+    "fisher",
+    "micro",  # the editor
+    "zsh",  # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
+    "tree",
+    "bitwarden",
+    "bitwarden-cli",  # bw: sysup wifi-export / wifi-import
+    "ffmpegthumbnailer",
+
+    # Applications
+    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "vlc",
+    "vlc-plugins-all",
+    "qbittorrent",
+    "joplin-desktop",
+    "poppler-glib",
+    "pavucontrol",
+    "vscodium",
+    "proton-vpn-gtk-app",
+
+    # Music
+    "beets",  # music library organizer and tagger (beet)
+    "mpv",  # dux-player playback backend; launcher entry hidden (VLC plays video)
+    "nicotine+",  # Soulseek client (re-added 2026-11-03)
+
+    # Chat
+    "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
+    "whatsie",
+    "telegram-desktop",
+
+    # Development
+    "claude-code",
+    "tmux",
+    "go",  # builds dux-player (projects.toml)
+    "git-filter-repo",
+    "godot",
+    "rust",
+
+    # CLI tools
+    "rofi-ykman-git",
+    "duf",
+    "glances",
+    "fastfetch",
+    "rclone",
+    "libdvdcss",
+
+    # Containers (Windows VM, Milvus)
+    "docker",
+    "docker-compose",
+
+    # Spell-check dictionaries (wordcraft, enchant/GTK apps read /usr/share/hunspell)
+    "hunspell-it",
+    "hunspell-en_gb",
+    "hunspell-en_us",
+
+    # Theme extras
+    "satty",
+    "chafa",
+
+    # Terminal & fonts
+    "alacritty",
+    "ttf-meslo-nerd",
+    "ttf-space-mono-nerd",
+    "awesome-terminal-fonts",
+
+    # Office and graphics apps
+    "vectorcraft-bin",
+    "gridcraft-bin",
+    "pdfcraft-bin",
+    "wordcraft-bin",
+    "photocraft-bin",
+    "designcraft-bin",
+    "figcraft-bin",
+    "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
+    "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
+
+    # Games
+    "quiver-launcher-bin",  # launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
+
+    # Browsers
+    "brave-origin-bin",
+    "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
+
+    # OCR
+    "tesseract",
+    "tesseract-data-ita",
+
+    # LaTeX
+    "texlive-basic",
+    "texlive-latex",
+    "texlive-latexrecommended",
+    "texlive-binextra",
+    "perl-yaml-tiny",
+    "perl-file-homedir",
+    "texlive-latexextra",
+    "texlive-fontsrecommended",
+    "texlive-mathscience",
+    "texlive-pictures",
+    "texlive-bibtexextra",
+    "biber",
+    "texlive-langitalian",
+    "gnuplot",
+
+    # AI / local LLM
+    "ollama-rocm",  # AMD build
+
+    # VR
+    # Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
+    # Headset client APK must match `pacman -Q alvr-bin`.
+    "alvr-bin",
+
+    # Home Assistant
+    "dux-shell-plugin-hass-git",
+
+    # Supernote tablet
+    "imagemagick",  # montage: page sheets for second_brain's /supernote skill
+]
+
+[flatpak]
+install = [
+    # Applications
+    "com.spotify.Client",
+    "com.bambulab.BambuStudio",
+]
+
+[systemd]
+enable = ["docker", "ollama"]
+# dcal: Dux Calendar sync + reminders.
+# LightRAG servers, one per document set (rag-stack; template unit lightrag@.service in the
+# systemd-user dotset, settings in ~/.local/share/lightrag/<set>/.env): summit :9621, dots :9622.
+# lightrag-index@<project>.timer: daily `lightrag-index ~/Projects/<project>` (changed docs only).
+# sysup-reports: failure reports from every machine → ~/.local/state/dots/reports + notification.
+user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer", "sysup-reports"]
+
+# rag-stack (docs/rag-tools.md): MCP servers registered by setup_claude (_setup_rag)
+[npm]
+install = [
+    "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
+    "@coding-solo/godot-mcp",      # run/inspect Godot projects
+    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it. No ghidra: no native binaries
+    "supernote-mcp",               # Supernote tablet MCP; setup_claude registers it
+]
+
+[uv]
+install = [
+    "graphifyy",  # /graphify knowledge-graph skill
+    "lightrag-hku[api] --with ollama",  # graph + vector RAG over docs, lightrag.service (server crashes without ollama)
+    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
+]
+
+[codium]
+# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
+install = ["James-Yu.latex-workshop"]  # LaTeX build/preview
+
+[ufw]
+# Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
+# one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
+allow = [
+    "2234/tcp",  # nicotine+ (Soulseek) listen port: lets peers browse/download your shares
+]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml); placement: window rules in config.kdl.
+apps = [
+    "mailcraft", "whatsie", "Telegram",
+    "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
+    "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
+    "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
+    "steam", "flatpak run com.spotify.Client",
+    "quiver-games",                    # moves windows Quiver Launcher starts to main
+]
+
+[evaluator]
+# Never scored or reported unused by the System check.
+keep = [
+    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar-bin", "nicotine+",
+    "photocraft-bin", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
+    "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
+]

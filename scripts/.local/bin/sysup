@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────
 # sysup — bootstrap + maintenance for CachyOS
-# Supports: desktop (tower) and surface (Surface Pro 9)
+# One PC = machine (profiles/) + app set (apps/) + desktops (desktops/)
 #
 # Usage:
 #   sysup            # full bootstrap
@@ -92,8 +92,10 @@ _ensure_plan() {
     MACHINE="${SYSUP_PROFILE:-}"
     export SYSUP_PLAN_DIR
 }
-# Profile switches, e.g. `_has_feature linux-surface` (profiles/<name>.toml).
+# Switches of the machine, app set and desktops, e.g. `_has_feature linux-surface` (`features` in their TOML).
 _has_feature() { [[ " ${SYSUP_FEATURES:-} " == *" $1 "* ]]; }
+# False on a PC with KDE alone: no niri config, DMS, or DMS login screen there.
+_niri_on() { [[ " ${SYSUP_DESKTOPS:-niri} " == *" niri "* ]]; }
 
 # Never removed by sysup (conflict swaps, demotions, orphan removal), whatever
 # the lists say: kernels, firmware, microcode, bootloader, base system, keyrings.
@@ -323,13 +325,13 @@ _fix_stow() {
 _fix_unlisted() {
     local p="$1" src=flatpak
     [[ "$(pacman -Qq -- "$p" 2>/dev/null)" == "$p" ]] && src=paru
-    _ask "unlisted $src package $p: [p]ackages.toml / pro[f]ile ${MACHINE:-?} / [m] this machine / [i]gnore / [s]kip"
+    _ask "unlisted $src package $p: [a]pp set ${SYSUP_APPS:-?} / [e]very app set / [m]achine ${MACHINE:-?} / [p] only this PC / [i]gnore / [s]kip"
     case "$FIX_REPLY" in
-        p) _py add shared "$src" "$p" && ok "$p → packages.toml (commit it)" ;;
-        f) [[ -n "${MACHINE:-}" ]] || { warn "no active profile"; return 1; }
-           _py add profile "$src" "$p" "$MACHINE" && ok "$p → profiles/$MACHINE.toml (commit it)" ;;
-        m) _py add local "$src" "$p" && ok "$p kept on this machine (local config)" ;;
-        i) _py add ignore "$src" "$p" && ok "$p ignored on this machine" ;;
+        a) _py add apps "$src" "$p" "${SYSUP_APPS:-}" && ok "$p → apps/$SYSUP_APPS.toml (commit it)" ;;
+        e) _py add all-apps "$src" "$p" && ok "$p → every apps/*.toml (commit them)" ;;
+        m) _py add machine "$src" "$p" "${MACHINE:-}" && ok "$p → profiles/$MACHINE.toml (commit it)" ;;
+        p) _py add local "$src" "$p" && ok "$p kept on this PC (local config)" ;;
+        i) _py add ignore "$src" "$p" && ok "$p ignored on this PC" ;;
         *) return 1 ;;
     esac
 }
@@ -560,7 +562,7 @@ _send_report() {
     body=$(mktemp) || return 0
     {
         if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
-        echo "from: $who   profile: ${SYSUP_PROFILE:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
+        echo "from: $who   profile: ${SYSUP_PROFILE:-?}   apps: ${SYSUP_APPS:-?}   desktop: ${SYSUP_DESKTOPS:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
         echo "repo: $(git -C "$DOTS_DIR" log -1 --format='%h %cs %s' 2>/dev/null)"
         # Near the top and in every report: the profile lists are edited from it.
         reviewed=$(_py review-list) || reviewed=""
@@ -788,7 +790,7 @@ _mark_done() { { : > "$STAMP_DIR/$1"; } 2>/dev/null || true; }
 detect_machine() {
     _ensure_plan
     [[ -n "$MACHINE" ]] || die "no profile chosen — run: sysup --profile NAME"
-    ok "profile: $MACHINE"
+    ok "machine: $MACHINE   apps: ${SYSUP_APPS:-none}   desktop: ${SYSUP_DESKTOPS:-niri}"
 }
 
 # ─── Phase 2: Paru ───────────────────────────────────────
@@ -2335,7 +2337,7 @@ _no_rea() {
     _npm_drop rea rea-agents
 }
 
-# Feature kde (niri + Plasma): Windows 11 look for Plasma, user-level files only (2026-12-14).
+# Desktop kde: Windows 11 look for Plasma, user-level files only (2026-12-14).
 # Pinned to a reviewed commit: read the diff before moving _KDE_THEME_REV. Left out on purpose:
 # its tray/taskbar (root, rebuilt per Plasma version), lock and login screens, and its apps,
 # fonts and shortcuts (they change niri's defaults too).
@@ -2484,7 +2486,7 @@ _sc() {
     if [[ "$kind" == user ]]; then systemctl --user "$@"; else sudo systemctl "$@"; fi
 }
 
-# Units come from packages.toml/profiles [systemd] (systemd-*.list in the plan).
+# Units come from [systemd] in the repo lists (systemd-*.list in the plan).
 # sysup records what it enabled; a unit dropped from the lists is disabled
 # (not stopped — that happens at the next boot, so nothing dies mid-session).
 # Nothing is disabled on the first run, before there is a record.
@@ -2507,6 +2509,10 @@ enable_services() {
         if [[ "$kind" == user ]] && ! systemctl --user is-active --quiet graphical-session.target 2>/dev/null; then
             now_flag=""
         fi
+        # Enabling a login screen over another one needs -f, and starting it would end this session.
+        [[ "$u" != greetd ]] || ! _other_login_screen greetd || now_flag=-f
+        # The DMS bar belongs to niri: never start it inside a running Plasma.
+        [[ "$u" != dms.service || "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]] || now_flag=""
         if _sc "$kind" enable $now_flag "$u"; then
             ok "enabled: $tag"
             now+="$kind $u"$'\n'
@@ -2531,6 +2537,11 @@ enable_services() {
             [[ -n "$u" ]] || continue
             grep -qxF "$kind $u" <<< "$now" && continue
             local tag="$u"; [[ "$kind" == user ]] && tag="$u (user)"
+            # KDE alone: the old login screen stays until Plasma's is there to replace it.
+            if [[ "$u" == greetd ]] && ! _niri_on && ! systemctl cat plasmalogin.service &>/dev/null; then
+                _failw login "Plasma's login screen is not installed — keeping the current one"
+                now+="$kind $u"$'\n'; continue
+            fi
             if ! _sc "$kind" cat "$u" &>/dev/null; then
                 info "no longer installed, forgotten: $tag"
             elif _sc "$kind" disable "$u"; then
@@ -2545,6 +2556,23 @@ enable_services() {
     mv "$managed.tmp" "$managed"
     _ensure_graphical_login
     ufw_allow
+}
+
+# Another display manager than $1 owns display-manager.service.
+_other_login_screen() {
+    local dm
+    dm=$(readlink "${SYSUP_ETC:-/etc}/systemd/system/display-manager.service" 2>/dev/null) || return 1
+    [[ "${dm##*/}" != "$1.service" ]]
+}
+
+# End of --update: services and login screen follow the machine, app set and desktop once after
+# each change of them (Profile menu, --profile/--apps/--desktop). A failure is retried next time.
+_apply_choices() {
+    local want="${SYSUP_PROFILE:-} ${SYSUP_APPS:-} ${SYSUP_DESKTOPS:-}" i=${#_RESULT_STATES[@]}
+    [[ "$(cat "$STAMP_DIR/choices-applied" 2>/dev/null)" != "$want" ]] || return 0
+    enable_services
+    for (( ; i < ${#_RESULT_STATES[@]}; i++ )); do [[ "${_RESULT_STATES[$i]}" != fail ]] || return 0; done
+    printf '%s\n' "$want" > "$STAMP_DIR/choices-applied" || true
 }
 
 # Profile set_hostname (plan env SYSUP_SET_HOSTNAME): the desktop is vj-desktop
@@ -2581,26 +2609,27 @@ _stale_app_locks() {
 # greetd must own display-manager.service (`enable` fails while another display
 # manager holds the alias), the default target must be graphical, and greetd must
 # run dms-greeter, not its stock agreety text login. The greeter lists every
-# session in /usr/share/wayland-sessions (niri, Plasma with feature kde).
+# session in /usr/share/wayland-sessions. With KDE alone it is Plasma's own login screen instead.
 _ensure_graphical_login() {
-    local etc=${SYSUP_ETC:-/etc} sessions=${SYSUP_SESSIONS:-/usr/share/wayland-sessions} dm
-    systemctl cat greetd.service &>/dev/null || { warn "greetd not installed — no graphical login"; return 0; }
-    [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop) — run: sysup --actions install"
+    local etc=${SYSUP_ETC:-/etc} sessions=${SYSUP_SESSIONS:-/usr/share/wayland-sessions} dm=greetd
+    _niri_on || dm=plasmalogin   # the DMS greeter itself runs on niri
+    systemctl cat "$dm.service" &>/dev/null || { warn "$dm not installed — login screen not changed"; return 0; }
+    ! _niri_on || [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop) — run: sysup --actions install"
     if _has_feature kde && ! compgen -G "$sessions/plasma*.desktop" >/dev/null; then
         warn "Plasma session missing — run: sysup --actions install"
     fi
-    dm=$(readlink -f "$etc/systemd/system/display-manager.service" 2>/dev/null || true)
-    if [[ "${dm##*/}" != greetd.service ]]; then
-        if sudo systemctl enable -f greetd.service; then
-            ok "login: greetd is the display manager${dm:+ (was ${dm##*/})}"
+    if [[ ! -L "$etc/systemd/system/display-manager.service" ]] || _other_login_screen "$dm"; then
+        if sudo systemctl enable -f "$dm.service"; then
+            ok "login: $dm is the login screen (from the next boot)"
         else
-            _failw login "could not make greetd the display manager"
+            _failw login "could not make $dm the login screen"
         fi
     fi
     if [[ "$(systemctl get-default 2>/dev/null)" != graphical.target ]]; then
         sudo systemctl set-default graphical.target && ok "login: boots to graphical.target" \
             || _failw login "could not set the default target to graphical.target"
     fi
+    _niri_on || return 0
     # At 0600 (DMS's autologin toggle) neither this check nor dms-greeter can read it, and a
     # configured greeter looked missing (2026-12-13).
     _greetd_config_owner
@@ -2689,6 +2718,7 @@ setup_keyboard() {
 }
 
 setup_greeter() {
+    _niri_on || { info "KDE only — Plasma's login screen is used (Enable system services)"; return 0; }
     # Greeter split out of the dms binary; `dms greeter` is now a deprecated shim.
     if ! command -v dms-greeter &>/dev/null; then
         warn "dms-greeter not found — skipping greeter setup"
@@ -3301,6 +3331,7 @@ dms_export() {
 }
 
 dms_import() {
+    _niri_on || { info "KDE only — DMS settings not applied"; return 0; }
     if [[ ! -d "$DMS_LIVE" ]]; then
         warn "DMS live dir not found: $DMS_LIVE — run 'dms setup' first"
         return
@@ -3804,7 +3835,7 @@ _setup_rag() {
     done
 }
 
-# Supernote tablet MCP (supernote-mcp, [npm].install of vj_desktop and surface). It finds the
+# Supernote tablet MCP (supernote-mcp, [npm].install of the app sets viridjan and viridjan_light). It finds the
 # tablet on the local network by itself; nothing is contacted until a tool is called.
 _setup_supernote() {
     grep -qxF supernote-mcp "$SYSUP_PLAN_DIR/npm-install.list" 2>/dev/null || return 0
@@ -4043,6 +4074,7 @@ check_logins() {
 # App evaluator (2026-12-14, user): usage score per app. Report only, and never in the
 # online report: _send_report cuts the table out of the log by its first and last line.
 check_app_scores() {
+    _niri_on || { info "App scores need niri: its DMS shell records how apps are used"; return 0; }
     info "Scoring apps by use..."
     if _py evaluate; then _SCORES_SHOWN=true; else warn "app evaluator: could not read app usage"; fi
 }
@@ -5075,24 +5107,28 @@ _stamp_once() {
 _pkg_cmd() {
     local where="${1:-}" n src rc=0
     case "$where" in
-        shared|profile|local|remove|ignore) shift ;;
-        *) die "--pkg needs a target: shared profile local remove ignore" ;;
+        shared|machine|apps|all-apps|local|remove|ignore) shift ;;
+        *) die "--pkg needs a target: shared machine apps all-apps local remove ignore" ;;
     esac
     (( $# )) || die "--pkg $where needs package names"
-    if [[ "$where" == profile ]]; then
+    local to=""
+    if [[ "$where" == machine || "$where" == apps ]]; then
         _ensure_plan
-        [[ -n "$MACHINE" ]] || die "no profile chosen — run: sysup --profile NAME"
+        to=$MACHINE; [[ "$where" == machine ]] || to=${SYSUP_APPS:-}
+        [[ -n "$to" ]] || die "no $where chosen — run: sysup --profile NAME, sysup --apps NAME"
     fi
     for n in "$@"; do
         src=paru
         if [[ "$n" == *.*.* ]] || { command -v flatpak &>/dev/null && flatpak info -- "$n" &>/dev/null; }; then
             src=flatpak
         fi
-        if _py add "$where" "$src" "$n" "${MACHINE:-}"; then ok "$n ($src) → $where"; else rc=1; fi
+        if _py add "$where" "$src" "$n" "$to"; then ok "$n ($src) → $where"; else rc=1; fi
     done
     case "$where" in
         shared)  info "now commit packages.toml" ;;
-        profile) info "now commit profiles/$MACHINE.toml" ;;
+        machine) info "now commit profiles/$to.toml" ;;
+        apps)    info "now commit apps/$to.toml" ;;
+        all-apps) info "now commit apps/" ;;
     esac
     return $rc
 }
@@ -5115,6 +5151,7 @@ update() {
     # machines had the packages of a new shortcut, but neither its script nor the bind).
     deploy_dotfiles
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
+    _apply_choices
     _stale_app_locks
     check_held_updates
     _apply_kde_theme
@@ -5309,10 +5346,10 @@ _menu() {
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
                 "Starts the ticked activities, from top to bottom | Then the menu closes"
             ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
-                "Asks for this PC's profile | Installs the apps | Links the dotfiles | Configures services and one-time steps"
+                "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "Choose the desktop | Change the GitHub account | This PC's status is in System check" \
+                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 update   "[ ] Upgrade + install" \
@@ -5323,7 +5360,7 @@ _menu() {
                     "Links the configuration files and applies the DMS settings | Upgrade + install already does this | Saving or uploading your changes: Advanced actions" \
                 --adopt  "      [ ] Keep this PC's config files (adopt)" \
                     "For config files that differ between this PC and the repository | On: this PC's version is kept and goes into the repository | Off: the repository's version is used | The replaced version is backed up | Upgrade + install links the config files too, so this applies there as well" \
-                repos    "Repositories to clone on this PC >" \
+                repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone" \
                 actions  "Advanced actions >" \
                     "Pick single steps to run | Dotfiles, kernels, services, fingerprint, launchers and more")
@@ -5372,19 +5409,25 @@ _first_run_pending() {
     [[ "$state" == pending || "$state" == in-progress ]]
 }
 
-# Start of a first run: which machine this is (profile) and the optional desktops.
-# Numbered list, no fzf needed; Enter keeps the saved profile or the hostname match.
-_first_run_setup() {
-    [[ -t 0 ]] || return 0
-    local rows names=() def="" n=0 name desc mark ans kde
-    rows=$(_py profiles) || die "cannot read profiles/"
-    info "Which machine is this?"
-    while IFS=$'\t' read -r name desc mark; do
+# Wrong kernels and drivers can stop a PC from booting: ask when its name belongs to another machine.
+_machine_ok() {
+    local host
+    host=$(_py choices machines | awk -F'\t' '$4 == "host" { print $1 }') || return 0
+    [[ -z "$host" || "$host" == "$1" ]] \
+        || _confirm "This PC's name matches $host. The kernels and drivers of $1 may stop it from booting. Use $1 anyway? [y/N]"
+}
+
+# Numbered picker over `sysup.py choices KIND`; the answer is in PICKED. Usage: _pick_choice KIND TITLE
+_pick_choice() {
+    local rows names=() def="" n=0 name desc mark ans _
+    rows=$(_py choices "$1") && [[ -n "$rows" ]] || die "cannot read $1/"
+    info "$2"
+    while IFS=$'\x1f' read -r name desc mark _; do
         n=$((n + 1)); names+=("$name"); [[ -n "$mark" ]] && def=$name
-        printf '  %d) %-10s %s\n' "$n" "$name" "$desc"
-    done <<< "$rows"
+        printf '  %d) %-14s %s\n' "$n" "$name" "$desc"
+    done < <(tr '\t' '\037' <<< "$rows")
     while :; do
-        read -rp "  Profile${def:+ [$def]}: " ans || die "no answer"
+        read -rp "  Choice${def:+ [$def]}: " ans || die "no answer"
         ans=${ans:-$def}
         if [[ "$ans" =~ ^[0-9]{1,6}$ ]] && (( 10#$ans >= 1 && 10#$ans <= n )); then
             ans=${names[10#$ans - 1]}
@@ -5392,14 +5435,25 @@ _first_run_setup() {
         [[ -n "$ans" && " ${names[*]} " == *" $ans "* ]] && break
         echo "  type a number 1-$n or a name from the list"
     done
-    _py choose "$ans" >/dev/null || die "could not save the profile '$ans'"
-    ok "profile: $ans"
-    read -rp "  Desktop: niri only, or niri + KDE Plasma with a Windows 11 look? Add Plasma? [y/N] " kde || kde=""
-    if [[ "$kde" == [yY]* ]]; then
-        _py feature kde on >/dev/null && ok "KDE Plasma: on" || warn "could not save the KDE choice"
-    else
-        _py feature kde off >/dev/null || warn "could not save the KDE choice"
-    fi
+    PICKED=$ans
+}
+
+# Start of a first run: machine, app set, desktops.
+_first_run_setup() {
+    [[ -t 0 ]] || return 0
+    local PICKED ans
+    while _pick_choice machines "Which machine is this?"; ! _machine_ok "$PICKED"; do :; done
+    _py choose "$PICKED" >/dev/null || die "could not save the machine '$PICKED'"
+    ok "machine: $PICKED"
+    _pick_choice apps "Which apps?"
+    _py choose-apps "$PICKED" >/dev/null || die "could not save the app set '$PICKED'"
+    ok "apps: $PICKED"
+    info "Which desktop? KDE Plasma gets a Windows 11 look."
+    printf '  1) niri\n  2) KDE Plasma\n  3) both (you choose on the login screen)\n'
+    read -rp "  Choice [1]: " ans || ans=""
+    case "$ans" in 2) ans="kde" ;; 3) ans="niri kde" ;; *) ans="niri" ;; esac
+    # shellcheck disable=SC2086
+    _py choose-desktops $ans >/dev/null && ok "desktop: ${ans/ / + }" || warn "could not save the desktop choice"
 }
 
 _first_run_ids() {
@@ -5460,27 +5514,60 @@ _menu_repos() {
 
 # Profile screen: status, and the GitHub account the repo list shows. q: back.
 _menu_profile() {
-    local acct pick new kde
+    local acct pick new line machine apps desk
     while :; do
         acct=$(_py account) || acct=""
-        kde=off; [[ "$(_py status 2>/dev/null)" =~ features:[^$'\n']*\ kde ]] && kde=on
+        line=$(_py choices machines) || line=""; machine=$(_menu_current <<< "$line")
+        line=$(_py choices apps) || line="";     apps=$(_menu_current <<< "$line")
+        line=$(_py choices desktops) || line=""; desk=$(_menu_current <<< "$line")
         pick=$(printf '%s\t%s\t%s\n' \
-                desktop "Desktop: $([[ $kde == on ]] && echo "niri + KDE Plasma" || echo "niri only")" \
-                    "Enter switches between niri only and niri + KDE Plasma | Plasma gets a Windows 11 look; niri stays as it is | Takes effect with the next update | You choose the desktop on the login screen" \
+                machines "Machine: ${machine:-not chosen}" \
+                    "The kernels, drivers and services this PC's hardware needs | Takes effect with the next Upgrade + install" \
+                apps    "Apps: ${apps:-not chosen}" \
+                    "The set of apps you want on this PC | The next Upgrade + install adds the missing ones and offers the others to uninstall" \
+                desktops "Desktop: ${desk:-niri}" \
+                    "niri, KDE Plasma (with a Windows 11 look) or both | With both you choose on the login screen | Takes effect with the next Upgrade + install" \
                 account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
-            | fzf "${_MENU_ONE[@]}" --height=~13 --header='Enter: choose   q: back') || return 0
+            | fzf "${_MENU_ONE[@]}" --height=~15 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
-            desktop)
-                if [[ $kde == on ]]; then
-                    _py feature kde off >/dev/null && ok "Desktop: niri only. The next update offers Plasma for removal (unlisted apps)"
-                else
-                    _py feature kde on >/dev/null && ok "Desktop: niri + KDE Plasma. Run the update to install it"
-                fi || warn "could not save the desktop choice"
-                _menu_pause ;;
+            machines) _menu_choice machines choose "$machine" ;;
+            apps)     _menu_choice apps choose-apps "$apps" ;;
+            desktops) _menu_desktops ;;
             account)
                 read -rp "GitHub account [${acct:-none}] (empty keeps it): " new < /dev/tty || new=""
                 [[ -n "$new" ]] && { _py account "$new" >/dev/null && ok "GitHub account: $new" || _menu_pause; } ;;
         esac
+    done
+}
+
+# Names marked current in `sysup.py choices` rows, "a + b".
+_menu_current() { awk -F'\t' '$3 == "*" { printf "%s%s", sep, $1; sep = " + " }'; }
+
+# Pick one machine or app set. Usage: _menu_choice KIND SAVE-COMMAND CURRENT
+_menu_choice() {
+    local rows new
+    rows=$(_py choices "$1") || { _menu_pause; return 0; }
+    new=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "● " : "  ") $1, $2 }' <<< "$rows" \
+        | fzf "${_MENU_ONE[@]}" --height=~12 --header='Enter: use it   q: back') || return 0
+    new=${new%%$'\t'*}
+    [[ "$new" != "$3" ]] || return 0
+    [[ "$1" != machines ]] || _machine_ok "$new" || return 0
+    _py "$2" "$new" || { warn "could not save the choice"; _menu_pause; }
+}
+
+# Tick niri, KDE or both; every tick is saved, the last one stays.
+_menu_desktops() {
+    local rows pick pos=1 names
+    while :; do
+        rows=$(_py choices desktops) || { _menu_pause; return 0; }
+        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | At least one stays ticked" }' <<< "$rows" \
+            | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --header='Enter: tick   q: back') || return 0
+        pick=${pick%%$'\t'*}
+        pos=$(awk -F'\t' -v id="$pick" '$1 == id { print NR }' <<< "$rows")
+        names=$(awk -F'\t' -v id="$pick" '($3 == "*") != ($1 == id) { print $1 }' <<< "$rows")
+        [[ -n "$names" ]] || continue
+        # shellcheck disable=SC2086
+        _py choose-desktops $names >/dev/null || { warn "could not save the desktop choice"; _menu_pause; }
     done
 }
 
@@ -5500,21 +5587,23 @@ usage() {
     echo "  (no args)           Menu (in a terminal, needs fzf); this help otherwise"
     echo "  --yes, -y           Full bootstrap, non-interactive"
     echo "  --actions, -a A,B   Run exactly these action IDs (list: --help-actions)"
-    echo "  --first-run         New-machine setup: asks the profile (+ KDE), then sources, install,"
+    echo "  --first-run         New-machine setup: asks machine, apps and desktop, then sources, install,"
     echo "                      links, DMS, services + every one-time action never run. Bare sysup"
     echo "                      starts it by itself until it has run once (install.sh starts it)"
     echo "  --update, -u        Upgrade + install listed packages, link dotfiles, apply niri binds"
     echo "  --check, -c         Audit: orphans, rebuilds, pacnew, firmware"
     echo ""
     echo "Configuration (edit config files only, run nothing):"
-    echo "  --profile NAME [--dotset SET]  This machine's profile (profiles/NAME.toml) and dotfile set"
-    echo "  --pkg WHERE NAME...  Put packages in a list. WHERE: shared (packages.toml),"
-    echo "                      profile (profiles/<this>.toml), local (this machine only),"
-    echo "                      remove (not installed on this machine), ignore (stop reporting)"
-    echo "  --status            Profile, features, one-time actions with dates, last check"
+    echo "  --profile NAME [--dotset SET]  This PC's machine (profiles/NAME.toml) and dotfile set"
+    echo "  --apps NAME         This PC's app set (apps/NAME.toml)"
+    echo "  --desktop A[,B]     This PC's desktops: niri, kde or niri,kde (desktops/)"
+    echo "  --pkg WHERE NAME...  Put packages in a list. WHERE: machine (profiles/<this>.toml),"
+    echo "                      apps (this app set), all-apps (every app set), shared (every PC:"
+    echo "                      packages.toml), local (this PC only), remove (not on this PC),"
+    echo "                      ignore (stop reporting)"
+    echo "  --status            Machine, app set, desktop, features, one-time actions with dates, last check"
     echo "  --plan              Preview the resolved package, service, dotfile and repository selections"
     echo "  --skip-once ID      Mark a one-time action as skipped"
-    echo "  --feature NAME on|off  Optional feature for this machine (kde: niri + Plasma, Windows 11 look)"
     echo "  --report-name [NAME]   Name shown in this machine's ntfy reports (none = anonymous)"
     echo "  --restore 1|2       Restore the dotfile set from backup 1 (newest) or 2."
     echo "                      Backups (local git tags backup/<set>/1|2) are taken"
@@ -5551,7 +5640,7 @@ ACTION=""
 _ORIG_ARGS=("$@")
 # Config commands: no lock, no log, no plan run; they only edit config files.
 case "${1:-}" in
-    --profile|--pkg|--status|--plan|--skip-once|--feature|--report-name)
+    --profile|--pkg|--status|--plan|--skip-once|--apps|--desktop|--report-name)
         (( EUID != 0 )) || die "run sysup as your user, not root"
         _cmd=$1; shift
         case "$_cmd" in
@@ -5570,7 +5659,9 @@ case "${1:-}" in
                 (( $# == 0 )) || die "--status takes no arguments"
                 _status; exit $? ;;
             --skip-once) (( $# == 1 )) || die "--skip-once needs one action ID"; _py once-skip "$1"; exit $? ;;
-            --feature)   (( $# == 2 )) || die "--feature needs NAME on|off (e.g. --feature kde on)"; _py feature "$1" "$2"; exit $? ;;
+            --apps)      (( $# == 1 )) || die "--apps needs an app set name (see apps/)"; _py choose-apps "$1"; exit $? ;;
+            --desktop)   (( $# == 1 )) || die "--desktop needs niri, kde or niri,kde"
+                         IFS=, read -ra _set <<< "$1"; _py choose-desktops "${_set[@]}"; exit $? ;;
             --report-name) (( $# <= 1 )) || die "--report-name takes one name (none = anonymous)"; _py report-name "${1:-}"; exit $? ;;
         esac ;;
 esac

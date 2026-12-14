@@ -14,6 +14,10 @@
       (refresh token: y, browser: y, "unverified app" → Advanced → continue, Shared Drive: n). Check:
       `rclone copy "Supernote/Document/Economy of Fun.pdf" gdrive:Supernote/Document/ --dry-run` in `~/Projects/economy_of_fun`.
 
+- [ ] KDE alone (2026-12-14): never tested on a real PC. Where a text console is reachable: `sysup --desktop kde && sysup --update`,
+      reboot: Plasma's login screen, session starts, no niri/DMS. Back: `sysup --desktop niri && sysup --update`, reboot: DMS greeter.
+- [ ] After the Surface ran `sysup --update`: delete the compatibility link `dotsets/viridjan/surface` (renamed `vj_surface`, 2026-12-14).
+
 ## Plancia, once each
 
 - [ ] `pacman -Q python-textual` — no longer listed; remove with `sudo pacman -Rns python-textual` if nothing else needs it.

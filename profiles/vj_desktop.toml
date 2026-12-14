@@ -1,13 +1,13 @@
-description = "Tower \u2014 AMD RX 6700 XT, i5-13400F"
+description = "Tower — AMD RX 6700 XT, i5-13400F"
 # Substring of the hostname; preselected on first run and used by `sysup` without a config.
 hostname = "desktop"
 # Set as this machine's hostname by the services action (renamed from "desktop" 2026-12-08;
 # "_" is not allowed in hostnames). Still contains "desktop", so the match above keeps working.
 set_hostname = "vj-desktop"
-# Default dotfile set (dotsets/<name>/); each machine may pick another.
-dotset = "viridjan"
-# Behaviour switches read by sysup (_has_feature).
-features = ["desktop-services", "cpu-performance", "amd-gpu-tuning", "ollama-model", "windows-vm", "rag-stack", "data-partition", "lts-kernel", "all-repos"]
+# App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
+apps = "viridjan"
+# Hardware switches read by sysup (_has_feature).
+features = ["desktop-services", "cpu-performance", "amd-gpu-tuning", "data-partition", "lts-kernel"]
 
 [paru]
 install = [
@@ -17,7 +17,6 @@ install = [
     "linux-cachyos-lts-headers",
     "linux-cachyos",
     "linux-cachyos-headers",
-    # Desktop-specific packages — AMD RX 6700 XT + i5-13400F tower
 
     # AMD GPU drivers (Wayland — xf86-video-amdgpu not needed)
     "vulkan-radeon",
@@ -25,60 +24,22 @@ install = [
     "opencl-mesa",
     "lib32-opencl-mesa",
     "linux-firmware-amdgpu",
+
+    # Power management
+    "intel-lpmd",  # Intel hybrid CPUs only
+
     # Recovery UKI on the ESP (boot any Btrfs snapshot, roll back without a live USB).
     # Desktop only: UEFI + Limine. Surface boots GRUB with a MOK-signed chain.
     "cachyos-recovery",
-
-    # Desktop peripherals
-
-    # AI / local LLM
-    "ollama-rocm",
-
-    "imagemagick",  # montage: page sheets for second_brain's /supernote skill (desktop + Surface)
-
-    # VR: Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
-    # Headset client APK must match `pacman -Q alvr-bin`.
-    "alvr-bin",
-    "dux-shell-plugin-hass-git",
 ]
 
 [systemd]
 # limine-snapper-sync: limine machines only (the Surface boots via GRUB)
-enable = ["ollama", "limine-snapper-sync.service"]
-# LightRAG servers, one per document set (rag-stack; template unit lightrag@.service in the
-# systemd-user dotset, settings in ~/.local/share/lightrag/<set>/.env): summit :9621, dots :9622.
-# lightrag-index@<project>.timer: daily `lightrag-index ~/Projects/<project>` (changed docs only).
-# sysup-reports: failure reports from every machine → ~/.local/state/dots/reports + notification.
-user = ["lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer", "sysup-reports"]
-
-# rag-stack (docs/rag-tools.md): MCP servers registered by setup_claude (_setup_rag)
-[npm]
-install = [
-    "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
-    "@coding-solo/godot-mcp",      # run/inspect Godot projects
-    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it. No ghidra: no native binaries
-    "supernote-mcp",               # Supernote tablet MCP, desktop + Surface (2026-12-13, user); setup_claude registers it
-]
-
-[uv]
-install = [
-    "lightrag-hku[api] --with ollama",  # graph + vector RAG over docs, lightrag.service (server crashes without ollama)
-    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
-]
+enable = ["limine-snapper-sync.service"]
 
 [autostart]
-# Login commands (niri spawn-sh-at-startup, generated into ~/.config/niri/cfg/autostart.kdl).
-# Shared ones go in packages.toml [autostart]; local config [autostart] add/remove per machine.
-# Placement comes from the window rules in config.kdl.
+# Login commands on niri (see desktops/niri.toml).
 apps = [
-    "mailcraft", "whatsie", "Telegram",
-    "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
-    "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
-    "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
-    "steam", "flatpak run com.spotify.Client",
-    "/usr/lib/polkit-kde-authentication-agent-1",
-    "wl-paste --watch cliphist store",
-    "udiskie",
     # DMS can push its own VRR IPC; this monitor flickers under VRR (cfg/display.kdl, 2026-08-25).
     "sleep 2 && niri msg output DP-1 vrr off",
 ]

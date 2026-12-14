@@ -5,19 +5,18 @@ What the first run does, the one-time personal steps, optional extras, KDE and f
 ## What sysup sets up
 
 `sysup` does everything:
-- installs the package lists for the machine's profile via paru / flatpak
+- installs the package lists of the machine, app set and desktop(s) via paru / flatpak
 - installs missing npm or Flatpak prerequisites when their tools/apps are selected,
   and configures Flathub before installing Flatpak apps
-- deploys the chosen dotfile set via stow (profile auto-detected from hostname
-  until you pick one with `sysup --profile`)
+- deploys the chosen dotfile set via stow (it comes with the app set)
 - installs Codex CLI with the official standalone installer (then run `codex login`)
 - enables systemd services
 - boots into the DMS login screen with niri preselected (greetd, `graphical.target`, the DMS
   shell enabled for the session); Hyprland and Sway are uninstalled when nothing needs them,
-  so niri and (with `--feature kde on`) Plasma are the only sessions
+  so niri and Plasma are the only sessions (KDE alone boots into Plasma's login screen)
 - replaces live config files that clash with the repo (old ones kept in
   `~/.local/state/dots/stow-replaced-<time>/`)
-- clones every `projects.toml` repo on the desktop and Surface, only `sysup` elsewhere
+- clones every `projects.toml` repo with the app sets `viridjan` and `viridjan_light`, only `sysup` elsewhere
 - sets up Claude Code plugins
 
 ## Personal setup (after the script)
@@ -67,25 +66,31 @@ touchscreen daemon and relinks dotfile folders that stow split. Every step is
 a no-op when done, a failure never stops the others, and it always ends with a
 summary (log: `~/.local/state/dots/vjsurface.log`).
 
-## niri + KDE Plasma (experimental)
+## KDE Plasma (experimental)
 
-Plasma can be installed **next to** niri: both sessions show at the login screen, and niri/DMS
-stay set up as before. Turn it on per machine (install.sh asks once):
+Plasma can run **next to** niri (you choose at the login screen) or **alone**. The first run asks; later:
 
 ```bash
-sysup --feature kde on && sysup --update     # off: sysup --feature kde off
+sysup --desktop niri,kde && sysup --update     # both
+sysup --desktop kde && sysup --update          # KDE alone
+sysup --desktop niri && sysup --update         # back to niri
 ```
 
-Same switch in the menu: **Profile > Desktop**. It installs the `[feature.kde]` set from
-`packages.toml` (`plasma-meta`) and the Windows 11 look from
+Same switch in the menu: **Profile > Desktop**. It installs `desktops/kde.toml` (`plasma-meta`) and the Windows 11 look from
 [KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern), fixed to a reviewed commit.
+
+**KDE alone** boots into Plasma's own login screen and leaves out niri, DankMaterialShell and their settings.
+It is **not tested on a real PC yet**: try it where you can reach a text console (Ctrl+Alt+F3). If the login screen does not come
+up, log in there and run `sysup --desktop niri && sysup --update`, then reboot. niri stays installed until you remove it from the unlisted apps,
+so keep it until Plasma has worked after a reboot. Apps can't be scored or reported as unused there (DankMaterialShell records the use).
+
 To apply the look, choose Plasma at the login screen and run `sysup --update` there: it asks once,
 then replaces the Plasma panel. KDE's own tray, taskbar, lock and login screens stay.
 
 - Plasma does not sync its theme to GTK apps: those settings are shared with niri through the repo.
-- Login apps from `[autostart]` open in niri only.
+- Login apps from `[autostart]` open in niri only; in Plasma choose them in System Settings > Autostart.
 - Back to the standard look: `bash ~/.local/share/windows-modern/src/uninstall.sh all`.
-- Turning the option off uninstalls nothing by itself: the next `--update` lists Plasma under unlisted apps.
+- Leaving a desktop out uninstalls nothing by itself: the next `--update` lists its packages under unlisted apps.
 
 If something breaks, please [open an issue](https://github.com/Viridjan/sysup/issues/new)
 with the failing step (the failure report below has it).

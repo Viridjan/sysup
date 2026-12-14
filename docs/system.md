@@ -4,7 +4,7 @@ Local AI, Btrfs snapshots and the CachyOS optimisations sysup applies.
 
 ## Local AI (ollama)
 
-Desktop only (`ollama-model` feature); on every other profile `sysup --update` unlinks the Ollama and Cave
+Desktop only (`ollama-model` feature, app set `viridjan`); on every other PC `sysup --update` unlinks the Ollama and Cave
 configs and uninstalls OpenClaw. REA and Ghidra are desktop only too. sysup enables `ollama.service`,
 pulls `qwen3.5` (6.6 GB), then rebuilds each
 `scripts/.local/share/ollama/<name>.Modelfile` as model `<name>`; install and
@@ -96,7 +96,7 @@ CLAUDE.md "Merge semantics"). 165Hz is the monitor's real native mode and was
 never the problem; VRR itself causes luminosity/brightness flicker on this
 panel, even on-demand, so it's disabled outright (2026-08-25) — the
 steam_app game window-rule no longer requests VRR either, and
-the desktop profile's `[autostart]` re-asserts `vrr off` at session start.
+`profiles/vj_desktop.toml` `[autostart]` re-asserts `vrr off` at session start.
 `dms/outputs.kdl` was deleted outright rather than just un-included, so it
 can't tempt anyone into re-adding the include and silently reintroducing the
 bug. If DMS regenerates it, it stays inert — nothing includes it.
@@ -186,7 +186,7 @@ sudo efibootmgr -b <XXXX> -B   # repeat for each duplicate
 Every `sysup --actions services` run (part of the first run) checks that the machine boots to the
 greeter, not a text console: greetd is the display manager (it takes over from SDDM or any other),
 the default target is `graphical.target`, and greetd runs the DMS greeter instead of its text login.
-The greeter offers every installed session: niri (always installed) and Plasma with `sysup --feature kde on`.
+The greeter offers every installed session: niri (always installed) and Plasma if chosen. With KDE alone, Plasma's login screen replaces greetd once it is installed.
 Changes apply at the next boot.
 
 ### 9. No autologin

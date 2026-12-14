@@ -1,6 +1,6 @@
 # RAG tools for agent coding (Claude Code + Codex)
 
-Status: integrated 2026-11-07 (`rag-stack` feature, desktop profile; steps below as implemented). Chosen for the Summit game project (now Bethe Knight, `~/Projects/bethe-knight`) but
+Status: integrated 2026-11-07 (`rag-stack` feature, app set `viridjan`; steps below as implemented). Chosen for the Summit game project (now Bethe Knight, `~/Projects/bethe-knight`) but
 useful for any repo. Everything runs locally through Ollama: no cloud API keys.
 
 | Tool | What it does | Package | Runs as |
@@ -14,7 +14,7 @@ useful for any repo. Everything runs locally through Ollama: no cloud API keys.
 
 ## How to add them to dots (follow the existing patterns)
 
-1. **Feature flag.** New feature `rag-stack` in `profiles/desktop.toml` `features` (the desktop has the RX 6700 XT
+1. **Feature flag.** New feature `rag-stack` in `apps/viridjan.toml` `features` (the desktop has the RX 6700 XT
    and `ollama-model`); every step below is skipped without it, like `windows-vm` / `ollama-model`.
 2. **`packages.toml`:**
    - `[npm].install`: `"@zilliz/claude-context-mcp"`, `"@coding-solo/godot-mcp"` (comment: MCP servers,
@@ -33,7 +33,7 @@ useful for any repo. Everything runs locally through Ollama: no cloud API keys.
    runs `docker compose up -d` (Docker is already enabled in `[systemd].enable`).
 5. **LightRAG service.** Template user unit `lightrag@.service` in the `systemd-user` dotset, one instance per
    document set (2026-11-08): `ExecStart=lightrag-server`, `WorkingDirectory=%h/.local/share/lightrag/%i` (its `.env`
-   holds the settings below). The desktop profile's `[systemd].user` lists `lightrag@summit` (port 9621, Summit game
+   holds the settings below). `apps/viridjan.toml` `[systemd].user` lists `lightrag@summit` (port 9621, Summit game
    docs from `~/Projects/bethe-knight`) and `lightrag@dots` (port 9622, this repo's docs + Claude memory notes).
    One server can't switch data sets per request in 1.5.7, hence one instance each. Both are indexed by
    `lightrag-index <project-dir>` (`scripts/.local/bin`, 2026-11-10): it reads the project's `.lightrag.json`
@@ -41,7 +41,7 @@ useful for any repo. Everything runs locally through Ollama: no cloud API keys.
    `lightrag@<set>` if needed, uploads new/edited/failed docs (upload name = path with `/` → `_`), deletes removed
    ones, waits until every doc is `processed`/`failed`, clears the answer cache and stops the server it started.
    Scheduled (2026-12-06): template `lightrag-index@<project>.{service,timer}` (systemd-user dotset) runs it daily
-   (Persistent, nice 19); the desktop profile enables `lightrag-index@dots.timer`.
+   (Persistent, nice 19); `apps/viridjan.toml` enables `lightrag-index@dots.timer`.
    A set without `.env` gets one copied from an existing set with the next free port, so it needs no profile entry
    unless it should run at boot. The `.env` files are untracked. The unit sets `TIKTOKEN_CACHE_DIR=~/.cache/tiktoken`:
    tiktoken's default cache is in `/tmp`, so every boot re-downloaded `o200k_base` before DNS was up and both sets

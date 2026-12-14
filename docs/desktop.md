@@ -13,8 +13,8 @@ Workspaces, window placement, helpers and game launching.
 
 Names and order are shared by every machine (`workspace` lines in `config.kdl`; their order is the
 order on the monitor). `niri-ws-order` (run at login) moves them back into that order — run it by hand
-after a config reload shuffled them. Which apps open at login is per machine: `[autostart] apps` in
-`packages.toml` (all), `profiles/<name>.toml`, and local `~/.config/sysup/config.toml` `[autostart]`
+after a config reload shuffled them. Which apps open at login: `[autostart] apps` in
+the app set (`apps/<set>.toml`), the machine (`profiles/`), `desktops/niri.toml`, and local `~/.config/sysup/config.toml` `[autostart]`
 `add`/`remove`; sysup writes them to `~/.config/niri/cfg/autostart.kdl` (`sysup --actions stow-symlinks`).
 
 New windows never take focus (a global `open-focused false` rule; click or
@@ -118,9 +118,9 @@ check; the other checks still run and the results are saved.
 The audit (`sysup --check`, or action `audit`) reports, never removes:
 
 - explicitly installed packages and flatpaks that are in no package list
-  (`packages.toml`, profile, local config, ignored). Sort them with `sysup --pkg` or the fix offered after the run.
+  (`packages.toml`, machine, app set, desktop, local config, ignored). Sort them with `sysup --pkg` or the fix offered after the run.
   The run plan includes `known-packages.list`, so declined packages declared in
-  the shared, profile, or local lists are not falsely reported as unlisted.
+  any of those lists are not falsely reported as unlisted.
 - apps with a launcher and no recorded use in 60 days
 
 `sysup --update` in a terminal ends with this list whenever unlisted apps exist (Esc keeps
@@ -142,10 +142,10 @@ to keep, and asks `[y/N/h]`: `y` lists the ones to review, `h` the hidden ones m
 - `r` = **to remove**: the app leaves this machine's install list (`remove` in `~/.config/sysup/config.toml`),
   and the next `sysup --update` offers to uninstall it. System packages cannot be marked to remove.
 - `k` = **to keep**: the app is no longer scored or reported as unused. Apps kept on every machine are in
-  `packages.toml` `[evaluator] keep`; take an app out there to have it scored again.
+  `packages.toml` and the app set, `[evaluator] keep`; take an app out there to have it scored again.
 
 The check itself uninstalls nothing. Apps marked to remove that are still installed are named in the last section and
-in the report's notification, with the PC's profile.
+in the report's notification, with the PC's machine name.
 
 The same key again clears the mark; marks are shown again at the next check. Both lists are at the top of every
 online report from that machine, which is public. The scores themselves are never sent.

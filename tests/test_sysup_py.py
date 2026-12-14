@@ -20,7 +20,7 @@ _spec.loader.exec_module(S)
 
 
 def fixture_repo(root: Path) -> Path:
-    """Minimal repo: two profiles, one dotset with two stow packages + profile dirs."""
+    """Minimal repo: two machines, two app sets, two desktops, one dotset."""
     d = root / "dots"
     (d / "profiles").mkdir(parents=True)
     (d / "packages.toml").write_text(
@@ -28,10 +28,16 @@ def fixture_repo(root: Path) -> Path:
         '[flatpak]\ninstall = ["com.spotify.Client"]\nremove = ["org.old.App"]\n'
         '[systemd]\nenable = ["cups", "bluetooth"]\nuser = ["mpd"]\n[npm]\ninstall = ["@x/dsh"]\n[uv]\ninstall = ["graphifyy"]\n[codium]\ninstall = ["James-Yu.latex-workshop"]\n[ufw]\nallow = ["2234/tcp"]\n')
     (d / "profiles/desktop.toml").write_text(
-        'description = "Tower"\nhostname = "desktop"\ndotset = "mine"\nfeatures = ["amd-gpu-tuning", "all-repos"]\n'
+        'description = "Tower"\nhostname = "desktop"\napps = "full"\nfeatures = ["amd-gpu-tuning", "all-repos"]\n'
         '[paru]\ninstall = ["vulkan-radeon", "fish"]\n[systemd]\nenable = ["ollama", "cups"]\n[ufw]\nallow = ["from 192.168.1.0/24 to any port 22", "2234/tcp"]\n')
     (d / "profiles/surface.toml").write_text(
-        'description = "Tablet"\nhostname = "surface"\ndotset = "mine"\nfeatures = ["linux-surface"]\n')
+        'description = "Tablet"\nhostname = "surface"\napps = "light"\nfeatures = ["linux-surface"]\n')
+    (d / "apps").mkdir()
+    (d / "apps/full.toml").write_text('description = "All"\ndotset = "mine"\n')
+    (d / "apps/light.toml").write_text('description = "Some"\ndotset = "mine"\n[paru]\ninstall = ["vlc"]\n[evaluator]\nkeep = ["vlc"]\n')
+    (d / "desktops").mkdir()
+    (d / "desktops/niri.toml").write_text('description = "Tiling"\n[paru]\ninstall = []\n')
+    (d / "desktops/kde.toml").write_text('description = "Plasma"\nfeatures = ["kde"]\n[paru]\ninstall = ["plasma-meta"]\n')
     (d / "projects.toml").write_text('[[repo]]\nname = "sysup"\nurl = "git@x:dots.git"\n'
                                      '[[repo]]\nname = "app"\nurl = "git@x:app.git"\nbuild = "make install"\n')
     for p in ("alacritty", "fish", "desktop", "surface"):
@@ -116,19 +122,6 @@ class ConfigTests(Tmp):
         self.assertEqual(repo.projects[0]["name"], "sysup")
         self.assertEqual(repo.packages["paru"]["hold"], ["vectorcraft"])
 
-    def test_valid_choice(self):
-        repo = S.load_repo(self.dots)
-        cfg = S.load_local(self.cfg_path)
-        self.assertFalse(S.valid_choice(cfg, repo))
-        cfg.update(profile="desktop", dotset="mine")
-        self.assertTrue(S.valid_choice(cfg, repo))
-        cfg["dotset"] = "none"
-        self.assertTrue(S.valid_choice(cfg, repo))
-        cfg["dotset"] = "deleted"
-        self.assertFalse(S.valid_choice(cfg, repo))
-        cfg.update(profile="gone", dotset="mine")
-        self.assertFalse(S.valid_choice(cfg, repo))
-
 
 
 class ResolveTests(Tmp):
@@ -165,17 +158,29 @@ class ResolveTests(Tmp):
                          ['spawn-sh-at-startup "udiskie"', 'spawn-sh-at-startup "brave-origin"',
                           'spawn-sh-at-startup "say \\"hi\\" \\\\ bye"'])
 
-    def test_feature_package_sets_follow_profile_and_local_features(self):
-        self.repo.packages["feature"] = {"kde": {"paru": ["plasma-meta"], "flatpak": ["org.kde.X"]},
-                                         "amd-gpu-tuning": {"paru": ["lact"]}}
-        r = S.resolve(self.repo, self.cfg)
-        self.assertEqual(r["paru_install"][-1], "lact")          # profile feature
-        self.assertNotIn("plasma-meta", r["paru_install"])
-        self.cfg["features"] = ["kde"]                            # local opt-in
-        self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos", "kde"])
-        r = S.resolve(self.repo, self.cfg)
-        self.assertIn("plasma-meta", r["paru_install"])
-        self.assertIn("org.kde.X", r["flatpak_install"])
+    def test_lists_add_up_from_machine_app_set_and_desktops(self):
+        self.cfg["apps"], self.cfg["features"] = "light", ["mine"]
+        for desktops, want in ((["niri"], False), (["niri", "kde"], True), (["kde"], True)):
+            self.cfg["desktops"] = desktops
+            r = S.resolve(self.repo, self.cfg)
+            self.assertLessEqual({"fish", "vulkan-radeon", "vlc"}, set(r["paru_install"]))
+            self.assertEqual(("plasma-meta" in r["paru_install"], "kde" in S.features(self.repo, self.cfg)), (want, want))
+        self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos", "kde", "mine"])
+        self.assertEqual(S.layered(self.repo, self.cfg, "evaluator", "keep"), ["vlc"])
+
+    def test_kde_alone_leaves_out_what_runs_on_niri(self):
+        (self.dots / "dotsets/mine/niri").mkdir()
+        for desktops, want in ((["niri"], True), (["niri", "kde"], True), (["kde"], False)):
+            cfg = {**copy.deepcopy(self.cfg), "dotset": "mine", "desktops": desktops}
+            S.write_plan(self.repo, cfg, self.root / "plan")
+            self.assertEqual("niri" in (self.root / "plan/stow.list").read_text().split(), want)
+            ids = [i for i, _ in S.once_tasks(self.repo, cfg)]
+            for i in ("greeter", "keyring-pam", "dms-plugins"):
+                self.assertEqual(i in ids, want, i)
+        # DMS records no use there: every app would look unused.
+        seen = ({}, "2020-01-01")
+        self.assertEqual(S.report(self.root / "plan", 60, installed={"gimp": ["gimp"]}, seen=seen, explicit=[], tracked=False), [])
+        self.assertIn("gimp", S.report(self.root / "plan", 60, installed={"gimp": ["gimp"]}, seen=seen, explicit=[])[0])
 
     def test_report_url_repo_default_local_override(self):
         out = self.root / "plan"
@@ -188,12 +193,12 @@ class ResolveTests(Tmp):
         S.write_plan(self.repo, self.cfg, out)
         self.assertEqual(env(), "[]")
 
-    def test_profiles_rows_mark_saved_or_hostname_default(self):
-        rows = self.cli("profiles").stdout.splitlines()
-        self.assertEqual(rows, ["desktop\tTower\t*", "surface\tTablet\t"])   # HOSTNAME=desktop
+    def test_machine_rows_mark_the_saved_one_and_the_hostname_match(self):
+        rows = lambda: self.cli("choices", "machines").stdout.splitlines()
+        self.assertEqual(rows(), ["desktop\tTower\t*\thost", "surface\tTablet\t\t"])   # HOSTNAME=desktop
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
         self.cfg_path.write_text('profile = "surface"\n')
-        self.assertEqual(self.cli("profiles").stdout.splitlines()[1], "surface\tTablet\t*")
+        self.assertEqual(rows(), ["desktop\tTower\t\thost", "surface\tTablet\t*\t"])
 
     def test_first_run_state(self):
         self.assertEqual(self.cli("first-run").stdout.strip(), "pending")
@@ -219,7 +224,7 @@ class ResolveTests(Tmp):
         self.assertEqual(S.usage_types(f), {"steam": "Gaming", "gperf": "Gaming", "alvr-bin": "VR"})
         plan = self.dots / "plan"; plan.mkdir()
         (plan / "paru-install.list").write_text("steam\nalvr-bin\nlocalpkg\n")
-        text = S.preview_text(plan, "p", "d", [], 80, S.usage_types(f))
+        text = S.preview_text(plan, "machine: p", [], 80, S.usage_types(f))
         self.assertLess(text.index("── Gaming (1)"), text.index("── VR (1)"))
         self.assertIn("── Added on this machine (1)", text)
 
@@ -230,12 +235,14 @@ class ResolveTests(Tmp):
         self.cfg_path.write_text('[once]\nfish = "skip"\n')
         self.assertEqual(self.cli("first-run").stdout.strip(), "pending")
 
-    def test_feature_command_toggles_local_features(self):
-        self.assertEqual(self.cli("feature", "kde", "on").returncode, 0)
-        self.assertEqual(S.load_local(self.cfg_path)["features"], ["kde"])
-        self.assertEqual(self.cli("feature", "kde", "off").returncode, 0)
-        self.assertEqual(S.load_local(self.cfg_path)["features"], [])
-        self.assertEqual(self.cli("feature", "kde", "maybe").returncode, 2)
+    def test_kde_feature_of_an_older_config_becomes_a_desktop(self):
+        self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cfg_path.write_text('profile = "desktop"\nfeatures = ["kde", "x"]\n')
+        cfg = S.load_local(self.cfg_path)
+        self.assertEqual((cfg["desktops"], cfg["features"]), (["niri", "kde"], ["x"]))
+        self.assertEqual(self.cli("plan", str(self.root / "p")).returncode, 0)
+        self.assertIn("plasma-meta", (self.root / "p/paru-install.list").read_text())
+        self.assertIn("SYSUP_DESKTOPS='niri kde'", (self.root / "p/env").read_text())
 
     def test_app_review_saves_marks_and_changes_the_install_list(self):
         explicit = {"steam": "paru", "fish": "paru", "org.x.App": "flatpak"}
@@ -306,6 +313,18 @@ class ResolveTests(Tmp):
             self.assertEqual(S.effective(repo)["profile"], "vj_desktop")
         self.assertEqual(S.load_local(self.cfg_path)["profile"], "vj_desktop")
 
+    def test_the_real_lists_fit_together(self):
+        repo = S.load_repo(Path(__file__).resolve().parents[1])
+        self.assertLessEqual({"niri", "kde"}, set(repo.desktops))
+        for name, machine in repo.profiles.items():
+            self.assertIn(machine["apps"], repo.apps, name)
+        for name, apps in repo.apps.items():
+            self.assertIn(apps["dotset"], repo.dotsets, name)
+        base = set(repo.packages["paru"]["install"])
+        for kind in (repo.profiles, repo.apps, repo.desktops):   # an app every PC gets needs no second entry
+            for name, layer in kind.items():
+                self.assertEqual(base & set(layer.get("paru", {}).get("install", [])), set(), name)
+
     def test_symlinked_old_profile_dir_is_not_a_package(self):
         (self.dots / "dotsets/mine/old").symlink_to("desktop")
         self.assertNotIn("old", self.repo.stow_pkgs("mine", "desktop"))
@@ -316,20 +335,14 @@ class ResolveTests(Tmp):
         self.assertEqual(self.cli("report-name", "").returncode, 0)
         self.assertNotIn("name", S.load_local(self.cfg_path)["report"])
 
-    def test_profile_drop_and_local_remove_leave_a_package_out_and_unlisted(self):
+    def test_local_remove_leaves_a_package_out_and_unlisted(self):
         # Nothing uninstalls them: not known, so an installed one is offered by prune-unlisted.
-        self.repo.profiles["desktop"].setdefault("paru", {})["drop"] = ["steam"]
-        self.cfg["paru"]["remove"] = ["fish"]
+        self.cfg["paru"]["remove"] = ["fish", "steam"]
         out = self.root / "plan"
         S.write_plan(self.repo, self.cfg, out)
         self.assertNotIn("steam", (out / "paru-install.list").read_text().split())
         self.assertEqual(S.unlisted_rows(out, explicit={"steam": "paru", "fish": "paru", "vulkan-radeon": "paru"}),
                          ["paru\tfish", "paru\tsteam"])
-
-    def test_profile_drop_leaves_out_a_shared_extension(self):
-        self.repo.packages["codium"] = {"install": ["a.ext", "b.ext"]}
-        self.repo.profiles["desktop"]["codium"] = {"drop": ["a.ext"]}
-        self.assertEqual(S.resolve(self.repo, self.cfg)["codium_install"], ["b.ext"])
 
     def test_unlisted_rows(self):
         out = self.root / "plan"
@@ -600,15 +613,19 @@ class CommandTests(Tmp):
         self.assertEqual(d["paru"]["remove"], ["x"])
         self.assertEqual(d["ignored"]["flatpak"], ["x"])
 
-    def test_add_shared_and_profile_edit_repo_files(self):
+    def test_add_edits_the_chosen_repo_files(self):
         self.assertEqual(self.cli("add", "shared", "paru", "newpkg").returncode, 0)
         self.assertIn("newpkg", tomllib.loads((self.dots / "packages.toml").read_text())["paru"]["install"])
-        self.assertEqual(self.cli("add", "profile", "flatpak", "com.x.Y", "surface").returncode, 0)
-        self.assertEqual(tomllib.loads((self.dots / "profiles/surface.toml").read_text())["flatpak"]["install"],
-                         ["com.x.Y"])
+        read = lambda f: tomllib.loads((self.dots / f).read_text()).get("flatpak", {}).get("install")
+        self.assertEqual(self.cli("add", "machine", "flatpak", "com.x.Y", "surface").returncode, 0)
+        self.assertEqual(read("profiles/surface.toml"), ["com.x.Y"])
+        self.assertEqual(self.cli("add", "apps", "flatpak", "com.x.One", "light").returncode, 0)
+        self.assertEqual((read("apps/light.toml"), read("apps/full.toml")), (["com.x.One"], None))
+        self.assertEqual(self.cli("add", "all-apps", "flatpak", "com.x.All").returncode, 0)
+        self.assertEqual((read("apps/light.toml"), read("apps/full.toml")), (["com.x.One", "com.x.All"], ["com.x.All"]))
 
     def test_add_errors_write_nothing(self):
-        r = self.cli("add", "profile", "paru", "x", "")
+        r = self.cli("add", "machine", "paru", "x", "")
         self.assertEqual(r.returncode, 2)
         self.assertIn("sysup --profile", r.stderr)
         self.assertFalse(self.cfg_path.exists())
@@ -619,8 +636,31 @@ class CommandTests(Tmp):
         self.assertIn("desktop, surface", r.stderr)
         r = self.cli("choose", "surface")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.local()["profile"], self.local()["dotset"]), ("surface", "mine"))
+        self.assertIn("apps: light   desktop: niri   dotfiles: mine", r.stdout)   # the machine's suggestions
         self.assertEqual(self.cli("choose", "surface", "nope").returncode, 2)
+        self.assertEqual(self.local()["profile"], "surface")
+
+    def test_app_set_and_desktops_are_chosen_apart_from_the_machine(self):
+        self.assertEqual(self.cli("choose-apps", "bogus").returncode, 2)
+        self.assertEqual(self.cli("choose-desktops", "niri", "gnome").returncode, 2)
+        self.assertFalse(self.cfg_path.exists())
+        self.assertEqual(self.cli("choose-apps", "light").returncode, 0)
+        self.assertEqual(self.cli("choose-desktops", "kde", "niri").returncode, 0)
+        self.assertEqual((self.local()["apps"], self.local()["desktops"]), ("light", ["niri", "kde"]))
+        self.assertEqual(self.cli("choose", "desktop").returncode, 0)          # keeps both choices
+        self.assertEqual(self.local()["apps"], "light")
+        rows = lambda k: self.cli("choices", k).stdout.splitlines()
+        self.assertEqual(rows("apps"), ["full\tAll\t\t", "light\tSome\t*\t"])
+        self.assertEqual(rows("desktops"), ["niri\tTiling\t*\t", "kde\tPlasma\t*\t"])
+
+    def test_app_set_brings_its_dotfiles_unless_another_set_was_picked(self):
+        (self.dots / "dotsets/other").mkdir()
+        (self.dots / "apps/friend.toml").write_text('dotset = "other"\n')
+        self.cli("choose-apps", "friend")
+        self.assertEqual(self.local()["dotset"], "other")
+        self.cli("choose", "desktop", "none")                                   # by hand
+        self.cli("choose-apps", "full")
+        self.assertEqual(self.local()["dotset"], "none")
 
     def test_once_done_skip_and_status(self):
         self.cli("choose", "desktop")
@@ -682,14 +722,14 @@ class CommandTests(Tmp):
         self.assertEqual((self.root / "plan/stow.list").read_text(), "fish\n")
 
     def test_writing_command_migrates_old_config_first(self):
-        """`feature` used to create the new file first, stranding the old one for good."""
+        """A writing command used to create the new file first, stranding the old one for good."""
         xdg = self.root / "xdg"
         (xdg / "vjupdate").mkdir(parents=True)
         (xdg / "vjupdate/config.toml").write_text('profile = "surface"\ndotset = "mine"\n[once]\nservices = "2026-01-01"\n')
-        r = self.cli("feature", "kde", "on", cfg=False)
+        r = self.cli("choose-desktops", "kde", cfg=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         new = tomllib.loads((xdg / "sysup/config.toml").read_text())
-        self.assertEqual((new["profile"], new["once"]["services"], new["features"]), ("surface", "2026-01-01", ["kde"]))
+        self.assertEqual((new["profile"], new["once"]["services"], new["desktops"]), ("surface", "2026-01-01", ["kde"]))
         self.assertFalse((xdg / "vjupdate/config.toml").exists())
 
     def test_stale_dotset_keeps_chosen_profile(self):

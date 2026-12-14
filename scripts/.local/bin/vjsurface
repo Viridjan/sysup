@@ -44,7 +44,7 @@ warn() { printf '\033[0;33m    warn: %s\033[0m\n' "$*"; PROBLEMS+=("$*"); }
 # ── preflight ────────────────────────────────────────────────────────────────
 profile=$(sed -nE 's/^profile *= *"(.*)"/\1/p' "$CFG" 2>/dev/null)
 dotset=$(sed -nE 's/^dotset *= *"(.*)"/\1/p' "$CFG" 2>/dev/null)
-if [[ "$profile" != surface && "$(cat "$DMI" 2>/dev/null)" != *Surface* ]]; then
+if [[ "$profile" != vj_surface && "$profile" != surface && "$(cat "$DMI" 2>/dev/null)" != *Surface* ]]; then
     echo "Not a Surface (profile '${profile:-unset}', no Surface in $DMI) — nothing to do."
     exit 0
 fi

@@ -1,0 +1,138 @@
+description = "Office, graphics, presentations, CAD; no LaTeX, no code editor"
+# Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
+dotset = "viridjan"
+# no-dev-logins: no GitHub/Claude login on this PC; the audit stops asking for them.
+features = ["no-dev-logins"]
+
+# A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
+[paru]
+install = [
+    # System tools
+    "fish",
+    "fisher",
+    "micro",  # the editor
+    "zsh",  # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
+    "tree",
+    "bitwarden",
+    "bitwarden-cli",  # bw: sysup wifi-export / wifi-import
+    "ffmpegthumbnailer",
+
+    # Applications
+    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "vlc",
+    "vlc-plugins-all",
+    "qbittorrent",
+    "joplin-desktop",
+    "poppler-glib",
+    "pavucontrol",
+    "proton-vpn-gtk-app",
+
+    # Music
+    "beets",  # music library organizer and tagger (beet)
+    "mpv",  # dux-player playback backend; launcher entry hidden (VLC plays video)
+    "nicotine+",  # Soulseek client (re-added 2026-11-03)
+
+    # Chat
+    "whatsie",
+    "telegram-desktop",
+
+    # Development
+    "claude-code",
+    "tmux",
+    "go",  # builds dux-player (projects.toml)
+    "git-filter-repo",
+    "godot",
+    "rust",
+
+    # CLI tools
+    "rofi-ykman-git",
+    "duf",
+    "glances",
+    "fastfetch",
+    "rclone",
+    "libdvdcss",
+
+    # Containers (Windows VM, Milvus)
+    "docker",
+    "docker-compose",
+
+    # Spell-check dictionaries (wordcraft, enchant/GTK apps read /usr/share/hunspell)
+    "hunspell-it",
+    "hunspell-en_gb",
+    "hunspell-en_us",
+
+    # Theme extras
+    "satty",
+    "chafa",
+
+    # Terminal & fonts
+    "alacritty",
+    "ttf-meslo-nerd",
+    "ttf-space-mono-nerd",
+    "awesome-terminal-fonts",
+
+    # Office and graphics apps
+    "vectorcraft-bin",
+    "gridcraft-bin",
+    "pdfcraft-bin",
+    "wordcraft-bin",
+    "photocraft-bin",
+    "designcraft-bin",
+    "figcraft-bin",
+    "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
+    "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
+
+    # Games
+    "quiver-launcher-bin",  # launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
+
+    # Browsers
+    "brave-origin-bin",
+    "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
+
+    # OCR
+    "tesseract",
+    "tesseract-data-ita",
+
+    # Presentations and CAD
+    "deckcraft-bin",  # presentations, PowerPoint alternative
+    "cadcraft-bin",   # 2D CAD, AutoCAD alternative
+]
+
+[flatpak]
+install = [
+    # Applications
+    "com.spotify.Client",
+    "com.bambulab.BambuStudio",
+]
+
+[systemd]
+enable = ["docker"]
+user = ["dcal"]  # Dux Calendar sync + reminders
+
+[uv]
+install = [
+    "graphifyy",  # /graphify knowledge-graph skill
+]
+
+[ufw]
+# Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
+# one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
+allow = [
+    "2234/tcp",  # nicotine+ (Soulseek) listen port: lets peers browse/download your shares
+]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml); placement: window rules in config.kdl.
+apps = [
+    "quiver-games",                    # moves windows Quiver Launcher starts to main
+]
+
+[evaluator]
+# Never scored or reported unused by the System check.
+keep = [
+    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar-bin", "nicotine+",
+    "photocraft-bin", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher",
+    "mailcraft-bin", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie", "bitwarden",
+    "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
+]

@@ -1,0 +1,13 @@
+description = "KDE Plasma with a Windows 11 look"
+# Turns on sysup's Plasma steps (_has_feature kde): theme, session check.
+features = ["kde"]
+
+[paru]
+install = [
+    # KDE Plasma
+    "plasma-meta",  # includes its own login screen (plasma-login-manager), used when niri is off
+    "kvantum",      # draws the Windows 11 look (_setup_kde_theme)
+]
+
+[evaluator]
+keep = ["kvantum"]

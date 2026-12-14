@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 GNU Stow dotfiles for CachyOS + niri. All config files live here and are
 symlinked into `$HOME` via stow. `sysup` (bash, `scripts/.local/bin/sysup`)
 does everything; its TOML side is one stdlib helper,
-`scripts/.local/lib/sysup/sysup.py`. No TUI (vj was removed 2026-11-08). Machines are **profiles** (`profiles/*.toml`), configs are
+`scripts/.local/lib/sysup/sysup.py`. No TUI (vj was removed 2026-11-08). A PC = machine (`profiles/*.toml`) + app set (`apps/*.toml`) + desktop(s) (`desktops/*.toml`), configs are
 **dotfile sets** (`dotsets/<name>/`), per-machine choices live in
 `~/.config/sysup/config.toml` (not in git). Design:
 `docs/superpowers/specs/2026-11-07-sysup-design.md`.
@@ -14,8 +14,8 @@ does everything; its TOML side is one stdlib helper,
 
 ```bash
 sysup --update / --check / --status / --plan / --help              # --plan: resolved lists as tables, changes nothing; installs grouped by the `# Heading` comments in install arrays (`usage_types`; `# pkg: why` lines are notes); removal lists only show what is installed now
-sysup --first-run                                               # new-machine setup (profile + KDE questions, then the run); install.sh ends with it
-sysup --feature kde on|off                                      # local optional feature (packages.toml [feature.<name>] package sets)
+sysup --first-run                                               # new-machine setup (machine, app set, desktop questions, then the run); install.sh ends with it
+sysup --profile MACHINE | --apps SET | --desktop niri,kde       # this PC's three choices (local config)
 python3 -B scripts/.local/lib/sysup/sysup.py plan /tmp/plan      # write the run plan sysup reads
 sysup --actions sources,install                                   # run exactly these action IDs
 python3 -B -m unittest discover -s tests -v                      # all tests (mocked; no system changes)
@@ -48,9 +48,10 @@ Memory and project context are scoped to the working directory at launch. Openin
 
 ```
 sysup/
-  packages.toml   ← package lists shared by every profile: [paru] install/remove/hold/skip, [flatpak] install
-  profiles/       ← one TOML per machine type: description, hostname match, default dotset,
-                    features (switches read by sysup's _has_feature), [paru]/[flatpak] install
+  packages.toml   ← every PC: base, gaming/Steam, snapshots, security, sysup tools; [paru] install/keep/hold/pin/skip
+  profiles/       ← one TOML per machine, hardware only: description, hostname match, suggested app set (`apps`), features, kernels/drivers/firmware
+  apps/           ← app sets (complete lists, user preference): viridjan, viridjan_light, plancia; description, dotset, features, login apps
+  desktops/       ← niri.toml, kde.toml: packages, services and features of each desktop
   projects.toml   ← [[repo]] name/url cloned into ~/Projects by the repos action (first run includes it, after ssh-key)
   build-times.tsv ← committed timing history: aur:<pkg>, @pacman-per-pkg, @flatpak-per-pkg (seconds)
   dotsets/
@@ -71,7 +72,7 @@ sysup/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
                         `_vlc_video_defaults` (dotfiles deploy) adds every `video/*` in vlc.desktop)
       niri/           → ~/.config/niri/  (file-level links, see below)
-      surface/        → same files as vj_desktop/, for profile surface
+      vj_surface/     → same files, for machine vj_surface (renamed from surface 2026-12-14; `surface` = compatibility link, TODO)
       plancia/        → same files, for profile plancia (Plancia-PC: 7900X + RTX 4070 SUPER; no output
                         block, empty xkb = system keymap, infra-only autostart; 2026-10-31)
       systemd-user/   → ~/.config/systemd/user/  (sysup-check.timer: weekly report-only --check)
@@ -106,18 +107,27 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 
 ### Profiles, dotfile sets, local config (2026-10-21)
 
-- **Run plan.** `sysup.py plan DIR` resolves `packages.toml` + profile +
+- **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `packages.toml`
+  + machine + app set + desktops, `layered()` merges any list over them (packages, flatpak, systemd, npm, uv, codium, ufw,
+  autostart, features, evaluator keep). "Common" app lists are not wanted: an app in two sets is written in both;
+  `packages.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. Unset: machine by hostname,
+  its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
+  `ONCE_FEATURE` values may also name a desktop. `_niri_on` = niri among the desktops. KDE alone: no `niri` stow package, DMS
+  import/greeter/dms-plugins/scores skipped, `plasmalogin.service` instead of greetd (greetd kept until that unit exists).
+  `_apply_choices` (`--update`, after the links) runs `enable_services` once per change (stamp `choices-applied`, retried when
+  it failed). `_machine_ok` asks when the hostname matches another machine. No `drop` lists any more.
+- **Run plan.** `sysup.py plan DIR` resolves the layers +
   local config into `paru-install.list paru-hold.list
   paru-skip.list flatpak-install.list projects.list stow.list env`. sysup
   reads only these (`SYSUP_PLAN_DIR`). `_ensure_plan` builds a temporary one
-  unless `SYSUP_PLAN_DIR` is given, choosing the profile from
+  unless `SYSUP_PLAN_DIR` is given, choosing the machine from
   `config.toml`, else the profile whose `hostname` is a substring of the host,
   else dies with "run 'sysup --profile NAME'". `env` sets `SYSUP_PROFILE` (= `MACHINE`),
-  `SYSUP_DOTSET_DIR` (empty for `none`), `SYSUP_FEATURES`.
-- **Resolution:** install = packages.toml + profile + local add − local remove
-  − profile drop − declined − skip. **No removal lists (2026-12-13, user):** `[paru].remove`/`.drop`,
+  `SYSUP_DOTSET_DIR` (empty for `none`), `SYSUP_FEATURES`, `SYSUP_APPS`, `SYSUP_DESKTOPS`.
+- **Resolution:** install = all layers + local add − local remove
+  − declined − skip. **No removal lists (2026-12-13, user):** `[paru].remove`/`.drop`,
   `[flatpak].remove`/`.replace`, the forced pre-upgrade removal, cache restore and demotion of
-  local removes are gone. Profile drop / local remove only leave a package out of this machine's
+  local removes are gone. A local remove only leaves a package out of this machine's
   install list and out of `known-packages.list`, so an installed one is unlisted → offered by
   prune-unlisted (and removed by `_remove_orphans` if it is an orphan). Everything installed and
   unlisted is uninstalled only through prune-unlisted. Direct conflicts: `_install_list`
@@ -136,25 +146,25 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   packages only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
   there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
-  REA is desktop only too: `rea-agents` in the profile (`ghidra` dropped 2026-12-14, user: no native binary analysis); a profile that doesn't list `rea-agents` gets
+  REA is desktop only too: `rea-agents` in app set `viridjan` (`ghidra` dropped 2026-12-14, user: no native binary analysis); a PC that doesn't list `rea-agents` gets
   `_no_rea` (unregister from Claude/Codex, npm uninstall; never `rea uninstall`: it deletes the skill inside the repo).
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the
   services action; add-only) —
-  repo + profile, no local overrides. `ignore.list` = local `[ignored]`.
-  `known-packages.list` contains all declared shared/profile/local install
+  layers only, no local overrides. `ignore.list` = local `[ignored]`.
+  `known-packages.list` contains all declared install
   names before declined selections are filtered out. The audit reads it to
   treat declined packages as known, not unlisted.
 - **Setup checks:** Claude setup checks `plugin list --json` at user scope
   before installing plugins; Graphify is a CLI-installed skill, checked via
   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
-  plugin. REA (`rea-agents` in vj_desktop's `[npm]`, without its `ghidra` backend since 2026-12-14): `_setup_rea`
+  plugin. REA (`rea-agents` in app set viridjan's `[npm]`, without its `ghidra` backend since 2026-12-14): `_setup_rea`
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
-  `imagemagick` in both profiles; `_setup_supernote` registers the MCP when the profile lists it (claude action and, after the npm tools, every `--update`). The `/supernote` skill
+  `imagemagick` in `viridjan` + `viridjan_light`; `_setup_supernote` registers the MCP when a list has it (claude action and, after the npm tools, every `--update`). The `/supernote` skill
   is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;
@@ -163,8 +173,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   names such as `dms` remain unchanged.
 - **Unlisted packages:** explicit installs (`pacman -Qeq` + flatpak apps) in
   no list, not skipped/removed/ignored. Sorted with `sysup --pkg
-  {shared,profile,local,remove,ignore} NAME…` or the post-run fix (`sysup.py
-  add`): shared/profile go through `add_to_list`, which keeps comments and
+  {shared,machine,apps,all-apps,local,remove,ignore} NAME…` or the post-run fix (`[a]pp set / [e]very app set /
+  [m]achine / [p] only this PC / [i]gnore / [s]kip` → `sysup.py add`): the first four go through `add_to_list`, which keeps comments and
   refuses to write TOML that doesn't parse — commit afterwards; local/remove/
   ignore edit the local config (remove = demote, paru only).
 - **Report identity (2026-12-08).** Anonymous: `_redact` also masks the host name (`<host>`), the header
@@ -182,17 +192,16 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.
   `.last` (the resume id) moves only after the report file is written, so a failed write is retried (2026-12-13);
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.
-- **Optional features (2026-12-06).** Local `features = [...]` (`sysup --feature NAME on|off`, `sysup.py feature`)
-  add to the profile's; `packages.toml` `[feature.<name>] paru/flatpak` lists install when active
-  (`feature_pkgs`). `kde`: `plasma-meta` next to niri (`kvantum` is shared since 2026-12-14) (README/docs/setup.md ask for issues). dms.service is
-  wanted by `niri.service`, so it doesn't start in Plasma. Menu: Profile > Desktop toggles it.
+- **KDE.** Desktop `kde` (feature `kde`, `plasma-meta`, `kvantum`), next to niri or alone. Replaced `--feature kde`
+  and `[feature.<name>]` (2026-12-14; `load_local` converts a local `features = ["kde"]`). Local `features = [...]` still adds
+  to the layers' (by hand). dms.service is wanted by `niri.service`, so it doesn't start in Plasma.
   Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
   `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
   `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its
   `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
   a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.
-- **Features** replace every old `MACHINE == desktop|surface` check:
+- **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
   `ollama-model`, `windows-vm`, `data-partition` (desktop: dotfiles deploy sets qBittorrent's
   `Session\DefaultSavePath` to `/mnt/data/Downloads`, skipped while qBittorrent runs), `rag-stack` (desktop: `_setup_rag` in the claude action starts
@@ -205,16 +214,16 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `no-dev-logins` (plancia, 2026-12-08: `check_logins` skips GitHub, SSH key and Claude),
   `no-secure-boot` (plancia, 2026-12-08: Secure Boot stays off — `check_firmware` drops dbx/KEK/db/UEFI CA
   updates, `check_secureboot_certs` skips),
-  `all-repos` (desktop, surface: every projects.toml repo),
+  `all-repos` (viridjan, viridjan_light: every projects.toml repo),
   `nvidia` (plancia; every install/--update runs `_nvidia_setup`: the niri VRAM profile + `sudo chwd -a -f` while
   mkinitcpio still has `kms` and no `10-chwd-kms.conf` drop-in, then warns "reboot needed" (2026-12-08); also the one-time
   `nvidia-niri` action — niri wiki's GLVidHeapReuseRatio=0 app profile in
   `/etc/nvidia/nvidia-application-profiles-rc.d/`; `sysup --status` hides one-time
-  actions whose `ONCE_FEATURE` (sysup.py) the profile lacks). New machine-dependent behaviour → new feature
-  name in the profile + `_has_feature <name>` in sysup.
+  actions whose `ONCE_FEATURE` (sysup.py) this PC lacks). New machine-dependent behaviour → new feature
+  name in the right layer + `_has_feature <name>` in sysup.
 - **Stow** deploys `stow.list` (local `[select] dotfiles`, default every package in
   the set) from `SYSUP_DOTSET_DIR`; `scripts` always from the repo root.
-  **Profile variants:** a package dir `<pkg>@<profile>` (e.g. `alacritty@surface/`) is
+  **Profile variants:** a package dir `<pkg>@<profile>` (e.g. `alacritty@vj_surface/`) is
   stowed INSTEAD of `<pkg>/` on that profile (`stow_pkgs`); with no `<pkg>/` it is a
   profile-only package. Whole-package copy, not an overlay: stow can't put one file over
   a folded dir. `[select] dotfiles` names the base. `deploy_dotfiles` runs
@@ -227,12 +236,12 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `_act`; `_stamp_once` (end of `bootstrap`) passes those IDs to
   `sysup.py once-done`, which stamps the one-time ones in `[once]`.
 - **Config flags** (no lock, no plan run): `--profile NAME [--dotset SET]`
-  (`sysup.py choose`), `--pkg WHERE NAME…`, `--status` (+ backup tags),
+  (`sysup.py choose`), `--apps` (`choose-apps`), `--desktop` (`choose-desktops`), `--pkg WHERE NAME…`, `--status` (+ backup tags),
   `--skip-once ID`. Bare `sysup` opens the menu (TTY + fzf), else prints help.
 - **Display** (2026-11-01): local `[display]` `text_scale` (hand-edited) → plan env
   `SYSUP_TEXT_SCALE` → `_apply_display` (in `_stow_niri_cfg`) sets
   `gsettings … text-scaling-factor`.
-- **Local config** keys: `profile`, `dotset`, `github` (repo-menu account; unset = `gh api user` login), `[display]`, `[paru]/[flatpak] add/remove`,
+- **Local config** keys: `profile`, `apps`, `desktops`, `dotset`, `github` (repo-menu account; unset = `gh api user` login), `[display]`, `[paru]/[flatpak] add/remove`,
   `[declined]`, `[ignored]` (unlisted installs not to report), `[once]` (date
   or "skip"), `[select]` (`dotfiles`/`repos` subsets; missing = all). Path
   `~/.config/sysup/config.toml`, override with `SYSUP_CONFIG`. `sysup.py`
@@ -246,14 +255,14 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   calls a link through the old path "not owned"), then relaunches; `_deploy_root_pkg` repoints the `/etc` ones with sudo.
   `load_local` maps `dots` → `sysup` in `[select] repos`. Unchanged on purpose: `~/.local/state/dots`, the LightRAG set
   `dots` (units `lightrag@dots`, `lightrag-index@dots` reach the repo through the link), `SYSUP_DOTS`/`DOTS_DIR`.
-- **Profile rename (2026-12-08):** `desktop` → `vj_desktop`. `PROFILE_RENAMES` in sysup.py rewrites a local
+- **Profile renames:** `desktop` → `vj_desktop` (2026-12-08), `surface` → `vj_surface` (2026-12-14). `PROFILE_RENAMES` in sysup.py rewrites a local
   config's old name (`effective`); the compatibility symlink `dotsets/viridjan/desktop` was deleted 2026-12-13,
   after the desktop relinked (symlinked dirs are never stow packages); profile `set_hostname = "vj-desktop"` → plan env
   `SYSUP_SET_HOSTNAME` → `_set_hostname` (start of the services action, `hostnamectl hostname`).
   Chromium/Electron apps lock their profile as `<hostname>-<pid>`, so after a rename they quit silently (Spotify,
   2026-12-14): `_stale_app_locks` (every `--update`) removes `Singleton*` links with another hostname, only those
   older than this boot (a running app may still hold one).
-- **Adding a friend:** `profiles/<name>.toml` for their hardware and/or
+- **Adding a friend:** `profiles/<name>.toml` for their hardware, `apps/<name>.toml` for their apps (`dotset = "<name>"`) and/or
   `dotsets/<name>/` with their stow packages (+ `<profile>/` dirs for niri
   machine files). `.gitignore` secret rules use `dotsets/*/`, so they apply to
   every set.
@@ -281,7 +290,7 @@ EOF
 `claude` may need `sysup --adopt` on a fresh machine (absorbs existing real files, backing them up first).
 `~/.claude` is unfolded (file-level links). Claude Code writing a memory file or plugin script replaces its link with a real file → `stow conflict in 'claude'`. `_warn_unfolded` skips `.claude` (unfolded on purpose). `ponytail-statusline.sh` is untracked + ignored (the plugin rewrites it every session; `statusline.sh` reads the plugin cache copy). If live is newer: `mv` it over the repo copy, then `stow --restow -t ~ claude`.
 
-`vj_desktop/`, `surface/` and `plancia/` inside a set are not stow packages: `_stow_niri_cfg` links the files of the dir named after the active profile.
+`vj_desktop/`, `vj_surface/` and `plancia/` inside a set are not stow packages: `_stow_niri_cfg` links the files of the dir named after the active profile.
 
 ## Niri config structure
 
@@ -300,9 +309,9 @@ niri/.config/niri/
                         mostly live INLINE here (see "Resolved 2026-08-24" note below) +
                         `include` for machine-specific and dms/ overrides
   cfg/                ← empty as of 2026-08-24; only machine-pkg files symlink here (below)
-    display.kdl         (NOT in niri pkg — comes from vj_desktop/ or surface/; SOLE output source for DP-1)
-    input.kdl           (NOT in niri pkg — comes from vj_desktop/ or surface/; keyboard layout)
-    surface-layout.kdl  (NOT in niri pkg — comes from vj_desktop/ or surface/; machine-specific overrides)
+    display.kdl         (NOT in niri pkg — comes from vj_desktop/ or vj_surface/; SOLE output source for DP-1)
+    input.kdl           (NOT in niri pkg — comes from vj_desktop/ or vj_surface/; keyboard layout)
+    surface-layout.kdl  (NOT in niri pkg — comes from vj_desktop/ or vj_surface/; machine-specific overrides)
   dms/                ← DankMaterialShell overrides; NOT stow-symlinked (copied via the export / dms-import actions)
     alttab.kdl        (recent-windows corner-radius — REGENERATED by DMS every start, don't hand-edit)
     binds.kdl         (keybinds — the live source; genuinely NOT regenerated, safe to hand-edit)
@@ -324,7 +333,7 @@ niri/.config/niri/
 ### Include order in config.kdl
 
 ```
-cfg/autostart (optional; generated by sysup from [autostart]) → cfg/surface-layout → cfg/input  (machine-specific; from vj_desktop/ or surface/ pkg)
+cfg/autostart (optional; generated by sysup from [autostart]) → cfg/surface-layout → cfg/input  (machine-specific; from vj_desktop/ or vj_surface/ pkg)
 → dms/colors → dms/layout → dms/alttab → dms/binds → dms/cursor → dms/wpblur
 → cfg/display  (sole output source; dms/outputs is deliberately NOT included)
 ```
@@ -355,7 +364,7 @@ Both rows were proven empirically on 2026-08-25, not assumed:
 
 ### What to edit
 
-- **Output config** (resolution, refresh rate, VRR): edit `cfg/display.kdl` (vj_desktop/surface pkg) directly — it is the **only** `output` block in the tree, because `dms/outputs.kdl` is no longer included. Do **not** re-add that include hoping "last wins": keyed nodes take the FIRST occurrence, so re-adding it before this file would silently make every edit here inert again (see Merge semantics above). Reload live without a relogin: `niri msg output <name> mode "<mode>"` / `niri msg output <name> vrr [--on-demand] on|off` — **temporary**, not saved to file, and it *outlives a config reload* (niri keeps the override until the file's output config actually changes), so it is easy to mistake a stale CLI override for a working config. A plain `niri msg action load-config-file` reloads the config but does **not** force a live modeset on an already-connected output. Validate first with `niri validate -c ~/.config/niri/config.kdl` and **check its exit code** — a parse error aborts the reload silently, leaving the last-good config running and making a broken test look like "nothing changed".
+- **Output config** (resolution, refresh rate, VRR): edit `cfg/display.kdl` (vj_desktop/vj_surface pkg) directly — it is the **only** `output` block in the tree, because `dms/outputs.kdl` is no longer included. Do **not** re-add that include hoping "last wins": keyed nodes take the FIRST occurrence, so re-adding it before this file would silently make every edit here inert again (see Merge semantics above). Reload live without a relogin: `niri msg output <name> mode "<mode>"` / `niri msg output <name> vrr [--on-demand] on|off` — **temporary**, not saved to file, and it *outlives a config reload* (niri keeps the override until the file's output config actually changes), so it is easy to mistake a stale CLI override for a working config. A plain `niri msg action load-config-file` reloads the config but does **not** force a live modeset on an already-connected output. Validate first with `niri validate -c ~/.config/niri/config.kdl` and **check its exit code** — a parse error aborts the reload silently, leaving the last-good config running and making a broken test look like "nothing changed".
 - **Layout/animations/misc/screenshot-path**: edit inline in `config.kdl` directly (the `layout {}`, `animations {}`, `input {}`, `environment {}` blocks near the top, `screenshot-path` near the bottom). Nothing under `cfg/` handles these anymore — see "Resolved 2026-08-24" above for why.
 - **Keybinds**: edit `dms/binds.kdl` — the sole live source. Confirmed *not* regenerated by DMS (unlike `colors`/`layout`/`alttab`/`wpblur`/`outputs` — see the regeneration table below), so hand edits stick. But it's a live *copy* under `~/.config/niri/dms/`, not a symlink — edit the repo file then `cp` it live (or `sysup --actions dms-import`) to apply.
 - **Workspaces** (2026-10-29; names shared by every machine, declaration order = monitor order, `niri-ws-order` at login restores it): 1 social, 2 media (dgop, Spotify since 2026-11-17, Steam and Quiver launchers),
@@ -367,11 +376,11 @@ Both rows were proven empirically on 2026-08-25, not assumed:
   without a reload, then `niri-ws-order` (a reload after a rename shuffled them, 2026-12-06).
 - **Brave's app-id is `brave-origin`** (not `brave-browser`): match `^brave-`. Its PiP title follows the UI language (`Picture-in-picture` en-GB, `Picture in picture` en-US/it; strings in `/opt/brave-origin-bin/locales/*.pak`) — the PiP and width rules never matched until 2026-11-24.
 - **Window rules**: edit the inline `window-rule {}` blocks in `config.kdl` (per-app column widths, workspace assignments, gaming fullscreen/VRR rules are all there together, in file order — later rules override earlier ones for the same property on a matching window).
-- **Machine-specific niri overrides**: both `vj_desktop/` and `surface/` packages provide identically-named `.kdl` files under `cfg/`. `sysup` symlinks the active machine's version into `~/.config/niri/cfg/`. `config.kdl` includes them unconditionally — the machine-specific content differs, or one side is empty. Current files:
-  - Login apps (2026-12-06, replaced `autostart-machine.kdl`): `[autostart] apps` (shell commands) in `packages.toml` + profile + local `[autostart]` add/remove → `resolve()` → plan `autostart.kdl` (`spawn-sh-at-startup`, `json.dumps` escaping) → `_stow_niri_cfg` copies it to `~/.config/niri/cfg/autostart.kdl` (real file; `include optional=true`, so a machine without it still validates). Placement stays in config.kdl window rules. Desktop's list includes the `niri msg output DP-1 vrr off` line (2026-08-25). Vesktop is in the desktop list since 2026-12-14 (its own XDG autostart file stored `/usr/lib/vesktop/vesktop`, gone with `vesktop-bin`; leave that switch off in Vesktop). Terminal for spawned TUIs is `alacritty`.
+- **Machine-specific niri overrides**: both `vj_desktop/` and `vj_surface/` packages provide identically-named `.kdl` files under `cfg/`. `sysup` symlinks the active machine's version into `~/.config/niri/cfg/`. `config.kdl` includes them unconditionally — the machine-specific content differs, or one side is empty. Current files:
+  - Login apps (2026-12-06, replaced `autostart-machine.kdl`): `[autostart] apps` (shell commands) in the layers + local `[autostart]` add/remove → `resolve()` → plan `autostart.kdl` (`spawn-sh-at-startup`, `json.dumps` escaping) → `_stow_niri_cfg` copies it to `~/.config/niri/cfg/autostart.kdl` (real file; `include optional=true`, so a machine without it still validates). Placement stays in config.kdl window rules. Desktop's list includes the `niri msg output DP-1 vrr off` line (2026-08-25). Vesktop is in the desktop list since 2026-12-14 (its own XDG autostart file stored `/usr/lib/vesktop/vesktop`, gone with `vesktop-bin`; leave that switch off in Vesktop). Terminal for spawned TUIs is `alacritty`.
   - `input.kdl` — sets keyboard `layout "us" variant "intl"` (both machines); surface additionally tunes touchpad/touchscreen/stylus.
   - `surface-layout.kdl` — surface sets `proportion 0.8` **twice** (0.5 until 2026-11-01): once in a `layout { default-column-width }` (singleton — wins over `config.kdl`'s inline empty one, since later-wins) and once in a bare `window-rule { default-column-width }` (repeatable — included after the inline per-app width rules, so it overrides all of them). Desktop is a comment-only stub.
-  - To add a new machine-specific override: create the `.kdl` in both `vj_desktop/` and `surface/` packages, add `include "cfg/<name>.kdl"` to `config.kdl`, and add `<name>` to the `for f in ...` loop in `sysup`'s `_stow_niri_cfg` (the machine-pkg loop — `display input surface-layout`).
+  - To add a new machine-specific override: create the `.kdl` in both `vj_desktop/` and `vj_surface/` packages, add `include "cfg/<name>.kdl"` to `config.kdl`, and add `<name>` to the `for f in ...` loop in `sysup`'s `_stow_niri_cfg` (the machine-pkg loop — `display input surface-layout`).
   - Content common to both machines but that needs to differ slightly: put shared parts in `config.kdl` inline, machine-specific delta in the per-machine file.
 - **DMS overrides** — direction depends on whether DMS regenerates the file:
   - `DMS_MANUAL` (`alttab` `binds` `cursor` `layout` `windowrules` `wpblur`): edit **live** under `~/.config/niri/dms/`, then `sysup --actions export` to copy into the repo and commit. Note the array name overstates things — only `binds`, `cursor` and `windowrules` are truly hand-editable; `layout`, `alttab` and `wpblur` get regenerated from `settings.json` at every DMS start, so hand edits there are lost (change the DMS setting instead). They stay in this list because regeneration is deterministic, so exporting them is a harmless no-op.
@@ -533,7 +542,7 @@ FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback 
 Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 
-`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only on profiles with feature `all-repos` (desktop, surface), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list). Every install/`--update` clones the missing ones too (`clone_projects missing`, 2026-12-13, user), so a deleted clone comes back unless unmarked in the menu; deferred when the `repos` action follows (first run: SSH key first).
+`projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only with feature `all-repos` (app sets viridjan, viridjan_light), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list). Every install/`--update` clones the missing ones too (`clone_projects missing`, 2026-12-13, user), so a deleted clone comes back unless unmarked in the menu; deferred when the `repos` action follows (first run: SSH key first).
 Optional `build = "<cmd>"` → plan `project-builds.list` (`name\tcmd`) →
 `update_projects` (install phase + `--update`): `git fetch`, `HEAD..@{u}` checked against `_AUR_REVIEW_RE` (`_review_project`: a hit asks in a terminal, is skipped unattended; diff in `aur-review/project-<name>.diff`), fast-forward merge, then runs
 the command in the repo at lowest priority when HEAD differs from
@@ -554,19 +563,17 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 
 | Where | Purpose |
 |---|---|
-| `packages.toml` `[paru].install` | Installed on every profile |
-| `profiles/<name>.toml` `[paru].install` / `[flatpak].install` | Profile-only packages |
+| `packages.toml` `[paru].install` | Every PC |
+| `profiles/` / `apps/` / `desktops/` `[paru].install`, `[flatpak].install` | Machine (hardware) / app set (wishes, complete list) / desktop |
 | `packages.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed/removed, not reported unlisted, never offered by prune-unlisted |
-| profile `[paru].drop` / `[flatpak].drop` | Shared packages one profile doesn't want: left out of its install list; installed ones are unlisted there (prune-unlisted) (Plancia: `vesktop-bin`, `vscodium`, the TeX Live set) |
-| profile `[codium]`/`[npm]`/`[uv]`/`[systemd]`/`[ufw]` `.drop` | Shared entries left out of that profile's list (not uninstalled; Plancia: `James-Yu.latex-workshop`) |
 | `packages.toml` `[paru].skip` | Skipped by install + audit even if listed above |
 | `packages.toml` `[paru].hold` | Installed normally but excluded from automatic upgrades and rebuilds |
 | `packages.toml` `[paru].pin` | `repo/name`: held from `-Syuu`, then `pacman -S --needed repo/name` (fixed source repo) |
-| `packages.toml` `[flatpak].install` | Flatpak apps |
-| `packages.toml` / profile `[systemd].enable` / `.user` | Units enabled by "Enable system services"; dropping one disables it next time (state: `~/.local/state/dots/managed-units`; first run disables nothing) |
-| `packages.toml` / profile `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
-| `packages.toml` `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase) |
-| `packages.toml` `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
+| any layer `[flatpak].install` | Flatpak apps |
+| any layer `[systemd].enable` / `.user` | Units enabled by "Enable system services"; dropping one disables it next time (state: `~/.local/state/dots/managed-units`; first run disables nothing) |
+| any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
+| any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase) |
+| any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |
 | `.dms-plugins.list` | DankMaterialShell plugins |
 | `.install-scripts.list` | Scripts run during bootstrap |
@@ -719,8 +726,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Graphical login (2026-12-08).** Plancia booted to a TTY. `_ensure_graphical_login` (end of
   `enable_services`): greetd → `display-manager.service` (`enable -f`, replaces another DM), `set-default
   graphical.target`, `setup_greeter` when `/etc/greetd/config.toml` has no `dms-greeter` command; warns
-  when `wayland-sessions/niri.desktop` (or plasma with feature kde) is missing. `niri` itself is now in
-  `[paru].install`. `_greeter_default_niri`: the DMS greeter preselects its remembered session
+  when `wayland-sessions/niri.desktop` (or plasma with feature kde) is missing; on KDE alone the same for `plasmalogin.service`, no greeter setup. `niri` itself is in
+  `desktops/niri.toml`. `_greeter_default_niri`: the DMS greeter preselects its remembered session
   (`/var/cache/dms-greeter/.local/state/memory.json`, `lastSessionId` + `userSessions.<user>`), else the
   first listed; a missing or removed one is pointed at `niri.desktop`, a remembered existing one stays.
   Overrides `SYSUP_ETC`/`SYSUP_SESSIONS`/`SYSUP_GREETER_CACHE` (tests: `GraphicalLoginTests`).
@@ -749,7 +756,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   warns (so it is not stamped) when it needs a terminal or a device. The DMS
   init step is covered by stow-symlinks + dms-import; Open Notebook (removed 2026-11-24),
   gamescope and maintenance hints were dropped.
-- **`vjsurface`** (2026-11-01, Surface only: profile `surface` or DMI "Surface"):
+- **`vjsurface`** (2026-11-01, Surface only: machine `vj_surface` or DMI "Surface"):
   separate script, run before or after sysup (waits out sysup's flock).
   Idempotent steps — pacman.conf/mirrorlists restored from `.bak` if they lost
   repos/servers; linux-surface + headers + iptsd installed; `GRUB_TOP_LEVEL`
@@ -763,7 +770,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `_offer_fixes` (terminal stdin only; never `--yes`, timer, or an
   aborted run): stow conflict (identical → link; differs → diff, repo/live wins,
   backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
-  shared|profile|local|ignore), install conflict (`_conflict_names`
+  apps|all-apps|machine|local|ignore), install conflict (`_conflict_names`
   → `-Rdd` + retry), failed AUR build (log in `$STAMP_DIR/paru-fail.log`,
   retry), pending pacnew. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Exit status is unchanged by fixes. New kind =
   `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
@@ -793,10 +800,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
   phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles row)
   + every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
-  starts with `_first_run_setup` (numbered profile picker from `sysup.py profiles`, KDE y/N → `sysup.py
-  feature`; moved here from install.sh). It stamps `first_run = "in-progress"` first and the date
+  starts with `_first_run_setup` (numbered pickers: machine and app set from `sysup.py choices`, desktop 1/2/3; `_pick_choice`). It stamps `first_run = "in-progress"` first and the date
   (`sysup.py first-run done`) only when nothing failed (2026-12-09); an in-progress one is resumed from the
-  menu's "First run or resume setup" row without asking the profile again. While `_first_run_pending` (`sysup.py first-run`: no stamp and no dated `[once]`
+  menu's "First run or resume setup" row without asking again. While `_first_run_pending` (`sysup.py first-run`: no stamp and no dated `[once]`
   entry — dated entries = machine set up before the stamp existed), bare `sysup` in a terminal runs it
   instead of the menu (checked before the menu/help branch); the menu shows the
   first-run row only while pending;
@@ -808,7 +814,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
   entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
-  (`_menu_profile`): desktop switch + change the GitHub account (`sysup.py account NAME`).
+  (`_menu_profile`): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
   Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
@@ -869,7 +875,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   bootstrap's malware gate (it dies without fresh definitions). Offline → one `network` failure
   (`offline (DNS): skipped …`), only `clean_caches` runs (with `--clean`). Tests mock `getent` (fixture default: online).
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
-  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `check_held_updates`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
+  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `_apply_choices`, `check_held_updates`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
   run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
   backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
   `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.
@@ -989,7 +995,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
   Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; `[y/N/h]`: y = apps not marked to keep, h = the kept (hidden) ones; keys r/k edit a rows file, `_review_mark`) → `review-save`:
-  to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the shared `packages.toml` `[evaluator] keep`
+  to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the layers' `[evaluator] keep`
   (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
   warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an
@@ -1124,7 +1130,7 @@ Failed npm/uv installs now print their output tail and put the last line in the 
 | Corner radius | 12px | dms/layout.kdl + dms/alttab.kdl |
 | Shadow | on; softness 30, spread 5, offset x=0 y=5 | config.kdl (inline `layout{}`) — its `color "#0007"` is overridden, see next row |
 | Shadow color | #00000070 | dms/colors.kdl (DMS-generated) — `layout` blocks merge across includes with later winning, so this beats config.kdl's inline `#0007` |
-| Keyboard layout | us intl | cfg/input.kdl (vj_desktop/surface pkg; restored 2026-08-24 — was silently inert before) |
+| Keyboard layout | us intl | cfg/input.kdl (vj_desktop/vj_surface pkg; restored 2026-08-24 — was silently inert before) |
 | Screenshot path | ~/Pictures/Screenshots/ | config.kdl (inline `screenshot-path`) |
 | Terminal keybind | ⌘⏎ | dms/binds.kdl |
 | App keybinds | none since 2026-12-08 (user: only ⌘⏎ terminal launches an app; was ⌘⌥B/S/D/W/T/M — `nirius focus-or-spawn` (jump to open window, else launch; 2026-10-28)) | dms/binds.kdl |

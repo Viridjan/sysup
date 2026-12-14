@@ -2,7 +2,7 @@
 # One-shot install on a fresh CachyOS/Arch machine, from any shell (fish, zsh, bash):
 #   curl -fsSL https://raw.githubusercontent.com/Viridjan/sysup/main/install.sh | bash
 # Clones the repo (HTTPS) to ~/Projects/sysup or updates it, then runs `sysup --first-run`
-# (asks the profile and KDE, removes orphans and upgrades before it installs anything). Run it as your user (sysup calls sudo itself). Safe to re-run.
+# (asks for machine, apps and desktop, removes orphans and upgrades before it installs anything). Run it as your user (sysup calls sudo itself). Safe to re-run.
 set -euo pipefail
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }

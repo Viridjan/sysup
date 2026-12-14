@@ -9,7 +9,7 @@ sysup --update                  # upgrade + install every missing listed package
 sysup --check                   # audit only, report
 sysup --actions install,audit   # run exactly these action IDs
 sysup --plan                    # preview this machine’s resolved selections
-sysup --status                  # profile, features, one-time actions + dates, backups (also at the end of --check)
+sysup --status                  # machine, apps, desktop, one-time actions + dates, backups (also at the end of --check)
 sysup --help                    # everything else
 ```
 
@@ -20,28 +20,37 @@ top starts the ticked ones one after the other. Entries ending in `>` open anoth
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time. In **Advanced
 actions** (single steps, also saving and uploading dotfiles), Enter marks an action and Ctrl-R or the Run row starts the selection.
-**Repositories to clone on this PC** lists
+**Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
-pre-marked and repos added since then start marked. Without a choice, the desktop and the
-Surface (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
+pre-marked and repos added since then start marked. Without a choice, the app sets
+`viridjan` and `viridjan_light` (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
 machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
-unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** chooses the desktop and changes the GitHub account (default: the
-`gh` login). Esc goes back; a run
+unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop) and the GitHub account (default: the
+`gh` login); a change takes effect with the next **Upgrade + install**. Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 
-- **Profiles** (`profiles/<name>.toml`): hardware + package lists + feature
-  switches. `desktop`, `surface` and `plancia` (Ryzen 9 7900X + RTX 4070 SUPER
-  tower; NVIDIA userspace only, the driver comes from CachyOS chwd) ship; add a
-  file for another machine. On `plancia` the one-time action `nvidia-niri`
-  applies the niri wiki's driver profile that keeps niri at ~100 MiB of VRAM
-  instead of ~1 GiB; log out and back in after.
-- **Choose this machine's profile:** `sysup --profile NAME [--dotset SET]`.
-  Without it, the profile whose `hostname` is part of the host name is used.
+- **Package lists** come in four kinds of files, added up:
+
+  | File | What it holds | How many per PC |
+  |---|---|---|
+  | `packages.toml` | on every PC: system basics, gaming, security, sysup's own tools | 1 |
+  | `profiles/<machine>.toml` | what the hardware needs: kernels, drivers, firmware, power, touch | 1 |
+  | `apps/<set>.toml` | what you want: programs, their services, login apps | 1 |
+  | `desktops/<name>.toml` | `niri`, `kde` | 1 or 2 |
+
+  App sets are complete lists: an app wanted in two sets is written in both. Each file can also switch on
+  features (`features = [...]`). On `plancia` the one-time action `nvidia-niri` applies the niri wiki's driver
+  profile that keeps niri at ~100 MiB of VRAM instead of ~1 GiB; log out and back in after.
+- **This PC's choices:** `sysup --profile MACHINE [--dotset SET]`, `sysup --apps SET`, `sysup --desktop niri|kde|niri,kde`.
+  Without them: the machine whose `hostname` is part of the host name, the app set that machine suggests, niri.
+  sysup asks before it uses a machine when the host name matches another one (wrong kernels may not boot).
+  After a change, the next `--update` installs what is new, sets up services and login screen again and lists
+  what no list names any more; nothing is uninstalled without you marking it.
 - **Dotfile sets** (`dotsets/<name>/`): stow packages. `viridjan` is mine; a
   friend adds `dotsets/<their-name>/` with the same shape and picks it with
-  `--dotset`. `none` = don't touch dotfiles.
+  `--dotset`; their app set can name it (`dotset = "…"`). `none` = don't touch dotfiles.
 - **Local config** `~/.config/sysup/config.toml` (not in git; moved there from
-  `~/.config/sysup/` on the first run): profile/set, `[paru]`/`[flatpak]`
+  `~/.config/sysup/` on the first run): machine (`profile`), `apps`, `desktops`, `dotset`, `[paru]`/`[flatpak]`
   `add` (this machine only) and `remove` (demoted to a dependency, removed only
   if nothing needs it), `[declined]` (never install), `[ignored]` (unlisted
   installs not to report), `[once]` (one-time action dates), `[select]`
@@ -50,9 +59,9 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   (e.g. `1.3`, applied by the dotfiles deploy). `[declined]`, `[select] dotfiles` and
   `[display]` are edited by hand.
 - **Sorting packages:** `sysup --pkg WHERE NAME...` with WHERE `shared`
-  (`packages.toml`), `profile` (this machine's profile file), `local`, `remove`
+  (`packages.toml`), `machine`, `apps` (this PC's app set), `all-apps` (every app set), `local`, `remove`
   or `ignore`. App IDs with two dots (`com.x.Y`) or installed flatpaks go to the
-  flatpak lists. `shared`/`profile` edit tracked files: commit afterwards.
+  flatpak lists. The first four edit tracked files: commit afterwards.
 - **One-time setup:** `sysup --status` lists the one-time actions with the date
   each last ran ok; run one with `sysup --actions ID`, hide one with
   `sysup --skip-once ID`. "never run" means no successful run was recorded; the
@@ -288,7 +297,7 @@ bash scripts/.local/bin/sysup
 ## Packages
 
 Stow packages of the `viridjan` dotfile set (`dotsets/viridjan/<pkg>/`); `scripts` lives at the repo root.
-Package *lists* (what gets installed) are in `packages.toml` and `profiles/<name>.toml`:
+Package *lists* (what gets installed) are in `packages.toml`, `profiles/`, `apps/` and `desktops/`:
 `[paru]` / `[flatpak]` packages, `[systemd]` units to enable (dropping one
 disables it on the next run), `[npm]` / `[uv]` global tools, `[codium]` VSCodium extensions, and `[ufw] allow`
 firewall rules (one `ufw allow <rule>` each, applied with the services; add-only).
@@ -309,8 +318,8 @@ build = "git submodule update --init --recursive && make build && make install P
 | Package | What it stows |
 |---|---|
 | `niri` | `~/.config/niri/` — common kdl files (cfg/ minus display+input) |
-| `desktop` | `~/.config/niri/cfg/display.kdl` + `input.kdl` + `surface-layout.kdl` (empty) for the tower |
-| `surface` | `~/.config/niri/cfg/display.kdl` + `input.kdl` + `surface-layout.kdl` (50% default window width) for Surface Pro 9 |
+| `vj_desktop` | `~/.config/niri/cfg/display.kdl` + `input.kdl` + `surface-layout.kdl` (empty) for the tower |
+| `vj_surface` | `~/.config/niri/cfg/display.kdl` + `input.kdl` + `surface-layout.kdl` (50% default window width) for Surface Pro 9 |
 | `fish` | `~/.config/fish/` |
 | `alacritty` | `~/.config/alacritty/` |
 | `micro` | `~/.config/micro/` |
@@ -332,12 +341,12 @@ build = "git submodule update --init --recursive && make build && make install P
 | `scripts` | `~/.local/bin/{sysup,vjsurface,start-windows,gamescope-media,launcher-ws,…}` + `.desktop` launchers — stowed `--no-folding`, so installers own the rest of `~/.local/bin` |
 
 **Per-device app config:** copy a package to `<pkg>@<profile>` (e.g.
-`cp -r dotsets/viridjan/alacritty dotsets/viridjan/alacritty@surface`), edit the copy, then
+`cp -r dotsets/viridjan/alacritty dotsets/viridjan/alacritty@vj_surface`), edit the copy, then
 `sysup --actions stow-symlinks` on that machine. That profile uses the copy; every other
 profile keeps `<pkg>`. Changes made on one side don't reach the other.
 
 **niri note:** `cfg/display.kdl`, `cfg/input.kdl`, and `cfg/surface-layout.kdl` are NOT in the `niri` package —
-they come from `dotsets/viridjan/vj_desktop/`, `…/surface/` or `…/plancia/`, matching the profile name.
+they come from `dotsets/viridjan/vj_desktop/`, `…/vj_surface/` or `…/plancia/`, matching the machine name.
 The `dms/` directory is auto-generated by `dms setup` and not tracked.
 
 

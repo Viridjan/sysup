@@ -1312,7 +1312,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 10), ("_menu_profile", 2)):
+        for screen, rows in (("_menu", 10), ("_menu_profile", 4)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1325,15 +1325,25 @@ class ReviewFollowupTests(FixtureCase):
                 self.assertIn("Upgrades the system | Installs", dict((r[0], r[2]) for r in got)["update"])  # shown as bullets
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 2)
 
-    def test_menu_switches_the_desktop(self):
-        for features, want in (("ollama-model", "on"), ("ollama-model kde", "off")):
+    def test_menu_ticks_desktops_and_keeps_one(self):
+        rows = {"niri": ["niri\\tTiling\\t*\\t", "kde\\tPlasma\\t\\t"], "kde": ["niri\\tTiling\\t\\t", "kde\\tPlasma\\t*\\t"]}
+        for current, key, want in (("niri", "kde", "niri kde"), ("kde", "niri", "niri kde"), ("niri", "niri", None)):
             self._menu_fzf()
-            self.env.update(KEYS="desktop ESC")
-            py = ('_py() { printf "py %s\\n" "$*" >> "$CALLS"; '
-                  f"[ \"$1\" != status ] || printf 'profile: x\\nfeatures: {features}\\n\\n'; }}\n_menu_pause() {{ :; }}\n")
-            self.shell(py + "_menu_profile")
-            calls = Path(self.env["CALLS"]).read_text()
-            self.assertIn(f"py feature kde {want}\n", calls)
+            self.env.update(KEYS=f"{key} ESC")
+            py = ('_py() { printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" != choices ] || printf "'
+                  + "\\n".join(rows[current]) + '\\n"; }\n')
+            self.shell(py + "_menu_pause() { :; }\n_menu_desktops")
+            calls = [c for c in Path(self.env["CALLS"]).read_text().splitlines() if c.startswith("py choose")]
+            self.assertEqual(calls, [f"py choose-desktops {want}"] if want else [])
+            Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
+
+    def test_menu_asks_before_another_machine_is_used(self):
+        for answer, saved in (("n", False), ("y", True)):
+            self._menu_fzf()
+            self.env.update(KEYS="plancia ESC")
+            r = self.shell('_py() { echo "py $*" >> "$CALLS"; [ "$1" != choices ] || printf "tower\\tT\\t*\\thost\\nplancia\\tP\\t\\t\\n"; }\n'
+                           f'_menu_choice machines choose tower <<< {answer}')
+            self.assertEqual("py choose plancia" in Path(self.env["CALLS"]).read_text(), saved, r.stdout + r.stderr)
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_runs_actions_then_exits(self):
@@ -1799,7 +1809,7 @@ class DotsetTests(FixtureCase):
 
     UPDATE = """
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
 deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }
 """
 
@@ -2280,7 +2290,7 @@ clean_caches() { echo CLEANED; }; CLEAN=true
         self.mock("getent", 'echo x >> "$CALLS.getent"; exit 2')
         r = self.shell(self.STUBS + '''
 detect_machine() { :; }; check_aur_malware() { echo MALWARE; }; refresh_mirrors() { echo MIRRORS; }
-check_held_updates() { :; }; check_flatpak_orphans() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update''')
         self.assertNotIn("MALWARE", r.stdout)
@@ -2453,7 +2463,7 @@ class PruneUnlistedTests(FixtureCase):
         return self.shell(
             f"INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
             "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { :; }\n"
-            "check_held_updates() { :; }\ncheck_flatpak_orphans() { :; }\n"
+            "check_held_updates() { :; }; _apply_choices() { :; }\ncheck_flatpak_orphans() { :; }\n"
             f"_py() {{ [[ $1 == unlisted ]] && printf '{unlisted}'; return 0; }}\n"
             "prune_unlisted() { echo PRUNE >> \"$CALLS\"; }\n"
             "deploy_dotfiles() { :; }; dms_import() { :; }\nupdate")
@@ -2468,7 +2478,7 @@ class PruneUnlistedTests(FixtureCase):
 detect_machine() { :; }
 _wait_online() { return 1; }
 install_all() { :; }
-check_held_updates() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }
 check_flatpak_orphans() { :; }
 _prune_after_update() { _failw prune-unlisted "could not uninstall app"; }
 deploy_dotfiles() { :; }; dms_import() { :; }
@@ -2494,7 +2504,7 @@ _check_packages_against_malware() { echo REQUESTED; }
 check_aur_malware() { echo INSTALLED; }
 refresh_mirrors() { :; }
 install_all() { echo INSTALL; }
-check_held_updates() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }
 check_flatpak_orphans() { :; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update
@@ -2648,6 +2658,48 @@ class GraphicalLoginTests(FixtureCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(f"sudo chmod 644 {conf}", calls)
         self.assertNotIn("dms-greeter install", calls)
+
+    def test_kde_alone_uses_plasmas_login_screen(self):
+        (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/greetd.service")
+        (self.sessions / "niri.desktop").unlink()
+        self.env["SYSUP_DESKTOPS"] = "kde"
+        r, calls = self.run_check("graphical.target")
+        self.assertEqual(calls, "sudo systemctl enable -f plasmalogin.service\n", r.stdout + r.stderr)
+        self.assertNotIn("niri session", r.stdout)
+
+    def services(self, desktops, units, plasmalogin=True):
+        """enable_services with greetd managed so far; returns (result, systemctl calls)."""
+        self.plan("systemd-enable.list", units); self.plan("systemd-user.list", "")
+        self.env.update(SYSUP_DESKTOPS=desktops)
+        self.mock("sudo", 'echo "$*" >> "$CALLS"')
+        self.mock("systemctl", f'[[ "$*" == "cat plasmalogin.service" ]] && exit {0 if plasmalogin else 1}; exit 0')
+        r = self.shell('mkdir -p "$STAMP_DIR"; echo "system greetd" > "$STAMP_DIR/managed-units"; _ensure_graphical_login() { echo LOGIN; }\n'
+                       'enable_services; echo "MANAGED $(cat "$STAMP_DIR/managed-units")"')
+        calls = (self.root / "calls").read_text() if (self.root / "calls").exists() else ""
+        (self.root / "calls").unlink(missing_ok=True)
+        return r, calls
+
+    def test_old_login_screen_stays_until_plasmas_is_installed(self):
+        r, calls = self.services("kde", "", plasmalogin=False)
+        self.assertNotIn("disable", calls, r.stdout + r.stderr)
+        self.assertIn("MANAGED system greetd", r.stdout)
+        r, calls = self.services("kde", "")
+        self.assertIn("disable greetd", calls, r.stdout + r.stderr)
+
+    def test_back_to_niri_replaces_the_login_screen_without_starting_it(self):
+        (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/plasmalogin.service")
+        r, calls = self.services("niri", "greetd\n")
+        self.assertIn("systemctl enable -f greetd", calls, r.stdout + r.stderr)
+        self.assertNotIn("--now greetd", calls)
+
+    def test_update_applies_a_changed_choice_once(self):
+        body = 'mkdir -p "$STAMP_DIR"; enable_services() { echo SERVICES; ${BAD:-:}; }; SYSUP_PROFILE=a SYSUP_APPS=b SYSUP_DESKTOPS=%s; _apply_choices\n'
+        self.env["BAD"] = "_failw x y"
+        self.assertIn("SERVICES", self.shell(body % "niri").stdout)      # failed: again next time
+        self.env["BAD"] = ""
+        self.assertIn("SERVICES", self.shell(body % "niri").stdout)
+        self.assertNotIn("SERVICES", self.shell(body % "niri").stdout)
+        self.assertIn("SERVICES", self.shell(body % "kde").stdout)
 
     def test_configured_machine_changes_nothing(self):
         mem = self.cache / ".local/state/memory.json"
@@ -2922,16 +2974,19 @@ esac''')
         self.assertTrue((self.home / "config file").exists())
         self.assertNotIn("Fixes (", r.stdout)
 
-    def test_unlisted_goes_to_packages_toml(self):
+    def test_unlisted_goes_to_the_app_sets_or_the_machine(self):
         repo = self.home / "Projects/dots"
-        repo.mkdir(parents=True)
-        (repo / "vj").symlink_to(Path(__file__).resolve().parents[1] / "vj")
-        (repo / "packages.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
         self.mock("pacman", '[[ "$1" == -Qq ]] && echo "$3"')
-        r = self.answer('_queue_fix unlisted newpkg\n_offer_fixes\n', "p\n")
-        text = (repo / "packages.toml").read_text()
-        self.assertIn('"newpkg"', text, r.stdout + r.stderr)
-        self.assertIn("# keep", text)
+        files = ("apps/full", "apps/light", "profiles/tower")
+        for key, want in (("a", files[:1]), ("e", files[:2]), ("m", files[2:])):
+            for f in files:
+                (repo / f).parent.mkdir(parents=True, exist_ok=True)
+                (repo / f"{f}.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
+            r = self.answer('MACHINE=tower SYSUP_APPS=full\n_queue_fix unlisted newpkg\n_offer_fixes\n', f"{key}\n")
+            for f in files:
+                text = (repo / f"{f}.toml").read_text()
+                self.assertEqual('"newpkg"' in text, f in want, f"{key} {f} {r.stdout}{r.stderr}")
+                self.assertIn("# keep", text)
 
     def test_ignore_all_unlisted_first(self):
         self.mock("pacman", '[[ "$1" == -Qq ]] && echo "$3"')
@@ -3451,7 +3506,10 @@ class ConfigFlagTests(FixtureCase):
         (repo / "profiles").mkdir(parents=True)
         (repo / "dotsets/mine/fish").mkdir(parents=True)
         (repo / "packages.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
-        (repo / "profiles/desktop.toml").write_text('hostname = "desktop"\ndotset = "mine"\n')
+        (repo / "profiles/desktop.toml").write_text('hostname = "desktop"\napps = "full"\n')
+        for d, f in (("apps", "full"), ("apps", "light"), ("desktops", "niri"), ("desktops", "kde")):
+            (repo / d).mkdir(exist_ok=True)
+            (repo / d / f"{f}.toml").write_text('dotset = "mine"\n' if d == "apps" else "")
         self.cfg = self.root / "cfg.toml"
         self.env["SYSUP_CONFIG"] = str(self.cfg)
         self.env.pop("SYSUP_PLAN_DIR")
@@ -3463,6 +3521,13 @@ class ConfigFlagTests(FixtureCase):
         self.assertIn('profile = "desktop"', self.cfg.read_text())
         self.assertIn('dotset = "none"', self.cfg.read_text())
         self.assertNotEqual(self.cli("--profile", "nope").returncode, 0)
+        for args, want in ((("--apps", "light"), 'apps = "light"'), (("--desktop", "niri,kde"), 'desktops = ["niri", "kde"]'),
+                           (("--desktop", "kde"), 'desktops = ["kde"]')):
+            r = self.cli(*args)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(want, self.cfg.read_text())
+        for args in (("--apps", "nope"), ("--desktop", "gnome"), ("--desktop",), ("--feature", "kde", "on")):
+            self.assertNotEqual(self.cli(*args).returncode, 0)
 
     def test_pkg_targets(self):
         self.assertEqual(self.cli("--pkg", "shared", "newpkg").returncode, 0)
@@ -3473,15 +3538,19 @@ class ConfigFlagTests(FixtureCase):
         text = self.cfg.read_text()
         self.assertIn('paru = ["x"]', text)
         self.assertIn('flatpak = ["com.example.App"]', text)
-        r = self.cli("--pkg", "profile", "y")  # hostname desktop → profile desktop
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('"y"', (self.home / "Projects/dots/profiles/desktop.toml").read_text())
+        for where, files in (("machine", ["profiles/desktop"]), ("apps", ["apps/full"]),   # hostname desktop
+                             ("all-apps", ["apps/full", "apps/light"])):
+            r = self.cli("--pkg", where, f"new-{where}")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            for f in files:
+                self.assertIn(f'"new-{where}"', (self.home / f"Projects/dots/{f}.toml").read_text())
+        self.assertNotIn("new-apps", (self.home / "Projects/dots/apps/light.toml").read_text())
         self.assertNotEqual(self.cli("--pkg", "bogus", "x").returncode, 0)
 
     def test_pkg_profile_without_profile_writes_nothing(self):
         self.env["HOSTNAME"] = "unknown-host"
         before = (self.home / "Projects/dots/profiles/desktop.toml").read_text()
-        r = self.cli("--pkg", "profile", "y")
+        r = self.cli("--pkg", "machine", "y")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("sysup --profile", r.stdout + r.stderr)
         self.assertEqual((self.home / "Projects/dots/profiles/desktop.toml").read_text(), before)
@@ -3490,7 +3559,7 @@ class ConfigFlagTests(FixtureCase):
         self.assertEqual(self.cli("--skip-once", "fish").returncode, 0)
         r = self.cli("--status")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("profile: desktop", r.stdout)
+        self.assertIn("machine: desktop   apps: full   desktop: niri   dotfiles: mine", r.stdout)
         self.assertRegex(r.stdout, r"fish +skipped")
         self.assertNotEqual(self.cli("--skip-once", "audit").returncode, 0)
 

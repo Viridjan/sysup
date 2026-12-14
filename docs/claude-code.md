@@ -21,7 +21,7 @@ First index per repo, by hand: ask the agent to `index_codebase` the repo (Claud
 Context); for LightRAG upload docs at http://127.0.0.1:9621 or drop them in
 `~/.local/share/lightrag/summit/inputs/` and scan.
 
-**Supernote tablet** (desktop and Surface profiles only): `supernotelib` (uv, command
+**Supernote tablet** (app sets `viridjan` and `viridjan_light`): `supernotelib` (uv, command
 `supernote-tool`) converts `.note` notebooks for the `/supernote` skill in the second_brain
 repo, and setup registers the `supernote` MCP server (`supernote-mcp`, npm) for Claude Code.
 The MCP needs Screen Mirroring or Browse & Access open on the tablet, same Wi-Fi, no VPN.

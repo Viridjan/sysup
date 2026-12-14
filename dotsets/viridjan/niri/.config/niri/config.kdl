@@ -282,7 +282,7 @@ window-rule {
     match app-id=r#"^brave-"#
     default-column-width { proportion 0.5; }
 }
-// Brave autostarted at login (profiles/desktop.toml [autostart]) opens on main;
+// Brave autostarted at login (apps/viridjan.toml [autostart]) opens on main;
 // at-startup = only during niri's first 60 s, later Brave windows open as usual.
 window-rule {
     match app-id=r#"^brave-"# at-startup=true
