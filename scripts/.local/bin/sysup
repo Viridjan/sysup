@@ -561,7 +561,7 @@ _redact() {
         -e 's#(://)[^/@ ]+@#\1[redacted]@#g' -e 's#(Bearer )[A-Za-z0-9._~+/=-]+#\1[redacted]#g'
 }
 _send_report() {
-    local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who
+    local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who ignored
     [[ -n "$url" ]] && command -v curl &>/dev/null || return 0
     # shellcheck source=scripts/.local/lib/sysup/secrets.sh
     source "$SYSUP_LIB/secrets.sh" 2>/dev/null || return 0
@@ -574,13 +574,15 @@ _send_report() {
         if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
         echo "from: $who   profile: ${SYSUP_PROFILE:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
         echo "repo: $(git -C "$DOTS_DIR" log -1 --format='%h %cs %s' 2>/dev/null)"
+        # Near the top and in every report: the profile lists are edited from it. This run's choice wins.
+        ignored=${_SCORES_IGNORED:-${SYSUP_SCORES_IGNORED:-}}
+        if [[ -n "$ignored" ]]; then echo; echo "== App evaluator: apps to ignore"; echo "$ignored"; fi
         echo; echo "== Failed"
         for i in "${!_RESULT_NAMES[@]}"; do
             [[ "${_RESULT_STATES[$i]}" == fail ]] && echo "${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}"
         done
         echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}"
         if [[ -s "${_LOCAL_DIFF:-}" ]]; then echo; echo "== Local repo changes (git diff against upstream)"; cat "$_LOCAL_DIFF"; fi
-        if [[ -n "${_SCORES_IGNORED:-}" ]]; then echo; echo "== App evaluator: apps to ignore"; echo "$_SCORES_IGNORED"; fi
         echo; echo "== Last 200 log lines"
         # The topic is public: app usage stays here. Cut before tail, so no half table slips through.
         sed '/^── App evaluator/,/^Hours since /d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200

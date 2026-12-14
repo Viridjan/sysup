@@ -744,6 +744,15 @@ class AppEvaluatorTests(ExtrasCase):
             self.assertEqual("AFTER" in sent, lines is table)
             self.assertNotIn("apps to ignore", sent)
 
+    def test_every_report_starts_with_the_ignored_apps(self):
+        self.link("tail", "uname")
+        self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
+        for now, shown in (("", "cups gparted"), ("cups", "cups"), ("none", "none")):   # this run's choice wins
+            r = self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE=/dev/null SYSUP_SCORES_IGNORED="cups gparted" _SCORES_IGNORED="{now}"; _send_report 0')
+            sent = (self.home / "sent").read_text()
+            self.assertIn(f"== App evaluator: apps to ignore\n{shown}\n", sent, r.stderr)
+            self.assertLess(sent.index("apps to ignore"), sent.index("== Failed"))
+
     def offer(self, answer, pick, shown="true"):
         return self.shell(f"""_SCORES_SHOWN={shown}; INTERACTIVE=true; _fix_tty() {{ :; }}; fzf() {{ :; }}
 _ask() {{ echo ASKED; FIX_REPLY={answer}; }}

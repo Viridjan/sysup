@@ -265,6 +265,9 @@ class ResolveTests(Tmp):
         env = subprocess.run(["bash", "-c", f'source "{out}/env"; echo "$SYSUP_PROFILE|$SYSUP_DOTSET|$SYSUP_DOTSET_DIR|$SYSUP_FEATURES"'],
                              capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning all-repos")
+        self.cfg["evaluator"] = {"ignore": ["cups", "gparted"]}
+        S.write_plan(self.repo, self.cfg, out)
+        self.assertIn("SYSUP_SCORES_IGNORED='cups gparted'\n", (out / "env").read_text())
 
     def test_keep_is_known_not_installed(self):
         self.repo.packages.setdefault("paru", {})["keep"] = ["base"]

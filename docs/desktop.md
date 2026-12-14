@@ -135,7 +135,7 @@ best and 10 worst scoring apps: +1 per hour used, +1 per launch, -1 per day not 
 Launches count only the app launcher, not login apps or shortcuts; an app never opened counts its days from
 its install or the start of tracking, the later one. After the results it asks whether to choose apps to
 ignore (worst first, ignored ones already marked). The list is saved on this machine (`[evaluator] ignore`
-in `~/.config/sysup/config.toml`), and a changed list is added to that run's online report, which is public.
+in `~/.config/sysup/config.toml`), and listed at the top of every online report from it, which is public.
 The scores themselves are never sent.
 
 The audit also reports package config files you changed in `/etc` (only ones

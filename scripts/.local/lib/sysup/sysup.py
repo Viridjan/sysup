@@ -510,6 +510,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
            # Failure reports (ntfy topic); a local `[report] url = ""` turns them off.
            "SYSUP_REPORT_URL": report_url(repo, cfg),
            "SYSUP_REPORT_NAME": str(cfg["report"].get("name", "")),  # reports are anonymous unless set
+           "SYSUP_SCORES_IGNORED": " ".join(cfg["evaluator"]["ignore"]),  # listed in every report
            # profile set_hostname: the services action makes it this machine's hostname
            "SYSUP_SET_HOSTNAME": str(repo.profiles.get(cfg.get("profile"), {}).get("set_hostname", ""))}
     (outdir / "env").write_text("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items()))
