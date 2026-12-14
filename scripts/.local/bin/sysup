@@ -16,7 +16,7 @@
 set -euo pipefail
 
 RED='\033[0;31m'; YEL='\033[0;33m'; GRN='\033[0;32m'; BLU='\033[0;34m'; CYN='\033[0;36m'; NC='\033[0m'
-info()    { echo -e "${BLU}==> $*${NC}"; }
+info()    { echo -e "${BLU}==> $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BLU}==> $*${NC}" >&"$_LIVE_FD"; }
 ok()      { echo -e "${GRN}    $*${NC}"; }
 warn()    { echo -e "${YEL}[!] $*${NC}"; WARNINGS+=("$*"); }
 die()     { echo -e "${RED}[✗] $*${NC}" >&2; exit 1; }
@@ -584,8 +584,9 @@ _send_report() {
         echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}"
         if [[ -s "${_LOCAL_DIFF:-}" ]]; then echo; echo "== Local repo changes (git diff against upstream)"; cat "$_LOCAL_DIFF"; fi
         echo; echo "== Last 200 log lines"
-        # The topic is public: app usage stays here. Cut before tail, so no half table slips through.
-        sed '/^── App evaluator/,/^Hours since /d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
+        # The topic is public: app usage and the plan (private repository names) stay here.
+        # Cut before tail, so no half table slips through.
+        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline="${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}"
     local title="sysup failed on $tagline: ${fails[*]:-exit $rc}" tag=warning
@@ -606,6 +607,7 @@ _send_report() {
 
 _cleanup() {
     local _rc=$?
+    _show_reports
     _sudo_run_revoke
     [[ -n "${_SUDO_PID:-}" ]] && kill "$_SUDO_PID" 2>/dev/null
     ${_PLAN_OWNED:-false} && rm -rf "${SYSUP_PLAN_DIR:?}"
@@ -634,6 +636,7 @@ _ACTIVE_PHASE=""
 _runtime_error() {
     local rc=$?
     trap - ERR
+    _show_reports
     # A final recap deliberately returns failure for already-recorded errors.
     # Preserve that status without reporting the same failure a second time.
     $_RECAP_FAILURE_REPORTED && exit "$rc"
@@ -5126,13 +5129,44 @@ _prune_after_update() {
     prune_unlisted "$rows"
 }
 
+# --check runs everything first and shows the results after (2026-12-14, user): output goes to a
+# file, only info lines (the progress) still reach the screen. _cleanup must release it too: the
+# log tee waits for _LIVE_FD to close.
+_HELD_OUT="" _LIVE_FD=""
+_hold_reports() {
+    _HELD_OUT=$(mktemp) || { _HELD_OUT=""; return 0; }
+    exec {_LIVE_FD}>&1 >"$_HELD_OUT" 2>&1
+}
+_show_reports() {
+    [[ -n "${_HELD_OUT:-}" ]] || return 0
+    exec >&"$_LIVE_FD" 2>&1 {_LIVE_FD}>&-
+    _LIVE_FD=""
+    _banner "$CYN" "Reports"
+    cat "$_HELD_OUT"
+    rm -f "$_HELD_OUT"
+    _HELD_OUT=""
+}
+# What an update would do here. _send_report cuts it by its first and last line: keep both.
+_show_plan() {
+    { $INTERACTIVE && _fix_tty; } || return 0
+    local cols
+    cols=$(stty size 2>/dev/null) || cols=""
+    echo "── Plan: what an update would install, link and enable on this PC"
+    COLUMNS=${cols#* } _py preview || warn "plan: could not be read"
+    echo "── End of plan"
+}
+
 check() {
     _REPORT_AUDIT=true
     _banner "$BLU" "sysup — check" box
     echo ""
 
     local _CHECK_ONLY=true
+    info "Running all checks, the results come at the end"
+    _hold_reports
+    _show_plan
     phase_audit
+    _show_reports
     print_recap
 }
 
@@ -5300,8 +5334,7 @@ _menu() {
             # A run ends the menu: return its exit status.
             first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
             update)  _menu_run "$self" --update "${opts[@]}" || return; return 0 ;;
-            # Printed outside the run: its log goes into the public report.
-            check)   _py preview || true; _menu_run "$self" --check "${opts[@]}" || return; return 0 ;;
+            check)   _menu_run "$self" --check "${opts[@]}" || return; return 0 ;;
             actions) ids=$(_menu_actions) || continue; _menu_run "$self" --actions "$ids" "${opts[@]}" || return; return 0 ;;
             dotfiles)
                 ids=$(_menu_dotfiles) || continue

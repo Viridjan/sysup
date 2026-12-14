@@ -780,10 +780,36 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
             self.assertFalse((self.home / "saved").exists())
         self.assertNotIn("ASKED", self.review(shown="false").stdout)
 
-    def test_menu_system_check_shows_the_plan_then_checks(self):
+    def test_check_shows_every_result_after_the_last_check(self):
+        self.link("stty")
+        head = """_fix_tty() { :; }; _py() { echo "PLAN $*"; }; _offer_fixes() { :; }; _offer_app_review() { :; }
+one() { info "Checking one"; echo "detail one"; ok "one ok"; }; two() { info "Checking two"; warn "two bad"; %s }
+AUDIT_CHECKS=(one two); _init_runtime; check"""
+        for crash in ("", "false;"):   # a check that aborts must not swallow the results
+            r = self.shell(head % crash)
+            live, _, rest = r.stdout.partition("Reports")
+            self.assertIn("Checking one", live, r.stdout + r.stderr)
+            self.assertIn("Checking two", live)
+            for word in ("detail one", "one ok", "two bad", "PLAN"):
+                self.assertNotIn(word, live)
+            order = [rest.index(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "Results")]
+            self.assertEqual(order, sorted(order), rest)
+            self.assertEqual(r.returncode != 0, bool(crash))
+
+    def test_online_report_leaves_the_plan_out(self):
+        self.link("tail", "uname")
+        self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
+        log = self.root / "run.log"
+        log.write_text("BEFORE\n── Plan: x\nprivate-repo\n── End of plan\nAFTER\n")
+        self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE="{log}"; _send_report 0')
+        sent = (self.home / "sent").read_text()
+        self.assertIn("BEFORE\nAFTER", sent)
+        self.assertNotIn("private-repo", sent)
+
+    def test_menu_has_one_system_check_entry(self):
         r = self.shell("""_first_run_pending() { return 1; }; fzf() { cat > "$HOME/rows"; echo check; }
 _py() { echo "PY $*"; }; _menu_run() { echo "RUN ${*:2}"; }; _menu""")
-        self.assertIn("PY preview\nRUN --check", r.stdout, r.stderr)
+        self.assertIn("RUN --check", r.stdout, r.stderr)
         rows = (self.home / "rows").read_text()
         self.assertIn("check\tSystem check\t", rows)
         self.assertNotIn("Preview the current plan", rows)

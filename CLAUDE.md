@@ -787,7 +787,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / System check (2026-12-14: `preview` outside the run, its log is public, then `--check`) / Dotfiles > / Repositories > / Profile and setup > / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) Upgrade + install + clean / System check (`--check`) / Dotfiles > / Repositories > / Profile and setup > / Advanced actions > / first run / `[x] adopt` `[ ] clean` (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
@@ -841,6 +841,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27).
+- **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
+  then plan (terminal runs; `_send_report` cuts it from the public report), reports, recap. A prompt inside a `--check` check would be invisible.
 - **Audit list.** `AUDIT_CHECKS` is the one list `phase_audit` and `--check`
   run (`_run_audit_checks`). `phase_audit` also runs `check_flatpak_orphans`
   (uninstalls runtimes); `--check` stays report-only. `--check` saves its

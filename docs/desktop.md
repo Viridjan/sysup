@@ -130,6 +130,9 @@ bootloader, CachyOS settings, audio, firmware tools); kernels and other protecte
 never offered. Marked ones are uninstalled (pacman packages only when nothing needs them, then
 their unused dependencies); the rest stay as they are and show up again next time.
 
+**System check** (menu, or `sysup --check`) runs every check first and shows only its progress. Then come the
+plan (what an update would do here; left out of the online report), the details, the results and the questions.
+
 **App evaluator** (part of **System check** in the menu, or `sysup --check`) shows the 10 best and 10 worst
 scoring apps: +1 per hour used, +1 per launch, -1 per day not opened. It removes nothing.
 Launches count only the app launcher, not login apps or shortcuts; an app never opened counts its days from
