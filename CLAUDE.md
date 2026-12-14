@@ -634,6 +634,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
     Added lines matching `_AUR_REVIEW_RE` (curl/wget/base64/eval/`| sh`…) put
     the package in `_AUR_FLAGGED`, which `_syuu` adds to `--ignore` unless an
     interactive run confirms. Upgrading it by hand moves HEAD and clears it.
+    A failed fetch leaves that update out of the run; a package without a local clone is upgraded
+    with a warning that it could not be compared (2026-12-14).
   - *AUR source keys* (`_import_aur_keys`): `validpgpkeys` from the updated
     `.SRCINFO` are imported into the USER keyring (`gpg --recv-keys`), which
     is what makepkg checks — `pacman-key` never covered it.
@@ -662,7 +664,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
     `check_lynis_age` (audit) = info line when that copy is over 90 days old.
   - *Preflight*: refuses to run as root; warns under 5 GiB free on `/`
     (`SYSUP_MIN_FREE_GB`); keeps an existing sudo ticket alive (`sudo -n -v`
-    loop, terminal runs only, killed in `_cleanup`). `--update`/`--yes` in a terminal
+    loop, terminal runs only, killed in `_cleanup`). `--update`/`--yes` (and `--actions` with sources, install, rebuild, orphan-removal or prune-unlisted, so the first run too, 2026-12-14) in a terminal
     first ask for it once (`_sudo_prime`: sysup-style `==>` line + `sudo -v -p`, skipped when a ticket is valid): an unattended prompt mid-run timed
     out and failed the upgrade and paccache (2026-11-08). The ticket is per terminal and
     `_paru`'s pty is a new one, so each paru call asked again: after the password
@@ -1022,7 +1024,7 @@ commands mocked and fixtures temporary.
 
 Phases use stamps in `~/.local/state/dots/` — heavy phases skip automatically if run recently: keyrings within 48h, mirror ranking within 30 days. A mirror run that fails on both arch and CachyOS is not stamped, so it retries next run.
 
-The keyrings phase wipes `/etc/pacman.d/gnupg/`, so every third-party pacman repo key must be listed in `_REPO_KEYS` (repo name → key ID): `reset_keyrings` re-imports them all right after the wipe. Each key (CachyOS `F3B607488DB35A47` + `_REPO_KEYS`) goes through `_trust_key`: populated keys are only lsigned, missing ones tried on keyserver.ubuntu.com, keys.openpgp.org, pgp.mit.edu; a failure records `keyrings` failed, the run continues and is not stamped (2026-12-08, Plancia: a keyserver outage aborted sources). Both `_syy` (mirror database sync) and `_syuu` (system upgrade) attempt one recovery for "unknown trust" using that map; a package name without a mapped key (the `-Syuu` case) gets `pacman-key --populate` + `_trust_key` on every known key (2026-12-09).
+The keyrings phase wipes `/etc/pacman.d/gnupg/`, so every third-party pacman repo key must be listed in `_REPO_KEYS` (repo name → key ID): `reset_keyrings` re-imports them all right after the wipe. Each key (CachyOS `F3B607488DB35A47` + `_REPO_KEYS`) goes through `_trust_key`: populated keys are only lsigned, missing ones tried on keyserver.ubuntu.com, keys.openpgp.org, pgp.mit.edu; a failure records `keyrings` failed, the run continues and is not stamped (2026-12-08, Plancia: a keyserver outage aborted sources). `setup_linux_surface_repo` imports its own key first when missing (`_import_surface_key`): no key, no repo (2026-12-14). A failed `_syy` after mirror ranking is recorded, unstamped, and the run goes on. Both `_syy` (mirror database sync) and `_syuu` (system upgrade) attempt one recovery for "unknown trust" using that map; a package name without a mapped key (the `-Syuu` case) gets `pacman-key --populate` + `_trust_key` on every known key (2026-12-09).
 
 ```
 sources → install → dotfiles → configure → audit

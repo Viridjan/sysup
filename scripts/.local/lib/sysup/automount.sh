@@ -41,7 +41,7 @@ automount_disks() {
         [[ -z "$_fstype" || -z "$_uuid" ]] && continue
 
         case "$_fstype" in
-            swap|zram*|tmpfs|squashfs|iso9660) continue ;;
+            swap|zram*|tmpfs|squashfs|iso9660|crypto_LUKS|BitLocker|*_member) continue ;;
         esac
         [[ "$_name" == loop* ]] && continue
 

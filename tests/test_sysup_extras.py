@@ -1078,12 +1078,18 @@ _syuu''')
         self.assertIn("--recv-keys -- ABCDEF0123456789", calls)
         self.assertIn("paru -Syuu --noconfirm --ignore evil", calls)
 
-    def test_stalled_fetch_times_out_and_continues(self):
+    def test_update_without_an_earlier_copy_is_named(self):
+        for copies in ("rm -rf ~/.cache/paru/clone/evil", "rm -rf ~/.cache/paru/clone"):
+            r = self.shell(copies + '; INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
+            self.assertIn("no earlier copy of evil", r.stdout, r.stderr)
+            self.assertIn("FLAGGED=[]", r.stdout)
+
+    def test_stalled_fetch_times_out_and_leaves_the_update_out(self):
         self.mock("timeout", '[[ "$2" == git && " $* " == *" fetch "* ]] && exit 124; shift; exec "$@"')
         r = self.shell('INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("fetch failed for evil", r.stdout)
-        self.assertIn("FLAGGED=[]", r.stdout)
+        self.assertIn("FLAGGED=[evil]", r.stdout)
 
     def test_clean_update_is_not_flagged(self):
         origin = self.root / "origin"

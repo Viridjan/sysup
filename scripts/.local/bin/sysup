@@ -4,8 +4,8 @@
 # One PC = machine (profiles/) + app set (apps/) + desktops (desktops/)
 #
 # Usage:
-#   sysup            # full bootstrap
-#   sysup --update   # system update + maintenance
+#   sysup            # menu (first run on a new machine)
+#   sysup --update   # upgrade, install what is listed, link dotfiles
 #   sysup --help
 # ─────────────────────────────────────────────────────────
 # The `cmd && ok "..." || warn "..."` logging idiom used ~28 times below is
@@ -649,7 +649,12 @@ _runtime_error() {
 # Ask for the sudo password once at the start of long runs, while the user is
 # still watching; a prompt minutes into an update times out unattended.
 _sudo_prime() {
-    case "$ACTION" in --update|-u|--yes|-y) ;; *) return 0 ;; esac
+    case "$ACTION" in
+        --update|-u|--yes|-y) ;;
+        # The first run too: these call paru, whose pty asks again for every call.
+        --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted), ]] || return 0 ;;
+        *) return 0 ;;
+    esac
     if ! sudo -n true 2>/dev/null; then
         info "Root access: enter your password once, it is kept for the whole run"
         if sudo -v -p "    sudo password for %u: "; then
@@ -792,7 +797,7 @@ _needs_run() {
     local max_age="${2:-172800}"
     [[ ! -f "$stamp" ]] && return 0
     local age=$(( $(date +%s) - $(date -r "$stamp" +%s) ))
-    (( age > max_age ))
+    (( age < 0 || age > max_age ))   # < 0: stamped while the clock was wrong
 }
 # Builtin (O_TRUNC sets the mtime like touch). Best effort: a missing stamp only reruns the step.
 _mark_done() { { : > "$STAMP_DIR/$1"; } 2>/dev/null || true; }
@@ -812,6 +817,8 @@ install_paru() {
     fi
     info "Installing paru..."
     sudo pacman -S --needed --noconfirm base-devel git
+    # CachyOS ships it built; the AUR copy compiles for minutes.
+    if sudo pacman -S --needed --noconfirm paru; then ok "installed: paru"; return; fi
     local tmp; tmp=$(mktemp -d)
     git clone https://aur.archlinux.org/paru.git "$tmp/paru"
     (cd "$tmp/paru" && makepkg -si --noconfirm)
@@ -845,19 +852,23 @@ reset_keyrings() {
         _trust_key "$key" || { keys_ok=false; _failw keyrings "could not trust repo key $key (keyservers unreachable?)"; }
     done
     if _has_feature linux-surface; then
-        if curl -sf https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
-                | sudo pacman-key --add - \
-            && sudo pacman-key --finger 56C464BAAC421453 \
-            && sudo pacman-key --lsign-key 56C464BAAC421453; then
-            ok "imported: linux-surface key"
-        else
-            keys_ok=false
-            _failw keyrings "could not import the linux-surface key (network?)"
-        fi
+        _import_surface_key || keys_ok=false
     fi
     $keys_ok || return 0
     _mark_done keyrings
     ok "reset: keyrings"
+}
+
+_import_surface_key() {
+    if curl -sf https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
+            | sudo pacman-key --add - \
+        && sudo pacman-key --finger 56C464BAAC421453 \
+        && sudo pacman-key --lsign-key 56C464BAAC421453; then
+        ok "imported: linux-surface key"
+    else
+        _failw keyrings "could not import the linux-surface key (network?)"
+        return 1
+    fi
 }
 
 # Trust a pacman key: a key --populate already added is only signed; a missing
@@ -1118,14 +1129,17 @@ setup_linux_surface_repo() {
         return
     fi
 
+    # Its key comes with reset_keyrings, which skips when it ran less than 48 h ago
+    # (a PC switched to this machine since): without it every package is refused.
+    if ! pacman-key --list-keys 56C464BAAC421453 &>/dev/null; then _import_surface_key || return 0; fi
     info "Adding linux-surface pacman repository..."
     sudo tee -a /etc/pacman.conf > /dev/null <<'EOF'
 
 [linux-surface]
 Server = https://pkg.surfacelinux.com/arch/
 EOF
-    sudo pacman -Sy
-    ok "added: linux-surface repo"
+    if _syy; then ok "added: linux-surface repo"
+    else _failw surface-repo "linux-surface repo added, but the database sync failed"; fi
 }
 
 # ─── Phase 3: Packages ───────────────────────────────────
@@ -1386,37 +1400,41 @@ refresh_mirrors() {
 
     grep -q '^Server' "$tmp_arch" 2>/dev/null || (( rc_arch )) || rc_arch=1   # exit 0, empty list
     grep -q '^Server' "$tmp_cachyos" 2>/dev/null || (( rc_cachyos )) || rc_cachyos=1
-    if (( rc_arch == 0 )); then
-        [[ "$country" != "RU" && "$country" != "CN" ]] && \
-            sed -i "1iServer = https://archlinux.cachyos.org/repo/\$repo/os/\$arch" "$tmp_arch"
-        sudo install -m 0644 --backup=simple --suffix=-backup "$tmp_arch" /etc/pacman.d/mirrorlist
+    (( rc_arch )) || [[ "$country" == "RU" || "$country" == "CN" ]] \
+        || sed -i "1iServer = https://archlinux.cachyos.org/repo/\$repo/os/\$arch" "$tmp_arch"
+    if (( rc_arch == 0 )) \
+        && sudo install -m 0644 --backup=simple --suffix=-backup "$tmp_arch" /etc/pacman.d/mirrorlist; then
         ok "ranked: $(grep -c '^Server' "$tmp_arch") arch mirrors"
     else
+        rc_arch=1
         warn "arch mirror refresh failed — keeping existing"
     fi
 
-    if (( rc_cachyos == 0 )); then
-        sudo install -m 0644 --backup=simple --suffix=-backup "$tmp_cachyos" /etc/pacman.d/cachyos-mirrorlist
-        sudo cp /etc/pacman.d/cachyos-mirrorlist /etc/pacman.d/cachyos-v3-mirrorlist
-        sudo cp /etc/pacman.d/cachyos-mirrorlist /etc/pacman.d/cachyos-v4-mirrorlist
-        sudo sed -i 's|/$arch/|/$arch_v3/|g' /etc/pacman.d/cachyos-v3-mirrorlist
-        sudo sed -i 's|/$arch/|/$arch_v4/|g' /etc/pacman.d/cachyos-v4-mirrorlist
+    # v3/v4 are edited before they go live: a copy with the plain $arch serves the wrong packages.
+    sed 's|/$arch/|/$arch_v3/|g' "$tmp_cachyos" > "$tmp_cachyos.v3"
+    sed 's|/$arch/|/$arch_v4/|g' "$tmp_cachyos" > "$tmp_cachyos.v4"
+    if (( rc_cachyos == 0 )) \
+        && sudo install -m 0644 --backup=simple --suffix=-backup "$tmp_cachyos" /etc/pacman.d/cachyos-mirrorlist \
+        && sudo install -m 0644 "$tmp_cachyos.v3" /etc/pacman.d/cachyos-v3-mirrorlist \
+        && sudo install -m 0644 "$tmp_cachyos.v4" /etc/pacman.d/cachyos-v4-mirrorlist; then
         ok "ranked: $(grep -c '^Server' "$tmp_cachyos") CachyOS mirrors"
     else
+        rc_cachyos=1
         warn "CachyOS mirror refresh failed — keeping existing"
     fi
 
     if (( rc_arch != 0 && rc_cachyos != 0 )); then
         cat "$rm_log"
-        rm -f "$tmp_arch" "$tmp_cachyos" "$rm_log"
+        rm -f "$tmp_arch" "$tmp_cachyos"{,.v3,.v4} "$rm_log"
         # No stamp on total failure — otherwise one bad network run pins stale
         # mirrors for the full 30-day window.
         warn "mirror refresh failed entirely — not stamping, will retry next run"
         return
     fi
 
-    rm -f "$tmp_arch" "$tmp_cachyos" "$rm_log"
-    _syy
+    rm -f "$tmp_arch" "$tmp_cachyos"{,.v3,.v4} "$rm_log"
+    # One failed sync must not end the run: the upgrade syncs again by itself.
+    if ! _syy; then _failw mirrors "mirrors ranked, but the database sync failed — ranked again next run"; return 0; fi
     _mark_done mirrors
     ok "refreshed: mirrors"
 }
@@ -1698,7 +1716,6 @@ _review_hits() {
 }
 _review_aur_updates() {
     local clones="$HOME/.cache/paru/clone" dir="$STAMP_DIR/aur-review" pending held line pkg base hits
-    [[ -d "$clones" ]] || return 0
     _load_pending_aur
     pending=$(_pending_aur)
     [[ -n "$pending" ]] || return 0
@@ -1716,9 +1733,13 @@ _review_aur_updates() {
             base=$(grep -lxF "pkgname = $pkg" "$clones"/*/.SRCINFO 2>/dev/null | head -n 1 || true)
             base=${base%/.SRCINFO}; base=${base##*/}
         fi
-        [[ -n "$base" && -d "$clones/$base/.git" ]] || continue
+        if [[ -z "$base" || ! -d "$clones/$base/.git" ]]; then
+            warn "AUR review: no earlier copy of $pkg on this PC, so its update could not be compared"
+            continue
+        fi
         if ! timeout 120 git -C "$clones/$base" fetch -q origin 2>/dev/null; then
-            warn "AUR review: fetch failed for $base"
+            warn "AUR review: fetch failed for $base, its update waits for the next run"
+            _AUR_FLAGGED+=("$pkg")
             continue
         fi
         _import_aur_keys "$clones/$base"
@@ -2734,7 +2755,8 @@ ufw_allow() {
 setup_snapper() {
     info "Configuring snapper..."
     if [[ ! -f /etc/snapper/configs/root ]]; then
-        sudo snapper -c root create-config / && ok "created: snapper root config"
+        sudo snapper -c root create-config / && ok "created: snapper root config" \
+            || _failw snapper "could not create the snapper root config"
     else
         ok "already exists: snapper root config"
     fi
@@ -3154,11 +3176,10 @@ optimize_system() {
                 sudo sed -i "s/^#\?GOVERNOR=.*/GOVERNOR='performance'/" "$_conf"
             else
                 echo "GOVERNOR='performance'" | sudo tee -a "$_conf" >/dev/null
-            fi
+            fi && ok "CPU governor → performance" || _failw optimize "could not write $_conf"
             sudo systemctl restart cpupower.service 2>/dev/null || true
             sudo cpupower frequency-set -g performance &>/dev/null || true
             command -v powerprofilesctl &>/dev/null && powerprofilesctl set performance 2>/dev/null || true
-            ok "CPU governor → performance"
         else
             ok "CPU governor: already performance (or no cpupower conf)"
         fi
@@ -3186,12 +3207,12 @@ optimize_system() {
     if systemctl list-unit-files cachyos-rate-mirrors.timer &>/dev/null; then
         local _ovr=/etc/systemd/system/cachyos-rate-mirrors.timer.d/override.conf
         if [[ ! -f "$_ovr" ]] || [[ "$(cat "$_ovr")" == $'[Timer]\nOnBootSec=2h' ]]; then
-            sudo mkdir -p "$(dirname "$_ovr")"
             # Timer assignments accumulate. Clear the original boot trigger;
             # also migrate the exact override generated by older sysup.
-            printf '[Timer]\nOnBootSec=\nOnBootSec=2h\n' | sudo tee "$_ovr" >/dev/null
-            sudo systemctl daemon-reload
-            ok "cachyos-rate-mirrors: OnBootSec → 2h"
+            sudo mkdir -p "$(dirname "$_ovr")" \
+                && printf '[Timer]\nOnBootSec=\nOnBootSec=2h\n' | sudo tee "$_ovr" >/dev/null \
+                && sudo systemctl daemon-reload \
+                && ok "cachyos-rate-mirrors: OnBootSec → 2h" || _failw optimize "could not write $_ovr"
         else
             ok "cachyos-rate-mirrors: override already present"
         fi
@@ -3202,9 +3223,9 @@ optimize_system() {
         local _rule=/etc/udev/rules.d/99-amdgpu-performance.rules
         if [[ ! -f "$_rule" ]]; then
             printf 'ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x1002", ATTR{class}=="0x030000", ATTR{power_dpm_force_performance_level}="high"\n' \
-                | sudo tee "$_rule" >/dev/null
-            sudo udevadm control --reload-rules && sudo udevadm trigger
-            ok "AMD GPU: performance level → high (udev rule)"
+                | sudo tee "$_rule" >/dev/null \
+                && sudo udevadm control --reload-rules && sudo udevadm trigger \
+                && ok "AMD GPU: performance level → high (udev rule)" || _failw optimize "could not apply $_rule"
         else
             ok "AMD GPU: udev rule already present"
         fi
@@ -4346,10 +4367,9 @@ check_python_rebuilds() {
         return
     fi
 
-    warn "Packages needing Python rebuild: $unique_packages"
-    if ! $AUDIT_REBUILD; then warn "Python rebuild skipped — enable via configure checklist"; return; fi
+    if ! $AUDIT_REBUILD; then warn "Packages built for an old Python: $unique_packages — sysup --update --rebuild"; return; fi
     # shellcheck disable=SC2086  # word-split intended: multiple package args
-    if _paru -S --noconfirm $unique_packages; then ok "python packages rebuilt"
+    if _paru -S --rebuild --noconfirm $unique_packages; then ok "python packages rebuilt"
     else _failw rebuild "python rebuild failed: $unique_packages"; fi
 }
 
@@ -4377,10 +4397,9 @@ check_rebuilds() {
         ok "no unheld rebuilds needed"; _mark_done rebuilds
         return
     fi
-    warn "Packages needing rebuild: $packages"
-    if ! $AUDIT_REBUILD; then warn "Rebuild skipped — enable via configure checklist"; return; fi
+    if ! $AUDIT_REBUILD; then warn "Packages needing rebuild: $packages — sysup --update --rebuild"; return; fi
     # shellcheck disable=SC2086  # word-split intended: multiple package args
-    if _paru -S --noconfirm $packages; then ok "packages rebuilt"
+    if _paru -S --rebuild --noconfirm $packages; then ok "packages rebuilt"
     else _failw rebuild "rebuild failed: $packages"; fi
 }
 
@@ -5281,8 +5300,10 @@ check() {
 
     local _CHECK_ONLY=true
     info "Running all checks, the results come at the end"
-    # Lynis needs sudo: ask before the output is held back.
-    ! $DEEP || { [[ -t 0 ]] && sudo -v -p "    sudo password for %u (Lynis): "; } || warn "no sudo ticket: Lynis will fail"
+    # Lynis and the 60-day package file check need sudo: ask before the output is held back.
+    if [[ -t 0 ]] && { $DEEP || { command -v paccheck &>/dev/null && _needs_run paccheck $((60 * 86400)); }; }; then
+        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo ticket: the checks that need root will fail"
+    fi
     _hold_reports
     _show_plan
     phase_audit
@@ -5724,12 +5745,12 @@ usage() {
     echo ""
     echo "Modifiers (combine with the actions above):"
     echo "  --adopt             Stow settings first: save this PC's settings into the repo, report them online"
+    echo "                      Off by default: it overwrites the tracked copy with whatever"
+    echo "                      is live. Conflicting files are copied to"
+    echo "                      \$STAMP_DIR/adopt-backup-<ts>/ first."
     echo "  --deep              With --check: also Lynis and files no package owns"
     echo "  --rebuild           With --update: also rebuild the packages the check reports"
     echo "  --launchers         With --update or the dotfiles action: also clean app launchers"
-    echo "                      Off by default: adoption overwrites the tracked"
-    echo "                      copy with whatever is live. Conflicting files are"
-    echo "                      copied to \$STAMP_DIR/adopt-backup-<ts>/ first."
     echo "  --clean             With an install or --update: also clean caches (old package"
     echo "                      downloads, AUR clones of uninstalled packages, unused"
     echo "                      flatpak runtimes). Nothing is cleaned without it."

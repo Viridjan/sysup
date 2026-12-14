@@ -1007,7 +1007,7 @@ fi
         self.mock("paru", 'printf "%s\\n" "$*" >> "$CALLS"')
         r = self.shell('AUDIT_REBUILD=true\ncheck_rebuilds')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.calls(), ["-S --noconfirm safe-pkg"])
+        self.assertEqual(self.calls(), ["-S --rebuild --noconfirm safe-pkg"])
         Path(self.env["CALLS"]).unlink()
         self.mock("checkrebuild", "printf 'foreign\\tvectorcraft-bin\\n'")
         r = self.shell('AUDIT_REBUILD=true\ncheck_rebuilds')
@@ -1030,7 +1030,7 @@ AUDIT_REBUILD=true
 check_python_rebuilds
 ''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.calls(), ["-S --noconfirm safe-pkg"])
+        self.assertEqual(self.calls(), ["-S --rebuild --noconfirm safe-pkg"])
 
     def audit_body(self):
         return '''
@@ -3395,6 +3395,13 @@ class SudoPrimeTests(FixtureCase):
         self.assertNotIn("install", calls)
         self.assertNotIn("rm -f", calls)
 
+    def test_action_runs_that_build_packages_ask_once_too(self):
+        """The first run is --actions: paru's pty asked for the password again on every call."""
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        for ids, want in (("sources,install,dotfiles", True), ("rebuild", True), ("optimize,keyboard", False)):
+            r = self.shell(f"ACTION=--actions; SYSUP_ACTIONS={ids}; _sudo_prime; echo GRANTED=$_SUDO_RUN_GRANTED")
+            self.assertIn(f"GRANTED={str(want).lower()}", r.stdout, ids)
+
     def test_other_actions_do_not_prompt(self):
         for action in ("--check", "--actions"):
             self.shell(f"ACTION={action}; _sudo_prime")
@@ -3587,6 +3594,83 @@ class ConfigFlagTests(FixtureCase):
         self.assertRegex(text, r'"?services"? = \d{4}-\d\d-\d\d')
         self.assertNotIn("fish", text)
         self.assertNotIn("audit", text)
+
+
+
+class ScriptReviewTests(FixtureCase):
+    """Whole-script review, 2026-12-14: one failed command must not end the run."""
+
+    def mirrors(self, sudo):
+        self.mock("rate-mirrors", 'while [[ "$1" != --save ]]; do shift; done; echo "Server = https://m/\\$repo/\\$arch/x" > "$2"')
+        (self.bin / "env").symlink_to("/usr/bin/env")
+        self.mock("sudo", sudo)
+        return self.shell('mkdir -p "$STAMP_DIR"; refresh_mirrors; echo NEXT; printf "%s\\n" "${_RESULT_STATES[@]}"; '
+                          '[[ -f "$STAMP_DIR/mirrors" ]] && echo STAMP')
+
+    def test_failed_sync_after_mirror_ranking_continues_unstamped(self):
+        r = self.mirrors('[[ "$*" == *"pacman -Syy"* ]] && exit 1; exit 0')
+        self.assertIn("NEXT\nfail", r.stdout, r.stderr)
+        self.assertNotIn("STAMP", r.stdout)
+
+    def test_cachyos_lists_get_their_own_architecture(self):
+        out = self.root / "lists"
+        out.mkdir()
+        r = self.mirrors(f'[[ "$1" == install ]] && cat "${{@: -2:1}}" > {out}/"${{@: -1}}" 2>/dev/null || '
+                         f'{{ [[ "$1" != install ]] || cat "${{@: -2:1}}" > "{out}/$(basename "${{@: -1}}")"; }}; exit 0')
+        self.assertIn("STAMP", r.stdout, r.stderr)
+        self.assertIn("/$arch_v3/", (out / "cachyos-v3-mirrorlist").read_text())
+        self.assertIn("/$arch_v4/", (out / "cachyos-v4-mirrorlist").read_text())
+        self.assertIn("/$arch/", (out / "cachyos-mirrorlist").read_text())
+
+    def test_stamp_from_the_future_does_not_block_a_step(self):
+        (self.bin / "touch").symlink_to("/usr/bin/touch")
+        r = self.shell('mkdir -p "$STAMP_DIR"; touch -d "+10 days" "$STAMP_DIR/x"; _needs_run x && echo DUE\n'
+                       'touch "$STAMP_DIR/y"; _needs_run y || echo FRESH')
+        self.assertEqual(r.stdout, "DUE\nFRESH\n", r.stderr)
+
+    def test_paru_comes_from_the_repos_when_they_have_it(self):
+        (self.bin / "paru").unlink()
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
+        r = self.shell("install_paru")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        calls = Path(self.env["CALLS"]).read_text()
+        self.assertIn("pacman -S --needed --noconfirm paru", calls)
+        self.assertNotIn("git clone", calls)
+
+    def test_surface_repo_waits_for_its_key(self):
+        """A keyrings step younger than 48 h skipped the key: the repo's packages were refused."""
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$*" != *--add* ]] || cat >/dev/null; exit 0')
+        body = '_has_feature() { [[ $1 == linux-surface ]]; }; setup_linux_surface_repo; echo NEXT'
+        self.mock("pacman-key", "exit 1")
+        self.mock("curl", "echo KEY")
+        r = self.shell(body)
+        calls = Path(self.env["CALLS"]).read_text()
+        self.assertLess(calls.index("--lsign-key 56C464BAAC421453"), calls.index("tee -a /etc/pacman.conf"))
+        self.assertIn("NEXT", r.stdout, r.stderr)
+        Path(self.env["CALLS"]).unlink()
+        self.mock("curl", "exit 22")
+        r = self.shell(body)
+        self.assertIn("NEXT", r.stdout, r.stderr)
+        self.assertNotIn("tee -a", Path(self.env["CALLS"]).read_text())
+
+    def test_snapper_failure_is_recorded(self):
+        if Path("/etc/snapper/configs/root").exists():
+            self.skipTest("snapper is configured on this PC")
+        self.mock("sudo", "exit 1")
+        r = self.shell('setup_snapper; echo "NEXT ${_RESULT_STATES[*]}"')
+        self.assertIn("NEXT fail", r.stdout, r.stderr)
+
+    def test_automount_never_offers_encrypted_or_raid_members(self):
+        self.mock("lsblk", """
+case "$*" in
+    '-rno NAME,MOUNTPOINT') echo 'a ' ;;
+    '-Pno NAME,FSTYPE,LABEL,UUID')
+        for t in crypto_LUKS LVM2_member linux_raid_member BitLocker; do echo "NAME=\\"a\\" FSTYPE=\\"$t\\" LABEL=\\"\\" UUID=\\"sysup-test-$t\\""; done ;;
+esac
+""")
+        r = self.shell('_confirm() { echo "OFFERED $1"; return 1; }; automount_disks')
+        self.assertIn("no eligible partitions", r.stdout, r.stderr)
+        self.assertNotIn("OFFERED", r.stdout)
 
 
 if __name__ == "__main__":
