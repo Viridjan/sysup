@@ -856,7 +856,9 @@ class UpgradeFailureReportingTests(FixtureCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = Path(self.env["CALLS"]).read_text().splitlines()
         self.assertEqual([c.split()[1] for c in calls if c.startswith("paru ")], ["-Syuu", "-Syu"])
-        self.assertIn("kept pcre2: a repo offers only an older version", r.stdout)
+        self.assertIn("kept pcre2: a repo only has an older version", r.stdout)
+        r = self.shell('_syuu; echo "N=${#WARNINGS[@]}"')   # handled: no warning
+        self.assertIn("N=0", r.stdout, r.stderr)
 
     def test_successful_upgrade_leaves_no_detail(self):
         self.mock("paru", 'echo "there is nothing to do"\nexit 0')

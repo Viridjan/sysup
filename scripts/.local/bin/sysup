@@ -1134,7 +1134,8 @@ _syuu() {
         local down
         down=$(grep -oE 'warning: [^ :]+: downgrading from' "$logfile" | awk '{ sub(/:$/, "", $2); print $2 }' | sort -u | tr '\n' ' ')
         if [[ -n "$down" ]]; then
-            warn "kept ${down% }: a repo offers only an older version that breaks a dependency — upgrading without downgrades"
+            # Handled, nothing to do (2026-12-15, user: info, not a warning); a failed retry still fails full-upgrade.
+            info "kept ${down% }: a repo only has an older version that would break other packages — upgrading without downgrades"
             rc=0
             LC_MESSAGES=C LC_TIME=C _paru_log "$logfile" "${args[@]/#-Syuu/-Syu}" || rc=$?
         fi
