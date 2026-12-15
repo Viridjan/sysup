@@ -100,7 +100,7 @@ adds the repo changes that machine has and GitHub doesn't (edited dotfiles, new 
 changes made on a machine that can't push still reach the repo that way. **Stow settings** (`sysup --actions stow-settings`) saves that PC's settings first, then sends the same diff. Same masking applies, and
 the topic is public, so don't keep private notes in tracked config files. Reports are anonymous (home path, user
 name and host name masked; add a name with `sysup --report-name NAME`), and values are masked when they look like a key or belong to a setting named like password, token, secret or API key; a password under another name is not recognised. The topic is public: anyone who reads this repo can
-read the reports. Receive them on the desktop (`sysup-reports` user service: saves to
+read the reports, unless every PC sets the same private address (menu: Profile > Report address, `new` makes a random one). Receive them on the desktop (`sysup-reports` user service: saves to
 `~/.local/state/dots/reports/` and shows a notification), in the ntfy phone app, or at
 https://ntfy.sh/app (subscribe to the topic). In `~/.config/sysup/config.toml`, `[report]`:
 

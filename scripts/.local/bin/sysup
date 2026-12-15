@@ -5681,9 +5681,10 @@ _menu_repos() {
 
 # Profile screen: status, and the GitHub account the repo list shows. q: back.
 _menu_profile() {
-    local acct pick new line machine apps desk
+    local acct pick new line machine apps desk rurl
     while :; do
         acct=$(_py account) || acct=""
+        rurl=$(_py report-url) || rurl=""
         line=$(_py choices machines) || line=""; machine=$(_menu_current <<< "$line")
         line=$(_py choices apps) || line="";     apps=$(_menu_current <<< "$line")
         line=$(_py choices desktops) || line=""; desk=$(_menu_current <<< "$line")
@@ -5695,6 +5696,8 @@ _menu_profile() {
                 desktops "Desktop: ${desk:-niri}" \
                     "niri, KDE Plasma (with a Windows 11 look) or both | With both you choose on the login screen | Takes effect with the next Upgrade + install" \
                 account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
+                report-url "Report address: ${rurl:-off}" \
+                    "Where failed runs and System checks send their report | The shared address is in the public repo: anyone can read it | new = a private random address, off = no reports, default = the shared one | Enter the same address on every PC, the desktop listens to it" \
                 fingerprint "Enroll fingerprint" "Adds your fingerprint when none is saved yet | Needs a fingerprint reader" \
                 fingerprint-reset "Reset fingerprint" "Deletes your saved fingerprints, then adds a new one | Needs a fingerprint reader" \
                 fingerprint-delete "Delete fingerprint" "Deletes your saved fingerprints" \
@@ -5704,6 +5707,14 @@ _menu_profile() {
             apps)     _menu_choice apps choose-apps "$apps" ;;
             desktops) _menu_desktops ;;
             fingerprint*) _menu_run "${BASH_SOURCE[0]}" --actions "${pick%%$'\t'*}" || true; _menu_pause ;;
+            report-url)
+                read -rp "Report address [${rurl:-off}] (address, new, off, default; empty keeps it): " new < /dev/tty || new=""
+                [[ -n "$new" ]] || continue
+                if new=$(_py report-url "$new"); then
+                    ok "Report address: ${new:-off}"
+                    systemctl --user try-restart sysup-reports.service 2>/dev/null || true
+                fi
+                _menu_pause ;;
             account)
                 read -rp "GitHub account [${acct:-none}] (empty keeps it): " new < /dev/tty || new=""
                 [[ -n "$new" ]] && { _py account "$new" >/dev/null && ok "GitHub account: $new" || _menu_pause; } ;;

@@ -36,6 +36,7 @@ import datetime
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import socket
@@ -1108,8 +1109,24 @@ def main(argv) -> int:
         print("in-progress" if cfg["first_run"] == "in-progress" else
               "done" if cfg["first_run"] or old else "pending")
         return 0
-    if cmd == "report-url" and not args:
-        print(report_url(load_repo(), load_local()))
+    if cmd == "report-url" and len(args) <= 1:
+        # ADDRESS, "new" (random private ntfy.sh topic), "off" or "default" (packages.toml topic).
+        repo, cfg = load_repo(), load_local()
+        if args:
+            arg = args[0].strip()
+            if arg == "default":
+                cfg["report"].pop("url", None)
+            elif arg == "off":
+                cfg["report"]["url"] = ""
+            elif arg == "new":
+                cfg["report"]["url"] = f"https://ntfy.sh/sysup-{secrets.token_hex(12)}"
+            elif re.fullmatch(r"https?://[^\s/]+/[^\s]+", arg):
+                cfg["report"]["url"] = arg
+            else:
+                print(f"not a report address: {arg} (https://HOST/TOPIC, new, off or default)", file=sys.stderr)
+                return 2
+            save_local(cfg)
+        print(report_url(repo, cfg))
         return 0
     if cmd == "status" and not args:
         repo = load_repo()

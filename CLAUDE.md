@@ -188,7 +188,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `curl -T` of a `_redact`ed report (failed `_record`s, `WARNINGS`, `tail -200` log; `$HOME`→`~`, `$USER`→`<user>`,
   `SECRET_RE` from `scripts/.local/lib/sysup/secrets.sh`, also sourced by `.githooks/pre-commit`; values by setting name: `SECRET_NAME_RE`, 2026-12-14, a plain `key` stays readable) to plan env
   `SYSUP_REPORT_URL` = `report_url()`: local `[report] url` (""=off) over `packages.toml` `[report] ntfy` (public
-  ntfy.sh topic, no auth). Receiver: `sysup-reports` (scripts) as user unit `sysup-reports.service` (desktop
+  ntfy.sh topic, no auth; Profile row "Report address" → `sysup.py report-url ADDRESS|new|off|default`, `new` = random
+  `https://ntfy.sh/sysup-<hex>`, same value needed on every PC, restarts the listener). Receiver: `sysup-reports` (scripts) as user unit `sysup-reports.service` (desktop
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.
   `.last` (the resume id) moves only after the report file is written, so a failed write is retried (2026-12-13);
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.

@@ -335,6 +335,21 @@ class ResolveTests(Tmp):
         self.assertEqual(self.cli("report-name", "").returncode, 0)
         self.assertNotIn("name", S.load_local(self.cfg_path)["report"])
 
+    def test_report_url_command(self):
+        url = lambda: S.load_local(self.cfg_path)["report"].get("url")
+        r = self.cli("report-url", "new")
+        self.assertEqual(r.returncode, 0)
+        self.assertRegex(url(), r"^https://ntfy\.sh/sysup-[0-9a-f]{24}$")
+        self.assertEqual(r.stdout.strip(), url())
+        self.assertEqual(self.cli("report-url", "https://ntfy.example/t1").returncode, 0)
+        self.assertEqual(url(), "https://ntfy.example/t1")
+        self.assertEqual(self.cli("report-url", "nonsense").returncode, 2)
+        self.assertEqual(url(), "https://ntfy.example/t1")
+        self.cli("report-url", "off")
+        self.assertEqual(url(), "")
+        self.cli("report-url", "default")
+        self.assertIsNone(url())
+
     def test_local_remove_leaves_a_package_out_and_unlisted(self):
         # Nothing uninstalls them: not known, so an installed one is offered by prune-unlisted.
         self.cfg["paru"]["remove"] = ["fish", "steam"]
