@@ -149,6 +149,16 @@ plugins = [
     "Egonex-AI/Understand-Anything understand-anything@understand-anything",
 ]
 
+[codex]
+# Codex skills (_codex_skills): "owner/repo path/in/repo", installed into ~/.codex/skills/<last path part>.
+skills = [
+    "obra/superpowers skills/systematic-debugging",
+    "obra/superpowers skills/test-driven-development",
+    "obra/superpowers skills/verification-before-completion",
+    "jwynia/agent-skills skills/tech/game-development/godot/godot-best-practices",
+    "gaoyuan-taka/godot-action-adventure-skills godot-state-machine",
+]
+
 [systemd]
 # Enabled (systemctl enable --now). Dropping a unit from these lists disables
 # it on the next "Enable system services" run (sysup tracks what it enabled).

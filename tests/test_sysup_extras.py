@@ -1193,6 +1193,21 @@ exit 0''')
         self.assertIn("npm uninstall -g @a/keep", self.calls())
 
 
+class CodexSkillTests(ExtrasCase):
+    def test_missing_skills_are_installed_once(self):
+        inst = self.home / ".codex/skills/.system/skill-installer/scripts/install-skill-from-github.py"
+        inst.parent.mkdir(parents=True)
+        inst.write_text("")
+        (self.home / ".codex/skills/have").mkdir()
+        self.plan("codex-skills.list", "o/r skills/have\no/r a/b/new\n")
+        self.recorder("python3")
+        r = self.shell("_codex_skills; echo FAILED=$_FAILED")
+        calls = self.calls()
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn(f"--repo o/r --path a/b/new --dest {self.home}/.codex/skills", calls)
+        self.assertNotIn("skills/have", calls)
+
+
 class ClaudePluginTests(ExtrasCase):
     def setUp(self):
         super().setUp()

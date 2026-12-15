@@ -1671,6 +1671,7 @@ install_all() {
     install_user_tools
     _setup_mcps   # after their npm install; the claude action doesn't repeat in --update
     install_codex
+    _codex_skills
     ! $CLEAN || clean_caches
     # Failures above are recorded; print_recap turns them into the exit status.
     # Returning non-zero here would trip errexit and abort every later phase.
@@ -3603,6 +3604,23 @@ _run_pinned_sh() {
 }
 
 # Codex is a normal install prerequisite; skill installers remain optional.
+# The layers' [codex] skills (plan codex-skills.list: "owner/repo path/in/repo"), installed with Codex's own
+# skill installer into ~/.codex/skills/<last path part> when missing. Was one install-scripts line each.
+_codex_skills() {
+    local inst="$HOME/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py" repo path out
+    [[ -s "$SYSUP_PLAN_DIR/codex-skills.list" ]] || return 0
+    [[ -f "$inst" ]] || { info "Codex skill installer not there yet — Codex skills skipped"; return 0; }
+    while read -r repo path _ <&3; do
+        [[ -n "$path" ]] || continue
+        [[ ! -d "$HOME/.codex/skills/${path##*/}" ]] || continue
+        if out=$(python3 "$inst" --repo "$repo" --path "$path" --dest "$HOME/.codex/skills" 2>&1 </dev/null); then
+            ok "installed: ${path##*/} (Codex skill)"
+        else
+            _fail_out "codex-skill:${path##*/}" "could not install Codex skill ${path##*/}" "$out"
+        fi
+    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/codex-skills.list")
+}
+
 install_codex() {
     local cli
     cli=$(command -v codex 2>/dev/null || true)
