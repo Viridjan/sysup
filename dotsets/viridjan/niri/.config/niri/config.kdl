@@ -342,13 +342,22 @@ window-rule {
     open-focused false
     default-column-width { proportion 0.75; }
 }
-// Steam games (XWayland, WM_CLASS = steam_app_NNNN) open tiled, not fullscreen
-// (2026-11-26: forced fullscreen kept MTGA fullscreen; ⌘⇧F toggles it).
+// Steam games (XWayland, WM_CLASS = steam_app_NNNN) open fullscreen (2026-12-15, user), except MTG Arena
+// (steam_app_2141910: played windowed; forced fullscreen ignored its setting, 2026-11-26). ⌘⇧F toggles it.
 // No VRR here: monitor flickers under VRR (even on-demand) — see cfg/display.kdl note, 2026-08-25.
+window-rule {
+    match app-id="^steam_app_"
+    match title="Dota 2"   // native Linux build: own app-id
+    exclude app-id="^steam_app_2141910$"
+    open-fullscreen true
+}
 window-rule {
     match app-id="^steam_app_"
     // Unity games in windowed mode set min==max size hints; niri floats those.
     open-floating false
+    // The focus ring showed as a few-pixel lavender strip along the top of full-screen games (2026-12-15).
+    focus-ring { off; }
+    border { off; }
 }
 
 // Open dms windows as floating by default
