@@ -5665,12 +5665,11 @@ _menu_steps() {
     # shellcheck disable=SC2086 # one ID per word
     rows=$(_py menu ${1//,/ }) || return 1
     marks=$(awk -F'\t' "$_MENU_POS"' $4 == "never run" { printf "pos(%d)+toggle+", n }' <<< "$rows")
-    # Display column: a table of area, step and state; field 3 = description.
+    # Display column: step and state under a header per category; field 3 = description.
     ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
-            { printf "%s\t   %-16s %-38s %s\t%s\n", $1, $6, $3, $4, $5 }' <<< "$rows" \
-        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first" \
-            --header=$'Enter/Tab: mark   ▶ Run or Ctrl-R   q: back\n\n   Area             Step                                   State') || return 1
+            { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
+        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first") || return 1
     [[ -n "$ids" ]] || return 1
     printf '%s\n' "${ids//$'\n'/,}"
 }

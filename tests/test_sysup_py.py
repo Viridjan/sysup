@@ -718,11 +718,11 @@ class CommandTests(Tmp):
         r = self.cli("menu", "sources", "services", "fish", "surface-secureboot", "ollama")
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [line.split("\t") for line in r.stdout.splitlines()]
-        self.assertEqual([row[0] for row in rows], ["fish", "services"])  # gated ones hidden, sources = main menu
-        self.assertTrue(all(len(row) == 6 for row in rows))
-        self.assertEqual(rows[0][5], "Apps")   # the table's area column
-        self.assertEqual(rows[0][1:4], ["not done yet", "Configure fish and tide", "never run"])
-        self.assertEqual((rows[1][1], rows[1][3]), ("done or skipped", f"done {datetime.date.today()}"))
+        self.assertTrue(all(len(row) == 5 for row in rows))
+        # By category (System before Apps), open ones first inside each.
+        self.assertEqual([row[0] for row in rows], ["services", "fish"])
+        self.assertEqual(rows[1][1:4], ["Apps", "Configure fish and tide", "never run"])
+        self.assertEqual((rows[0][1], rows[0][3]), ("System", f"done {datetime.date.today()}"))
         r = self.cli("menu", "sources", "nope")
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
