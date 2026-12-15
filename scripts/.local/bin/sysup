@@ -4216,21 +4216,24 @@ check_modified_configs() {
     printf '%s\n' "$now" > "$prev"
 }
 
-# DMS started twice (systemd user unit AND a niri spawn-at-startup) gives two
-# bars, two notification daemons and doubled IPC handling.
-# linux-surface profiles need the surface kernel (ithc/ipts touchscreen
-# modules). CachyOS sets GRUB_TOP_LEVEL to linux-cachyos, so GRUB boots that
-# first: no touchscreen, no warning (2026-11-01).
-check_surface_kernel() {
-    _has_feature linux-surface || return 0
-    [[ "$(uname -r)" == *surface* ]] && { ok "running the surface kernel"; return 0; }
-    if pacman -Q linux-surface &>/dev/null; then
-        warn "running $(uname -r), not linux-surface — touchscreen/pen need it; run vjsurface (sets GRUB_TOP_LEVEL), then reboot"
-    else
-        warn "linux-surface is not installed — run vjsurface or the Install action"
+# The running kernel is one this machine lists: /usr/lib/modules/<release>/pkgbase names its package. Was the Surface's check only (2026-12-15).
+check_kernel() {
+    local mods=${SYSUP_MODULES:-/usr/lib/modules} plan="$SYSUP_PLAN_DIR/paru-install.list" run f k ours=()
+    run=$(cat "$mods/$(uname -r)/pkgbase" 2>/dev/null) || { info "package of kernel $(uname -r) unknown — kernel check skipped"; return 0; }
+    for f in "$mods"/*/pkgbase; do   # installed kernels the lists name
+        k=$(<"$f") && grep -qxF -- "$k" "$plan" 2>/dev/null && ours+=("$k")
+    done
+    if (( ! ${#ours[@]} )); then
+        warn "none of this machine's kernels is installed (running $run) — run the install action"; return 0
     fi
+    for k in "${ours[@]}"; do
+        [[ "$run" != "$k" ]] || { ok "running kernel $run"; return 0; }
+    done
+    warn "running $run, not a kernel this machine lists (${ours[*]}) — pick one in the boot menu and fix the default (Surface: vjsurface), then reboot"
 }
 
+# DMS started twice (systemd user unit AND a niri spawn-at-startup) gives two
+# bars, two notification daemons and doubled IPC handling.
 check_dms_owner() {
     command -v dms &>/dev/null || return 0
     systemctl --user is-enabled --quiet dms.service 2>/dev/null || return 0
@@ -5137,7 +5140,7 @@ phase_configure() {
 # One list for the audit phase and --check, so they can't drift. Each check
 # only reports unless its AUDIT_ACTIONS flag was set (orphans, rebuilds, pacnew).
 AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_app_scores check_rebuilds
-              check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_surface_kernel
+              check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_kernel
               check_logins check_firmware check_aur_malware_report check_aur_health check_pacman_db
               check_secureboot_certs check_cpu_vulns check_arch_audit check_malware_scan check_lynis_age
               check_package_files check_local_changes)

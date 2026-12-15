@@ -1641,15 +1641,21 @@ class RunPlanTests(FixtureCase):
         r = self.shell(f'_restore_lost_repos "{snap}"')  # nothing lost now → silent
         self.assertNotIn("dropped", r.stdout)
 
-    def test_surface_kernel_check(self):
-        self.mock("uname", 'echo 7.3.1-1-cachyos')
-        self.mock("pacman", 'exit 0')
-        r = self.shell('SYSUP_FEATURES=linux-surface; check_surface_kernel; SYSUP_FEATURES=; check_surface_kernel')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(r.stdout.count("not linux-surface"), 1)
-        self.mock("uname", 'echo 7.2.11-arch1-1-surface')
-        r = self.shell('SYSUP_FEATURES=linux-surface; check_surface_kernel')
-        self.assertIn("running the surface kernel", r.stdout)
+    def test_kernel_check(self):
+        mods = self.root / "modules"
+        for rel, pkg in (("7.3-cachyos", "linux-cachyos"), ("6.18-lts", "linux-cachyos-lts"), ("7.2-surf-lts", "linux-surface-lts")):
+            (mods / rel).mkdir(parents=True)
+            (mods / rel / "pkgbase").write_text(pkg + "\n")
+        self.env["SYSUP_MODULES"] = str(mods)
+        plan = Path(self.env["SYSUP_PLAN_DIR"], "paru-install.list")
+        run = lambda rel: self.shell(f"uname() {{ echo {rel}; }}; check_kernel; echo N=${{#WARNINGS[@]}}").stdout
+        plan.write_text("linux-cachyos\nlinux-cachyos-lts\nfish\n")
+        self.assertIn("running kernel linux-cachyos-lts", run("6.18-lts"))
+        plan.write_text("linux-cachyos\n")
+        out = run("6.18-lts")    # lts not listed here
+        self.assertIn("not a kernel this machine lists (linux-cachyos)", out)
+        plan.write_text("linux-surface\n")
+        self.assertIn("none of this machine's kernels is installed", run("7.2-surf-lts"))
 
     def test_git_identity_kept_or_filled_with_defaults(self):
         (self.bin / "git").unlink()

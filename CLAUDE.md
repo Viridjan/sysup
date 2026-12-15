@@ -743,8 +743,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   shared parents incl. `~/.config/systemd/user`). `check_pacnew` snapshots
   `pacman.conf` + `/etc/pacman.d/*mirrorlist` before `pacdiff` and restores
   one if the merge dropped a `[repo]` section or every `Server` line (an `o`
-  overwrite had removed the CachyOS repos). `check_surface_kernel` (audit,
-  `linux-surface` feature) warns when the booted kernel isn't linux-surface.
+  overwrite had removed the CachyOS repos). `check_kernel` (audit, every PC since 2026-12-15) warns when the running kernel's package
+  (`/usr/lib/modules/<release>/pkgbase`) isn't one the machine lists.
 - **Post-install checklist removed (2026-11-01).** `print_manual_steps` /
   `manual-steps` are gone; its steps 1–7 are one-time actions (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
   `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
