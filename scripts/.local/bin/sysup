@@ -5484,7 +5484,7 @@ _menu() {
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
         # One Dotfiles row (2026-12-15, user): Enter cycles off, pull, push.
-        dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[↓] Dotfiles pull"; [[ "$on" != *" push "* ]] || dl="[↑] Dotfiles push"
+        dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[pull] Dotfiles"; [[ "$on" != *" push "* ]] || dl="[push] Dotfiles"
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
                 "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
             printf '%s\t%s\t%s\n' \
