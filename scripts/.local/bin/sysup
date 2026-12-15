@@ -831,10 +831,26 @@ install_paru() {
 }
 
 # ─── Known third-party repo signing keys ────────────────
-# Fixes "signature from ... is unknown trust" pacman errors by
-# importing + locally signing the offending repo's key, then retrying.
-# Add entries as [repo]=KEYID when a third-party pacman repo is added.
-declare -A _REPO_KEYS=()
+# [repo]="KEYID [URL]": imported + locally signed by the keyrings phase and when pacman says
+# "signature from ... is unknown trust". A URL (the repo's own key file) is used instead of
+# the keyservers. A repo's key is needed where pacman.conf has the repo or the feature of the
+# same name is on (linux-surface: the key comes before the repo is added). CachyOS's key
+# (_CACHYOS_KEY) is always needed.
+_CACHYOS_KEY=F3B607488DB35A47
+declare -A _REPO_KEYS=(
+    [linux-surface]="56C464BAAC421453 https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc"
+)
+
+# "KEYID [URL]" of every repo key this PC needs, one per line.
+_active_repo_keys() {
+    local r
+    echo "$_CACHYOS_KEY"
+    for r in "${!_REPO_KEYS[@]}"; do
+        if grep -q "^\[$r\]" "${SYSUP_PACMAN_CONF:-/etc/pacman.conf}" 2>/dev/null || _has_feature "$r"; then
+            echo "${_REPO_KEYS[$r]}"
+        fi
+    done
+}
 
 # ─── Phase 2b: Keyrings ──────────────────────────────────
 reset_keyrings() {
@@ -856,13 +872,10 @@ reset_keyrings() {
     # auto-recovery runs. A keyserver outage must not abort the run (Plancia
     # 2026-12-08: keyserver.ubuntu.com "Server indicated a failure" killed sources);
     # the run is then not stamped, so the next one retries.
-    local key keys_ok=true
-    for key in F3B607488DB35A47 "${_REPO_KEYS[@]}"; do
-        _trust_key "$key" || { keys_ok=false; _failw keyrings "could not trust repo key $key (keyservers unreachable?)"; }
-    done
-    if _has_feature linux-surface; then
-        _import_surface_key || keys_ok=false
-    fi
+    local key url keys_ok=true
+    while read -r key url <&3; do   # fd 3: sudo may read stdin
+        _trust_key "$key" "$url" || { keys_ok=false; _failw keyrings "could not trust repo key $key (${url:-keyservers} unreachable?)"; }
+    done 3< <(_active_repo_keys)
     $keys_ok || return 0
     _mark_done keyrings
     ok "repaired: keyrings"
@@ -872,54 +885,45 @@ reset_keyrings() {
 _keyrings_ok() {
     local key keys
     keys=$(cut -d: -f1 "${SYSUP_KEYRINGS:-/usr/share/pacman/keyrings}"/*-trusted 2>/dev/null) && [[ -n "$keys" ]] || return 1
-    ! _has_feature linux-surface || keys+=" 56C464BAAC421453"
-    for key in F3B607488DB35A47 "${_REPO_KEYS[@]}" $keys; do
+    keys+=" $(_active_repo_keys | awk '{ print $1 }' | tr '\n' ' ')"
+    for key in $keys; do
         LC_ALL=C pacman-key --list-keys "$key" 2>/dev/null | grep -E '^uid +\[ *(full|ultimate) *\]' >/dev/null || return 1
     done
 }
 
-_import_surface_key() {
-    if curl -sf https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
-            | sudo pacman-key --add - \
-        && sudo pacman-key --finger 56C464BAAC421453 \
-        && sudo pacman-key --lsign-key 56C464BAAC421453; then
-        ok "imported: linux-surface key"
-    else
-        _failw keyrings "could not import the linux-surface key (network?)"
-        return 1
-    fi
-}
-
-# Trust a pacman key: a key --populate already added is only signed; a missing
-# one is fetched from the first keyserver that answers.
+# Trust a pacman key: a key --populate already added is only signed; a missing one is
+# downloaded from URL when given, else from the first keyserver that answers. Usage: _trust_key KEY [URL]
 _trust_key() {
-    local key=$1 ks
+    local key=$1 url=${2:-} ks
     if ! sudo pacman-key --list-keys "$key" &>/dev/null; then
-        for ks in keyserver.ubuntu.com keys.openpgp.org pgp.mit.edu; do
-            sudo pacman-key --recv-keys "$key" --keyserver "$ks" && break
-        done
+        if [[ -n "$url" ]]; then
+            curl -sf "$url" | sudo pacman-key --add - || true
+        else
+            for ks in keyserver.ubuntu.com keys.openpgp.org pgp.mit.edu; do
+                sudo pacman-key --recv-keys "$key" --keyserver "$ks" && break
+            done
+        fi
     fi
     sudo pacman-key --list-keys "$key" &>/dev/null && sudo pacman-key --lsign-key "$key"
 }
 
 _fix_untrusted_keys() {
-    local out="$1" pkg key fixed=1 unmapped=()
+    local out="$1" pkg key url fixed=1 unmapped=()
     while IFS= read -r pkg; do
         key="${_REPO_KEYS[$pkg]:-}"
         if [[ -z "$key" ]]; then
             unmapped+=("$pkg")
             continue
         fi
+        read -r key url <<< "$key"
         info "Trusting $pkg signing key ($key)..."
-        sudo pacman-key --recv-keys "$key" --keyserver keyserver.ubuntu.com \
-            && sudo pacman-key --lsign-key "$key" \
-            && fixed=0
+        _trust_key "$key" "$url" && fixed=0
     done < <(echo "$out" | { grep -oP 'error: \K[^:]+(?=: signature from .* is unknown trust)' || true; } | sort -u)
     # The name is a package for -Syuu, not a repo: refresh the keyrings and every known key instead.
     if (( ${#unmapped[@]} )); then
         info "Unknown trust (${unmapped[*]}) — refreshing keyrings..."
         sudo pacman-key --populate &>/dev/null && fixed=0
-        for key in F3B607488DB35A47 "${_REPO_KEYS[@]}"; do _trust_key "$key" || true; done
+        while read -r key url <&3; do _trust_key "$key" "$url" || true; done 3< <(_active_repo_keys)
         (( fixed == 0 )) || warn "unknown trust not fixed for ${unmapped[*]} — fix manually"
     fi
     return "$fixed"
@@ -1163,7 +1167,9 @@ setup_linux_surface_repo() {
 
     # Its key comes with reset_keyrings, which skips when it ran less than 48 h ago
     # (a PC switched to this machine since): without it every package is refused.
-    if ! pacman-key --list-keys 56C464BAAC421453 &>/dev/null; then _import_surface_key || return 0; fi
+    local key url
+    read -r key url <<< "${_REPO_KEYS[linux-surface]}"
+    _trust_key "$key" "$url" || { _failw keyrings "could not trust the linux-surface key (network?)"; return 0; }
     info "Adding linux-surface pacman repository..."
     sudo tee -a /etc/pacman.conf > /dev/null <<'EOF'
 

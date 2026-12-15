@@ -3605,12 +3605,24 @@ class SshPubMissingTests(FixtureCase):
 class SurfaceKeyTests(FixtureCase):
     def test_failed_download_is_recorded_not_fatal(self):
         self.mock("curl", "exit 22")
-        self.mock("sudo", 'cat >/dev/null 2>&1; printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
-        r = self.shell('_needs_run() { return 0; }; _trust_key() { :; }; _has_feature() { [[ $1 == linux-surface ]]; }\n'
+        # Every key but the Surface one is in the keyring.
+        self.mock("sudo", 'cat >/dev/null 2>&1; printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$*" != *"--list-keys 56C464BAAC421453"* ]]')
+        r = self.shell('_needs_run() { return 0; }; _keyrings_ok() { return 1; }; _has_feature() { [[ $1 == linux-surface ]]; }\n'
                        'reset_keyrings; echo DONE; [[ -f $STAMP_DIR/keyrings ]] && echo STAMPED; print_recap')
         self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
         self.assertNotIn("STAMPED", r.stdout)
-        self.assertIn("linux-surface key", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("could not trust repo key 56C464BAAC421453", r.stdout.split("Warnings / Errors")[-1], r.stdout)
+        self.assertNotIn("--recv-keys 56C464BAAC421453", Path(self.env["CALLS"]).read_text())   # own URL, no keyserver
+
+    def test_repo_key_needed_only_where_the_repo_or_its_feature_is(self):
+        conf = self.root / "pacman.conf"
+        conf.write_text("[core]\n")
+        self.env["SYSUP_PACMAN_CONF"] = str(conf)
+        r = self.shell('_active_repo_keys')
+        self.assertEqual(r.stdout, "F3B607488DB35A47\n", r.stderr)
+        conf.write_text("[core]\n[linux-surface]\n")
+        r = self.shell('_active_repo_keys')
+        self.assertIn("56C464BAAC421453 https://", r.stdout, r.stderr)
 
 
 class AurClonePruneTests(FixtureCase):
@@ -3767,15 +3779,21 @@ class ScriptReviewTests(FixtureCase):
 
     def test_surface_repo_waits_for_its_key(self):
         """A keyrings step younger than 48 h skipped the key: the repo's packages were refused."""
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$*" != *--add* ]] || cat >/dev/null; exit 0')
+        # A key is listed once --add got one.
+        self.mock("sudo", '''printf "%s\\n" "sudo $*" >> "$CALLS"
+[[ "$*" == *--add* ]] && { [[ -n "$(cat)" ]] && : > "$CALLS.added"; exit 0; }
+[[ "$*" == *--list-keys* && ! -f "$CALLS.added" ]] && exit 1
+exit 0''')
         body = '_has_feature() { [[ $1 == linux-surface ]]; }; setup_linux_surface_repo; echo NEXT'
         self.mock("pacman-key", "exit 1")
         self.mock("curl", "echo KEY")
         r = self.shell(body)
         calls = Path(self.env["CALLS"]).read_text()
+        self.assertIn("--lsign-key 56C464BAAC421453", calls, r.stdout + r.stderr + calls)
         self.assertLess(calls.index("--lsign-key 56C464BAAC421453"), calls.index("tee -a /etc/pacman.conf"))
         self.assertIn("NEXT", r.stdout, r.stderr)
         Path(self.env["CALLS"]).unlink()
+        Path(self.env["CALLS"] + ".added").unlink()
         self.mock("curl", "exit 22")
         r = self.shell(body)
         self.assertIn("NEXT", r.stdout, r.stderr)
