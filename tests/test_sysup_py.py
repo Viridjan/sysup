@@ -727,19 +727,16 @@ class CommandTests(Tmp):
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
 
-    def test_setup_rows_list_their_steps_and_count_the_open_ones(self):
+    def test_menu_without_ids_lists_every_setup_step(self):
         self.cli("choose", "desktop")
-        row = lambda: self.cli("setup-rows").stdout.strip().split("\t")
-        n, ids = row()
-        ids = ids.split(",")
+        rows = lambda: [l.split("\t") for l in self.cli("menu").stdout.splitlines()]
+        ids = [r[0] for r in rows()]
         self.assertNotIn("surface-secureboot", ids)                       # not for this PC
         self.assertNotIn("fingerprint", ids)                              # Profile screen
-        self.assertEqual(int(n), len(ids))
-        self.cli("once-skip", "bitwarden")
-        self.cli("once-done", *[i for i in ids if i not in ("bitwarden", "ssh-key")])
-        self.assertEqual(row()[0], "1")
-        self.cli("once-done", "ssh-key")
-        self.assertEqual(row(), ["0", ",".join(ids)])                     # done ones can run again
+        self.assertNotIn("sources", ids)                                  # main menu
+        self.cli("once-done", *ids)
+        self.assertEqual([r[0] for r in rows()], ids)                     # done ones can run again
+        self.assertNotIn("never run", [r[3] for r in rows()])
         # Every one-time step has a category.
         self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.AREAS))
 

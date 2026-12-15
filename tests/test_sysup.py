@@ -1283,7 +1283,8 @@ class ReviewFollowupTests(FixtureCase):
         r = self.shell(self.MENU_PY + '_menu\necho MENU_RETURNED')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("MENU_RETURNED", r.stdout)
-        return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ")]
+        # "py menu" = the Setup rows every menu start reads
+        return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py menu"]
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
@@ -1321,18 +1322,9 @@ class ReviewFollowupTests(FixtureCase):
             self.assertEqual("py choose plancia" in Path(self.env["CALLS"]).read_text(), saved, r.stdout + r.stderr)
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
-    def setup_menu(self, keys, pick=""):
-        py = self.MENU_PY
-        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf '1\\tsources,fish\\n'; return 0; }
-[ "$1" = menu ] ||""")
-        try:
-            return self.menu(keys, pick=pick)
-        finally:
-            self.MENU_PY = py
-
     def test_menu_setup_row_lists_its_steps_then_exits(self):
-        calls = self.setup_menu("setup check ESC", pick="sources fish")
-        self.assertEqual(calls, ["py menu sources fish", "run --actions sources,fish"])  # no return to the menu
+        calls = self.menu("setup check ESC", pick="sources fish")
+        self.assertEqual(calls, ["run --actions sources,fish"])  # no return to the menu
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
         self.assertIn("load:pos(3)+select+pos(5)+select+first", fzf)  # RUN, header, sources, header, fish: all marked
 
@@ -1348,9 +1340,11 @@ class ReviewFollowupTests(FixtureCase):
         self.assertEqual(key("'RUN'", "'a'"), "accept")
 
     def test_setup_row_counts_open_steps(self):
-        r = self.shell("_first_run_pending() { return 1; }; _menu_setup_todo $'3\\tx,y,z'; _menu_setup_todo $'0\\tx'; "
+        r = self.shell("_first_run_pending() { return 1; }; "
+                       "_menu_setup_todo $'a\\tS\\tA\\tnever run\\td\\nb\\tS\\tB\\tdone 2026-01-01\\td\\nc\\tS\\tC\\tnever run\\td'; "
+                       "_menu_setup_todo $'a\\tS\\tA\\tskipped\\td'; "
                        "_first_run_pending() { return 0; }; _menu_setup_todo ''")
-        self.assertEqual(r.stdout.split("\n")[:3], ["3 to do", "done", "first run not finished"], r.stderr)
+        self.assertEqual(r.stdout.split("\n")[:3], ["2 to do", "done", "first run not finished"], r.stderr)
 
     def test_menu_run_checks_github_again_once_a_minute(self):
         # The first child of a choice runs with the update check on; the next ones skip it.
@@ -1448,7 +1442,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_repos_saves_marks_then_clones(self):
         self._menu_fzf()
         self.env.update(KEYS="repos", PICK="Me/new dots", HDR="1")
-        py = ('_py() { [ "$1" != setup-rows ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
+        py = ('_py() { [ "$1" != menu ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
               "printf 'dots\\tprojects.toml\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
               '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n')
         r = self.shell(py + '_menu\necho MENU_RETURNED')
@@ -1462,7 +1456,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_repos_escape_saves_nothing(self):
         self._menu_fzf()
         self.env.update(KEYS="repos ESC", PICK="ESC")
-        py = '_py() { [ "$1" != setup-rows ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
+        py = '_py() { [ "$1" != menu ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
         self.shell(py + '_menu')
         calls = [c for c in Path(self.env["CALLS"]).read_text().splitlines()
                  if not c.startswith(("fzf ", "py first-run"))]   # main screen asks first-run state
@@ -1470,7 +1464,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_escape_goes_back_or_quits(self):
         # q is bound to abort (= Esc, exit 130); no search line on any screen
-        calls = self.setup_menu("setup ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
+        calls = self.menu("setup ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
         self.assertEqual([c for c in calls if c.startswith("run")], [])
         Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         self.assertEqual(self.menu("ESC"), [])  # Esc/q on the main screen quits

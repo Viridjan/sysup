@@ -22,8 +22,7 @@ Commands:
   choices machines|apps|desktops      picker rows (TSV: name description current-mark hostname-mark)
   first-run [start|done]              show or record setup progress
   status                              machine, app set, desktop, features, one-time actions, last check
-  menu ID...                          menu rows (TSV: id group label state description)
-  setup-rows                          open count and IDs of Setup's one-time steps (TSV: N IDS)
+  menu [ID...]                        Setup rows (TSV: id category label state description; no IDs: every Setup step)
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
@@ -841,8 +840,10 @@ def once_state(cfg: dict, i: str) -> str:
 
 
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
-    """TSV rows id, category, label, state, description of the one-time steps among `ids`, by category
+    """TSV rows id, category, label, state, description of the one-time steps among `ids` (none: Setup's), by category
     (2026-12-15, user), open ones first in each. The other actions have their own rows in the main menu."""
+    if not ids:   # Setup: every one-time step but the fingerprint (Profile has its rows)
+        ids = [i for i in ONCE if ACTIONS[i][0] in AREAS and i != "fingerprint"]
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
@@ -855,12 +856,6 @@ def menu_rows(repo: Repo, cfg: dict, ids) -> list:
 
 # Setup counts and lists the one-time steps of these ACTIONS groups, under these category headers.
 AREAS = {"system": "System", "apps": "Apps", "accounts": "Accounts + keys"}
-
-
-def setup_rows(repo: Repo, cfg: dict) -> str:
-    """"N<TAB>IDS": open count and IDs of the one-time steps Setup lists. The fingerprint has its own rows in Profile."""
-    ids = [i for i in ONCE if ACTIONS[i][0] in AREAS and i != "fingerprint" and offered(repo, cfg, i)]
-    return f"{sum(i not in cfg['once'] for i in ids)}\t{','.join(ids)}"
 
 
 def actions_table(ids) -> list:
@@ -1147,11 +1142,7 @@ def main(argv) -> int:
     if cmd == "actions" and args:
         print("\n".join(actions_table(args)))
         return 0
-    if cmd == "setup-rows" and not args:
-        repo = load_repo()
-        print(setup_rows(repo, effective(repo)))
-        return 0
-    if cmd == "menu" and args:
+    if cmd == "menu":
         repo = load_repo()
         print("\n".join(menu_rows(repo, effective(repo), args)))
         return 0
