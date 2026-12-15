@@ -5484,14 +5484,12 @@ _menu() {
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
-                "Starts the ticked activities, from top to bottom | The first one checks GitHub for a newer sysup | Then the menu closes"
+                "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
             ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
                 "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
                     "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account | Fingerprint: enroll, reset or delete" \
-                push     "[ ] Dotfiles push" \
-                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Sends the changes as an online report; anyone can read it, passwords are masked | Then shows what changed and pushes it to GitHub, asking before each step | Runs first; if saving fails, nothing else starts | Needs a GitHub login on this PC | Unticks Dotfiles pull" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
@@ -5502,6 +5500,8 @@ _menu() {
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
                 --rebuild "      [ ] Rebuild packages" \
                     "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
+                push     "[ ] Dotfiles push" \
+                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Sends the changes as an online report; anyone can read it, passwords are masked | Then shows what changed and pushes it to GitHub, asking before each step | Runs before the rest; if saving fails, nothing else starts | Needs a GitHub login on this PC | Unticks Dotfiles pull" \
                 pull     "[ ] Dotfiles pull" \
                     "Gets the latest repository from GitHub | Links the configuration files and applies the DMS settings: the repository's version wins, this PC's one is backed up | Upgrade + install already does this | Unticks Dotfiles push" \
                 --launchers "      [ ] Clean launchers" \
