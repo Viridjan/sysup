@@ -1906,9 +1906,18 @@ _fail_out() {
 }
 
 # _user_tools TOOL LIST LIST-CALLBACK INSTALL-ARGV...
+# Installs the listed tools, then uninstalls the ones an earlier run listed and the lists no longer do
+# (state: $STAMP_DIR/managed-tools, "tool name"; no state yet = nothing removed), like managed-units.
 _user_tools() {
-    local tool="$1" list="$SYSUP_PLAN_DIR/$2" listing="$3" have pkg; shift 3
-    [[ -s "$list" ]] || return 0
+    local tool="$1" list="$SYSUP_PLAN_DIR/$2" listing="$3" have pkg state="$STAMP_DIR/managed-tools" t n; shift 3
+    local -a names=() kept=() drop
+    case $tool in
+        npm) drop=(npm uninstall -g) ;;
+        uv) drop=(uv tool uninstall) ;;
+        codium) drop=(codium --uninstall-extension) ;;
+    esac
+    [[ -r "$list" ]] || return 0
+    [[ -s "$list" ]] || grep -q "^$tool " "$state" 2>/dev/null || return 0
     if [[ "$tool" == npm ]]; then
         _ensure_package_command npm npm || return 0
         _ensure_npm_prefix || return 0
@@ -1932,6 +1941,23 @@ _user_tools() {
             _failw "$tool:$pkg" "failed to install: $pkg ($tool): $(grep . <<< "$out" | tail -n 1 || true)"
         fi
     done < <(_pkg_list "$list")
+    mapfile -t names < <(_pkg_list "$list" | awk '{ sub(/\[.*/, "", $1); print tolower($1) }')
+    if [[ -f "$state" ]]; then
+        while read -r t n; do
+            [[ "$t" == "$tool" && -n "$n" ]] || continue
+            grep -qxF -- "$n" < <(printf '%s\n' "${names[@]}") && continue
+            grep -qixF -- "$n" <<< "$have" || continue   # already gone
+            if out=$("${drop[@]}" "$n" 2>&1 </dev/null); then
+                ok "uninstalled (no longer listed): $n ($tool)"
+            else
+                _fail_out "$tool:$n" "could not uninstall $n ($tool)" "$out"; kept+=("$n")
+            fi
+        done < "$state"
+    fi
+    mkdir -p "$STAMP_DIR" && {
+        grep -v "^$tool " "$state" 2>/dev/null || true
+        for n in "${names[@]}" "${kept[@]}"; do echo "$tool $n"; done
+    } > "$state.new" && mv -f "$state.new" "$state" || warn "could not save $state"
 }
 
 install_user_tools() {

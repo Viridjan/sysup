@@ -1167,6 +1167,29 @@ echo "codium $*" >> "$CALLS"''')
         self.assertNotIn("latex-workshop", calls)  # IDs compare case-insensitively
 
 
+    def test_tools_dropped_from_the_lists_are_uninstalled(self):
+        # Was one function per tool (_no_rea, _no_local_ai's npm part; 2026-12-15).
+        self.mock("npm", '''
+printf "%s\\n" "npm $*" >> "$CALLS"
+[[ "$1" == ls ]] && printf '%s\\n' /x/lib /x/lib/node_modules/@a/keep /x/lib/node_modules/old /x/lib/node_modules/mine
+exit 0''')
+        self.plan("npm-install.list", "@a/keep\nold\n")
+        self.plan("uv-install.list", "")
+        r = self.shell("install_user_tools")   # first run: records, removes nothing
+        self.assertNotIn("uninstall", self.calls(), r.stdout + r.stderr)
+        self.plan("npm-install.list", "@a/keep\n")
+        r = self.shell("install_user_tools")
+        calls = self.calls()
+        self.assertIn("npm uninstall -g old", calls, r.stdout + r.stderr)
+        self.assertNotIn("uninstall -g mine", calls)   # never listed: left alone
+        self.assertNotIn("uninstall -g @a/keep", calls)
+        state = (self.home / ".state/dots/managed-tools").read_text()
+        self.assertEqual(state, "npm @a/keep\n")
+        self.plan("npm-install.list", "")
+        self.shell("install_user_tools")
+        self.assertIn("npm uninstall -g @a/keep", self.calls())
+
+
 class ClaudePluginTests(ExtrasCase):
     def test_existing_plugins_and_graphify_skill_are_not_reinstalled(self):
         skill = self.home / '.claude/skills/graphify/SKILL.md'
