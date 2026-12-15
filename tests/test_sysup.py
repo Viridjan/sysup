@@ -3410,6 +3410,13 @@ class SudoPrimeTests(FixtureCase):
         self.assertIn("enter your password once", r.stdout)
         self.assertIn("no sudo ticket", r.stdout)
 
+    def test_missed_prompt_is_not_a_warning(self):
+        # The password prompt timed out (nobody at the terminal): paru asks again later, nothing fails.
+        self.mock("sudo", '[ "$1" = -v ] && { echo "sudo: timed out reading password" >&2; echo "sudo: a password is required" >&2; }; exit 1')
+        r = self.shell('ACTION=--update; _sudo_prime; echo "N=${#WARNINGS[@]}"')
+        self.assertIn("password not entered: root steps will ask again", r.stdout)
+        self.assertIn("N=0", r.stdout, r.stderr)
+
     def test_link_actions_ask_up_front(self):
         # Root packages (brave, ollama) stow to / with sudo: the password was asked mid-run (2026-12-15).
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 1')

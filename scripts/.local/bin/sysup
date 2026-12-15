@@ -657,10 +657,14 @@ _sudo_prime() {
     esac
     if ! sudo -n true 2>/dev/null; then
         info "Root access: enter your password once, it is kept for the whole run"
-        if sudo -v -p "    sudo password for %u: "; then
+        local err   # the prompt goes to the terminal, only sudo's errors are caught
+        if err=$(sudo -v -p "    sudo password for %u: " 2>&1); then
             ok "root access granted"
+        elif [[ "$err" == *"timed out reading password"* ]]; then
+            # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
+            info "password not entered: root steps will ask again"; return 0
         else
-            warn "no sudo ticket: steps that need root will fail"; return 0
+            warn "no sudo ticket: steps that need root will fail${err:+ (${err##*$'\n'})}"; return 0
         fi
     fi
     _sudo_run_grant

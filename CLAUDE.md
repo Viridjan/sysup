@@ -671,7 +671,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   - *Preflight*: refuses to run as root; warns under 5 GiB free on `/`
     (`SYSUP_MIN_FREE_GB`); keeps an existing sudo ticket alive (`sudo -n -v`
     loop, terminal runs only, killed in `_cleanup`). `--update`/`--yes` (and `--actions` with sources, install, rebuild, orphan-removal or prune-unlisted, so the first run too, 2026-12-14) in a terminal
-    first ask for it once (`_sudo_prime`: sysup-style `==>` line + `sudo -v -p`, skipped when a ticket is valid): an unattended prompt mid-run timed
+    first ask for it once (`_sudo_prime`: sysup-style `==>` line + `sudo -v -p`, skipped when a ticket is valid; a prompt nobody answered (`timed out reading password`) is an info line, not a warning: root steps ask again, 2026-12-15): an unattended prompt mid-run timed
     out and failed the upgrade and paccache (2026-11-08). The ticket is per terminal and
     `_paru`'s pty is a new one, so each paru call asked again: after the password
     `_sudo_run_grant` installs `/etc/sudoers.d/zz-sysup-run` (`NOPASSWD: ALL` + `verifypw=any`: paru's SudoLoop runs `sudo -v`, which otherwise still asks, 2026-12-02; visudo-checked),
