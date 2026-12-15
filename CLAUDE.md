@@ -548,9 +548,9 @@ the command in the repo at lowest priority when HEAD differs from
 (neither pulled nor built); a failed pull/build records `build:<name>` and
 doesn't stamp. Software built from a git repo (dux-player) goes here, not `.install-scripts.list`.
 Its build tools are the entry's `deps` (2026-12-15): installed only where the repo is cloned, and they win over a local
-remove (the app review had marked cmake), which `review-pending` then skips. dux-player's bundled dux-qt-base needs the
-makedepends of `dux-qt-base/distro/arch/PKGBUILD` + `cpptrace`; take the whole list from there, a missing one fails at
-CMake one package at a time.
+remove (the app review had marked cmake), which `review-pending` then skips. dux-player: `go` + `dux-qt-base-bin`
+(AUR, prebuilt runtime; its Makefile then builds with QTBASE=0, Go only). Without it the build compiles dux-qt-base and
+needs its PKGBUILD makedepends (cmake, ninja, cli11, vulkan-headers, …; Surface failures 2026-12-15).
 
 `TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
 

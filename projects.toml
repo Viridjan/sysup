@@ -7,9 +7,10 @@
 name = "dux-player"
 url = "https://github.com/Conava/dux-player.git"
 build = "git submodule update --init --recursive && make build && make install PREFIX=\"$HOME/.local\""
-# Packages the build needs, installed on PCs that clone it. QTBASE=1: makedepends of
-# dux-qt-base/distro/arch/PKGBUILD (strip: binutils, base-devel) + cpptrace (runtime); mpv (playback) is in the app sets.
-deps = ["go", "cmake", "ninja", "cli11", "vulkan-headers", "wayland-protocols", "qt6-shadertools", "spirv-tools", "cpptrace"]
+# Packages the build needs, installed on PCs that clone it. With dux-qt-base installed (libdux-qt-base.so.0) its
+# Makefile picks QTBASE=0 and only Go builds; without it, it compiles the Qt runtime (cmake, ninja, cli11 and more).
+# A newer dux-player may need a newer dux-qt-base than the AUR has. mpv (playback) is in the app sets.
+deps = ["go", "dux-qt-base-bin"]
 
 [[repo]]
 name = "sysup"
