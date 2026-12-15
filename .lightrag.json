@@ -1,2 +1,4 @@
 {"set": "dots", "sources": ["CLAUDE.md", "README.md", "TODO.md", "docs/*.md", "docs/*/*/*.md",
-    "dotsets/*/claude/.claude/projects/*/memory/*.md"]}
+    "dotsets/*/claude/.claude/projects/*/memory/*.md",
+    "scripts/.local/bin/sysup", "scripts/.local/lib/sysup/*", "packages.toml", "profiles/*.toml", "apps/*.toml",
+    "desktops/*.toml"]}

@@ -12,7 +12,9 @@ class IndexTests(unittest.TestCase):
         self.index = runpy.run_path(str(INDEX))["main"].__globals__
 
     def test_collision_precedes_remote_access(self):
-        with patch.dict(self.index, indexed_docs=Mock(return_value={})):
+        with patch.dict(self.index, indexed_docs=Mock(return_value={}),
+                        call=Mock(return_value={"supported_extensions": [".md"]})), \
+                patch("builtins.open"):
             with self.assertRaises(SystemExit):
                 self.index["sync"]("server", ".", ["a/b.md", "a_b.md"], True)
             self.index["indexed_docs"].assert_not_called()
@@ -28,3 +30,12 @@ class IndexTests(unittest.TestCase):
                 patch("time.sleep"):
             self.assertEqual(self.index["wait_indexed"]("server", 0), 0)
             self.assertEqual(api.call_count, 3)
+
+    def test_unsupported_suffix_gets_a_parsable_one(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (("tool", "#!/usr/bin/env bash\n"), ("x.py", ""), ("lib", "#!/usr/bin/env python3\n"),
+                               ("p.toml", "[a]\n")):
+                Path(d, name).write_text(body)
+            got = [self.index["upload_name"](d, n, {".py", ".sh", ".md"}) for n in ("tool", "x.py", "lib", "p.toml")]
+        self.assertEqual(got, ["tool.sh", "x.py", "lib.py", "p.toml.txt"])

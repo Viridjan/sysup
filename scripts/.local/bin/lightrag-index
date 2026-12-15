@@ -128,11 +128,25 @@ def upload(server, root, path, name):
     return call(server, "POST", "/documents/upload", body, f"multipart/form-data; boundary={boundary}")
 
 
+def upload_name(root, path, supported):
+    """path with "/" → "_"; a suffix the server can't parse gets one it can: .sh/.py from the shebang
+    (scripts/.local/bin/sysup → …sysup.sh), else .txt (packages.toml → packages.toml.txt)."""
+    name = path.replace("/", "_")
+    if os.path.splitext(name)[1].lower() in supported:
+        return name
+    with open(os.path.join(root, path), "rb") as f:
+        first = f.readline(200)
+    if first.startswith(b"#!"):
+        return name + (".py" if b"python" in first else ".sh")
+    return name + ".txt"
+
+
 def sync(server, root, files, dry):
     """Upload new/edited/failed docs and delete removed ones. Returns whether anything changed."""
     names = {}
+    supported = set(call(server, "GET", "/documents/supported_file_types").get("supported_extensions", [".md", ".txt"]))
     for path in files:
-        name = path.replace("/", "_")
+        name = upload_name(root, path, supported)
         if name in names:
             sys.exit(f"Upload name collision: {names[name]} and {path} both map to {name}")
         names[name] = path
