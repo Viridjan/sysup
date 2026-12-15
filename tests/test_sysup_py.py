@@ -832,6 +832,17 @@ class RepoMenuTests(Tmp):
         S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
         self.assertEqual((out / "restart.list").read_text().splitlines(), ["user\ta.service\tp1 p2", "system\tb\tp3"])
 
+    def test_ini_and_mime_entries_become_lists(self):
+        self.repo.apps["full"]["ini"] = [{"file": "~/a.conf", "section": "S", "key": "k", "value": "v"}]
+        self.repo.apps["full"]["mime"] = {"x.desktop": ["video/*", "a/b"]}
+        out = self.root / "plan"
+        S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+        self.assertEqual((out / "ini.list").read_text(), "~/a.conf\tS\tk\tv\t\n")
+        self.assertEqual((out / "mime.list").read_text().splitlines(), ["x.desktop\tvideo/*", "x.desktop\ta/b"])
+        self.repo.apps["full"]["ini"] = [{"file": "~/a.conf"}]
+        with self.assertRaises(S.ConfigError):
+            S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+
     def test_mcp_tables_become_the_mcp_list(self):
         self.repo.apps["full"]["mcp"] = {"one": {"command": "one-mcp", "env": ["K=v"], "codex": True, "codex_timeout_ms": 5}}
         self.repo.profiles["desktop"]["mcp"] = {"two": {"command": "two-mcp"}}

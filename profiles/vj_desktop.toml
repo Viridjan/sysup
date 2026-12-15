@@ -7,7 +7,7 @@ set_hostname = "vj-desktop"
 # App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
 apps = "viridjan"
 # Hardware switches read by sysup (_has_feature).
-features = ["desktop-services", "cpu-performance", "amd-gpu-tuning", "data-partition", "lts-kernel"]
+features = ["desktop-services", "cpu-performance", "amd-gpu-tuning", "lts-kernel"]
 
 [paru]
 install = [
@@ -43,3 +43,11 @@ apps = [
     # DMS can push its own VRR IPC; this monitor flickers under VRR (cfg/display.kdl, 2026-08-25).
     "sleep 2 && niri msg output DP-1 vrr off",
 ]
+
+# App settings written by every dotfiles deploy (_ini_settings); `app` = process to wait for.
+[[ini]]
+file = "~/.config/qBittorrent/qBittorrent.conf"
+section = "BitTorrent"
+key = 'Session\DefaultSavePath'
+value = "/mnt/data/Downloads"   # data partition: the root disk fills up
+app = "qbittorrent"             # rewrites its config on exit

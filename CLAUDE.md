@@ -70,7 +70,7 @@ sysup/
       fonts/          → ~/.local/share/fonts/  (user fonts)
       gtk-3.0/ gtk-4.0/ micro/ paru/ qt5ct/ qt6ct/ VSCodium/ → ~/.config/<same>/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
-                        `_vlc_video_defaults` (dotfiles deploy) adds every `video/*` in vlc.desktop)
+                        `[mime]` `"vlc.desktop" = ["video/*"]` in the app sets → `_mime_defaults` (dotfiles deploy) adds every video type vlc.desktop declares)
       niri/           → ~/.config/niri/  (file-level links, see below)
       vj_surface/     → same files, for machine vj_surface (renamed from surface 2026-12-14; `surface` = compatibility link, TODO)
       plancia/        → same files, for profile plancia (Plancia-PC: 7900X + RTX 4070 SUPER; no output
@@ -164,6 +164,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
+- **App settings (2026-12-15).** `[[ini]]` entries (`file`, `section`, `key`, `value`, optional `app` = process to wait
+  for) → plan `ini.list` → `_ini_settings` (dotfiles deploy, `_ini_set`). vj_desktop: qBittorrent's
+  `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
   command is installed, `codex mcp add` too with `codex`. REA stays separate (`rea setup` writes its own entries + skill).
@@ -208,8 +211,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
-  `ollama-model`, `windows-vm`, `data-partition` (desktop: dotfiles deploy sets qBittorrent's
-  `Session\DefaultSavePath` to `/mnt/data/Downloads`, skipped while qBittorrent runs), `rag-stack` (desktop: `_setup_rag` in the claude action starts
+  `ollama-model`, `windows-vm`, `rag-stack` (desktop: `_setup_rag` in the claude action starts
   Milvus from `rag/`; the claude-context + godot MCPs are `[mcp.*]` entries of app set viridjan; npm/uv/
   `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`; unknown flags and two files mapping to one upload name (`a/b.md`, `a_b.md`) exit before any upload; waiting for an idle pipeline has the same deadline as indexing); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
   `lts-kernel` (desktop, plancia, 2026-12-05: optimize's `_limine_lts_default` puts `*lts` first in

@@ -163,3 +163,7 @@ keep = [
 # MCP servers (_setup_mcps, see apps/viridjan.toml)
 [mcp.supernote]
 command = "supernote-mcp"
+
+# Default apps (_mime_defaults): "video/*" = every video type the app declares.
+[mime]
+"vlc.desktop" = ["video/*"]

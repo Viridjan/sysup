@@ -2014,42 +2014,45 @@ _replace_from() {
     rm -f "$tmp"; return 1
 }
 
-# Feature data-partition: qBittorrent downloads to /mnt/data/Downloads instead of the
-# main disk. qBittorrent rewrites its config on exit, so only edit while it is stopped.
-_qbittorrent_save_path() {
-    _has_feature data-partition || return 0
-    local conf="$HOME/.config/qBittorrent/qBittorrent.conf" dir=${SYSUP_QBT_DIR:-/mnt/data/Downloads}  # override: tests
-    if pgrep -x qbittorrent >/dev/null; then
-        info "qBittorrent running — download folder not checked (quit it and rerun)"
-        return 0
-    fi
-    if mkdir -p "$dir" "${conf%/*}" && : >>"$conf" \
-        && _ini_set "$conf" BitTorrent 'Session\DefaultSavePath' "$dir"; then
-        ok "qBittorrent downloads to $dir"
-    else
-        warn "qBittorrent: could not set download folder $dir in $conf"
-    fi
+# App settings from the layers' [[ini]] entries (plan ini.list: file, section, key, value, app). An entry
+# with `app` waits while that process runs: apps like qBittorrent rewrite their config on exit.
+# Was one function per app (qBittorrent save path, 2026-12-15).
+_ini_settings() {
+    local file sec key val app
+    while IFS=$'\t' read -r file sec key val app <&3; do
+        [[ -n "$file" && -n "$key" ]] || continue
+        file=${file/#\~/$HOME}
+        if [[ -n "$app" ]] && pgrep -x "$app" >/dev/null; then
+            info "$app running — $key not checked (quit it and rerun)"
+        elif mkdir -p "${file%/*}" && : >>"$file" && _ini_set "$file" "$sec" "$key" "$val"; then
+            ok "${file##*/}: $key=$val"
+        else
+            warn "could not set $key in $file"
+        fi
+    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/ini.list" 2>/dev/null || true)
 }
 
-# VLC opens every video type it declares: video/* plus types shared-mime-info files
-# under video-x-generic (application/vnd.rn-realmedia = .rm, x-matroska, mxf…).
-# mimeapps.list is stowed, so new types land in the repo (commit them). KDE apps
-# keep the old handler until kbuildsycoca6.
-_vlc_video_defaults() {
-    local desktop=${SYSUP_APPS_DIR:-/usr/share/applications}/vlc.desktop  # override: tests
+# Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
+# "video/*" = every video/ type the app declares, plus the ones shared-mime-info files under
+# video-x-generic (application/vnd.rn-realmedia). Types already set are left alone.
+_mime_defaults() {
+    local apps=${SYSUP_APPS_DIR:-/usr/share/applications}  # override: tests
     local icons=${SYSUP_MIME_DIR:-/usr/share/mime}/generic-icons
-    local list="$HOME/.config/mimeapps.list" m added=0
-    [[ -f "$desktop" ]] && command -v xdg-mime &>/dev/null || return 0
-    while IFS= read -r m; do
-        grep -qxF "$m=vlc.desktop" "$list" 2>/dev/null && continue
-        xdg-mime default vlc.desktop "$m" && added=$((added + 1)) \
-            || { warn "xdg-mime: could not make VLC the default for $m"; }
-    done < <(sed -n 's/^MimeType=//p' "$desktop" | tr ';' '\n' | awk -F: -v icons="$icons" '
-        FILENAME == icons { if ($2 == "video-x-generic") vid[$1] = 1; next }
-        /^video\// || ($0 in vid)' "$icons" - 2>/dev/null || true)
+    local list="$HOME/.config/mimeapps.list" app pat m added=0
+    command -v xdg-mime &>/dev/null || return 0
+    while IFS=$'\t' read -r app pat <&3; do
+        [[ -f "$apps/$app" ]] || continue
+        while IFS= read -r m; do
+            grep -qxF "$m=$app" "$list" 2>/dev/null && continue
+            xdg-mime default "$app" "$m" && added=$((added + 1)) || warn "xdg-mime: could not make $app the default for $m"
+        done < <(sed -n 's/^MimeType=//p' "$apps/$app" | tr ';' '\n' | awk -F: -v icons="$icons" -v pat="$pat" '
+            BEGIN { top = pat; wild = sub(/\/\*$/, "", top) }
+            FILENAME == icons { if (wild && $2 == top "-x-generic") gen[$1] = 1; next }
+            NF && ($0 == pat || (wild && (index($0, top "/") == 1 || ($0 in gen))))' "$icons" - 2>/dev/null || true)
+    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/mime.list" 2>/dev/null || true)
     ((added)) || return 0
     command -v kbuildsycoca6 &>/dev/null && { kbuildsycoca6 &>/dev/null || true; }
-    ok "VLC default for $added more video types (commit mimeapps.list)"
+    ok "default apps set for $added more types (commit mimeapps.list)"
 }
 
 _stow_niri_cfg() {
@@ -2396,8 +2399,8 @@ deploy_dotfiles() {
         done < <([[ -f "$SYSUP_PLAN_DIR/stow.list" ]] && cat "$SYSUP_PLAN_DIR/stow.list")
     fi
 
-    _qbittorrent_save_path
-    _vlc_video_defaults
+    _ini_settings
+    _mime_defaults
 
     for _pkg in "${_stowed[@]}"; do ok "stowed: $_pkg"; done
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
