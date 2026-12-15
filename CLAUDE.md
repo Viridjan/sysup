@@ -165,6 +165,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **App settings (2026-12-15).** `[[ini]]` entries (`file`, `section`, `key`, `value`, optional `app` = process to wait
   for) → plan `ini.list` → `_ini_settings` (dotfiles deploy, `_ini_set`). vj_desktop: qBittorrent's
   `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`.
+- **Claude plugins (2026-12-15).** `packages.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
   command is installed, `codex mcp add` too with `codex`.

@@ -347,7 +347,9 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     for key, (src, fld) in {"systemd_enable": ("systemd", "enable"), "systemd_user": ("systemd", "user"),
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow"),
-                            "not_joysticks": ("input", "not_joysticks")}.items():
+                            "not_joysticks": ("input", "not_joysticks"), "claude_plugins": ("claude", "plugins"),
+                            "codex_skills": ("codex", "skills"), "ollama_models": ("ollama", "models"),
+                            "compose": ("docker", "compose")}.items():
         out[key] = layered(repo, cfg, src, fld)
     # App settings: [[ini]] entries (file, section, key, value, app) and [mime] "<app>.desktop" = [types].
     ini = [e for layer in layers(repo, cfg) for e in layer.get("ini", [])]
@@ -536,7 +538,8 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
+        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"],
+        "codex-skills.list": r["codex_skills"], "ollama-models.list": r["ollama_models"], "compose.list": r["compose"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
         "flatpak-install.list": r["flatpak_install"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],

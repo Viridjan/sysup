@@ -1194,6 +1194,11 @@ exit 0''')
 
 
 class ClaudePluginTests(ExtrasCase):
+    def setUp(self):
+        super().setUp()
+        self.plan("claude-plugins.list", "JuliusBrussee/caveman caveman\n- superpowers@claude-plugins-official\n"
+                  "DietrichGebert/ponytail ponytail\nEgonex-AI/Understand-Anything understand-anything@understand-anything\n")
+
     def test_existing_plugins_and_graphify_skill_are_not_reinstalled(self):
         skill = self.home / '.claude/skills/graphify/SKILL.md'
         skill.parent.mkdir(parents=True)

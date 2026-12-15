@@ -3923,7 +3923,7 @@ setup_claude() {
     info "Setting up Claude Code plugins..."
     # settings.json is already stowed and sets enabledPlugins.
     # These commands install the plugin assets (skills, hook scripts).
-    local entry market plugin hint installed installed_json full_id out
+    local market plugin hint installed installed_json full_id out
     # Unreadable list: skip rather than reinstall (and fail) every plugin.
     if ! installed_json=$(claude plugin list --json 2>/dev/null) \
         || ! installed=$(jq -r '.[]? | select(type == "object" and .scope == "user") | .id // empty' \
@@ -3931,12 +3931,9 @@ setup_claude() {
         warn "claude plugin list failed — plugins not checked"
         installed_json=""
     fi
-    # "marketplace-repo plugin-id"; "-" uses the official marketplace.
-    [[ -n "$installed_json" ]] && for entry in "JuliusBrussee/caveman caveman" \
-                 "- superpowers@claude-plugins-official" \
-                 "DietrichGebert/ponytail ponytail" \
-                 "Egonex-AI/Understand-Anything understand-anything@understand-anything"; do
-        read -r market plugin <<< "$entry"
+    # The layers' [claude] plugins (plan claude-plugins.list): "marketplace-repo plugin-id"; "-" = official marketplace.
+    [[ -n "$installed_json" ]] && while read -r market plugin _ <&3; do
+        [[ -n "$plugin" ]] || continue
         full_id="$plugin"
         [[ "$plugin" == *@* ]] || full_id="$plugin@${market##*/}"
         if grep -qxF "$full_id" <<< "$installed"; then
@@ -3955,7 +3952,7 @@ setup_claude() {
             [[ -z "$out" ]] || printf '%s\n' "$out"
             _failw claude "${plugin%@*} plugin install failed — run manually: $hint"
         fi
-    done
+    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/claude-plugins.list" 2>/dev/null || true)
 
     # Graphify is distributed as a CLI plus an assistant skill, not a
     # marketplace plugin. The CLI itself is managed by [uv].install.

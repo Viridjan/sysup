@@ -139,6 +139,16 @@ keep = [
     "texinfo", "wget", "which", "xdg-user-dirs",
 ]
 
+
+[claude]
+# Claude Code plugins (setup_claude): "marketplace-repo plugin-id"; "-" = the official marketplace.
+plugins = [
+    "JuliusBrussee/caveman caveman",
+    "- superpowers@claude-plugins-official",
+    "DietrichGebert/ponytail ponytail",
+    "Egonex-AI/Understand-Anything understand-anything@understand-anything",
+]
+
 [systemd]
 # Enabled (systemctl enable --now). Dropping a unit from these lists disables
 # it on the next "Enable system services" run (sysup tracks what it enabled).

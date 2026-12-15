@@ -832,6 +832,20 @@ class RepoMenuTests(Tmp):
         S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
         self.assertEqual((out / "restart.list").read_text().splitlines(), ["user\ta.service\tp1 p2", "system\tb\tp3"])
 
+    def test_tool_tables_become_plan_lists(self):
+        self.repo.packages["claude"] = {"plugins": ["- a@b"]}
+        self.repo.apps["full"]["claude"] = {"plugins": ["o/r c"]}
+        self.repo.apps["full"]["codex"] = {"skills": ["o/r path/x"]}
+        self.repo.profiles["desktop"]["ollama"] = {"models": ["m1"]}
+        self.repo.profiles["desktop"]["docker"] = {"compose": ["rag"]}
+        out = self.root / "plan"
+        S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+        read = lambda f: (out / f).read_text().splitlines()
+        self.assertEqual(read("claude-plugins.list"), ["- a@b", "o/r c"])
+        self.assertEqual(read("codex-skills.list"), ["o/r path/x"])
+        self.assertEqual(read("ollama-models.list"), ["m1"])
+        self.assertEqual(read("compose.list"), ["rag"])
+
     def test_ini_and_mime_entries_become_lists(self):
         self.repo.apps["full"]["ini"] = [{"file": "~/a.conf", "section": "S", "key": "k", "value": "v"}]
         self.repo.apps["full"]["mime"] = {"x.desktop": ["video/*", "a/b"]}
