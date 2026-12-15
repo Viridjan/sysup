@@ -9,6 +9,8 @@ User 2026-12-06: failed sysup runs must report online without any authentication
 
 2026-12-14: the KDE option also installs a Windows 11 look (pinned theme, user-level parts only); applying it in a real Plasma session is still untested.
 
+2026-12-15 (user): Profile > Report address sets a per-PC local `[report] url` (`new` = random private ntfy.sh topic); not set on any PC yet, every PC needs the same value or reports are lost. MTGA Tool leftovers deleted the same day.
+
 **Why:** user can't see failures on Surface/Plancia/friends' machines when away from them.
 
 **How to apply:** a pasted or received report → `~/.local/state/dots/reports/*.txt` on the desktop first. KDE problems will come as issues; plasma-meta pulls plasma-login-manager (not enabled; greetd stays). See [[feedback-sysup-warning-logs]], [[feedback-shared-vs-per-device]].
