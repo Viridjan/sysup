@@ -1287,7 +1287,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 13), ("_menu_profile", 8)):
+        for screen, rows in (("_menu", 12), ("_menu_profile", 8)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1336,6 +1336,14 @@ class ReviewFollowupTests(FixtureCase):
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
         self.assertIn("load:pos(5)+toggle+first", fzf)  # RUN, header, sources, header, fish (never run: marked)
 
+    def test_menu_run_checks_github_again_once_a_minute(self):
+        # The first child of a choice runs with the update check on; the next ones skip it.
+        self.mock("bash", 'echo "child SELF=[${SYSUP_SELF_UPDATED:-}]"')
+        r = self.shell('export SYSUP_SELF_UPDATED=1; _menu_run x --check; _menu_run x --update; '
+                       'SECONDS=200; _menu_run x --update')
+        self.assertEqual(r.stdout.count("child SELF=[]"), 2, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count("child SELF=[1]"), 1, r.stdout)
+
     def test_menu_returns_the_run_status(self):
         self._menu_fzf()
         # A failed check does not skip the upgrade; its status is still the menu's.
@@ -1345,7 +1353,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_runs_ticked_activities_in_order(self):
         for keys, want in (("run", ["--update --launchers"]),             # what starts ticked
-                           ("dotfiles check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
+                           ("pull check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1373,8 +1381,8 @@ class ReviewFollowupTests(FixtureCase):
                         src.index("# Bare sysup: menu in a terminal"))
 
     def test_menu_options_toggle_and_pass_through(self):
-        # on the main screen: adopt on, clean on, adopt off again, update
-        calls = self.menu("--adopt --clean --adopt run")
+        # on the main screen: push on, clean on, push off again, update
+        calls = self.menu("push --clean push run")
         self.assertEqual(calls, ["run --update --clean --launchers"])
         # An option ticks its activity; unticking the activity drops its options.
         for keys, want in (("--launchers --deep run", ["--check --deep", "--update"]),
@@ -1388,25 +1396,27 @@ class ReviewFollowupTests(FixtureCase):
         # The first run still enrolls one.
         self.assertIn(",fingerprint", self.shell(self.MENU_PY + "_first_run_ids").stdout)
 
-    def test_menu_uploads_before_the_rest(self):
-        for keys, want in (("update --upload run", ["--actions dotfiles-export"]),
-                           ("check --upload --adopt run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
-                                                           "--update --launchers"])):
+    def test_menu_push_and_pull_untick_each_other(self):
+        # Push saves this PC's settings, pull replaces them: ticking one unticks the other (2026-12-15).
+        for keys, want in (("update push pull run", ["--actions dotfiles --launchers"]),
+                           ("update pull push run", ["--actions stow-settings", "--actions dotfiles-export"]),
+                           ("check push run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                                               "--update --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_saves_settings_before_anything_else(self):
-        # Shown under Dotfiles, run first; alone it runs alone.
-        for keys, want in (("--adopt dotfiles check run", ["--actions stow-settings", "--check", "--update --launchers",
-                                                           "--actions dotfiles --launchers"]),
-                           ("update --adopt run", ["--actions stow-settings"])):
+        # Push runs first, then the upload; alone it runs alone.
+        for keys, want in (("push check run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                                               "--update --launchers"]),
+                           ("update push run", ["--actions stow-settings", "--actions dotfiles-export"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         # A failed save stops the update that would replace the settings.
         py = self.MENU_PY
         self.MENU_PY = py + '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; return 1; }\n'
         self._menu_fzf()
-        self.env.update(KEYS="--adopt run", PICK="", HDR="1")
+        self.env.update(KEYS="push run", PICK="", HDR="1")
         r = self.shell(self.MENU_PY + "_menu")
         self.assertEqual(r.returncode, 1)
         self.assertEqual([c for c in Path(self.env["CALLS"]).read_text().splitlines() if c.startswith("run")],

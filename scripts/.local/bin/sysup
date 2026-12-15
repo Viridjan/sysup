@@ -445,9 +445,8 @@ _repo_wins_paths() {
 # ─── Self-update check ───────────────────────────────────
 # Before a terminal run: if the repo is behind its upstream, offer to pull and
 # relaunch. Runs before the lock is taken, so the relaunched copy can lock.
-# Bare sysup in a terminal: pull before the menu is drawn, not when an option
-# is chosen (user, 2026-11-24). The flag stops the runs the menu starts from
-# fetching again; after a pull, exec relaunches straight into the new menu.
+# Bare sysup in a terminal: pull before the menu is drawn (user, 2026-11-24), and again
+# before a run (_menu_run, 2026-12-15). After a pull, exec relaunches into the new menu.
 _menu_main() {
     _check_repo_current "$@"
     export SYSUP_SELF_UPDATED=1
@@ -5485,12 +5484,14 @@ _menu() {
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
-                "Starts the ticked activities, from top to bottom | Stow settings always runs first | Then the menu closes"
+                "Starts the ticked activities, from top to bottom | The first one checks GitHub for a newer sysup | Then the menu closes"
             ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
                 "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
                     "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account | Fingerprint: enroll, reset or delete" \
+                push     "[ ] Dotfiles push" \
+                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Sends the changes as an online report; anyone can read it, passwords are masked | Then shows what changed and pushes it to GitHub, asking before each step | Runs first; if saving fails, nothing else starts | Needs a GitHub login on this PC | Unticks Dotfiles pull" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
@@ -5501,14 +5502,10 @@ _menu() {
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
                 --rebuild "      [ ] Rebuild packages" \
                     "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
-                dotfiles "[ ] Dotfiles" \
-                    "Links the configuration files and applies the DMS settings | Upgrade + install already does this, with the two options below" \
+                pull     "[ ] Dotfiles pull" \
+                    "Gets the latest repository from GitHub | Links the configuration files and applies the DMS settings: the repository's version wins, this PC's one is backed up | Upgrade + install already does this | Unticks Dotfiles push" \
                 --launchers "      [ ] Clean launchers" \
-                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles" \
-                --adopt  "      [ ] Stow settings" \
-                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Always runs first, so nothing is replaced before it is saved | Sends the changes as an online report; anyone can read it, passwords are masked | Off: the repository's version wins, this PC's one is backed up | If saving fails, nothing else starts" \
-                --upload "      [ ] Upload to GitHub" \
-                    "Shows what changed in the sysup repository, then commits and pushes it | Asks before each step | Runs right after Stow settings, before the rest | Needs a GitHub login on this PC" \
+                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles pull" \
                 SETUP    "" "" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
@@ -5520,12 +5517,14 @@ _menu() {
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
         # For a first run.
-        opts=(); for o in --clean --adopt; do [[ "$on" != *" $o "* ]] || opts+=("$o"); done
+        opts=(); [[ "$on" != *" --clean "* ]] || opts=(--clean)
         case "$mode" in
-            check|update|dotfiles|--*)
+            check|update|push|pull|--*)
                 case "$mode" in --deep) p=check ;; --clean|--rebuild) p=update ;; *) p="" ;; esac
                 if [[ "$on" != *" $mode "* ]]; then
                     on+="$mode "
+                    # Push saves this PC's settings, pull replaces them: one or the other (user, 2026-12-15).
+                    case "$mode" in push) on=${on/ pull / } ;; pull) on=${on/ push / } ;; esac
                     [[ -z "$p" || "$on" == *" $p "* ]] || on+="$p "     # an option needs its activity
                 else
                     on=${on/ $mode / }
@@ -5535,20 +5534,20 @@ _menu() {
             # A run ends the menu: return its exit status.
             run)
                 rc=-1
-                # Shown under Dotfiles, run before everything: an update would replace what it saves.
-                if [[ "$on" == *" --adopt "* ]]; then
+                # Push runs first: an update would replace what it saves. A failed save stops everything.
+                if [[ "$on" == *" push "* ]]; then
                     _menu_run "$self" --actions stow-settings || return
                     rc=0
                 fi
-                for id in --upload check update dotfiles; do
+                for id in push check update pull; do
                     [[ "$on" == *" $id "* ]] || continue
                     (( rc >= 0 )) || rc=0
                     r=0
                     case "$id" in
-                        --upload) args=(--actions dotfiles-export); o="" ;;
+                        push)     args=(--actions dotfiles-export); o="" ;;
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
-                        dotfiles) args=(--actions dotfiles); o="--launchers" ;;
+                        pull)     args=(--actions dotfiles); o="--launchers" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
@@ -5759,7 +5758,14 @@ _menu_desktops() {
 _menu_run() {
     local rc=0
     echo; info "sysup ${*:2}"
-    bash "$@" || rc=$?
+    # The menu may have been open a while: the first run of a choice checks GitHub again and,
+    # when behind, pulls and starts the new version (user, 2026-12-15). Once a minute is enough.
+    if (( SECONDS - ${_MENU_CHECKED_AT:--999} > 60 )); then
+        _MENU_CHECKED_AT=$SECONDS
+        SYSUP_SELF_UPDATED='' bash "$@" || rc=$?
+    else
+        bash "$@" || rc=$?
+    fi
     (( rc == 0 )) && ok "done" || echo -e "${YEL}[!] sysup exited with status $rc${NC}"
     return "$rc"
 }
