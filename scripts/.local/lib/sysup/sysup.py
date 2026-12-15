@@ -867,7 +867,7 @@ def setup_rows(repo: Repo, cfg: dict) -> list:
         if ids:
             out.append("\t".join((f"setup-{g}", f"{label} ({f'{todo} to do' if todo else 'done'}) >",
                                   "Steps: " + ", ".join(ACTIONS[i][1] for i in ids)
-                                  + " | Opens the list, you mark the ones to run | Steps not done yet are already marked"
+                                  + " | Opens the list, every step marked"
                                   + " | Done ones can run again", ",".join(ids))))
     return out
 

@@ -813,8 +813,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   self-update); sysup then exits with that run's status (no return to the menu,
   2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.
   PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_steps` (`fzf --multi` over
-  `sysup.py menu IDS` = `menu_rows`: by category, not done yet pre-marked; cursor moves skip group headers; Enter
-  marks, the top `▶ Run` row or Ctrl-R runs). Every other ID must be covered by a main-menu row, a test checks.
+  `sysup.py menu IDS` = `menu_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
+  `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
+  are marked; Enter marks, the top `▶ Run` row or Ctrl-R runs). Every other ID must be covered by a main-menu row, a test checks.
   Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and

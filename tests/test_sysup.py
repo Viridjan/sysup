@@ -1334,7 +1334,18 @@ class ReviewFollowupTests(FixtureCase):
         calls = self.setup_menu("setup check ESC", pick="sources fish")
         self.assertEqual(calls, ["py menu sources fish", "run --actions sources,fish"])  # no return to the menu
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
-        self.assertIn("load:pos(5)+toggle+first", fzf)  # RUN, header, sources, header, fish (never run: marked)
+        self.assertIn("load:pos(3)+select+pos(5)+select+first", fzf)  # RUN, header, sources, header, fish: all marked
+
+    def test_category_header_marks_or_unmarks_its_steps(self):
+        # fzf fills the placeholders quoted; a category is unmarked only when all of it is marked.
+        def key(cur, selected, members="'3:a 4:b'"):
+            src = self.shell('printf %s "$_MENU_GROUP_KEY"').stdout
+            src = src.replace("{1}", cur).replace("{+1}", selected).replace("{4}", members)
+            return subprocess.run(["bash", "-c", src], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(key("'@System'", "'a' 'b' 'c'"), "pos(3)+deselect+pos(4)+deselect+pos(2)")
+        self.assertEqual(key("'@System'", "'a' 'c'"), "pos(3)+select+pos(4)+select+pos(2)")
+        self.assertEqual(key("'a'", "'a'"), "toggle+down")
+        self.assertEqual(key("'RUN'", "'a'"), "accept")
 
     def test_setup_row_counts_open_steps(self):
         rows = "a\\tSystem setup (2 to do) >\\td\\tx\\nb\\tApp setup (done) >\\td\\ty\\nc\\tAccounts + keys (1 to do) >\\td\\tz"

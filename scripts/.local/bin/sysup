@@ -5505,7 +5505,7 @@ _menu() {
                 --launchers "      [ ] Clean launchers" \
                     "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or a Dotfiles pull" \
                 setup    "Setup ($(_menu_setup_todo "$setup")) >" \
-                    "One-time steps: system, apps, accounts and keys, in one table | Steps not done yet are already marked, done ones can run again | While the first run is not finished, it resumes it instead" \
+                    "One-time steps by category: system, apps, accounts and keys | Every step starts marked; Enter on a category marks or unmarks all of it | Done steps run again too | While the first run is not finished, it resumes it instead" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
@@ -5658,18 +5658,37 @@ _menu_pick() {
 # awk: n = fzf line of a row, after the RUN row and a header per group (field 2).
 _MENU_POS='NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }'
 
-# One-time steps (IDs comma-separated) as a table: the ones not done yet start marked.
-# Prints the marked IDs comma-separated; fails on Esc or no marks.
+# One-time steps (IDs comma-separated) under a header per category, every step marked
+# (2026-12-15, user). Enter on a header marks its whole category, or unmarks it when all
+# of it is marked. Prints the marked IDs comma-separated; fails on Esc or no marks.
+# Header rows: id "@CATEGORY", field 4 = "LINE:ID ..." of its steps (fzf line numbers).
+_MENU_GROUP_KEY='case {1} in
+  RUN) echo accept ;;
+  @*) sel=" $(printf "%s " {+1})"; all=1
+      for e in $(printf %s {4}); do case "$sel" in *" ${e#*:} "*) ;; *) all=0 ;; esac; done
+      a=select; [ "$all" = 1 ] && a=deselect; o=""
+      for e in $(printf %s {4}); do o="$o+pos(${e%%:*})+$a"; done
+      f=$(printf %s {4}); echo "${o#+}+pos($(( ${f%%:*} - 1 )))" ;;
+  *) echo toggle+down ;;
+esac'
 _menu_steps() {
-    local rows ids marks
+    local rows input marks ids
     # shellcheck disable=SC2086 # one ID per word
     rows=$(_py menu ${1//,/ }) || return 1
-    marks=$(awk -F'\t' "$_MENU_POS"' $4 == "never run" { printf "pos(%d)+toggle+", n }' <<< "$rows")
-    # Display column: step and state under a header per category; field 3 = description.
-    ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
-            $2 != g { g = $2; printf "\t── %s ──\t\n", g }
-            { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
-        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first") || return 1
+    input=$(awk -F'\t' '{ id[NR] = $1; grp[NR] = $2; lab[NR] = $3; st[NR] = $4; ds[NR] = $5 }
+        END {
+            line = 1
+            for (i = 1; i <= NR; i++) { if (grp[i] != g) { g = grp[i]; line++ } line++; m[g] = m[g] " " line ":" id[i] }
+            print "RUN\t▶ Run marked steps\t"; g = ""
+            for (i = 1; i <= NR; i++) {
+                if (grp[i] != g) { g = grp[i]; printf "@%s\t── %s ──\t\t%s\n", g, g, substr(m[g], 2) }
+                printf "%s\t   %-38s %s\t%s\n", id[i], lab[i], st[i], ds[i]
+            }
+        }' <<< "$rows")
+    marks=$(awk -F'\t' 'NR > 1 && $1 !~ /^@/ { printf "pos(%d)+select+", NR }' <<< "$input")
+    ids=$(_menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first" \
+            --with-shell='bash -c' --bind="enter:transform:$_MENU_GROUP_KEY" --bind="tab:transform:$_MENU_GROUP_KEY" \
+            --header='Enter: mark (on a category: all of it)   ▶ Run or Ctrl-R   q: back' <<< "$input" | grep -v '^@' || true)
     [[ -n "$ids" ]] || return 1
     printf '%s\n' "${ids//$'\n'/,}"
 }

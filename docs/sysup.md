@@ -24,8 +24,8 @@ checks GitHub for a newer sysup again (at most once a minute), as the menu did w
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time.
 **Setup** (its label counts the open steps) resumes the first run while it isn't finished; after that it opens one
-list of every one-time step, under System, Apps and Accounts + keys headers, with its state: the ones not done yet are already marked,
-done ones can run again. Enter marks a step and Ctrl-R or the Run row starts the selection.
+list of every one-time step, under System, Apps and Accounts + keys headers, with its state. Every step starts marked. Enter marks or unmarks a step; on a category header it
+marks the whole category, or unmarks it when all of it is marked. Ctrl-R or the Run row starts the selection.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the app sets
