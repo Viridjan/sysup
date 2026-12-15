@@ -5478,11 +5478,13 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --launchers " rc r p
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --launchers " rc r p dl
     setup=$(_py setup-rows) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
+        # One Dotfiles row (2026-12-15, user): Enter cycles off, pull, push.
+        dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[↓] Dotfiles pull"; [[ "$on" != *" push "* ]] || dl="[↑] Dotfiles push"
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
                 "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
             printf '%s\t%s\t%s\n' \
@@ -5498,12 +5500,10 @@ _menu() {
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
                 --rebuild "      [ ] Rebuild packages" \
                     "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
-                push     "[ ] Dotfiles push" \
-                    "Saves this PC's settings into the repository: changed config files and the live niri/DMS settings | Sends the changes as an online report; anyone can read it, passwords are masked | Then shows what changed and pushes it to GitHub, asking before each step | Runs before the rest; if saving fails, nothing else starts | Needs a GitHub login on this PC | Unticks Dotfiles pull" \
-                pull     "[ ] Dotfiles pull" \
-                    "Gets the latest repository from GitHub | Links the configuration files and applies the DMS settings: the repository's version wins, this PC's one is backed up | Upgrade + install already does this | Unticks Dotfiles push" \
+                dotfiles "$dl" \
+                    "Enter switches: off, pull, push, off | Pull: gets the latest repository from GitHub, links the configuration files and applies the DMS settings; the repository's version wins, this PC's one is backed up | Push: saves this PC's settings into the repository and sends them as an online report (anyone can read it, passwords are masked), then pushes to GitHub, asking before each step | Push runs before everything else; if saving fails, nothing else starts | Upgrade + install pulls too | Push needs a GitHub login on this PC" \
                 --launchers "      [ ] Clean launchers" \
-                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles pull" \
+                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or a Dotfiles pull" \
                 setup    "Setup ($(_menu_setup_todo "$setup")) >" \
                     "One-time steps: system, apps, accounts and keys, in one table | Steps not done yet are already marked, done ones can run again | While the first run is not finished, it resumes it instead" \
                 repos    "Repos >" \
@@ -5516,12 +5516,14 @@ _menu() {
         # For a first run.
         opts=(); [[ "$on" != *" --clean "* ]] || opts=(--clean)
         case "$mode" in
-            check|update|push|pull|--*)
+            dotfiles)   # off, pull, push, off: push saves this PC's settings, pull replaces them
+                if [[ "$on" == *" pull "* ]]; then on=${on/ pull / push }
+                elif [[ "$on" == *" push "* ]]; then on=${on/ push / }
+                else on+="pull "; fi ;;
+            check|update|--*)
                 case "$mode" in --deep) p=check ;; --clean|--rebuild) p=update ;; *) p="" ;; esac
                 if [[ "$on" != *" $mode "* ]]; then
                     on+="$mode "
-                    # Push saves this PC's settings, pull replaces them: one or the other (user, 2026-12-15).
-                    case "$mode" in push) on=${on/ pull / } ;; pull) on=${on/ push / } ;; esac
                     [[ -z "$p" || "$on" == *" $p "* ]] || on+="$p "     # an option needs its activity
                 else
                     on=${on/ $mode / }

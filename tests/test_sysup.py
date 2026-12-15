@@ -1287,7 +1287,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 12), ("_menu_profile", 8)):
+        for screen, rows in (("_menu", 11), ("_menu_profile", 8)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1359,7 +1359,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_runs_ticked_activities_in_order(self):
         for keys, want in (("run", ["--update --launchers"]),             # what starts ticked
-                           ("pull check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
+                           ("dotfiles check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1388,8 +1388,8 @@ class ReviewFollowupTests(FixtureCase):
                         src.index("# Bare sysup: menu in a terminal"))
 
     def test_menu_options_toggle_and_pass_through(self):
-        # on the main screen: push on, clean on, push off again, update
-        calls = self.menu("push --clean push run")
+        # on the main screen: dotfiles to pull, clean on, push, off again, update
+        calls = self.menu("dotfiles --clean dotfiles dotfiles run")
         self.assertEqual(calls, ["run --update --clean --launchers"])
         # An option ticks its activity; unticking the activity drops its options.
         for keys, want in (("--launchers --deep run", ["--check --deep", "--update"]),
@@ -1403,27 +1403,28 @@ class ReviewFollowupTests(FixtureCase):
         # The first run still enrolls one.
         self.assertIn(",fingerprint", self.shell(self.MENU_PY + "_first_run_ids").stdout)
 
-    def test_menu_push_and_pull_untick_each_other(self):
-        # Push saves this PC's settings, pull replaces them: ticking one unticks the other (2026-12-15).
-        for keys, want in (("update push pull run", ["--actions dotfiles --launchers"]),
-                           ("update pull push run", ["--actions stow-settings", "--actions dotfiles-export"]),
-                           ("check push run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
-                                               "--update --launchers"])):
+    def test_menu_dotfiles_cycles_off_pull_push(self):
+        # One row, Enter cycles off, pull, push, off (2026-12-15): never both.
+        for keys, want in (("update dotfiles run", ["--actions dotfiles --launchers"]),
+                           ("update dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export"]),
+                           ("update dotfiles dotfiles dotfiles run check run", ["--check"]),
+                           ("check dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                                                            "--update --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_saves_settings_before_anything_else(self):
         # Push runs first, then the upload; alone it runs alone.
-        for keys, want in (("push check run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
-                                               "--update --launchers"]),
-                           ("update push run", ["--actions stow-settings", "--actions dotfiles-export"])):
+        for keys, want in (("dotfiles dotfiles check run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                                                            "--update --launchers"]),
+                           ("update dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         # A failed save stops the update that would replace the settings.
         py = self.MENU_PY
         self.MENU_PY = py + '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; return 1; }\n'
         self._menu_fzf()
-        self.env.update(KEYS="push run", PICK="", HDR="1")
+        self.env.update(KEYS="dotfiles dotfiles run", PICK="", HDR="1")
         r = self.shell(self.MENU_PY + "_menu")
         self.assertEqual(r.returncode, 1)
         self.assertEqual([c for c in Path(self.env["CALLS"]).read_text().splitlines() if c.startswith("run")],

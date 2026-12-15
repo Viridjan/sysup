@@ -14,10 +14,10 @@ sysup --help                    # everything else
 ```
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
-Activities have a tick box: **System check**, **Upgrade + install** (the only one ticked at the start), **Dotfiles
-push** (saves this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks
-before each step; runs before everything else) and **Dotfiles pull** (latest repo from GitHub, linked and applied). Push
-and pull exclude each other: ticking one unticks the other. Options sit below their activity: **Deep check** (Lynis and files
+Activities have a tick box: **System check**, **Upgrade + install** (the only one ticked at the start) and
+**Dotfiles**, which Enter switches between off, **pull** (latest repo from GitHub, linked and applied) and **push** (saves
+this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks before each
+step; runs before everything else). Options sit below their activity: **Deep check** (Lynis and files
 no package owns), **Clean caches**, **Rebuild packages**, **Clean launchers** (ticked at the start; also runs with the
 upgrade). Enter ticks or unticks; the **Run** row at the top starts the ticked ones one after the other. The first one
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.
@@ -127,7 +127,7 @@ replaced repo content, and the only evidence was an unexplained `git diff`.
 Now the repo wins (2026-12-08): a live file in the way is moved to
 `~/.local/state/dots/stow-replaced-<time>/<package>/` and the repo copy is linked in its place.
 Anything stow still refuses is reported and offered as a fix at the end. To keep this PC's version
-instead, use **Dotfiles push** (or `sysup --actions stow-settings`).
+instead, use a **Dotfiles** push (or `sysup --actions stow-settings`).
 
 ### Stow settings
 
