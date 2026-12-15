@@ -825,6 +825,16 @@ class RepoMenuTests(Tmp):
         self.assertEqual(rows[2][3], "new  — fresh")
         self.assertEqual(rows[3][3], "old  (cloned)")
 
+    def test_mcp_tables_become_the_mcp_list(self):
+        self.repo.apps["full"]["mcp"] = {"one": {"command": "one-mcp", "env": ["K=v"], "codex": True, "codex_timeout_ms": 5}}
+        self.repo.profiles["desktop"]["mcp"] = {"two": {"command": "two-mcp"}}
+        out = self.root / "plan"
+        S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+        self.assertEqual((out / "mcp.list").read_text().splitlines(), ["two\ttwo-mcp\t0\t-", "one\tone-mcp\t1\t5\tK=v"])
+        self.repo.apps["full"]["mcp"] = {"bad": {"env": []}}
+        with self.assertRaises(S.ConfigError):
+            S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+
     def test_repos_command_marks_from_the_resolved_layers(self):
         # all-repos comes from the machine/app set, not the local file: the menu marked only sysup (2026-12-15).
         (self.dots / "apps/light.toml").write_text('description = "Some"\nfeatures = ["all-repos"]\n')

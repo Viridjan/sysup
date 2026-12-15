@@ -629,19 +629,31 @@ class LinkTests(ExtrasCase):
         self.assertNotIn("remove", self.calls())
         self.assertNotIn("uninstall", self.calls())
 
-    def supernote(self, listed):
-        self.plan("npm-install.list", "supernote-mcp\n" if listed else "other-tool\n")
-        self.recorder("supernote-mcp")
+    def test_mcp_servers_register_from_the_plan(self):
+        # One loop over [mcp.*] (2026-12-15); was a function per server.
+        self.plan("mcp.list", "supernote\tsupernote-mcp\t0\t-\n"
+                              "ctx\tctx-mcp\t1\t20000\tA=1\tB=x,y\n"
+                              "gone\tnot-installed-mcp\t0\t-\n")
+        for tool in ("supernote-mcp", "ctx-mcp"):
+            self.recorder(tool)
         self.recorder("claude", '[ "$2" != get ] || exit 1')
-        return self.shell("_setup_supernote; echo FAILED=$_FAILED")
-
-    def test_supernote_mcp_is_registered_only_where_the_profile_lists_it(self):
-        r = self.supernote(True)
+        self.recorder("codex", '[ "$2" != get ] || exit 1')
+        (self.home / ".codex").mkdir()
+        (self.home / ".codex/config.toml").write_text("[mcp_servers.ctx]\ncommand = 'x'\n")
+        self.link("sed")
+        r = self.shell("_setup_mcps; echo FAILED=$_FAILED")
+        calls = self.calls()
         self.assertIn("FAILED=0", r.stdout, r.stderr)
-        self.assertIn(f"claude mcp add -s user supernote -- {self.bin}/supernote-mcp", self.calls())
+        self.assertIn(f"claude mcp add -s user supernote -- {self.bin}/supernote-mcp", calls)
+        self.assertIn(f"claude mcp add -s user ctx --env=A=1 --env=B=x,y -- {self.bin}/ctx-mcp", calls)
+        self.assertIn(f"codex mcp add ctx --env=A=1 --env=B=x,y -- {self.bin}/ctx-mcp", calls)
+        self.assertNotIn("codex mcp add supernote", calls)
+        self.assertIn("startup_timeout_ms = 20000", (self.home / ".codex/config.toml").read_text())
+        self.assertIn("not-installed-mcp not installed — gone MCP skipped", r.stdout)
 
     def test_update_clones_missing_repos_and_registers_supernote(self):
         self.plan("npm-install.list", "supernote-mcp\n")
+        self.plan("mcp.list", "supernote\tsupernote-mcp\t0\t-\n")
         self.plan("flatpak-install.list", "")
         self.link("chmod")
         self.recorder("flatpak")
@@ -670,8 +682,10 @@ install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertNotIn("git clone", self.calls())
 
-    def test_supernote_mcp_is_skipped_elsewhere(self):
-        r = self.supernote(False)
+    def test_no_mcp_entries_register_nothing(self):
+        self.plan("mcp.list", "")
+        self.recorder("claude")
+        r = self.shell("_setup_mcps; echo FAILED=$_FAILED")
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertEqual(self.calls(), "")
 

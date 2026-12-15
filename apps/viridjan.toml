@@ -141,13 +141,13 @@ enable = ["docker", "ollama"]
 # sysup-reports: failure reports from every machine → ~/.local/state/dots/reports + notification.
 user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer", "sysup-reports"]
 
-# rag-stack (docs/rag-tools.md): MCP servers registered by setup_claude (_setup_rag)
+# rag-stack (docs/rag-tools.md): MCP servers, registered from [mcp.*] at the end of this file
 [npm]
 install = [
     "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
     "@coding-solo/godot-mcp",      # run/inspect Godot projects
     "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it. No ghidra: no native binaries
-    "supernote-mcp",               # Supernote tablet MCP; setup_claude registers it
+    "supernote-mcp",               # Supernote tablet MCP, [mcp.supernote] below
 ]
 
 [uv]
@@ -188,3 +188,19 @@ keep = [
     "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
 ]
+
+# MCP servers (_setup_mcps): registered for Claude Code once `command` is installed (its [npm] entry above),
+# and for Codex too with codex = true. codex_timeout_ms: Codex's startup timeout (codex mcp add has no flag).
+[mcp.claude-context]
+command = "claude-context-mcp"  # semantic code search, index in Milvus (rag/)
+env = ["EMBEDDING_PROVIDER=Ollama", "EMBEDDING_MODEL=nomic-embed-text", "MILVUS_ADDRESS=127.0.0.1:19530", "CUSTOM_EXTENSIONS=.gd,.tscn"]
+codex = true
+codex_timeout_ms = 20000        # Milvus + Ollama make the first start slow
+
+[mcp.godot]
+command = "godot-mcp"
+env = ["GODOT_PATH=/usr/bin/godot"]
+codex = true
+
+[mcp.supernote]
+command = "supernote-mcp"       # finds the tablet on the local network; nothing is contacted until a tool is called

@@ -125,7 +125,7 @@ enable = ["docker"]
 user = ["dcal"]  # Dux Calendar sync + reminders
 
 [npm]
-install = ["supernote-mcp"]  # Supernote tablet MCP; setup_claude registers it
+install = ["supernote-mcp"]  # Supernote tablet MCP, [mcp.supernote] below
 
 [uv]
 install = [
@@ -159,3 +159,7 @@ keep = [
     "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "alacritty", "brave-origin-bin",
 ]
+
+# MCP servers (_setup_mcps, see apps/viridjan.toml)
+[mcp.supernote]
+command = "supernote-mcp"

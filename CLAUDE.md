@@ -164,8 +164,11 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
   fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
+- **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
+  layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
+  command is installed, `codex mcp add` too with `codex`. REA stays separate (`rea setup` writes its own entries + skill).
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
-  `imagemagick` in `viridjan` + `viridjan_light`; `_setup_supernote` registers the MCP when a list has it (claude action and, after the npm tools, every `--update`). The `/supernote` skill
+  `imagemagick` in `viridjan` + `viridjan_light`; `[mcp.supernote]` registers the MCP (`_setup_mcps`; claude action and, after the npm tools, every `--update`). The `/supernote` skill
   is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;
@@ -207,7 +210,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
   `ollama-model`, `windows-vm`, `data-partition` (desktop: dotfiles deploy sets qBittorrent's
   `Session\DefaultSavePath` to `/mnt/data/Downloads`, skipped while qBittorrent runs), `rag-stack` (desktop: `_setup_rag` in the claude action starts
-  Milvus from `rag/` and registers the claude-context + godot MCPs for Claude/Codex; npm/uv/
+  Milvus from `rag/`; the claude-context + godot MCPs are `[mcp.*]` entries of app set viridjan; npm/uv/
   `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`; unknown flags and two files mapping to one upload name (`a/b.md`, `a_b.md`) exit before any upload; waiting for an idle pipeline has the same deadline as indexing); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
   `lts-kernel` (desktop, plancia, 2026-12-05: optimize's `_limine_lts_default` puts `*lts` first in
   `/etc/default/limine` `BOOT_ORDER` (`SYSUP_LIMINE_DEFAULT`) + `limine-update`; both kernels listed in

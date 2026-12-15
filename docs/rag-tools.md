@@ -67,7 +67,7 @@ useful for any repo. Everything runs locally through Ollama: no cloud API keys.
    ```
    Keep `HOST=127.0.0.1` (the server binds every interface otherwise and has no auth by default).
 6. **MCP registration** (untracked `~/.claude.json` / `~/.codex/config.toml`, like `_setup_rea`): a
-   `_setup_rag_mcp` called from `setup_claude` after `_setup_rea`, idempotent with `claude mcp get <name>`:
+   `[mcp.claude-context]` and `[mcp.godot]` in `apps/viridjan.toml`, registered by `_setup_mcps` (idempotent with `claude mcp get <name>`):
    ```
    claude mcp add -s user godot -e GODOT_PATH=/usr/bin/godot -- <godot-mcp binary>
    claude mcp add -s user claude-context -e EMBEDDING_PROVIDER=Ollama -e EMBEDDING_MODEL=nomic-embed-text \

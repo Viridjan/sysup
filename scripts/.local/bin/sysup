@@ -1663,7 +1663,7 @@ install_all() {
     update_claude_plugins
 
     install_user_tools
-    _setup_supernote   # after its npm install; the claude action doesn't repeat in --update
+    _setup_mcps   # after their npm install; the claude action doesn't repeat in --update
     install_codex
     ! $CLEAN || clean_caches
     # Failures above are recorded; print_recap turns them into the exit status.
@@ -3916,7 +3916,7 @@ setup_claude() {
 
     _setup_rea
     _setup_rag
-    _setup_supernote
+    _setup_mcps
 
     # No statusline wiring here on purpose. settings.json is stowed and points at
     # ~/.claude/statusline.sh, which globs the version-hashed plugin paths at
@@ -3946,8 +3946,7 @@ _setup_rea() {
 }
 
 # rag-stack feature (docs/rag-tools.md): Milvus container for claude-context,
-# then the claude-context + godot MCP servers for Claude Code and Codex. The npm
-# binaries come from the profile's [npm]; MCP entries are untracked, like REA's.
+# its MCP servers (claude-context, godot) are [mcp.*] entries: _setup_mcps.
 _setup_rag() {
     _has_feature rag-stack || return 0
     if command -v docker &>/dev/null; then
@@ -3957,17 +3956,20 @@ _setup_rag() {
     else
         warn "docker not found — milvus not started"
     fi
-    local name bin out
+}
+
+# MCP servers of the layers' [mcp.<name>] (plan mcp.list: name, command, codex 0/1, Codex startup ms or "-",
+# env…): registered for Claude Code, and for Codex with codex = true, once the command is installed.
+# Was one function per server (supernote, claude-context, godot; 2026-12-15).
+_setup_mcps() {
+    local list="$SYSUP_PLAN_DIR/mcp.list" name cmd codex ms rest bin out
     local -a env
-    for name in claude-context godot; do
-        case $name in
-            claude-context) bin=claude-context-mcp
-                env=(EMBEDDING_PROVIDER=Ollama EMBEDDING_MODEL=nomic-embed-text
-                     MILVUS_ADDRESS=127.0.0.1:19530 "CUSTOM_EXTENSIONS=.gd,.tscn") ;;
-            godot) bin=godot-mcp; env=(GODOT_PATH=/usr/bin/godot) ;;
-        esac
-        command -v "$bin" &>/dev/null || { warn "$bin not installed — $name MCP skipped (install phase)"; continue; }
-        bin=$(command -v "$bin")
+    [[ -s "$list" ]] || return 0
+    command -v claude &>/dev/null || return 0   # first run: the claude action comes later
+    while IFS=$'\t' read -r name cmd codex ms rest <&3; do
+        [[ -n "$name" && -n "$cmd" ]] || continue
+        env=(); [[ -z "$rest" ]] || IFS=$'\t' read -ra env <<< "$rest"
+        bin=$(command -v "$cmd") || { warn "$cmd not installed — $name MCP skipped (install phase)"; continue; }
         if claude mcp get "$name" &>/dev/null; then
             ok "already registered: $name (MCP)"
         elif out=$(claude mcp add -s user "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
@@ -3976,37 +3978,18 @@ _setup_rag() {
             _show_install_error "$out"
             _failw claude "$name MCP registration failed"
         fi
-        command -v codex &>/dev/null || continue
+        [[ "$codex" == 1 ]] && command -v codex &>/dev/null || continue
         if codex mcp get "$name" &>/dev/null; then
             ok "already registered: $name (Codex MCP)"
         elif out=$(codex mcp add "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (Codex MCP)"
-            # Milvus + Ollama make the first start slow; codex mcp add has no timeout flag.
-            [[ $name != claude-context ]] \
-                || sed -i '/^\[mcp_servers\.claude-context\]$/a startup_timeout_ms = 20000' "$HOME/.codex/config.toml" \
-                || warn "could not set the claude-context startup timeout in ~/.codex/config.toml"
+            [[ "$ms" == - ]] || sed -i "/^\[mcp_servers\.$name\]\$/a startup_timeout_ms = $ms" "$HOME/.codex/config.toml" \
+                || warn "could not set the $name startup timeout in ~/.codex/config.toml"
         else
             _show_install_error "$out"
             _failw claude "$name Codex MCP registration failed"
         fi
-    done
-}
-
-# Supernote tablet MCP (supernote-mcp, [npm].install of the app sets viridjan and viridjan_light). It finds the
-# tablet on the local network by itself; nothing is contacted until a tool is called.
-_setup_supernote() {
-    grep -qxF supernote-mcp "$SYSUP_PLAN_DIR/npm-install.list" 2>/dev/null || return 0
-    command -v claude &>/dev/null || return 0   # first run: the claude action comes later
-    local bin out
-    bin=$(command -v supernote-mcp) || { warn "supernote-mcp not installed — supernote MCP skipped (install phase)"; return 0; }
-    if claude mcp get supernote &>/dev/null; then
-        ok "already registered: supernote (MCP)"
-    elif out=$(claude mcp add -s user supernote -- "$bin" 2>&1); then
-        ok "registered: supernote (MCP)"
-    else
-        _show_install_error "$out"
-        _failw claude "supernote MCP registration failed"
-    fi
+    done 3< "$list"
 }
 
 # ─── Phase 8b: caveman-code ──────────────────────────────

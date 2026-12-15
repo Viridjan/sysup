@@ -348,6 +348,15 @@ def resolve(repo: Repo, cfg: dict) -> dict:
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow")}.items():
         out[key] = layered(repo, cfg, src, fld)
+    # MCP servers ([mcp.<name>], later layers win): name, command, codex 0/1, Codex startup ms ("-": none), env…
+    servers = {}
+    for layer in layers(repo, cfg):
+        servers.update(layer.get("mcp", {}))
+    bad = [n for n, m in servers.items() if not isinstance(m, dict) or not m.get("command")]
+    if bad:
+        raise ConfigError(f"[mcp.{bad[0]}] needs a command")
+    out["mcp"] = ["\t".join([n, m["command"], "1" if m.get("codex") else "0", str(m.get("codex_timeout_ms") or "-"),
+                              *m.get("env", [])]) for n, m in servers.items()]
     # Login commands (niri spawn-sh-at-startup).
     auto = cfg["autostart"]
     out["autostart"] = [c for c in _uniq(layered(repo, cfg, "autostart", "apps") + auto["add"])
@@ -511,7 +520,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"],
+        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "mcp.list": r["mcp"],
         "flatpak-install.list": r["flatpak_install"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],
