@@ -3624,8 +3624,11 @@ update_claude_plugins() {
     # The marketplace refresh alone takes ~15 s; once a day is enough.
     _needs_run claude-plugins 86400 || { ok "skipped: Claude plugins (updated < 24h ago)"; return 0; }
     info "Updating Claude Code plugins..."
-    if ! timeout 300 claude plugin marketplace update </dev/null >/dev/null 2>&1; then
-        warn "Claude marketplace refresh failed — plugins not updated"; return 0
+    local out rc=0
+    out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
+    if (( rc )); then
+        (( rc == 124 )) && out="timed out after 300 s" || out=$(tail -n1 <<<"$out")
+        warn "Claude marketplace refresh failed — plugins not updated: ${out:-exit $rc}"; return 0
     fi
     local id bad=() ids
     if ! ids=$(claude plugin list --json 2>/dev/null </dev/null | jq -r '.[]? | select(.scope == "user" and (.id | endswith("@builtin") | not)) | .id'); then

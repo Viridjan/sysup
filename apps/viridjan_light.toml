@@ -41,6 +41,7 @@ install = [
     "claude-code",
     "tmux",
     "go",  # builds dux-player (projects.toml)
+    "cmake", "ninja",  # dux-player QTBASE=1 build (strip: binutils, base-devel)
     "git-filter-repo",
     "godot",
     "rust",

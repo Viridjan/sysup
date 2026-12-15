@@ -3308,6 +3308,13 @@ exit 0''')
         self.shell("update_claude_plugins")
         self.assertNotIn("plugin update", Path(self.env["CALLS"]).read_text().replace("marketplace update", ""))
 
+    def test_marketplace_failure_names_its_cause(self):
+        for body, want in (('echo progress; echo "error: git fetch failed" >&2; exit 1', "error: git fetch failed"),
+                           ("exit 124", "timed out after 300 s"), ("exit 3", "exit 3")):
+            self.mock("claude", body)
+            r = self.shell('update_claude_plugins; printf "%s\\n" "${WARNINGS[@]}"')
+            self.assertIn(f"plugins not updated: {want}", r.stdout)
+
 
 class SkipUnchangedTests(FixtureCase):
     """Steps a previous result makes useless are skipped (2026-12-02)."""
