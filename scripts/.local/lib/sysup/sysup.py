@@ -469,6 +469,19 @@ def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
 STOW_FEATURE = {"ollama": "ollama-model", "cave": "ollama-model"}
 
 
+def _deps(projects) -> list:
+    return _uniq([d for p in projects if p.get("build") for d in p.get("deps", [])])
+
+
+def project_deps(repo: Repo) -> set:
+    """Build tools of the projects this PC clones; empty when no machine is chosen yet."""
+    try:
+        cfg = effective(repo, persist=False)
+    except ConfigError:
+        return set()
+    return set(_deps(selected_projects(repo, cfg, cfg["select"].get("repos"), cfg["select"].get("repos_seen"))[0]))
+
+
 def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_selected=None,
                repos_seen=None) -> None:
     """The list files sysup reads, plus a sourceable `env`."""
@@ -488,9 +501,13 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     known = _uniq([p for src in ("paru", "flatpak")
                    for p in (layered(repo, cfg, src, "install") + cfg[src]["add"] + layered(repo, cfg, src, "keep"))
                    if p not in cfg[src]["remove"]])
+    # Build tools of the projects cloned here (projects.toml `deps`): only PCs that build them get them,
+    # even when the app review marked one to remove (cmake, 2026-12-15).
+    deps = _deps(projects)
+    drop = set(cfg["declined"]["paru"]) | set(r["paru_skip"])
     files = {
-        "known-packages.list": known,
-        "paru-install.list": r["paru_install"],
+        "known-packages.list": _uniq(known + deps),
+        "paru-install.list": _uniq(r["paru_install"] + [d for d in deps if d not in drop]),
         "paru-hold.list": r["paru_hold"], "paru-pin.list": r["paru_pin"], "paru-skip.list": r["paru_skip"],
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
@@ -1027,7 +1044,9 @@ def main(argv) -> int:
     if cmd == "review-pending" and not args:
         cfg = load_local()
         explicit = detect_explicit() if cfg["paru"]["remove"] + cfg["flatpak"]["remove"] else {}
-        print(" ".join(a for src in ("paru", "flatpak") for a in cfg[src]["remove"] if explicit.get(a) == src))
+        needed = project_deps(load_repo()) if explicit else set()
+        print(" ".join(a for src in ("paru", "flatpak") for a in cfg[src]["remove"]
+                       if explicit.get(a) == src and a not in needed))
         return 0
     if cmd == "review-list" and not args:
         cfg = load_local()

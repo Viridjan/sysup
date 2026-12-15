@@ -331,8 +331,8 @@ url = "https://github.com/Conava/dux-player.git"
 build = "git submodule update --init --recursive && make build && make install PREFIX=\"$HOME/.local\""
 ```
 
-The tools a build needs go in `[paru].install` of every app set that builds it (dux-player: `go`,
-`cmake`, `ninja`, `cli11`, `vulkan-headers`, `wayland-protocols`, `qt6-shadertools`, `spirv-tools`, `cpptrace`).
+The tools a build needs go in the entry's `deps` in `projects.toml`: they are installed on every PC that
+clones the repo, even if the app review marked one to remove.
 
 | Package | What it stows |
 |---|---|

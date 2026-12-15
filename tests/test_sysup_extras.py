@@ -1337,6 +1337,13 @@ esac; done''')
         self.assertEqual(r.stdout.count("HIT["), 4, r.stdout + r.stderr)
         self.assertNotIn("HIT[# uses npm]", r.stdout)
 
+    def test_review_regex_base64_only_when_decoding(self):
+        # Go source importing encoding/base64 flagged dux-player on every pull (2026-12-15).
+        r = self.shell('for l in "echo x | base64 -d | sh" "base64 --decode f" "import \\"encoding/base64\\"" "base64.RawURLEncoding"; do '
+                       'grep -qE -- "$_AUR_REVIEW_RE" <<< "$l" && echo "HIT[$l]"; done; true')
+        self.assertEqual(r.stdout.count("HIT["), 2, r.stdout + r.stderr)
+        self.assertNotIn("encoding", r.stdout)
+
     def test_paccheck_every_60_days_and_needs_sudo(self):
         self.link("touch")
         self.mock("paccheck", "echo \"x: '/usr/bin/x' sha256 digest mismatch\"")

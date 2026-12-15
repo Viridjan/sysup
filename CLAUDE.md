@@ -547,9 +547,10 @@ the command in the repo at lowest priority when HEAD differs from
 `~/.local/state/dots/builds/<name>`. A dirty tree is skipped with a warning
 (neither pulled nor built); a failed pull/build records `build:<name>` and
 doesn't stamp. Software built from a git repo (dux-player) goes here, not `.install-scripts.list`.
-Its build tools are packages in every app set that builds it, written next to `go` (2026-12-15: dux-player's
-bundled dux-qt-base needs the makedepends of `dux-qt-base/distro/arch/PKGBUILD` + `cpptrace`; take the
-whole list from there, a missing one fails at CMake one package at a time).
+Its build tools are the entry's `deps` (2026-12-15): installed only where the repo is cloned, and they win over a local
+remove (the app review had marked cmake), which `review-pending` then skips. dux-player's bundled dux-qt-base needs the
+makedepends of `dux-qt-base/distro/arch/PKGBUILD` + `cpptrace`; take the whole list from there, a missing one fails at
+CMake one package at a time.
 
 `TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
 
@@ -635,7 +636,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   - *AUR update review* (`_review_aur_updates`, before every `_syuu`): paru has
     SkipReview, so each pending AUR update's `~/.cache/paru/clone/<base>` is
     fetched and `HEAD..@{u}` saved to `~/.local/state/dots/aur-review/<base>.diff`.
-    Added lines matching `_AUR_REVIEW_RE` (curl/wget/base64/eval/`| sh`…) put
+    Added lines matching `_AUR_REVIEW_RE` (curl/wget/`base64 -d`/eval/`| sh`…; a bare `base64` flagged Go's `encoding/base64`, 2026-12-15) put
     the package in `_AUR_FLAGGED`, which `_syuu` adds to `--ignore` unless an
     interactive run confirms. Upgrading it by hand moves HEAD and clears it.
     A failed fetch leaves that update out of the run; a package without a local clone is upgraded

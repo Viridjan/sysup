@@ -1723,7 +1723,7 @@ _package_preflight() {
 # clears the flag. Also imports missing source-signing keys (see below).
 # JS package installs were the Atomic Arch vector (June 2026): the poisoned
 # PKGBUILDs pulled malicious npm/bun packages at build time.
-_AUR_REVIEW_RE='curl|wget|base64|eval |/dev/tcp|python[0-9.]* -c|(ba)?sh -c|\| *(ba)?sh\b|chmod +[ugo]*\+?s|nc -|\b(npm|pnpm|yarn|bun) +(install|add|ci|i)\b|\bnpx '
+_AUR_REVIEW_RE='curl|wget|base64 +(-[a-zA-Z]*d|--decode)|eval |/dev/tcp|python[0-9.]* -c|(ba)?sh -c|\| *(ba)?sh\b|chmod +[ugo]*\+?s|nc -|\b(npm|pnpm|yarn|bun) +(install|add|ci|i)\b|\bnpx '
 _AUR_FLAGGED=()
 # First added lines of a diff that match _AUR_REVIEW_RE, on one printable line.
 _review_hits() {

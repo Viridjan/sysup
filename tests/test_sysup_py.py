@@ -365,6 +365,21 @@ class ResolveTests(Tmp):
         rows = S.unlisted_rows(out, explicit={"fish": "paru", "gimp": "paru", "org.x.App": "flatpak"})
         self.assertEqual(rows, ["paru\tgimp", "flatpak\torg.x.App"])
 
+    def test_project_deps_follow_the_clone(self):
+        app = next(p for p in self.repo.projects if p["name"] == "app")
+        app["deps"] = ["cmake", "fish", "gone"]
+        self.cfg["paru"]["remove"] = ["gone"]  # a build tool wins over the app review's remove
+        out = self.root / "plan"
+        read = lambda n: (out / n).read_text().split()
+        S.write_plan(self.repo, self.cfg, out)
+        self.assertEqual(read("paru-install.list"), ["fish", "steam", "vulkan-radeon", "cmake", "gone"])
+        self.assertIn("cmake", read("known-packages.list"))
+        S.write_plan(self.repo, self.cfg, out, repos_selected=["sysup"])
+        self.assertNotIn("cmake", read("paru-install.list"))
+        with patch.object(S, "load_repo", return_value=self.repo), \
+             patch.object(S, "effective", return_value=self.cfg):
+            self.assertEqual(S.project_deps(self.repo), {"cmake", "fish", "gone"})
+
     def test_without_all_repos_only_sysup_is_cloned(self):
         self.repo.profiles["desktop"]["features"] = ["amd-gpu-tuning"]
         out = self.root / "plan"

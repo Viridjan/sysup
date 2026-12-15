@@ -1,11 +1,15 @@
 # Git repositories cloned into ~/Projects/ by the repos action (included in first-run setup).
 # Optional `build`: run in the repo by install and --update after a
 # fast-forward pull, only when HEAD changed (skipped while the tree has local changes).
+# Optional `deps`: packages installed wherever the repo is cloned (its build tools).
 
 [[repo]]
 name = "dux-player"
 url = "https://github.com/Conava/dux-player.git"
 build = "git submodule update --init --recursive && make build && make install PREFIX=\"$HOME/.local\""
+# Packages the build needs, installed on PCs that clone it. QTBASE=1: makedepends of
+# dux-qt-base/distro/arch/PKGBUILD (strip: binutils, base-devel) + cpptrace (runtime); mpv (playback) is in the app sets.
+deps = ["go", "cmake", "ninja", "cli11", "vulkan-headers", "wayland-protocols", "qt6-shadertools", "spirv-tools", "cpptrace"]
 
 [[repo]]
 name = "sysup"
