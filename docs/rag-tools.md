@@ -1,6 +1,6 @@
 # RAG tools for agent coding (Claude Code + Codex)
 
-Status: integrated 2026-11-07 (`rag-stack` feature, app set `viridjan`; steps below as implemented). Chosen for the Summit game project (now Bethe Knight, `~/Projects/bethe-knight`) but
+Status: integrated 2026-11-07 (app set `viridjan`; the `rag-stack` feature became `[docker] compose = ["rag"]` + `[mcp.*]` + `[ollama] models` on 2026-12-15; steps below as implemented). Chosen for the Summit game project (now Bethe Knight, `~/Projects/bethe-knight`) but
 useful for any repo. Everything runs locally through Ollama: no cloud API keys.
 
 | Tool | What it does | Package | Runs as |

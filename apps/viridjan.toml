@@ -1,9 +1,9 @@
 description = "Everything: office, graphics, LaTeX, development, local AI, VR, Windows VM"
 # Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
 dotset = "viridjan"
-# Switches read by sysup (_has_feature): ollama-model + rag-stack = local AI, windows-vm = Windows 11 VM,
+# Switches read by sysup (_has_feature): ollama-model = local AI, windows-vm = Windows 11 VM,
 # all-repos = clone every projects.toml repo.
-features = ["ollama-model", "rag-stack", "windows-vm", "all-repos"]
+features = ["ollama-model", "windows-vm", "all-repos"]
 
 # A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
 [paru]
@@ -214,3 +214,7 @@ models = [
     "qwen3.5",
     "nomic-embed-text",  # embeddings for claude-context + LightRAG (rag-stack)
 ]
+
+[docker]
+# Repo folders whose docker-compose.yml is started (_compose_up, claude action): rag/ = Milvus for claude-context.
+compose = ["rag"]

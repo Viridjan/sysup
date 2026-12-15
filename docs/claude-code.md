@@ -9,7 +9,7 @@ Graphify is managed as a Claude skill: the `graphifyy` CLI comes from the uv
 package list, and setup runs `graphify install --platform claude` only when
 the Graphify skill is missing. Installation failures retain their error output.
 
-**RAG tools** (desktop, `rag-stack` feature; details in `docs/rag-tools.md`):
+**RAG tools** (desktop: app set viridjan, `[docker] compose = ["rag"]`; details in `docs/rag-tools.md`):
 the same action starts Milvus (`rag/docker-compose.yml`, 127.0.0.1:19530, data in
 `/mnt/data/milvus`) and registers the `claude-context` and `godot` MCP servers for
 Claude Code and Codex. The ollama action pulls `nomic-embed-text`; LightRAG runs one

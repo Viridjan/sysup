@@ -94,7 +94,7 @@ sysup/
                   + ~/.local/share/applications/  (.desktop launchers; NoDisplay copies hide duplicates: mpv, vscodium-wayland — Electron 43 is on Wayland already)
                   + ~/.local/share/ollama/  (<name>.Modelfile, rebuilt by setup_ollama)
   windows/        ← NOT a stow package — Docker Compose for Windows 11 VM (dockur/windows, port 8006)
-  rag/            ← NOT a stow package — Docker Compose for Milvus (rag-stack, 127.0.0.1:19530)
+  rag/            ← NOT a stow package — Docker Compose for Milvus (`[docker] compose`, 127.0.0.1:19530)
   .claude/skills/sysup-reports/ ← repo skill: check the online reports, fix the causes in sysup (handled files: ~/.local/state/dots/reports/.reviewed)
   .githooks/      ← NOT a stow package — git hooks (secret scan + shellcheck); registered via core.hooksPath
   .github/        ← CI: unittest suite + shellcheck on push
@@ -211,7 +211,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
-  `ollama-model`, `windows-vm`, `rag-stack` (desktop: `_setup_rag` in the claude action starts
+  `ollama-model`, `windows-vm`, RAG tools (desktop, no feature since 2026-12-15: app set viridjan's `[docker] compose = ["rag"]` → `_compose_up` in the claude action starts
   Milvus from `rag/`; the claude-context + godot MCPs are `[mcp.*]` entries of app set viridjan; npm/uv/
   `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`; unknown flags and two files mapping to one upload name (`a/b.md`, `a_b.md`) exit before any upload; waiting for an idle pipeline has the same deadline as indexing); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
   `lts-kernel` (desktop, plancia, 2026-12-05: optimize's `_limine_lts_default` puts `*lts` first in

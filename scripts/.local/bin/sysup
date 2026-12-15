@@ -3985,7 +3985,7 @@ setup_claude() {
         _failw claude "graphify CLI missing — install graphifyy, then run: graphify install --platform claude"
     fi
 
-    _setup_rag
+    _compose_up
     _setup_mcps
 
     # No statusline wiring here on purpose. settings.json is stowed and points at
@@ -3994,17 +3994,18 @@ setup_claude() {
     # function can no longer clobber a hand-edited statusline.
 }
 
-# rag-stack feature (docs/rag-tools.md): Milvus container for claude-context,
-# its MCP servers (claude-context, godot) are [mcp.*] entries: _setup_mcps.
-_setup_rag() {
-    _has_feature rag-stack || return 0
-    if command -v docker &>/dev/null; then
-        docker compose -f "$DOTS_DIR/rag/docker-compose.yml" up -d &>/dev/null \
-            && ok "running: milvus (rag/)" \
-            || _failw rag "milvus start failed — run manually: docker compose -f $DOTS_DIR/rag/docker-compose.yml up -d"
-    else
-        warn "docker not found — milvus not started"
-    fi
+# Docker Compose stacks of the layers' [docker] compose (plan compose.list: repo folders with a
+# docker-compose.yml), started with `up -d`. Was the rag-stack feature's Milvus only (2026-12-15).
+_compose_up() {
+    local dir f
+    [[ -s "$SYSUP_PLAN_DIR/compose.list" ]] || return 0
+    command -v docker &>/dev/null || { warn "docker not found — compose stacks not started"; return 0; }
+    while read -r dir _ <&3; do
+        f="$DOTS_DIR/$dir/docker-compose.yml"
+        [[ -f "$f" ]] || { _failw "compose:$dir" "no $dir/docker-compose.yml in the repo"; continue; }
+        docker compose -f "$f" up -d &>/dev/null </dev/null && ok "running: $dir (docker compose)" \
+            || _failw "compose:$dir" "$dir stack failed to start — run manually: docker compose -f $f up -d"
+    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/compose.list")
 }
 
 # MCP servers of the layers' [mcp.<name>] (plan mcp.list: name, command, codex 0/1, Codex startup ms or "-",
