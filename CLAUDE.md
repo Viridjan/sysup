@@ -261,7 +261,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   origin, moves Claude's `projects/…-Projects-dots` dir (link left) and repoints every symlink (`_relink_repo`: stow
   calls a link through the old path "not owned"), then relaunches; `_deploy_root_pkg` repoints the `/etc` ones with sudo.
   `load_local` maps `dots` → `sysup` in `[select] repos`. Unchanged on purpose: `~/.local/state/dots`, the LightRAG set
-  `dots` (units `lightrag@dots`, `lightrag-index@dots` reach the repo through the link), `SYSUP_DOTS`/`DOTS_DIR`.
+  `dots` (unit `lightrag@dots`; the index timer is `lightrag-index@sysup` since 2026-12-16: the `~/Projects/dots` link was gone and `@dots` failed every day), `SYSUP_DOTS`/`DOTS_DIR`.
 - **Profile renames:** `desktop` → `vj_desktop` (2026-12-08), `surface` → `vj_surface` (2026-12-14). `PROFILE_RENAMES` in sysup.py rewrites a local
   config's old name (`effective`); the compatibility symlink `dotsets/viridjan/desktop` was deleted 2026-12-13,
   after the desktop relinked (symlinked dirs are never stow packages); profile `set_hostname = "vj-desktop"` → plan env
