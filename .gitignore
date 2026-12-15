@@ -13,6 +13,11 @@ dotsets/*/cave/.cave/agent/auth.json
 dotsets/*/cave/.cave/agent/sessions/
 dotsets/*/vesktop/.config/vesktop/sessionData/
 
+# VSCodium — state it rewrites every session (layout, recent folders, HSTS cache; 2026-12-15)
+dotsets/*/VSCodium/.config/VSCodium/TransportSecurity
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/state.vscdb
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/state.vscdb.backup
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/storage.json
 # VSCodium — cookie / token / web-storage stores (hold auth for logged-in webviews)
 dotsets/*/VSCodium/.config/VSCodium/Cookies
 dotsets/*/VSCodium/.config/VSCodium/Cookies-journal
