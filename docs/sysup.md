@@ -318,8 +318,15 @@ bash scripts/.local/bin/sysup
 Stow packages of the `viridjan` dotfile set (`dotsets/viridjan/<pkg>/`); `scripts` lives at the repo root.
 Package *lists* (what gets installed) are in `packages.toml`, `profiles/`, `apps/` and `desktops/`:
 `[paru]` / `[flatpak]` packages, `[systemd]` units to enable (dropping one
-disables it on the next run), `[npm]` / `[uv]` global tools, `[codium]` VSCodium extensions, and `[ufw] allow`
-firewall rules (one `ufw allow <rule>` each, applied with the services; add-only).
+disables it on the next run), `[npm]` / `[uv]` global tools and `[codium]` VSCodium extensions (one dropped from
+the lists is uninstalled), and `[ufw] allow` firewall rules (one `ufw allow <rule>` each, applied with the services; add-only).
+More tables in the same files:
+- `[mcp.<name>]`: MCP server for Claude Code (`command`, `env`, `codex = true` for Codex too, `codex_timeout_ms`).
+- `[restart.user]` / `[restart.system]`: `"unit" = [packages]`, restarted after an upgrade changed one of them.
+- `[[ini]]`: app setting (`file`, `section`, `key`, `value`, `app` = process to wait for).
+- `[mime]`: default app, `"app.desktop" = ["video/*"]`.
+- `[input] not_joysticks`: USB `vendor:product` ids that are not game controllers.
+A dotset package with an `etc/` folder is linked into `/` (with sudo).
 `[paru].pin` takes `repo/name` entries (e.g. `extra/go`): that package is always
 installed and upgraded from that repo, even when another repo has a newer build.
 
