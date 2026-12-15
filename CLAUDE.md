@@ -288,7 +288,7 @@ mv -n -- "$T"/* ~/.local/bin/ && rmdir "$T"
 EOF
 ```
 
-`claude` may need `sysup --actions stow-settings` on a fresh machine (absorbs existing real files, backing them up first).
+`claude` may need `sysup --actions dotfiles-save` on a fresh machine (absorbs existing real files, backing them up first).
 `~/.claude` is unfolded (file-level links). Claude Code writing a memory file or plugin script replaces its link with a real file → `stow conflict in 'claude'`. `_warn_unfolded` skips `.claude` (unfolded on purpose). `ponytail-statusline.sh` is untracked + ignored (the plugin rewrites it every session; `statusline.sh` reads the plugin cache copy). If live is newer: `mv` it over the repo copy, then `stow --restow -t ~ claude`.
 
 `vj_desktop/`, `vj_surface/` and `plancia/` inside a set are not stow packages: `_stow_niri_cfg` links the files of the dir named after the active profile.
@@ -469,7 +469,7 @@ sysup --actions pacnew-merge
 
 # Stow settings: save this PC's settings (conflicting files + live DMS kdl) into the repo, then report the diff online.
 # Always before install/links/import; `--adopt` with --update or --actions does it first
-sysup --actions stow-settings
+sysup --actions dotfiles-save
 
 # Cleaning is opt-in since 2026-12-14 (user): old package downloads, stale AUR clones, unused flatpak runtimes
 sysup --update --clean
@@ -786,7 +786,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / Dotfiles, one row Enter cycles `[ ]` → `[pull]` (`--actions dotfiles`) → `[push]` (`--actions stow-settings`, own child, then `--actions dotfiles-export`; runs first) → off (2026-12-15, user; `on` holds `pull`/`push`); `[x]` `--launchers` below it, also passed to the update / Setup (N to do) > (2026-12-15, user: no submenus; first run pending → `--first-run`, else `_menu_steps` over `sysup.py menu` (no IDs = every Setup step) = one list under category headers (`AREAS`; `menu_rows` sorts by category, open ones first), step + state; `_menu_setup_todo` counts its `never run` rows) / Repos >. Ticking an option ticks its activity (not Clean launchers), unticking the activity drops them. Run does push (stow-settings failure ends everything), check, update, pull (skipped after an update that succeeded: same links + import);
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / Dotfiles, one row Enter cycles `[ ]` → `[pull]` (`--actions dotfiles`) → `[push]` (`--actions dotfiles-save`, own child, then `--actions dotfiles-upload`; runs first) → off (2026-12-15, user; `on` holds `pull`/`push`); `[x]` `--launchers` below it, also passed to the update / Setup (N to do) > (2026-12-15, user: no submenus; first run pending → `--first-run`, else `_menu_setup` over `sysup.py menu` (no IDs = every Setup step) = one list under category headers (`SETUP_CATEGORIES`; `setup_rows` sorts by category, open ones first), step + state; `_menu_setup_todo` counts its `never run` rows) / Repos >. Ticking an option ticks its activity (not Clean launchers), unticking the activity drops them. Run does push (dotfiles-save failure ends everything), check, update, pull (skipped after an update that succeeded: same links + import);
   the first `_menu_run` child of a choice runs with `SYSUP_SELF_UPDATED` cleared, so it fetches and pulls again (at most once a minute, 2026-12-15); a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
@@ -812,8 +812,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
   2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.
-  PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_steps` (`fzf --multi` over
-  `sysup.py menu IDS` = `menu_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
+  PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_setup` (`fzf --multi` over
+  `sysup.py menu IDS` = `setup_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
   `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
   are marked; Enter marks, the top `▶ Run` row or Ctrl-R runs). Every other ID must be covered by a main-menu row, a test checks.
   Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
@@ -888,7 +888,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   push failures. Nothing commits or pushes without that confirmation. Noninteractive
   `--yes` retains the legacy dotfiles phase (deploy and DMS import).
 - **Stow settings (2026-12-14, user: adopt + save unified; never after the repo version was applied).** `_stow_first` (start of
-  `update()` and of `bootstrap`'s phases, again before the first deploy when stow was only just installed) runs `stow_settings` once:
+  `update()` and of `bootstrap`'s phases, again before the first deploy when stow was only just installed) runs `dotfiles_save` once:
   `dms_export`, `deploy_dotfiles` with `STOW_ADOPT`, `check_local_changes`, `_REPORT_STOW` (report title "sysup settings of X");
   any recorded failure → `die`. Outdated ≠ edited: `_old_repo_version` (live blob is in the file's git history) keeps the repo
   version, for adopt, DMS and niri files. `dms_export` merges three-way (`git merge-file --ours`) against `$STAMP_DIR/dms-applied/`,

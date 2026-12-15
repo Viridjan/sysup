@@ -712,10 +712,10 @@ class CommandTests(Tmp):
         self.assertIn("  apps:", out)
         self.assertEqual(out[-1], "    mystery")
 
-    def test_menu_rows_carry_label_state_and_hide_gated(self):
+    def test_setup_rows_carry_label_state_and_hide_gated(self):
         self.cli("choose", "desktop")
         self.cli("once-done", "services")
-        r = self.cli("menu", "sources", "services", "fish", "surface-secureboot", "ollama")
+        r = self.cli("setup", "sources", "services", "fish", "surface-secureboot", "ollama")
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [line.split("\t") for line in r.stdout.splitlines()]
         self.assertTrue(all(len(row) == 5 for row in rows))
@@ -723,13 +723,13 @@ class CommandTests(Tmp):
         self.assertEqual([row[0] for row in rows], ["services", "fish"])
         self.assertEqual(rows[1][1:4], ["Apps", "Configure fish and tide", "never run"])
         self.assertEqual((rows[0][1], rows[0][3]), ("System", f"done {datetime.date.today()}"))
-        r = self.cli("menu", "sources", "nope")
+        r = self.cli("setup", "sources", "nope")
         self.assertEqual(r.returncode, 2)
         self.assertIn("nope", r.stderr)
 
     def test_menu_without_ids_lists_every_setup_step(self):
         self.cli("choose", "desktop")
-        rows = lambda: [l.split("\t") for l in self.cli("menu").stdout.splitlines()]
+        rows = lambda: [l.split("\t") for l in self.cli("setup").stdout.splitlines()]
         ids = [r[0] for r in rows()]
         self.assertNotIn("surface-secureboot", ids)                       # not for this PC
         self.assertNotIn("fingerprint", ids)                              # Profile screen
@@ -738,7 +738,7 @@ class CommandTests(Tmp):
         self.assertEqual([r[0] for r in rows()], ids)                     # done ones can run again
         self.assertNotIn("never run", [r[3] for r in rows()])
         # Every one-time step has a category.
-        self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.AREAS))
+        self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.SETUP_CATEGORIES))
 
     def test_every_menu_order_id_has_a_menu_entry(self):
         script = (ROOT / "scripts/.local/bin/sysup").read_text()
@@ -748,7 +748,7 @@ class CommandTests(Tmp):
         self.assertTrue({g for g, _, _ in S.ACTIONS.values()} <= set(S.GROUPS))
         # Every step is a one-time one (a setup row lists it) or part of a row of the main menu.
         main_menu = {"sources", "install", "audit", "orphan-removal", "prune-unlisted", "pacnew-merge", "rebuild",  # check, update
-                     "lostfiles", "lynis", "launchers", "stow-settings", "dotfiles-export", "export", "stow-symlinks", "dms-import", "repos",
+                     "lostfiles", "lynis", "launchers", "dotfiles-save", "dotfiles-upload", "export", "stow-symlinks", "dms-import", "repos",
                      "fingerprint-delete", "fingerprint-reset"}  # Profile
         self.assertEqual(set(ids) - set(S.ONCE), main_menu)
 

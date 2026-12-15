@@ -22,7 +22,7 @@ Commands:
   choices machines|apps|desktops      picker rows (TSV: name description current-mark hostname-mark)
   first-run [start|done]              show or record setup progress
   status                              machine, app set, desktop, features, one-time actions, last check
-  menu [ID...]                        Setup rows (TSV: id category label state description; no IDs: every Setup step)
+  setup [ID...]                       Setup rows (TSV: id category label state description; no IDs: every Setup step)
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
@@ -96,8 +96,8 @@ ACTIONS = {
     "launchers": ("launchers", "Maintain application launchers", "Remove Steam game launchers (Big Picture off) and stale app launchers."),
     "lostfiles": ("health", "Report files owned by no package", "Run pacreport --unowned-files (about a minute, report only)."),
     "lynis": ("health", "Run a Lynis security audit", "sudo lynis audit system: hardening index, warnings, suggestions (a few minutes, report only)."),
-    "stow-settings": ("dotfiles", "Stow settings", "Save this PC's config files and live DMS settings into the repo, then report the changes online. Runs before any other step."),
-    "dotfiles-export": ("dotfiles", "Review and upload Git changes", "Review, stage, commit and push repo changes; each step asks for confirmation."),
+    "dotfiles-save": ("dotfiles", "Save dotfiles", "Save this PC's config files and live DMS settings into the repo, then report the changes online. Runs before any other step."),
+    "dotfiles-upload": ("dotfiles", "Upload dotfiles to GitHub", "Review, stage, commit and push repo changes; each step asks for confirmation."),
     "stow-symlinks": ("dotfiles", "Refresh configuration links", "Refresh Stow/niri links. Conflicts stay unless --adopt was passed."),
     "dms-import": ("dotfiles", "Apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
     "audit": ("health", "System check (without the plan)", "Inspect packages, firmware, malware and database integrity; score apps by use."),
@@ -839,23 +839,23 @@ def once_state(cfg: dict, i: str) -> str:
     return "never run" if v is None else "skipped" if v == "skip" else f"done {v}"
 
 
-def menu_rows(repo: Repo, cfg: dict, ids) -> list:
+def setup_rows(repo: Repo, cfg: dict, ids) -> list:
     """TSV rows id, category, label, state, description of the one-time steps among `ids` (none: Setup's), by category
     (2026-12-15, user), open ones first in each. The other actions have their own rows in the main menu."""
     if not ids:   # Setup: every one-time step but the fingerprint (Profile has its rows)
-        ids = [i for i in ONCE if ACTIONS[i][0] in AREAS and i != "fingerprint"]
+        ids = [i for i in ONCE if ACTIONS[i][0] in SETUP_CATEGORIES and i != "fingerprint"]
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
     steps = [i for i in ONCE if i in ids and offered(repo, cfg, i)]
-    order = list(AREAS)
+    order = list(SETUP_CATEGORIES)
     steps.sort(key=lambda i: (order.index(ACTIONS[i][0]) if ACTIONS[i][0] in order else len(order), i in cfg["once"]))
-    return ["\t".join((i, AREAS.get(ACTIONS[i][0], ACTIONS[i][0]), ACTIONS[i][1], once_state(cfg, i), ACTIONS[i][2]))
+    return ["\t".join((i, SETUP_CATEGORIES.get(ACTIONS[i][0], ACTIONS[i][0]), ACTIONS[i][1], once_state(cfg, i), ACTIONS[i][2]))
             for i in steps]
 
 
 # Setup counts and lists the one-time steps of these ACTIONS groups, under these category headers.
-AREAS = {"system": "System", "apps": "Apps", "accounts": "Accounts + keys"}
+SETUP_CATEGORIES = {"system": "System", "apps": "Apps", "accounts": "Accounts + keys"}
 
 
 def actions_table(ids) -> list:
@@ -1142,9 +1142,9 @@ def main(argv) -> int:
     if cmd == "actions" and args:
         print("\n".join(actions_table(args)))
         return 0
-    if cmd == "menu":
+    if cmd == "setup":
         repo = load_repo()
-        print("\n".join(menu_rows(repo, effective(repo), args)))
+        print("\n".join(setup_rows(repo, effective(repo), args)))
         return 0
     if cmd == "account" and len(args) <= 1:
         cfg = load_local()

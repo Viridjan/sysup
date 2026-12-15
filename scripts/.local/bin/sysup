@@ -63,7 +63,7 @@ AUDIT_ORPHAN_REMOVAL=false
 AUDIT_REBUILD=false
 AUDIT_PACNEW=false
 CLEAN=false       # --clean: caches and unused flatpak runtimes; never without it (2026-12-14, user)
-STOW_ADOPT=false  # --adopt: save this PC's settings into the repo before anything is linked (stow_settings)
+STOW_ADOPT=false  # --adopt: save this PC's settings into the repo before anything is linked (dotfiles_save)
 DEEP=false        # --deep: System check also runs Lynis and the unowned-files report
 REBUILD=false     # --rebuild: an update also rebuilds the packages System check reports
 LAUNCHERS=false   # --launchers: an update or dotfiles run also cleans the app launchers
@@ -320,7 +320,7 @@ _fix_stow() {
     if (cd "$dir" && stow "${args[@]}"); then
         ok "stowed: $pkg"
     else
-        warn "stow '$pkg' still conflicts — rerun or use: sysup --actions stow-settings"; return 1
+        warn "stow '$pkg' still conflicts — rerun or use: sysup --actions dotfiles-save"; return 1
     fi
 }
 
@@ -651,7 +651,8 @@ _sudo_prime() {
     case "$ACTION" in
         --update|-u|--yes|-y) ;;
         # The first run too: these call paru, whose pty asks again for every call.
-        --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted), ]] || return 0 ;;
+        # Links: root packages (brave, ollama) stow to / with sudo, which otherwise asked mid-run (2026-12-15).
+        --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
         *) return 0 ;;
     esac
     if ! sudo -n true 2>/dev/null; then
@@ -2282,7 +2283,7 @@ deploy_dotfiles() {
         _record "stow:$label" fail "conflicts"
         local _payload; printf -v _payload '%s\x1f' "$PWD" "$@"
         _queue_fix stow "${_payload%$'\x1f'}"
-        warn "stow conflict in '$label' — fix offered at the end, or run 'sysup --actions stow-settings'"
+        warn "stow conflict in '$label' — fix offered at the end, or run 'sysup --actions dotfiles-save'"
         echo "$_err" | sed 's/^/        /'
         return 1
     }
@@ -2306,7 +2307,7 @@ deploy_dotfiles() {
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
             sudo stow --restow -t / "$_rpkg" && _stowed+=("$_rpkg→/") \
-                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg' — run 'sysup --actions stow-settings'"; }
+                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg' — run 'sysup --actions dotfiles-save'"; }
         fi
     }
 
@@ -4886,9 +4887,9 @@ phase_dotfiles() {
 # "Stow settings" (2026-12-14, user): this PC's settings into the repo, then a report online with the
 # changes. Adopt (files that clash with the repo) and the DMS copies are one step, and it runs
 # before anything that writes the repo version over them.
-stow_settings() {
+dotfiles_save() {
     local STOW_ADOPT=true
-    info "Stow settings: saving this PC's settings into the repo"
+    info "Dotfiles save: saving this PC's settings into the repo"
     dms_export
     deploy_dotfiles
     check_local_changes
@@ -4903,11 +4904,11 @@ _stow_first() {
     $STOW_ADOPT && command -v stow &>/dev/null || return 0
     STOW_ADOPT=false
     local i=${#_RESULT_STATES[@]}
-    stow_settings
+    dotfiles_save
     for (( ; i < ${#_RESULT_STATES[@]}; i++ )); do
         [[ "${_RESULT_STATES[$i]}" != fail ]] || die "settings not saved (${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}) — stopped before anything could replace them"
     done
-    _record action:stow-settings ok
+    _record action:dotfiles-save ok
 }
 
 rebuild_packages() {
@@ -4917,10 +4918,11 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis stow-settings dotfiles-export stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
-    [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import)
+    [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import
+    [stow-settings]=dotfiles-save [dotfiles-export]=dotfiles-upload [dotfiles-pull]=dotfiles)   # renamed 2026-12-15
 
 # Save live settings to the repo: DMS overrides (not colors).
 export_live_settings() { dms_export; }
@@ -4936,59 +4938,59 @@ _selected_action() {
     return 1
 }
 
-export_dotfiles() {
+dotfiles_upload() {
     if ! $INTERACTIVE; then
-        _record "dotfiles-export" skip "interactive review required"
+        _record "dotfiles-upload" skip "interactive review required"
         return 0
     fi
     local branch remote merge_ref changes message
     branch=$(git -C "$DOTS_DIR" symbolic-ref --quiet --short HEAD) \
-        || { _record "dotfiles-export" fail "not on a branch"; warn "Upload needs a checked-out branch"; return 0; }
+        || { _record "dotfiles-upload" fail "not on a branch"; warn "Upload needs a checked-out branch"; return 0; }
     remote=$(git -C "$DOTS_DIR" config --get "branch.$branch.remote") || remote=""
     merge_ref=$(git -C "$DOTS_DIR" config --get "branch.$branch.merge") || merge_ref=""
     if [[ -z "$remote" || "$remote" == . || "$merge_ref" != refs/heads/* ]]; then
-        _record "dotfiles-export" fail "no remote upstream configured"
+        _record "dotfiles-upload" fail "no remote upstream configured"
         warn "Configure a remote upstream for $branch before uploading"
         return 0
     fi
     changes=$(git -C "$DOTS_DIR" status --porcelain) \
-        || { _record "dotfiles-export" fail "cannot read repository status"; return 0; }
+        || { _record "dotfiles-upload" fail "cannot read repository status"; return 0; }
     info "Upload destination: $remote/${merge_ref#refs/heads/} (local branch: $branch)"
     _backup_dotset head export
     if [[ -n "$changes" ]]; then
         printf '%s\n' "$changes"
         if ! _confirm "Stage ALL non-ignored changes in the sysup repository for review? [y/N]"; then
-            _record "dotfiles-export" skip "staging declined"
+            _record "dotfiles-upload" skip "staging declined"
             return 0
         fi
         git -C "$DOTS_DIR" add -A \
-            || { _record "dotfiles-export" fail "staging failed"; return 0; }
+            || { _record "dotfiles-upload" fail "staging failed"; return 0; }
         git -C "$DOTS_DIR" --no-pager diff --cached --stat
         git -C "$DOTS_DIR" --no-pager diff --cached --no-ext-diff --no-textconv
         echo "Existing local commits will also be pushed. Cancelled reviews leave files staged."
         if ! read -rp "Commit message (empty cancels): " message || [[ -z "${message//[[:space:]]/}" ]]; then
-            _record "dotfiles-export" skip "review cancelled; changes remain staged"
+            _record "dotfiles-upload" skip "review cancelled; changes remain staged"
             return 0
         fi
         if ! _confirm "Commit the staged changes and push to $remote/${merge_ref#refs/heads/}? [y/N]"; then
-            _record "dotfiles-export" skip "upload declined; changes remain staged"
+            _record "dotfiles-upload" skip "upload declined; changes remain staged"
             return 0
         fi
         git -C "$DOTS_DIR" commit -m "$message" \
-            || { _record "dotfiles-export" fail "commit failed; nothing pushed"; return 0; }
+            || { _record "dotfiles-upload" fail "commit failed; nothing pushed"; return 0; }
     else
         info "No file changes; upload any existing local commits"
         git -C "$DOTS_DIR" --no-pager log -5 --oneline
         if ! _confirm "Push $branch to $remote/${merge_ref#refs/heads/}? [y/N]"; then
-            _record "dotfiles-export" skip "push declined"
+            _record "dotfiles-upload" skip "push declined"
             return 0
         fi
     fi
     if git -C "$DOTS_DIR" push "$remote" "HEAD:$merge_ref"; then
-        _record "dotfiles-export" ok
+        _record "dotfiles-upload" ok
         ok "uploaded: $remote/${merge_ref#refs/heads/}"
     else
-        _record "dotfiles-export" fail "push failed; local commits preserved"
+        _record "dotfiles-upload" fail "push failed; local commits preserved"
         warn "Push failed; local commits are preserved. Resolve the remote error and retry."
     fi
     return 0
@@ -5032,7 +5034,7 @@ phase_configure() {
     _sel "export"          && _act export export_live_settings
     # Save/export first, then deploy links and copy DMS overrides,
     # before services: it enables user units that are stow links.
-    _sel "dotfiles-export" && _act dotfiles-export export_dotfiles
+    _sel "dotfiles-upload" && _act dotfiles-upload dotfiles_upload
     if _sel dotfiles; then
         _act dotfiles phase_dotfiles
     else
@@ -5164,7 +5166,7 @@ bootstrap() {
         for _id in ${SYSUP_ACTIONS//,/ }; do
             _id=${ACTION_ALIASES[$_id]:-$_id}
             [[ $_id == dotfiles || " ${MENU_ORDER[*]} " == *" $_id "* ]] || die "unknown action: $_id"
-            if [[ "$_id" == stow-settings ]]; then STOW_ADOPT=true; continue; fi   # always first
+            if [[ "$_id" == dotfiles-save ]]; then STOW_ADOPT=true; continue; fi   # always first
             _selected_action "$_id" "$_selected" || _selected+="$_id"$'\n'
         done
         _ensure_dots_repo
@@ -5212,7 +5214,7 @@ bootstrap() {
     _run_phase "dotfiles"  phase_dotfiles
     _run_phase "configure" phase_configure
     _run_phase "audit"     phase_audit
-    ! $STOW_ADOPT || _failw stow-settings "settings not saved: stow is not installed (sysup --actions install)"
+    ! $STOW_ADOPT || _failw dotfiles-save "settings not saved: stow is not installed (sysup --actions install)"
     _stamp_once
     if ${FIRST_RUN:-false} && (( _FAILED == 0 )); then
         _py first-run "done" >/dev/null || _failw first-run "could not record completed setup"
@@ -5479,7 +5481,7 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
     local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --launchers " rc r p dl
-    setup=$(_py menu) || setup=""
+    setup=$(_py setup) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
@@ -5529,13 +5531,13 @@ _menu() {
                     on=${on/ $mode / }
                     case "$mode" in check) on=${on/ --deep / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / } ;; esac
                 fi ;;
-            profile) _menu_profile; setup=$(_py menu) || setup="" ;;   # other features, other steps
+            profile) _menu_profile; setup=$(_py setup) || setup="" ;;   # other features, other steps
             # A run ends the menu: return its exit status.
             run)
                 rc=-1
                 # Push runs first: an update would replace what it saves. A failed save stops everything.
                 if [[ "$on" == *" push "* ]]; then
-                    _menu_run "$self" --actions stow-settings || return
+                    _menu_run "$self" --actions dotfiles-save || return
                     rc=0
                 fi
                 for id in push check update pull; do
@@ -5543,11 +5545,11 @@ _menu() {
                     (( rc >= 0 )) || rc=0
                     r=0
                     case "$id" in
-                        push)     args=(--actions dotfiles-export); o="" ;;
+                        push)     args=(--actions dotfiles-upload); o="" ;;
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
                         # A successful update already linked and imported the same files.
-                        pull)     [[ "$on" != *" update "* ]] || (( rc )) && args=(--actions dotfiles) || continue
+                        pull)     [[ "$on" != *" update "* ]] || (( rc )) && args=(--actions dotfiles-pull) || continue
                                   o="--launchers" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
@@ -5559,7 +5561,7 @@ _menu() {
             # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
             setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
                      [[ -n "$setup" ]] || continue
-                     ids=$(_menu_steps "$setup") || continue
+                     ids=$(_menu_setup "$setup") || continue
                      _menu_run "$self" --actions "$ids" || return; return 0 ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
             *)       return 0 ;;
@@ -5634,7 +5636,7 @@ _first_run_setup() {
 
 _first_run_ids() {
     local rows
-    rows=$(_py menu "${MENU_ORDER[@]}") || return 1
+    rows=$(_py setup "${MENU_ORDER[@]}") || return 1
     awk -F'\t' 'BEGIN { printf "sources,install,dotfiles,services,repos" }
         $4 == "never run" && $1 != "services" { printf ",%s", $1 } END { print "" }' <<< "$rows"
 }
@@ -5672,7 +5674,7 @@ _MENU_GROUP_KEY='case {1} in
       f=$(printf %s {4}); echo "${o#+}+pos($(( ${f%%:*} - 1 )))" ;;
   *) echo toggle+down ;;
 esac'
-_menu_steps() {
+_menu_setup() {
     local rows=$1 input marks ids
     input=$(awk -F'\t' '{ id[NR] = $1; grp[NR] = $2; lab[NR] = $3; st[NR] = $4; ds[NR] = $5 }
         END {
@@ -5834,7 +5836,7 @@ usage() {
     echo "  --help-actions, -ha List the action IDs for --actions"
     echo ""
     echo "Modifiers (combine with the actions above):"
-    echo "  --adopt             Stow settings first: save this PC's settings into the repo, report them online"
+    echo "  --adopt             Dotfiles save first: save this PC's settings into the repo, report them online"
     echo "                      Off by default: it overwrites the tracked copy with whatever"
     echo "                      is live. Conflicting files are copied to"
     echo "                      \$STAMP_DIR/adopt-backup-<ts>/ first."

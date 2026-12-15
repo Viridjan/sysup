@@ -127,15 +127,15 @@ replaced repo content, and the only evidence was an unexplained `git diff`.
 Now the repo wins (2026-12-08): a live file in the way is moved to
 `~/.local/state/dots/stow-replaced-<time>/<package>/` and the repo copy is linked in its place.
 Anything stow still refuses is reported and offered as a fix at the end. To keep this PC's version
-instead, use a **Dotfiles** push (or `sysup --actions stow-settings`).
+instead, use a **Dotfiles** push (or `sysup --actions dotfiles-save`).
 
-### Stow settings
+### Dotfiles save
 
 Saves this PC's settings into the repo folder and sends the changes as an online report, so they can be
 read on another PC and put into the repository there. Nothing is committed or pushed.
 
 ```bash
-sysup --actions stow-settings      # or tick it in the menu, under Dotfiles
+sysup --actions dotfiles-save      # or tick it in the menu, under Dotfiles
 ```
 
 It covers config files that clash with the repo and the live niri/DMS settings (shortcuts, window rules; not the colors).
@@ -158,10 +158,10 @@ already-working symlinks.
 
 ### Review and upload changes
 
-Run actions by ID, e.g. `sysup --actions export,dotfiles-export`, or mark them in the bare `sysup` menu.
+Run actions by ID, e.g. `sysup --actions export,dotfiles-upload`, or mark them in the bare `sysup` menu.
 
 **Refresh configuration links** starts checked so new tracked settings get linked.
-It does not copy DMS overrides; in a conflict the repo version wins (see Stow settings). Optional **DMS settings & Git** actions are:
+It does not copy DMS overrides; in a conflict the repo version wins (see Dotfiles save). Optional **DMS settings & Git** actions are:
 
 - **Save live DMS settings to repository** — copy overrides except curated colors.
 - **Apply repository DMS settings** — overwrite the live overrides that differ, including colors (an empty repo file is skipped).
@@ -171,7 +171,7 @@ It does not copy DMS overrides; in a conflict the repo version wins (see Stow se
 There is one DMS import entry. Save/export runs before Git upload, followed by
 configuration links and DMS import. DMS import neither pulls Git nor deploys links.
 Noninteractive `--yes` retains its existing dotfiles phase (links plus DMS import). `--update` does
-both too: save live DMS edits first (`sysup --actions stow-settings`), or the repository copy replaces them.
+both too: save live DMS edits first (`sysup --actions dotfiles-save`), or the repository copy replaces them.
 
 Upload first asks whether to stage **all non-ignored repository changes**, then
 shows the staged diff, asks for a commit message, and confirms commit/push to

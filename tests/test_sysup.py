@@ -413,7 +413,7 @@ printf '%s\\n' "${MENU_ORDER[@]}"
         self.assertIn('stow-symlinks', ids)
         self.assertIn('export', ids)
         self.assertNotIn('dms-export', ids)
-        self.assertIn('dotfiles-export', ids)
+        self.assertIn('dotfiles-upload', ids)
         self.assertEqual(ids.count('dms-import'), 1)
         self.assertNotIn('dotfiles-import', ids)
         self.assertNotIn('dotfiles', ids)
@@ -426,22 +426,23 @@ dms_export() { echo DMS; }
 setup_steam_launchers() { echo STEAM; }
 check_app_launchers() { echo APPS; }
 phase_configure
-for a in steam-launchers app-launchers python-rebuild dms-export; do echo "$a=${ACTION_ALIASES[$a]}"; done
+for a in steam-launchers app-launchers python-rebuild dms-export stow-settings dotfiles-export dotfiles-pull; do echo "$a=${ACTION_ALIASES[$a]}"; done
 ''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for word in ("DMS", "STEAM", "APPS", "steam-launchers=launchers",
-                     "python-rebuild=rebuild", "dms-export=export"):
+                     "python-rebuild=rebuild", "dms-export=export", "stow-settings=dotfiles-save",
+                     "dotfiles-export=dotfiles-upload", "dotfiles-pull=dotfiles"):   # renamed 2026-12-15
             self.assertIn(word, r.stdout)
 
     def test_declined_staging_does_not_modify_or_push(self):
-        r = self.shell('_confirm() { return 1; }\nexport_dotfiles\nprint_recap')
+        r = self.shell('_confirm() { return 1; }\ndotfiles_upload\nprint_recap')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = Path(self.env['CALLS']).read_text()
         for action in (' add ', ' commit ', ' push '):
             self.assertNotIn(action, calls)
 
     def test_upload_commits_before_pushing_configured_branch(self):
-        r = self.shell('_confirm() { return 0; }\nexport_dotfiles <<< "Sync dotfiles"\nprint_recap')
+        r = self.shell('_confirm() { return 0; }\ndotfiles_upload <<< "Sync dotfiles"\nprint_recap')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = Path(self.env['CALLS']).read_text()
         self.assertLess(calls.index(' add -A'), calls.index(' commit -m Sync dotfiles'))
@@ -450,19 +451,19 @@ for a in steam-launchers app-launchers python-rebuild dms-export; do echo "$a=${
 
     def test_commit_failure_never_pushes(self):
         self.env['UPLOAD_FAIL'] = 'commit'
-        r = self.shell('_confirm() { return 0; }\nexport_dotfiles <<< "Sync dotfiles"\nprint_recap')
+        r = self.shell('_confirm() { return 0; }\ndotfiles_upload <<< "Sync dotfiles"\nprint_recap')
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertNotIn(' push ', Path(self.env['CALLS']).read_text())
 
     def test_push_failure_is_reported(self):
         self.env['UPLOAD_FAIL'] = 'push'
-        r = self.shell('_confirm() { return 0; }\nexport_dotfiles <<< "Sync dotfiles"\nprint_recap')
+        r = self.shell('_confirm() { return 0; }\ndotfiles_upload <<< "Sync dotfiles"\nprint_recap')
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn('local commits preserved', r.stdout)
 
     def test_clean_tree_can_retry_push_without_commit(self):
         self.env['UPLOAD_CHANGES'] = ''
-        r = self.shell('_confirm() { return 0; }\nexport_dotfiles\nprint_recap')
+        r = self.shell('_confirm() { return 0; }\ndotfiles_upload\nprint_recap')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = Path(self.env['CALLS']).read_text()
         self.assertNotIn(' commit ', calls)
@@ -471,9 +472,9 @@ for a in steam-launchers app-launchers python-rebuild dms-export; do echo "$a=${
     def test_upload_runs_after_export(self):
         r = self.shell('''
 CONFIGURE_PROMPTED=true
-CONFIGURE_ITEMS=$'export — export\\ndotfiles-export — upload'
+CONFIGURE_ITEMS=$'export — export\\ndotfiles-upload — upload'
 dms_export() { echo EXPORTED; }
-export_dotfiles() { echo UPLOADED; }
+dotfiles_upload() { echo UPLOADED; }
 phase_configure
 ''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -492,7 +493,7 @@ phase_configure
         self.assertLess(r.stdout.index('STOWED'), r.stdout.index('SERVICES'))
 
     def test_noninteractive_upload_is_skipped(self):
-        r = self.shell('INTERACTIVE=false\nexport_dotfiles\nprint_recap')
+        r = self.shell('INTERACTIVE=false\ndotfiles_upload\nprint_recap')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertFalse(Path(self.env['CALLS']).exists())
 
@@ -1271,7 +1272,7 @@ class ReviewFollowupTests(FixtureCase):
                          'in=$(cat); [ -n "${HDR:-}" ] && grep -e "^\t" -e "^RUN\t" <<< "$in"\n'
                          'for id in $PICK; do grep "^$id\t" <<< "$in"; done')
 
-    MENU_PY = ('_py() { [ "$1" = menu ] || return 1\n'
+    MENU_PY = ('_py() { [ "$1" = setup ] || return 1\n'
                "  printf 'sources\\troutine\\tRefresh\\t\\tdesc\\nfish\\ttools\\tFish\\tnever run\\tdesc2\\n'"
                '\n  printf "py %s\\n" "$*" >> "$CALLS"; }\n'
                '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n'
@@ -1283,8 +1284,8 @@ class ReviewFollowupTests(FixtureCase):
         r = self.shell(self.MENU_PY + '_menu\necho MENU_RETURNED')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("MENU_RETURNED", r.stdout)
-        # "py menu" = the Setup rows every menu start reads
-        return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py menu"]
+        # "py setup" = the Setup rows every menu start reads
+        return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py setup"]
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
@@ -1379,8 +1380,8 @@ class ReviewFollowupTests(FixtureCase):
         self.assertEqual(r.stdout.strip(), "sources,install,dotfiles,services,repos,fish")
 
     def test_menu_offers_first_run_only_while_pending(self):
-        pending = self.MENU_PY.replace('_py() { [ "$1" = menu ] || return 1',
-                                       '_py() { [ "$1" = first-run ] && { echo pending; return 0; }; [ "$1" = menu ] || return 1')
+        pending = self.MENU_PY.replace('_py() { [ "$1" = setup ] || return 1',
+                                       '_py() { [ "$1" = first-run ] && { echo pending; return 0; }; [ "$1" = setup ] || return 1')
         self._menu_fzf()
         self.env.update(KEYS="setup")   # Setup resumes an unfinished first run (2026-12-15)
         r = self.shell(pending + '_menu')
@@ -1414,19 +1415,19 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_dotfiles_cycles_off_pull_push(self):
         # One row, Enter cycles off, pull, push, off (2026-12-15): never both.
-        for keys, want in (("update dotfiles run", ["--actions dotfiles --launchers"]),
-                           ("update dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export"]),
+        for keys, want in (("update dotfiles run", ["--actions dotfiles-pull --launchers"]),
+                           ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"]),
                            ("update dotfiles dotfiles dotfiles run check run", ["--check"]),
-                           ("check dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+                           ("check dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
                                                             "--update --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_saves_settings_before_anything_else(self):
         # Push runs first, then the upload; alone it runs alone.
-        for keys, want in (("dotfiles dotfiles check run", ["--actions stow-settings", "--actions dotfiles-export", "--check",
+        for keys, want in (("dotfiles dotfiles check run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
                                                             "--update --launchers"]),
-                           ("update dotfiles dotfiles run", ["--actions stow-settings", "--actions dotfiles-export"])):
+                           ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         # A failed save stops the update that would replace the settings.
@@ -1437,12 +1438,12 @@ class ReviewFollowupTests(FixtureCase):
         r = self.shell(self.MENU_PY + "_menu")
         self.assertEqual(r.returncode, 1)
         self.assertEqual([c for c in Path(self.env["CALLS"]).read_text().splitlines() if c.startswith("run")],
-                         ["run --actions stow-settings"])
+                         ["run --actions dotfiles-save"])
 
     def test_menu_repos_saves_marks_then_clones(self):
         self._menu_fzf()
         self.env.update(KEYS="repos", PICK="Me/new dots", HDR="1")
-        py = ('_py() { [ "$1" != menu ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
+        py = ('_py() { [ "$1" != setup ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
               "printf 'dots\\tprojects.toml\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
               '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n')
         r = self.shell(py + '_menu\necho MENU_RETURNED')
@@ -1456,7 +1457,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_repos_escape_saves_nothing(self):
         self._menu_fzf()
         self.env.update(KEYS="repos ESC", PICK="ESC")
-        py = '_py() { [ "$1" != menu ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
+        py = '_py() { [ "$1" != setup ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; }\n_menu_run() { echo RUN >> "$CALLS"; }\n'
         self.shell(py + '_menu')
         calls = [c for c in Path(self.env["CALLS"]).read_text().splitlines()
                  if not c.startswith(("fzf ", "py first-run"))]   # main screen asks first-run state
@@ -3408,6 +3409,16 @@ class SudoPrimeTests(FixtureCase):
                          "sudo -n true\nsudo -v -p     sudo password for %u: \n")
         self.assertIn("enter your password once", r.stdout)
         self.assertIn("no sudo ticket", r.stdout)
+
+    def test_link_actions_ask_up_front(self):
+        # Root packages (brave, ollama) stow to / with sudo: the password was asked mid-run (2026-12-15).
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 1')
+        for ids, asked in (("dotfiles-save", True), ("stow-settings", True), ("dotfiles-pull", True),
+                           ("dotfiles-upload", False), ("git-identity", False)):
+            self.shell(f"ACTION=--actions SYSUP_ACTIONS={ids}; _sudo_prime")
+            calls = Path(self.env["CALLS"])
+            self.assertEqual(calls.exists() and "sudo -v" in calls.read_text(), asked, ids)
+            calls.unlink(missing_ok=True)
 
     def test_valid_ticket_skips_the_prompt(self):
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exit 0')
