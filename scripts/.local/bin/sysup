@@ -651,7 +651,7 @@ _sudo_prime() {
     case "$ACTION" in
         --update|-u|--yes|-y) ;;
         # The first run too: these call paru, whose pty asks again for every call.
-        # Links: root packages (brave, ollama) stow to / with sudo, which otherwise asked mid-run (2026-12-15).
+        # Links: root packages (any with an etc/ dir) stow to / with sudo, which otherwise asked mid-run (2026-12-15).
         --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
         *) return 0 ;;
     esac
@@ -2313,9 +2313,8 @@ deploy_dotfiles() {
     _prune_dead_links
     _deploy_pkg --restow --no-folding -t "$HOME" scripts scripts || true
 
-    # Root-target packages (-t /, not ~HOME):
-    #   ollama — systemd drop-in for ROCm GPU support
-    #   brave  — managed policy letting discord.com reach Vesktop's local RPC port
+    # Root-target packages (-t /, not ~HOME): every package with an etc/ dir (_root_pkg),
+    # e.g. ollama (systemd drop-in) and brave (managed policy).
     _deploy_root_pkg() {
         local _rpkg="$1"
         _relink_root_pkg "$_rpkg"
@@ -2328,13 +2327,19 @@ deploy_dotfiles() {
         fi
     }
 
-    # The drop-in dir is a folded link, so edits to it land without a restow
-    # and stay inert until systemd reloads. Restart only a running service.
-    _reload_ollama() {
-        [[ "$(systemctl show -p NeedDaemonReload --value ollama 2>/dev/null)" == yes ]] || return 0
-        sudo systemctl daemon-reload && sudo systemctl try-restart ollama \
-            && ok "ollama drop-ins reloaded" \
-            || _failw ollama "ollama reload failed — run: sudo systemctl daemon-reload && sudo systemctl restart ollama"
+    # A drop-in dir (etc/systemd/system/<unit>.d) is a folded link, so edits land without a
+    # restow and stay inert until systemd reloads. Restart only running services.
+    _reload_root_units() {
+        local d unit units=()
+        for d in "$1"/etc/systemd/system/*.d; do
+            [[ -d "$d" ]] || continue
+            unit=${d##*/}; unit=${unit%.d}
+            [[ "$(systemctl show -p NeedDaemonReload --value "$unit" 2>/dev/null)" == yes ]] && units+=("$unit")
+        done
+        (( ${#units[@]} )) || return 0
+        sudo systemctl daemon-reload && sudo systemctl try-restart "${units[@]}" \
+            && ok "drop-ins reloaded: ${units[*]}" \
+            || _failw "$1" "reload failed — run: sudo systemctl daemon-reload && sudo systemctl restart ${units[*]}"
     }
 
     if [[ -z "${SYSUP_DOTSET_DIR:-}" ]]; then
@@ -2348,11 +2353,10 @@ deploy_dotfiles() {
         # `<pkg>@<profile>` is the profile's variant of <pkg> (sysup.py stow_pkgs): same handling.
         while IFS= read -r pkg; do
             [[ -n "$pkg" && -d "$pkg" ]] || continue
+            if _root_pkg "$pkg"; then _deploy_root_pkg "$pkg" || true; _reload_root_units "$pkg"; continue; fi
             case "$pkg" in
                 niri)         if _stow_niri_cfg; then _stowed+=("niri"); fi ;;
                 niri@*)       warn "$pkg: niri has no package variants — machine files go in dotsets/<set>/<profile>/" ;;
-                ollama|ollama@*) _deploy_root_pkg "$pkg" || true; _reload_ollama ;;
-                brave|brave@*)   _deploy_root_pkg "$pkg" || true ;;
                 # Only user.js, never folded: a folded ~/.local/share/torbrowser would make
                 # torbrowser-launcher download Tor Browser into the repo. Waits for that download.
                 torbrowser|torbrowser@*)
@@ -2381,6 +2385,9 @@ deploy_dotfiles() {
     # because one package had a drifted file.
     return 0
 }
+
+# A package whose files go under / (an etc/ dir at its top), stowed with sudo -t /. Usage: _root_pkg DIR
+_root_pkg() { [[ -d "$1/etc" ]]; }
 
 # /etc links from before the 2026-12-13 folder rename (stow: "not owned"). Usage: _relink_root_pkg DIR
 _relink_root_pkg() {
@@ -2489,8 +2496,9 @@ _unstow_unticked() {
             grep -qxF "$pkg" <<< "$now" && continue
             case "$pkg" in
                 niri) warn "niri is unticked but stays linked (unlinking would leave niri without config)"; continue ;;
-                ollama|brave|ollama@*|brave@*) _relink_root_pkg "$SYSUP_DOTSET_DIR/$pkg"; sudo stow -D -d "$SYSUP_DOTSET_DIR" -t / "$pkg" ;;
-                *) stow -D -d "$SYSUP_DOTSET_DIR" -t "$HOME" "$pkg" ;;
+                *) if _root_pkg "$SYSUP_DOTSET_DIR/$pkg"; then
+                       _relink_root_pkg "$SYSUP_DOTSET_DIR/$pkg"; sudo stow -D -d "$SYSUP_DOTSET_DIR" -t / "$pkg"
+                   else stow -D -d "$SYSUP_DOTSET_DIR" -t "$HOME" "$pkg"; fi ;;
             esac && ok "unlinked (unticked): $pkg" || { warn "could not unlink unticked package: $pkg"; left+=("$pkg"); }
         done < "$state"
     fi
@@ -2541,7 +2549,7 @@ _adopt_backup() {
     # stow's conflict line is (2.4+, then 2.3 as on Ubuntu CI):
     #   * cannot stow <src> over existing target <target> since <reason>
     #   * existing target is neither a link nor a directory: <target>
-    # <target> is relative to -t, which is / for the root-target packages (ollama, brave).
+    # <target> is relative to -t, which is / for the root-target packages (_root_pkg).
     # Refuse unknown conflict formats and probe errors, never silently adopt.
     local _targets
     _targets=$(printf '%s\n' "$_err" | _conflict_paths)

@@ -252,6 +252,28 @@ deploy_dotfiles
         self.assertIn("--restow -t %s sample" % self.home, calls)
         self.assertEqual(sum("--no-folding" in c for c in calls), 1, calls)
 
+    def test_any_package_with_etc_goes_to_root_and_reloads_its_units(self):
+        # Was a hardcoded ollama|brave case (2026-12-15): a new /etc package needed code.
+        repo = self.fixture_repo()
+        (repo / "policy/etc/app").mkdir(parents=True)
+        (repo / "agent/etc/systemd/system/agent.service.d").mkdir(parents=True)
+        self.mock("stow", 'printf "%s\\n" "stow $*" >> "$CALLS"')
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [ "$1" = stow ] && shift && stow "$@"; exit 0')
+        self.mock("systemctl", '[ "$1" = show ] && { echo yes; exit 0; }; printf "%s\\n" "systemctl $*" >> "$CALLS"')
+        r = self.shell('''
+printf 'sample\npolicy\nagent\n' > "$SYSUP_PLAN_DIR/stow.list"
+git() { :; }
+_stow_niri_cfg() { :; }
+deploy_dotfiles
+''')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        calls = Path(self.env["CALLS"]).read_text()
+        self.assertIn("sudo stow --restow -t / policy", calls)
+        self.assertIn("sudo stow --restow -t / agent", calls)
+        self.assertIn("--restow -t %s sample" % self.home, calls)
+        self.assertIn("sudo systemctl try-restart agent.service", calls)
+        self.assertIn("drop-ins reloaded: agent.service", r.stdout)
+
     def test_unrecognised_conflict_aborts_backup(self):
         self.fixture_repo()
         self.mock("stow", "echo 'new unrecognised conflict format' >&2; exit 1")

@@ -910,12 +910,12 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   trying both; no SYSTEM prompt). LightRAG uses this capped `qwen3.5` too (2026-11-08: the
   uncapped `qwen3.5-full` it used before was dropped at user request; indexing is ~4× slower). `setup_ollama` rebuilds every `<name>.Modelfile`
   as model `<name>` after the pulls. The drop-in dir is a folded link,
-  so edits need a daemon-reload: `_reload_ollama` (in `deploy_dotfiles`) checks
-  `NeedDaemonReload` and try-restarts the service.
+  so edits need a daemon-reload: `_reload_root_units` (in `deploy_dotfiles`, every root package's
+  `etc/systemd/system/<unit>.d`) checks `NeedDaemonReload` and try-restarts those units.
   `update_ollama` (install phase + `--update`, silent without the feature or a
   running service) re-runs `setup_ollama` once a day or after a Modelfile edit (stamp `ollama-models`, 2026-12-14), so tags stay current.
 - **Brave policy package (`brave/`, added 2026-10-11).** Stowed to `/` by the
-  same root-target loop as `ollama` in `deploy_dotfiles`. It sets
+  same root-target path as `ollama` in `deploy_dotfiles` (any package with an `etc/` dir: `_root_pkg`, 2026-12-15). It sets
   `LoopbackNetworkAllowedForUrls: ["https://discord.com"]` so Discord invite
   pages opened in Brave can hand the invite to Vesktop's arRPC on
   `127.0.0.1:6463` without a permission prompt. Brave's `Preferences` file is

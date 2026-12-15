@@ -572,7 +572,7 @@ class LinkTests(ExtrasCase):
 
     def local_ai(self, features=""):
         dotset = Path(self.env["SYSUP_DOTSET_DIR"])
-        for pkg in ("cave", "ollama", "fish"):
+        for pkg in ("cave", "ollama/etc", "fish"):
             (dotset / pkg).mkdir(parents=True, exist_ok=True)
         state = self.home / ".state/dots"
         state.mkdir(parents=True)
