@@ -841,6 +841,23 @@ class UpgradeFailureReportingTests(FixtureCase):
         self.assertEqual(solo.read_text(), "Server = https://solo.example/$repo\n")
         self.assertIn("dropped failing mirror(s) from the mirrorlists: mirror5.krfoss.org", r.stdout)
 
+    def test_breaking_downgrade_retried_without_downgrades(self):
+        # cachyos-v3 kept pcre2 10.49 while core-v3 + multilib moved to 10.50 (2026-12-15):
+        # -Syuu downgraded it and broke lib32-pcre2, which failed the whole upgrade.
+        self.mock("paru", "\n".join([
+            'echo "paru $*" >> "$CALLS"',
+            '[[ " $* " == *" -Syu "* ]] && { echo "there is nothing to do"; exit 0; }',
+            'echo "warning: pcre2: downgrading from version 10.50-1.1 to version 10.49-2"',
+            'echo "error: failed to prepare transaction (could not satisfy dependencies)"',
+            "echo \":: installing pcre2 (10.49-2) breaks dependency 'pcre2=10.50' required by lib32-pcre2\"",
+            "exit 1",
+        ]))
+        r = self.shell("_syuu")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        calls = Path(self.env["CALLS"]).read_text().splitlines()
+        self.assertEqual([c.split()[1] for c in calls if c.startswith("paru ")], ["-Syuu", "-Syu"])
+        self.assertIn("kept pcre2: a repo offers only an older version", r.stdout)
+
     def test_successful_upgrade_leaves_no_detail(self):
         self.mock("paru", 'echo "there is nothing to do"\nexit 0')
         r = self.shell('_syuu\necho "DETAIL=[$SYUU_FAIL_DETAIL]"')

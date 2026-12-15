@@ -770,6 +770,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   read the loop from another fd. Before any run with a terminal,
   `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); a conflict aborts the rebase, warns and continues; a conflicting autostash pop, which git reports as success, stops the run, 2026-12-12)
   + `exec` relaunch (before the lock; `SYSUP_SELF_UPDATED` stops loops).
+- **Breaking downgrade (2026-12-15).** `-Syuu` takes a lower version from an earlier repo; cachyos-v3 kept `pcre2`
+  10.49 after core-v3 + multilib moved to 10.50, so it broke `lib32-pcre2` and failed every upgrade. `_syuu`: a failure with
+  `breaks dependency` and `downgrading from` lines warns `kept <pkg>` and retries once with `-Syu` (no downgrades).
 - **Failing mirror (2026-11-16).** A mirror that answers a missing file with an HTML
   error page aborts the transaction (`Maximum file size exceeded` on a `.sig`) instead of
   falling through. `_drop_failed_mirrors` (in `_syuu` and `_install_list`) comments out each

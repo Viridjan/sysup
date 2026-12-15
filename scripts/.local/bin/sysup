@@ -1127,6 +1127,18 @@ _syuu() {
             LC_MESSAGES=C LC_TIME=C _paru_log "$logfile" "${args[@]}" || rc=$?
         fi
     fi
+    # -Syuu also takes a lower version from an earlier repo; a stale copy there that breaks a
+    # dependency blocked every upgrade (cachyos-v3 pcre2 10.49 vs lib32-pcre2 = 10.50, 2026-12-15).
+    # Once more without downgrades: the installed newer version stays.
+    if (( rc != 0 )) && grep -q "breaks dependency" "$logfile"; then
+        local down
+        down=$(grep -oE 'warning: [^ :]+: downgrading from' "$logfile" | awk '{ sub(/:$/, "", $2); print $2 }' | sort -u | tr '\n' ' ')
+        if [[ -n "$down" ]]; then
+            warn "kept ${down% }: a repo offers only an older version that breaks a dependency — upgrading without downgrades"
+            rc=0
+            LC_MESSAGES=C LC_TIME=C _paru_log "$logfile" "${args[@]/#-Syuu/-Syu}" || rc=$?
+        fi
+    fi
     # Partial runs still recorded: every finished build is a valid data point.
     _record_build_times "$logfile" || true
     if (( rc == 0 )); then
