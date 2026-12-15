@@ -547,6 +547,9 @@ the command in the repo at lowest priority when HEAD differs from
 `~/.local/state/dots/builds/<name>`. A dirty tree is skipped with a warning
 (neither pulled nor built); a failed pull/build records `build:<name>` and
 doesn't stamp. Software built from a git repo (dux-player) goes here, not `.install-scripts.list`.
+Its build tools are packages in every app set that builds it, written next to `go` (2026-12-15: dux-player's
+bundled dux-qt-base needs the makedepends of `dux-qt-base/distro/arch/PKGBUILD` + `cpptrace`; take the
+whole list from there, a missing one fails at CMake one package at a time).
 
 `TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
 
@@ -833,7 +836,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   understand-anything (marketplace `Egonex-AI/Understand-Anything`);
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
-  `plugin update` answers "not found", 2026-11-27).
+  `plugin update` answers "not found", 2026-11-27). A failed marketplace refresh names its cause in the warning
+  (last output line, or "timed out after 300 s"; 2026-12-15).
 - **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
   then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), `_show_status` (`--status`, also cut from the report), recap. A prompt inside a `--check` check would be invisible.
 - **Audit list.** `AUDIT_CHECKS` is the one list `phase_audit` and `--check`
