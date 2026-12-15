@@ -1368,8 +1368,8 @@ class ReviewFollowupTests(FixtureCase):
         self.assertIn("RAN --update\nRAN --actions\nRC=4", r.stdout, r.stderr)
 
     def test_menu_runs_ticked_activities_in_order(self):
-        for keys, want in (("run", ["--update --launchers"]),             # what starts ticked
-                           ("dotfiles check run", ["--check", "--update --launchers"]),  # the update pulled already
+        for keys, want in (("run", ["--update --rebuild --launchers"]),             # what starts ticked
+                           ("dotfiles check run", ["--check", "--update --rebuild --launchers"]),  # the update pulled already
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1400,9 +1400,9 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_options_toggle_and_pass_through(self):
         # on the main screen: dotfiles to pull, clean on, push, off again, update
         calls = self.menu("dotfiles --clean dotfiles dotfiles run")
-        self.assertEqual(calls, ["run --update --clean --launchers"])
+        self.assertEqual(calls, ["run --update --clean --rebuild --launchers"])
         # An option ticks its activity; unticking the activity drops its options.
-        for keys, want in (("--launchers --deep run", ["--check --deep", "--update"]),
+        for keys, want in (("--launchers --deep run", ["--check --deep", "--update --rebuild"]),
                            ("--rebuild update run check run", ["--check"])):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
@@ -1419,14 +1419,14 @@ class ReviewFollowupTests(FixtureCase):
                            ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"]),
                            ("update dotfiles dotfiles dotfiles run check run", ["--check"]),
                            ("check dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
-                                                            "--update --launchers"])):
+                                                            "--update --rebuild --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_saves_settings_before_anything_else(self):
         # Push runs first, then the upload; alone it runs alone.
         for keys, want in (("dotfiles dotfiles check run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
-                                                            "--update --launchers"]),
+                                                            "--update --rebuild --launchers"]),
                            ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()

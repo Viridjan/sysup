@@ -18,7 +18,7 @@ Activities have a tick box: **System check**, **Upgrade + install** (the only on
 **Dotfiles**, which Enter switches between off, **pull** (latest repo from GitHub, linked and applied) and **push** (saves
 this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks before each
 step; runs before everything else). Options sit below their activity: **Deep check** (Lynis and files
-no package owns), **Clean caches**, **Rebuild packages**, **Clean launchers** (ticked at the start; also runs with the
+no package owns), **Clean caches**, **Rebuild packages** (ticked at the start), **Clean launchers** (ticked at the start; also runs with the
 upgrade). Enter ticks or unticks; the **Run** row at the top starts the ticked ones one after the other. The first one
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked

@@ -1156,7 +1156,9 @@ def main(argv) -> int:
         print(github_account(cfg))
         return 0
     if cmd == "repos" and not args:
-        repo, cfg = load_repo(), load_local()
+        # Resolved config: the default marks come from the app set's features (all-repos).
+        repo = load_repo()
+        cfg = effective(repo, persist=False)
         acct = github_account(cfg)
         try:
             listing = gh_repos(acct) if acct else ConfigError("no account: gh not logged in, set one in Profile")

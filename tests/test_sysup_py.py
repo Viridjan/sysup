@@ -825,6 +825,15 @@ class RepoMenuTests(Tmp):
         self.assertEqual(rows[2][3], "new  — fresh")
         self.assertEqual(rows[3][3], "old  (cloned)")
 
+    def test_repos_command_marks_from_the_resolved_layers(self):
+        # all-repos comes from the machine/app set, not the local file: the menu marked only sysup (2026-12-15).
+        (self.dots / "apps/light.toml").write_text('description = "Some"\nfeatures = ["all-repos"]\n')
+        self.cfg_path.write_text('profile = "surface"\n')   # app set unset: the machine suggests light
+        r = self.cli("repos", PATH="")   # no gh: the account row only says why
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rows = [l.split("\t") for l in r.stdout.splitlines()]
+        self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "projects.toml"], [("sysup", "x"), ("app", "x")])
+
     def test_saved_selection_drives_marks(self):
         self.assertEqual([r[2] for r in self.rows(sel=["app", "Me/new"])], [" ", "x", "x", " "])
 
