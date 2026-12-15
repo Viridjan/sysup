@@ -933,6 +933,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   The same file (`discord-loopback.json`) also forces spell check on with
   `SpellcheckLanguage: ["en-GB", "it"]` (2026-11-10), and `EnableMediaRouter: false` (2026-11-24: no
   Cast; stops its SSDP discovery to 239.255.255.250:1900, which OpenSnitch flagged).
+  Default search engine DuckDuckGo (`DefaultSearchProvider*`, 2026-12-15, user; a policy, so Brave's setting is locked).
   `ExtensionInstallBlocklist`: 1clickVPN (`fcfhplploccackoneaefokcmbjfbkenj`, free VPN extension with
   proxy + all-site webRequest, found via OpenSnitch 2026-11-24); a blocklisted installed extension is disabled.
 - **Italian spell check (2026-11-10).** `hunspell-it/en_gb/en_us` in `[paru].install`
