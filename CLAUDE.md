@@ -905,7 +905,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   written by `dms_import`; a merge niri rejects (`_dms_valid`) falls back to the live file; an empty repo file = left to DMS.
   `_niri_keep_live`: a real file where a niri link goes is adopted or backed up (`ln -sf` silently lost it before).
   New files are reported by name only. Tests: `tests/test_sysup_stow_settings.py` (real git + stow).
-- **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls `qwen3.5` (`models=` array; DeepSeek
+- **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls app set viridjan's `[ollama] models` (qwen3.5 + nomic-embed-text; a `models=` array until 2026-12-15; DeepSeek
   and the `dsh` harness were removed the same day at user request). `limits.conf`: `CPUQuota=800%` (8 of 16 threads), `MemoryHigh=60%` — user
   rejected `MemoryMax` because it OOM-kills — `HSA_CU_MASK=0:0-23` (24 of 40 CUs = 60% GPU
   compute, unverified with ollama's bundled ROCm), `OLLAMA_KEEP_ALIVE=1m`).

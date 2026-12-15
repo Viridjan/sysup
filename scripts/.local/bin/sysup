@@ -3681,8 +3681,9 @@ setup_ollama() {
     fi
 
     # Re-pulling an unchanged tag only checks the manifest, so updates call this too.
-    local models=(qwen3.5) model mf
-    _has_feature rag-stack && models+=(nomic-embed-text)  # embeddings for claude-context + LightRAG
+    # The layers' [ollama] models (plan ollama-models.list).
+    local models=() model mf
+    mapfile -t models < <(_pkg_list "$SYSUP_PLAN_DIR/ollama-models.list" 2>/dev/null | awk '{ print $1 }' || true)
     for model in "${models[@]}"; do
         info "Pulling ollama model: $model..."
         timeout 1800 ollama pull "$model" &>/dev/null \

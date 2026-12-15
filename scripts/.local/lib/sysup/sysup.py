@@ -90,7 +90,7 @@ ACTIONS = {
     "export": ("dotfiles", "Save live settings to repository", "Copy live DMS overrides (not colors) into the repo; commit after."),
     "claude": ("apps", "Install Claude Code plugins", "Install Claude Code plugins, skills and MCP setup."),
     "caveman-code": ("apps", "Install caveman-code", "Install the npm command and refresh its local links."),
-    "ollama": ("apps", "Download Ollama model", "Pull qwen3.5 and rebuild the Modelfile models (ollama-model feature)."),
+    "ollama": ("apps", "Download Ollama model", "Pull the [ollama] models and rebuild the Modelfile models (ollama-model feature)."),
     "repos": ("apps", "Clone selected repos", "Clone the repos chosen in the menu's repo list (projects.toml by default) into ~/Projects."),
     "vms": ("apps", "Prepare Windows virtual machine", "Create VM storage directories and download the Windows container image."),
     "launchers": ("launchers", "Maintain application launchers", "Remove Steam game launchers (Big Picture off) and stale app launchers."),

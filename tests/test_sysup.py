@@ -2243,6 +2243,7 @@ class OllamaUpdateTests(FixtureCase):
         mf = self.home / "Projects/dots/scripts/.local/share/ollama"
         mf.mkdir(parents=True)
         (mf / "qwen3.5.Modelfile").write_text("FROM x\n")
+        Path(self.env["SYSUP_PLAN_DIR"], "ollama-models.list").write_text("qwen3.5\n")
 
     def calls(self):
         f = Path(self.env["CALLS"])

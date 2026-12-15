@@ -207,3 +207,10 @@ command = "supernote-mcp"       # finds the tablet on the local network; nothing
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
+
+[ollama]
+# Pulled by setup_ollama (feature ollama-model; daily in update_ollama); a <name>.Modelfile then rebuilds <name>.
+models = [
+    "qwen3.5",
+    "nomic-embed-text",  # embeddings for claude-context + LightRAG (rag-stack)
+]
