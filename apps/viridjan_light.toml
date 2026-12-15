@@ -41,7 +41,9 @@ install = [
     "claude-code",
     "tmux",
     "go",  # builds dux-player (projects.toml)
-    "cmake", "ninja",  # dux-player QTBASE=1 build (strip: binutils, base-devel)
+    # dux-player QTBASE=1 build (makedepends of dux-qt-base/distro/arch/PKGBUILD; strip: binutils, base-devel)
+    "cmake", "ninja", "cli11", "vulkan-headers", "wayland-protocols", "qt6-shadertools", "spirv-tools",
+    "cpptrace",  # dux-qt-base runtime dependency
     "git-filter-repo",
     "godot",
     "rust",
