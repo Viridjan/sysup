@@ -95,6 +95,7 @@ sysup/
                   + ~/.local/share/ollama/  (<name>.Modelfile, rebuilt by setup_ollama)
   windows/        ← NOT a stow package — Docker Compose for Windows 11 VM (dockur/windows, port 8006)
   rag/            ← NOT a stow package — Docker Compose for Milvus (rag-stack, 127.0.0.1:19530)
+  .claude/skills/sysup-reports/ ← repo skill: check the online reports, fix the causes in sysup (handled files: ~/.local/state/dots/reports/.reviewed)
   .githooks/      ← NOT a stow package — git hooks (secret scan + shellcheck); registered via core.hooksPath
   .github/        ← CI: unittest suite + shellcheck on push
   tests/          ← NOT a stow package — sysup, sysup.py, backup, vjsurface unittest suites (mocked system commands)
