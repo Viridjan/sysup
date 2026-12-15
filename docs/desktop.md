@@ -200,7 +200,8 @@ machines), then moves gamescope's windows to `main` (workspace 3) without focus.
 for 120 s after launch; the window may flash on the current workspace first.
 MTG Arena no longer uses it (2026-10-30): its launch options are
 `niri msg action focus-workspace media; %command%`, so it opens as
-`steam_app_2141910` and the normal rules apply.
+`steam_app_2141910`. Every other Steam game (and Dota 2) opens fullscreen (niri rule, 2026-12-15);
+MTG Arena stays windowed. Steam games get no focus ring or border: the ring showed as a strip along the top.
 
 For other gamescope options (e.g. upscaling from 1080p), call gamescope directly:
 ```

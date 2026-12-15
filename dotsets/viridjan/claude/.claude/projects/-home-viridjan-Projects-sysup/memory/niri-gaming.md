@@ -62,3 +62,8 @@ Regeneration is deterministic from `DankMaterialShell/settings.json` (files retu
 See [[project-state]], [[dms-export-clobbers-overrides]], [[feedback-verification-rigor]].
 
 **No auto-maximize (2026-10-31):** user asked to stop the first window on a workspace opening maximized → oniri dropped (config spawn removed, in `[paru].remove`). Don't re-add oniri or a lone-window-maximize rule.
+
+2026-12-15 (user): Steam games + Dota 2 open fullscreen again, except MTG Arena (steam_app_2141910, played
+windowed). The "white border on top" of games was niri's focus ring (lavender #d0bcff, same as the terminal's):
+`focus-ring { off; } border { off; }` in the steam_app_ rule. User recognised it by colour, not geometry —
+niri/X11 window size checks showed nothing.

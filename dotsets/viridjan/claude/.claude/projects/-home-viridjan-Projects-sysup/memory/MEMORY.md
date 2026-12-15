@@ -3,7 +3,7 @@
 - [User Profile](user-profile.md) — CachyOS desktop user, RX 6700 XT, dotfiles power user
 - [Project State](project-state.md) — vjupdate launcher hygiene + rebuild automation (2026-08-18); matrix/gomuks ripped out, data partitions in fstab, statusline aggregator
 - [dots shell conventions](dots-shell-conventions.md) — set -e `var=$(cmd)` trap + shellcheck directive gotcha + pre-commit guard
-- [niri gaming](niri-gaming.md) — no auto-maximize (oniri dropped); fullscreen keybinds; merge semantics (keyed=FIRST, singleton=LATER) + VRR flicker; gamescope games unmatchable → gamescope-media wrapper; MTGA dropped gamescope 2026-10-30
+- [niri gaming](niri-gaming.md) — games fullscreen except MTGA, focus ring off for steam_app_ (2026-12-15); merge semantics (keyed=FIRST, singleton=LATER) + VRR flicker; gamescope-media wrapper
 - [dms export clobbers overrides](dms-export-clobbers-overrides.md) — --dms-export used to blanket-copy auto-generated files over the repo, killed the green theme for 2 months
 - [vjupdate optimize](vjupdate-optimize.md) — --optimize automates CachyOS system tuning
 - [npm prefix setup](feedback-npm-prefix.md) — npm global prefix must be ~/.local, not /usr
