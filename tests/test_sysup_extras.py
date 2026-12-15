@@ -504,7 +504,7 @@ optimize_system
         self.env["SCRIPT"] = str(script)
         stubs = "".join(f"{n}() {{ :; }}\n" for n in (
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
-            "_estimate_aur_builds", "_restart_dms_if_changed", "_dms_versions", "_syuu", "_sync_pinned",
+            "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_syuu", "_sync_pinned",
             "_ensure_locales", "_system_hardening"))
         r = self.shell(stubs + 'sudo() { "$@"; }\n_upgrade_system up prog')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

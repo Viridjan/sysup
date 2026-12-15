@@ -838,10 +838,10 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `git restore --source` of the set, working tree only; it is cancelled when the current state can't be
   snapshotted first (`_snapshot_dotset` fails, 2026-12-13); every other caller warns and continues. Tests:
   `tests/test_sysup_backup.py` (real temp git repo).
-- **DMS restart (2026-11-08).** `_upgrade_system` snapshots `pacman -Q
-  dux-shell dux-gop quickshell` before `_syuu` and restarts `dms.service`
-  (only if active) when any changed, also after a partial failure; new DMS
-  plugins restart it too.
+- **Unit restart after upgrades (2026-11-08 DMS, any unit 2026-12-15).** Layers' `[restart.user]` / `[restart.system]`
+  `"unit" = [packages]` → plan `restart.list`; `_upgrade_system` snapshots `pacman -Q` of those packages before `_syuu`
+  and restarts each running unit whose packages changed (also after a partial failure). `desktops/niri.toml`: dms.service
+  ← dux-shell, dux-gop, quickshell. New DMS plugins restart it too.
 - **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
   understand-anything (marketplace `Egonex-AI/Understand-Anything`);
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces

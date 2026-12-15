@@ -134,8 +134,8 @@ reset_keyrings
         r = self.shell("""
 for helper in _pacman_verbose_lists _pacman_download_timeout _ensure_locales \
     _system_hardening _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
-    _check_disk_space _review_aur_updates _estimate_aur_builds _dms_versions \
-    _restart_dms_if_changed; do
+    _check_disk_space _review_aur_updates _estimate_aur_builds _unit_versions \
+    _restart_changed_units; do
     eval "$helper() { :; }"
 done
 _syuu() { return 1; }
@@ -156,8 +156,8 @@ print_recap
         r = self.shell("""
 for helper in _pacman_verbose_lists _pacman_download_timeout _ensure_locales \
     _system_hardening _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
-    _check_disk_space _review_aur_updates _estimate_aur_builds _dms_versions \
-    _restart_dms_if_changed; do
+    _check_disk_space _review_aur_updates _estimate_aur_builds _unit_versions \
+    _restart_changed_units; do
     eval "$helper() { :; }"
 done
 _syuu() { SYUU_FAIL_DETAIL="AUR build failed: foo-git"; return 1; }
@@ -1037,7 +1037,7 @@ fi
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
         stubs = "".join(f"{n}() {{ :; }}\n" for n in (
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
-            "_estimate_aur_builds", "_restart_dms_if_changed", "_dms_versions", "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_system_hardening", "_fake_joysticks_off", "_remove_orphans"))
+            "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_system_hardening", "_fake_joysticks_off", "_remove_orphans"))
         r = self.shell(stubs + '_upgrade_system up prog; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.calls(), ["paru -Syuu --noconfirm --ignore vectorcraft-bin,go",
@@ -3224,7 +3224,7 @@ class OrphanRemovalTests(FixtureCase):
     STUBS = "".join(f"{n}() {{ :; }}\n" for n in (
         "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_system_hardening", "_fake_joysticks_off",
         "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
-        "_estimate_aur_builds", "_dms_versions", "_restart_dms_if_changed", "_sync_pinned"))
+        "_estimate_aur_builds", "_unit_versions", "_restart_changed_units", "_sync_pinned"))
 
     def setup_mocks(self, rns_rc=0):
         self.mock("pacman", '[ "$1" = -Qdtq ] && { printf "old-dep\\nlinux-firmware\\nlisted-dep\\n"; exit 0; }\n'
@@ -3320,6 +3320,8 @@ class FailureReportTests(FixtureCase):
 
 class DmsRestartTests(FixtureCase):
     def run_upgrade(self, before, after, active=True):
+        Path(self.env["SYSUP_PLAN_DIR"], "restart.list").write_text(
+            "user\tdms.service\tdux-shell dux-gop quickshell\nsystem\tollama.service\tollama\n")
         # pacman -Q prints the "before" versions until the upgrade writes a marker.
         self.mock("pacman", f'''[[ "$1" == -Qdtq ]] && exit 0
 [[ "$1" == -Q ]] || exit 1
@@ -3340,6 +3342,14 @@ _upgrade_system done upgrading''')
         r = self.run_upgrade("dux-shell 1-1\\nquickshell 1-1\\n", "dux-shell 2-1\\nquickshell 1-1\\n")
         self.assertIn("systemctl --user restart dms.service", self.calls(), r.stdout + r.stderr)
         self.assertIn("updated: dux-shell", r.stdout)
+
+    def test_restart_any_listed_unit_whose_package_changed(self):
+        self.mock("sudo", '"$@"')
+        r = self.run_upgrade("dux-shell 1-1\nollama 1-1\n", "dux-shell 1-1\nollama 2-1\n")
+        calls = self.calls()
+        self.assertIn("systemctl restart ollama.service", calls, r.stdout + r.stderr)
+        self.assertNotIn("restart dms.service", calls)
+        self.assertIn("ollama.service restarted (updated: ollama)", r.stdout)
 
     def test_no_restart_when_unchanged(self):
         self.run_upgrade("dux-shell 1-1\\n", "dux-shell 1-1\\n")

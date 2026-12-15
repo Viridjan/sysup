@@ -348,6 +348,13 @@ def resolve(repo: Repo, cfg: dict) -> dict:
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow")}.items():
         out[key] = layered(repo, cfg, src, fld)
+    # Units restarted when their packages change ([restart.user] / [restart.system]): kind, unit, packages.
+    restart = {}
+    for layer in layers(repo, cfg):
+        for kind in ("system", "user"):
+            for unit, pkgs in layer.get("restart", {}).get(kind, {}).items():
+                restart[(kind, unit)] = _uniq(restart.get((kind, unit), []) + list(pkgs))
+    out["restart"] = [f"{k}\t{u}\t{' '.join(p)}" for (k, u), p in restart.items()]
     # MCP servers ([mcp.<name>], later layers win): name, command, codex 0/1, Codex startup ms ("-": none), env…
     servers = {}
     for layer in layers(repo, cfg):
@@ -520,7 +527,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "mcp.list": r["mcp"],
+        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "mcp.list": r["mcp"], "restart.list": r["restart"],
         "flatpak-install.list": r["flatpak_install"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],

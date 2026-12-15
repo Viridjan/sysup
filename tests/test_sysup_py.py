@@ -825,6 +825,13 @@ class RepoMenuTests(Tmp):
         self.assertEqual(rows[2][3], "new  — fresh")
         self.assertEqual(rows[3][3], "old  (cloned)")
 
+    def test_restart_tables_become_the_restart_list(self):
+        self.repo.packages["restart"] = {"user": {"a.service": ["p1"]}}
+        self.repo.apps["full"]["restart"] = {"user": {"a.service": ["p2", "p1"]}, "system": {"b": ["p3"]}}
+        out = self.root / "plan"
+        S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
+        self.assertEqual((out / "restart.list").read_text().splitlines(), ["user\ta.service\tp1 p2", "system\tb\tp3"])
+
     def test_mcp_tables_become_the_mcp_list(self):
         self.repo.apps["full"]["mcp"] = {"one": {"command": "one-mcp", "env": ["K=v"], "codex": True, "codex_timeout_ms": 5}}
         self.repo.profiles["desktop"]["mcp"] = {"two": {"command": "two-mcp"}}

@@ -38,6 +38,10 @@ enable = ["greetd"]
 # fresh install, so niri came up empty on Plancia (2026-12-08). dsearch: DMS file search.
 user = ["dms.service", "dsearch"]
 
+[restart.user]
+# Restarted after an upgrade that changed one of these packages (only while running).
+"dms.service" = ["dux-shell", "dux-gop", "quickshell"]
+
 [autostart]
 # Login commands (niri spawn-sh-at-startup, generated into ~/.config/niri/cfg/autostart.kdl).
 # App sets and machines add theirs, local config [autostart] add/remove per PC.
