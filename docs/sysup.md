@@ -23,7 +23,8 @@ upgrade). Enter ticks or unticks; the **Run** row at the top starts the ticked o
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.
 **Upgrade + install** ends with the unlisted-apps picker when there are any: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time.
-**System setup**, **App setup** and **Accounts + keys** list the one-time steps: the ones not done yet are already marked,
+**Setup** (its label counts the open steps) holds **First run or resume setup** while the first run isn't finished,
+then **System setup**, **App setup** and **Accounts + keys**, which list the one-time steps: the ones not done yet are already marked,
 done ones can run again. Enter marks a step and Ctrl-R or the Run row starts the selection.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is

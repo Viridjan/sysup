@@ -5485,8 +5485,6 @@ _menu() {
         # starts the ticked activities top to bottom. ">" marks a submenu.
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
                 "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
-            ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
-                "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
                     "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account | Fingerprint: enroll, reset or delete" \
@@ -5506,12 +5504,11 @@ _menu() {
                     "Gets the latest repository from GitHub | Links the configuration files and applies the DMS settings: the repository's version wins, this PC's one is backed up | Upgrade + install already does this | Unticks Dotfiles push" \
                 --launchers "      [ ] Clean launchers" \
                     "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles pull" \
-                SETUP    "" "" \
+                setup    "Setup ($(_menu_setup_todo "$setup")) >" \
+                    "First run or resume setup, while it is not finished | System setup, App setup, Accounts + keys: one-time steps | Steps not done yet are already marked when you open a group" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
-        rows=$(S="$setup" awk -F'\t' '$1 != "SETUP" { print; next }
-            { n = split(ENVIRON["S"], l, "\n"); for (i = 1; i <= n; i++) if (split(l[i], f, "\t") > 3) print f[1] "\t" f[2] "\t" f[3] }' <<< "$rows" \
-            | awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1')
+        rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
         mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" \
                   --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
@@ -5555,11 +5552,37 @@ _menu() {
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
                 (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
-            first)   _menu_run "$self" --first-run "${opts[@]}" || return; return 0 ;;
-            setup-*) ids=$(_menu_steps "$(awk -F'\t' -v id="$mode" '$1 == id { print $4 }' <<< "$setup")") || continue; _menu_run "$self" --actions "$ids" || return; return 0 ;;
+            setup)   _MENU_RAN=""; _menu_setup; [[ -z "$_MENU_RAN" ]] || return "$_MENU_RAN" ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
             *)       return 0 ;;
         esac
+    done
+}
+
+# "N to do", "first run not finished" or "done" for the main menu's Setup row.
+_menu_setup_todo() {
+    local n
+    _first_run_pending && { echo "first run not finished"; return 0; }
+    n=$(awk -F'\t' 'match($2, /\([0-9]+ to do/) { n += substr($2, RSTART + 1, RLENGTH - 7) } END { print n + 0 }' <<< "$1")
+    (( n )) && echo "$n to do" || echo "done"
+}
+
+# Setup screen (2026-12-15, user): the first run while unfinished, then the one-time step groups.
+# A run ends the menu: its status goes back through _MENU_RAN.
+_menu_setup() {
+    local rows pick ids rc=0
+    while :; do
+        rows=$( ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
+                    "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
+                awk -F'\t' -v OFS='\t' 'NF > 3 { print $1, $2, $3 }' <<< "$setup")
+        [[ -n "$rows" ]] || { info "no setup steps for this PC"; _menu_pause; return 0; }
+        pick=$(fzf "${_MENU_ONE[@]}" --height=~12 --header='Enter: open or run   q: back' <<< "$rows") || return 0
+        case "${pick%%$'\t'*}" in
+            first) _menu_run "$self" --first-run "${opts[@]}" || rc=$? ;;
+            *) ids=$(_menu_steps "$(awk -F'\t' -v id="${pick%%$'\t'*}" '$1 == id { print $4 }' <<< "$setup")") || continue
+               _menu_run "$self" --actions "$ids" || rc=$? ;;
+        esac
+        _MENU_RAN=$rc; return 0
     done
 }
 

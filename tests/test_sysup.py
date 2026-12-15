@@ -1331,10 +1331,16 @@ class ReviewFollowupTests(FixtureCase):
             self.MENU_PY = py
 
     def test_menu_setup_row_lists_its_steps_then_exits(self):
-        calls = self.setup_menu("setup-apps check ESC", pick="sources fish")
+        calls = self.setup_menu("setup setup-apps check ESC", pick="sources fish")
         self.assertEqual(calls, ["py menu sources fish", "run --actions sources,fish"])  # no return to the menu
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
         self.assertIn("load:pos(5)+toggle+first", fzf)  # RUN, header, sources, header, fish (never run: marked)
+
+    def test_setup_row_counts_open_steps(self):
+        rows = "a\\tSystem setup (2 to do) >\\td\\tx\\nb\\tApp setup (done) >\\td\\ty\\nc\\tAccounts + keys (1 to do) >\\td\\tz"
+        r = self.shell(f"_first_run_pending() {{ return 1; }}; _menu_setup_todo $'{rows}'; _menu_setup_todo ''; "
+                       "_first_run_pending() { return 0; }; _menu_setup_todo ''")
+        self.assertEqual(r.stdout.split("\n")[:3], ["3 to do", "done", "first run not finished"], r.stderr)
 
     def test_menu_run_checks_github_again_once_a_minute(self):
         # The first child of a choice runs with the update check on; the next ones skip it.
@@ -1367,7 +1373,7 @@ class ReviewFollowupTests(FixtureCase):
         pending = self.MENU_PY.replace('_py() { [ "$1" = menu ] || return 1',
                                        '_py() { [ "$1" = first-run ] && { echo pending; return 0; }; [ "$1" = menu ] || return 1')
         self._menu_fzf()
-        self.env.update(KEYS="first")
+        self.env.update(KEYS="setup first")   # inside the Setup screen (2026-12-15)
         r = self.shell(pending + '_menu')
         self.assertIn("run --first-run", Path(self.env["CALLS"]).read_text(), r.stderr)
         Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()

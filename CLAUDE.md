@@ -786,7 +786,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
   installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
-  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / first run (while pending) / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles push (`--actions stow-settings`, own child, then `--actions dotfiles-export`; listed next to pull, runs first) / `[ ]` Dotfiles pull (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update) — push and pull untick each other (2026-12-15, user) / System setup >, App setup >, Accounts + keys > (`sysup.py setup-rows`, 2026-12-14: one-time steps by `ACTIONS` group, label counts the open ones) / Repos >. Ticking an option ticks its activity (not Clean launchers), unticking the activity drops them. Run does push (stow-settings failure ends everything), check, update, pull;
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[ ]` `--rebuild`) / `[ ]` Dotfiles push (`--actions stow-settings`, own child, then `--actions dotfiles-export`; listed next to pull, runs first) / `[ ]` Dotfiles pull (`--actions dotfiles`; `[x]` `--launchers`, also passed to the update) — push and pull untick each other (2026-12-15, user) / Setup (N to do) > (`_menu_setup`, 2026-12-15, user: first run while pending, then System setup >, App setup >, Accounts + keys > = `sysup.py setup-rows`, one-time steps by `ACTIONS` group, labels count the open ones; `_menu_setup_todo` sums them) / Repos >. Ticking an option ticks its activity (not Clean launchers), unticking the activity drops them. Run does push (stow-settings failure ends everything), check, update, pull;
   the first `_menu_run` child of a choice runs with `SYSUP_SELF_UPDATED` cleared, so it fetches and pulls again (at most once a minute, 2026-12-15); a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
   rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
@@ -795,9 +795,9 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   + every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
   starts with `_first_run_setup` (numbered pickers: machine and app set from `sysup.py choices`, desktop 1/2/3; `_pick_choice`). It stamps `first_run = "in-progress"` first and the date
   (`sysup.py first-run done`) only when nothing failed (2026-12-09); an in-progress one is resumed from the
-  menu's "First run or resume setup" row without asking again. While `_first_run_pending` (`sysup.py first-run`: no stamp and no dated `[once]`
+  menu's Setup > "First run or resume setup" row without asking again. While `_first_run_pending` (`sysup.py first-run`: no stamp and no dated `[once]`
   entry — dated entries = machine set up before the stamp existed), bare `sysup` in a terminal runs it
-  instead of the menu (checked before the menu/help branch); the menu shows the
+  instead of the menu (checked before the menu/help branch); the Setup screen shows the
   first-run row only while pending;
   repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: projects.toml entries + the `github`
   account's non-archived repos (`gh repo list`), current `[select] repos` pre-marked (fzf `load:pos(N)+toggle`;
