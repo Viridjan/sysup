@@ -75,3 +75,4 @@
 - [app review](app-review.md) — 2026-12-14 System check scores apps, then marks to remove / to keep per machine; never auto-apply received reports (public topic)
 - [compatibility](feedback-compatibility.md) — breaking backward compatibility in sysup is fine, but always tell the user what broke
 - [Stow settings](stow-settings.md) — 2026-12-14 adopt + DMS save + online report in one option; always runs before links/update; launchers cleanup on by default
+- [generic tables](feedback-generic-tables.md) — special cases → TOML tables + one loop ([mcp], [restart], [[ini]], [mime], [input], _REPO_KEYS); no per-app functions
