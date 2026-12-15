@@ -5505,7 +5505,7 @@ _menu() {
                 --launchers "      [ ] Clean launchers" \
                     "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or Dotfiles pull" \
                 setup    "Setup ($(_menu_setup_todo "$setup")) >" \
-                    "First run or resume setup, while it is not finished | System setup, App setup, Accounts + keys: one-time steps | Steps not done yet are already marked when you open a group" \
+                    "One-time steps: system, apps, accounts and keys, in one table | Steps not done yet are already marked, done ones can run again | While the first run is not finished, it resumes it instead" \
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
@@ -5552,7 +5552,12 @@ _menu() {
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
                 (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
-            setup)   _MENU_RAN=""; _menu_setup; [[ -z "$_MENU_RAN" ]] || return "$_MENU_RAN" ;;
+            # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
+            setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
+                     ids=$(awk -F'\t' 'NF > 3 { printf "%s%s", s, $4; s = "," }' <<< "$setup")
+                     [[ -n "$ids" ]] || continue
+                     ids=$(_menu_steps "$ids") || continue
+                     _menu_run "$self" --actions "$ids" || return; return 0 ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
             *)       return 0 ;;
         esac
@@ -5565,25 +5570,6 @@ _menu_setup_todo() {
     _first_run_pending && { echo "first run not finished"; return 0; }
     n=$(awk -F'\t' 'match($2, /\([0-9]+ to do/) { n += substr($2, RSTART + 1, RLENGTH - 7) } END { print n + 0 }' <<< "$1")
     (( n )) && echo "$n to do" || echo "done"
-}
-
-# Setup screen (2026-12-15, user): the first run while unfinished, then the one-time step groups.
-# A run ends the menu: its status goes back through _MENU_RAN.
-_menu_setup() {
-    local rows pick ids rc=0
-    while :; do
-        rows=$( ! _first_run_pending || printf '%s\t%s\t%s\n' first "First run or resume setup" \
-                    "Asks for this PC's machine, apps and desktop | Installs the apps | Links the dotfiles | Configures services and one-time steps"
-                awk -F'\t' -v OFS='\t' 'NF > 3 { print $1, $2, $3 }' <<< "$setup")
-        [[ -n "$rows" ]] || { info "no setup steps for this PC"; _menu_pause; return 0; }
-        pick=$(fzf "${_MENU_ONE[@]}" --height=~12 --header='Enter: open or run   q: back' <<< "$rows") || return 0
-        case "${pick%%$'\t'*}" in
-            first) _menu_run "$self" --first-run "${opts[@]}" || rc=$? ;;
-            *) ids=$(_menu_steps "$(awk -F'\t' -v id="${pick%%$'\t'*}" '$1 == id { print $4 }' <<< "$setup")") || continue
-               _menu_run "$self" --actions "$ids" || rc=$? ;;
-        esac
-        _MENU_RAN=$rc; return 0
-    done
 }
 
 # New-machine set: packages, links, services, plus every one-time action never run.
@@ -5670,18 +5656,19 @@ _menu_pick() {
 # awk: n = fzf line of a row, after the RUN row and a header per group (field 2).
 _MENU_POS='NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }'
 
-# One-time steps of a setup row (IDs comma-separated): the ones not done yet start marked.
+# One-time steps (IDs comma-separated) as a table: the ones not done yet start marked.
 # Prints the marked IDs comma-separated; fails on Esc or no marks.
 _menu_steps() {
     local rows ids marks
     # shellcheck disable=SC2086 # one ID per word
     rows=$(_py menu ${1//,/ }) || return 1
     marks=$(awk -F'\t' "$_MENU_POS"' $4 == "never run" { printf "pos(%d)+toggle+", n }' <<< "$rows")
-    # Display column: label + state; field 3 = description.
+    # Display column: a table of area, step and state; field 3 = description.
     ids=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Run marked steps\t\n" }
             $2 != g { g = $2; printf "\t── %s ──\t\n", g }
-            { printf "%s\t   %-38s %s\t%s\n", $1, $3, $4, $5 }' <<< "$rows" \
-        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first") || return 1
+            { printf "%s\t   %-16s %-38s %s\t%s\n", $1, $6, $3, $4, $5 }' <<< "$rows" \
+        | _menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first" \
+            --header=$'Enter/Tab: mark   ▶ Run or Ctrl-R   q: back\n\n   Area             Step                                   State') || return 1
     [[ -n "$ids" ]] || return 1
     printf '%s\n' "${ids//$'\n'/,}"
 }

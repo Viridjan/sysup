@@ -841,19 +841,20 @@ def once_state(cfg: dict, i: str) -> str:
 
 
 def menu_rows(repo: Repo, cfg: dict, ids) -> list:
-    """TSV rows id, group, label, state, description of the one-time steps among `ids`: open ones,
+    """TSV rows id, group, label, state, description, area of the one-time steps among `ids`: open ones,
     then those already done or skipped. The other actions have their own rows in the main menu."""
     unknown = [i for i in ids if i not in ACTIONS]
     if unknown:
         raise ConfigError(f"no menu entry for: {' '.join(unknown)}")
     groups = {"not done yet": [i for i in ONCE if i not in cfg["once"]],
               "done or skipped": [i for i in ONCE if i in cfg["once"]]}
-    return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i), ACTIONS[i][2]))
+    return ["\t".join((i, g, ACTIONS[i][1], once_state(cfg, i), ACTIONS[i][2], AREAS.get(ACTIONS[i][0], ACTIONS[i][0])))
             for g, group in groups.items() for i in group if i in ids and offered(repo, cfg, i)]
 
 
-# Main menu rows that list the one-time steps of one ACTIONS group.
+# Setup counts and lists the one-time steps of these ACTIONS groups; AREAS = their table column.
 SETUP_GROUPS = {"system": "System setup", "apps": "App setup", "accounts": "Accounts + keys"}
+AREAS = {"system": "System", "apps": "Apps", "accounts": "Accounts + keys"}
 
 
 def setup_rows(repo: Repo, cfg: dict) -> list:

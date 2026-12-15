@@ -29,7 +29,7 @@ app set and the desktop(s), then does sources, install (orphans
 removed and the system upgraded before anything new is installed — every `sysup` upgrade does
 this), links, DMS, services, and pending one-time actions. It attempts selected repository
 clones after SSH setup. On a new machine, plain `sysup` starts setup. If setup is interrupted
-or records a failure, choose **Setup > First run or resume setup** from the menu. The installer installs git/python itself
+or records a failure, choose **Setup** from the menu. The installer installs git/python itself
 only if missing (with a full upgrade, never a partial one). Safe to re-run.
 
 ### When it's done

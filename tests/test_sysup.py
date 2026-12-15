@@ -1261,7 +1261,7 @@ class ReviewFollowupTests(FixtureCase):
     def _menu_fzf(self):
         # Single-select screens answer the next word of $KEYS (ESC = Esc key);
         # the action list answers the IDs in $PICK (ESC as PICK = Esc).
-        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"\n'
+        self.mock("fzf", 'a="$*"; echo "fzf ${a//$\'\\n\'/ }" >> "$CALLS"\n'
                          'if [[ " $* " == *" --no-multi "* ]]; then\n'
                          '  n=$(cat "$CALLS.n" 2>/dev/null || echo 0); echo $((n+1)) > "$CALLS.n"\n'
                          '  k=$(echo $KEYS | cut -d" " -f$((n+1))); [ "$k" = ESC ] && exit 130\n'
@@ -1331,7 +1331,7 @@ class ReviewFollowupTests(FixtureCase):
             self.MENU_PY = py
 
     def test_menu_setup_row_lists_its_steps_then_exits(self):
-        calls = self.setup_menu("setup setup-apps check ESC", pick="sources fish")
+        calls = self.setup_menu("setup check ESC", pick="sources fish")
         self.assertEqual(calls, ["py menu sources fish", "run --actions sources,fish"])  # no return to the menu
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
         self.assertIn("load:pos(5)+toggle+first", fzf)  # RUN, header, sources, header, fish (never run: marked)
@@ -1373,11 +1373,12 @@ class ReviewFollowupTests(FixtureCase):
         pending = self.MENU_PY.replace('_py() { [ "$1" = menu ] || return 1',
                                        '_py() { [ "$1" = first-run ] && { echo pending; return 0; }; [ "$1" = menu ] || return 1')
         self._menu_fzf()
-        self.env.update(KEYS="setup first")   # inside the Setup screen (2026-12-15)
+        self.env.update(KEYS="setup")   # Setup resumes an unfinished first run (2026-12-15)
         r = self.shell(pending + '_menu')
         self.assertIn("run --first-run", Path(self.env["CALLS"]).read_text(), r.stderr)
         Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
-        r = self.shell(self.MENU_PY + '_menu')   # done (or unknown): no first-run row to pick
+        self.env.update(KEYS="setup ESC")
+        r = self.shell(self.MENU_PY + '_menu')   # done (or unknown): Setup lists steps, never the first run
         self.assertNotIn("run --first-run", Path(self.env["CALLS"]).read_text())
 
     def test_first_run_check_precedes_bare_menu(self):
