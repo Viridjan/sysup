@@ -5546,7 +5546,9 @@ _menu() {
                         push)     args=(--actions dotfiles-export); o="" ;;
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
-                        pull)     args=(--actions dotfiles); o="--launchers" ;;
+                        # A successful update already linked and imported the same files.
+                        pull)     [[ "$on" != *" update "* ]] || (( rc )) && args=(--actions dotfiles) || continue
+                                  o="--launchers" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
@@ -5556,8 +5558,8 @@ _menu() {
                 (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
             # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
             setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
-                     ids=$(awk -F'\t' 'NF > 3 { printf "%s%s", s, $4; s = "," }' <<< "$setup")
-                     [[ -n "$ids" ]] || continue
+                     ids=${setup#*$'\t'}
+                     [[ -n "$ids" && "$ids" != "$setup" ]] || continue
                      ids=$(_menu_steps "$ids") || continue
                      _menu_run "$self" --actions "$ids" || return; return 0 ;;
             repos)   _menu_repos || continue; _menu_run "$self" --actions repos || return; return 0 ;;
@@ -5566,12 +5568,11 @@ _menu() {
     done
 }
 
-# "N to do", "first run not finished" or "done" for the main menu's Setup row.
+# "N to do", "first run not finished" or "done" for the main menu's Setup row (arg: setup-rows output).
 _menu_setup_todo() {
-    local n
+    local n=${1%%$'\t'*}
     _first_run_pending && { echo "first run not finished"; return 0; }
-    n=$(awk -F'\t' 'match($2, /\([0-9]+ to do/) { n += substr($2, RSTART + 1, RLENGTH - 7) } END { print n + 0 }' <<< "$1")
-    (( n )) && echo "$n to do" || echo "done"
+    (( ${n:-0} )) 2>/dev/null && echo "$n to do" || echo "done"
 }
 
 # New-machine set: packages, links, services, plus every one-time action never run.
@@ -5744,6 +5745,8 @@ _menu_profile() {
                 [[ -n "$new" ]] || continue
                 if new=$(_py report-url "$new"); then
                     ok "Report address: ${new:-off}"
+                    # The old topic's resume id means nothing to the new one: ntfy then sends no backlog.
+                    rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports/.last"
                     systemctl --user try-restart sysup-reports.service 2>/dev/null || true
                 fi
                 _menu_pause ;;

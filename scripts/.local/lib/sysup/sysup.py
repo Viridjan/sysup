@@ -23,7 +23,7 @@ Commands:
   first-run [start|done]              show or record setup progress
   status                              machine, app set, desktop, features, one-time actions, last check
   menu ID...                          menu rows (TSV: id group label state description)
-  setup-rows                          main menu rows of the one-time steps (TSV: id label description IDs)
+  setup-rows                          open count and IDs of Setup's one-time steps (TSV: N IDS)
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
@@ -853,23 +853,14 @@ def menu_rows(repo: Repo, cfg: dict, ids) -> list:
             for i in steps]
 
 
-# Setup counts and lists the one-time steps of these ACTIONS groups; AREAS = their category headers.
-SETUP_GROUPS = {"system": "System setup", "apps": "App setup", "accounts": "Accounts + keys"}
+# Setup counts and lists the one-time steps of these ACTIONS groups, under these category headers.
 AREAS = {"system": "System", "apps": "Apps", "accounts": "Accounts + keys"}
 
 
-def setup_rows(repo: Repo, cfg: dict) -> list:
-    """TSV rows setup-GROUP, label, description, IDs of its steps. The fingerprint has its own rows in Profile."""
-    out = []
-    for g, label in SETUP_GROUPS.items():
-        ids = [i for i in ONCE if ACTIONS[i][0] == g and i != "fingerprint" and offered(repo, cfg, i)]
-        todo = sum(i not in cfg["once"] for i in ids)
-        if ids:
-            out.append("\t".join((f"setup-{g}", f"{label} ({f'{todo} to do' if todo else 'done'}) >",
-                                  "Steps: " + ", ".join(ACTIONS[i][1] for i in ids)
-                                  + " | Opens the list, every step marked"
-                                  + " | Done ones can run again", ",".join(ids))))
-    return out
+def setup_rows(repo: Repo, cfg: dict) -> str:
+    """"N<TAB>IDS": open count and IDs of the one-time steps Setup lists. The fingerprint has its own rows in Profile."""
+    ids = [i for i in ONCE if ACTIONS[i][0] in AREAS and i != "fingerprint" and offered(repo, cfg, i)]
+    return f"{sum(i not in cfg['once'] for i in ids)}\t{','.join(ids)}"
 
 
 def actions_table(ids) -> list:
@@ -1158,7 +1149,7 @@ def main(argv) -> int:
         return 0
     if cmd == "setup-rows" and not args:
         repo = load_repo()
-        print("\n".join(setup_rows(repo, effective(repo))))
+        print(setup_rows(repo, effective(repo)))
         return 0
     if cmd == "menu" and args:
         repo = load_repo()

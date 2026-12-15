@@ -729,23 +729,19 @@ class CommandTests(Tmp):
 
     def test_setup_rows_list_their_steps_and_count_the_open_ones(self):
         self.cli("choose", "desktop")
-        rows = lambda: {l.split("\t")[0]: l.split("\t") for l in self.cli("setup-rows").stdout.splitlines()}
-        got = rows()
-        self.assertEqual(list(got), ["setup-system", "setup-apps", "setup-accounts"])
-        self.assertTrue(all(len(row) == 4 for row in got.values()), got)
-        accounts = got["setup-accounts"][3].split(",")
-        self.assertNotIn("surface-secureboot", accounts)                  # not for this PC
-        self.assertIn(f"({len(accounts)} to do)", got["setup-accounts"][1])
-        self.assertNotIn("fingerprint", accounts)                        # Profile screen
+        row = lambda: self.cli("setup-rows").stdout.strip().split("\t")
+        n, ids = row()
+        ids = ids.split(",")
+        self.assertNotIn("surface-secureboot", ids)                       # not for this PC
+        self.assertNotIn("fingerprint", ids)                              # Profile screen
+        self.assertEqual(int(n), len(ids))
         self.cli("once-skip", "bitwarden")
-        self.cli("once-done", *[i for i in accounts if i not in ("bitwarden", "ssh-key")])
-        self.assertIn("(1 to do) >", rows()["setup-accounts"][1])
+        self.cli("once-done", *[i for i in ids if i not in ("bitwarden", "ssh-key")])
+        self.assertEqual(row()[0], "1")
         self.cli("once-done", "ssh-key")
-        row = rows()["setup-accounts"]
-        self.assertIn("(done) >", row[1])
-        self.assertEqual(row[3].split(","), accounts)                     # done ones can run again
-        # Every one-time step has a row.
-        self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.SETUP_GROUPS))
+        self.assertEqual(row(), ["0", ",".join(ids)])                     # done ones can run again
+        # Every one-time step has a category.
+        self.assertEqual({S.ACTIONS[i][0] for i in S.ONCE}, set(S.AREAS))
 
     def test_every_menu_order_id_has_a_menu_entry(self):
         script = (ROOT / "scripts/.local/bin/sysup").read_text()

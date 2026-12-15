@@ -1323,7 +1323,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def setup_menu(self, keys, pick=""):
         py = self.MENU_PY
-        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf 'setup-apps\\tApp setup (1 to do) >\\td\\tsources,fish\\n'; return 0; }
+        self.MENU_PY = py.replace('[ "$1" = menu ] ||', """[ "$1" != setup-rows ] || { printf '1\\tsources,fish\\n'; return 0; }
 [ "$1" = menu ] ||""")
         try:
             return self.menu(keys, pick=pick)
@@ -1348,8 +1348,7 @@ class ReviewFollowupTests(FixtureCase):
         self.assertEqual(key("'RUN'", "'a'"), "accept")
 
     def test_setup_row_counts_open_steps(self):
-        rows = "a\\tSystem setup (2 to do) >\\td\\tx\\nb\\tApp setup (done) >\\td\\ty\\nc\\tAccounts + keys (1 to do) >\\td\\tz"
-        r = self.shell(f"_first_run_pending() {{ return 1; }}; _menu_setup_todo $'{rows}'; _menu_setup_todo ''; "
+        r = self.shell("_first_run_pending() { return 1; }; _menu_setup_todo $'3\\tx,y,z'; _menu_setup_todo $'0\\tx'; "
                        "_first_run_pending() { return 0; }; _menu_setup_todo ''")
         self.assertEqual(r.stdout.split("\n")[:3], ["3 to do", "done", "first run not finished"], r.stderr)
 
@@ -1367,10 +1366,15 @@ class ReviewFollowupTests(FixtureCase):
         self.env.update(KEYS="check run")
         r = self.shell(self.MENU_PY + '_menu_run() { echo "RAN $2"; [ "$2" != --check ] || return 3; }\n_menu || echo "RC=$?"')
         self.assertIn("RAN --check\nRAN --update\nRC=3", r.stdout, r.stderr)
+        # A pull after an update runs only when something failed (2026-12-15: the update links the same files).
+        Path(self.env["CALLS"] + ".n").unlink(missing_ok=True)
+        self.env.update(KEYS="dotfiles run")
+        r = self.shell(self.MENU_PY + '_menu_run() { echo "RAN $2"; [ "$2" != --update ] || return 4; }\n_menu || echo "RC=$?"')
+        self.assertIn("RAN --update\nRAN --actions\nRC=4", r.stdout, r.stderr)
 
     def test_menu_runs_ticked_activities_in_order(self):
         for keys, want in (("run", ["--update --launchers"]),             # what starts ticked
-                           ("dotfiles check run", ["--check", "--update --launchers", "--actions dotfiles --launchers"]),
+                           ("dotfiles check run", ["--check", "--update --launchers"]),  # the update pulled already
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1466,7 +1470,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_escape_goes_back_or_quits(self):
         # q is bound to abort (= Esc, exit 130); no search line on any screen
-        calls = self.setup_menu("setup-apps ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
+        calls = self.setup_menu("setup ESC", pick="ESC")  # Esc/q in the action list: back, nothing run
         self.assertEqual([c for c in calls if c.startswith("run")], [])
         Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         self.assertEqual(self.menu("ESC"), [])  # Esc/q on the main screen quits
