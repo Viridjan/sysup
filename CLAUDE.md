@@ -147,8 +147,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   packages only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
   there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
-  REA is desktop only too: `rea-agents` in app set `viridjan` (`ghidra` dropped 2026-12-14, user: no native binary analysis); a PC that doesn't list `rea-agents` gets
-  `_no_rea` (unregister from Claude/Codex, npm uninstall; never `rea uninstall`: it deletes the skill inside the repo).
+  REA removed everywhere (2026-12-15, user): `_no_rea` (every install/`--update`) unregisters it from Claude/Codex, deletes
+  its skills (`~/.claude/skills/` + `~/.agents/skills/reverse-engineer-anything`) and the npm tool; never `rea uninstall`.
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
   enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the
@@ -160,16 +160,14 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Setup checks:** Claude setup checks `plugin list --json` at user scope
   before installing plugins; Graphify is a CLI-installed skill, checked via
   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
-  plugin. REA (`rea-agents` in app set viridjan's `[npm]`, without its `ghidra` backend since 2026-12-14): `_setup_rea`
-  runs `rea setup --yes` for Claude (+ Codex if installed) when `claude mcp get rea`
-  fails; MCP entries and the skill (`reverse-engineer-anything`, written by `rea setup`) are untracked. Keep installation error output visible. Empty `[once]` history does
+  plugin. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
 - **App settings (2026-12-15).** `[[ini]]` entries (`file`, `section`, `key`, `value`, optional `app` = process to wait
   for) → plan `ini.list` → `_ini_settings` (dotfiles deploy, `_ini_set`). vj_desktop: qBittorrent's
   `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
-  command is installed, `codex mcp add` too with `codex`. REA stays separate (`rea setup` writes its own entries + skill).
+  command is installed, `codex mcp add` too with `codex`.
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
   `imagemagick` in `viridjan` + `viridjan_light`; `[mcp.supernote]` registers the MCP (`_setup_mcps`; claude action and, after the npm tools, every `--update`). The `/supernote` skill
   is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.

@@ -2447,18 +2447,18 @@ _no_local_ai() {
     _npm_drop openclaw openclaw
 }
 
-# REA is for the profiles that list rea-agents (vj_desktop; user, 2026-12-13); elsewhere each
-# install/--update removes it. Not `rea uninstall`: it deletes the skill through the folded
-# ~/.claude/skills link, i.e. in the repo. Ghidra is unlisted there: prune-unlisted offers it.
+# REA was dropped on every PC (2026-12-15, user). Removes what `rea setup` left: its MCP entries in Claude
+# and Codex, its skills (untracked: .gitignore), the npm tool. Never `rea uninstall`.
 _no_rea() {
-    local list="$SYSUP_PLAN_DIR/npm-install.list" c
-    [[ -r "$list" ]] && ! grep -qxF rea-agents "$list" && command -v rea &>/dev/null || return 0
+    local c skills=("${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/reverse-engineer-anything" "$HOME/.agents/skills/reverse-engineer-anything")
+    command -v rea &>/dev/null || [[ -d "${skills[0]}" || -d "${skills[1]}" ]] || return 0
     for c in claude codex; do
         command -v "$c" &>/dev/null && timeout 60 "$c" mcp get rea &>/dev/null </dev/null || continue
         local args=(mcp remove rea); [[ $c == codex ]] || args+=(-s user)
         timeout 60 "$c" "${args[@]}" &>/dev/null </dev/null && ok "unregistered: rea ($c)" \
             || _failw rea "could not unregister rea from $c"
     done
+    rm -rf -- "${skills[@]}" && ok "removed: REA skills" || _failw rea "could not remove the REA skills"
     _npm_drop rea rea-agents
 }
 
@@ -3969,7 +3969,6 @@ setup_claude() {
         _failw claude "graphify CLI missing — install graphifyy, then run: graphify install --platform claude"
     fi
 
-    _setup_rea
     _setup_rag
     _setup_mcps
 
@@ -3977,27 +3976,6 @@ setup_claude() {
     # ~/.claude/statusline.sh, which globs the version-hashed plugin paths at
     # runtime — so nothing needs regenerating after a plugin update, and this
     # function can no longer clobber a hand-edited statusline.
-}
-
-# REA (rea-agents, [npm].install): MCP server + skill for Claude Code and Codex.
-# The skill lands in the stowed ~/.claude/skills; the MCP entries live in
-# ~/.claude.json and ~/.codex/config.toml (untracked), so each machine runs setup.
-_setup_rea() {
-    grep -qxF rea-agents "$SYSUP_PLAN_DIR/npm-install.list" 2>/dev/null || return 0
-    command -v rea &>/dev/null || { warn "rea not installed — skipping REA setup (npm i -g rea-agents)"; return 0; }
-    if claude mcp get rea &>/dev/null; then
-        ok "already registered: rea (MCP)"
-        return 0
-    fi
-    local out
-    local -a clients=(--client claude_code)
-    command -v codex &>/dev/null && clients+=(--client codex)
-    if out=$(cd ~ && rea setup --yes "${clients[@]}" 2>&1); then
-        ok "registered: rea (MCP + skill)"
-    else
-        _show_install_error "$out"
-        _failw claude "REA setup failed — run manually: rea setup"
-    fi
 }
 
 # rag-stack feature (docs/rag-tools.md): Milvus container for claude-context,

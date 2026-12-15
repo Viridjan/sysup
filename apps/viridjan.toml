@@ -146,7 +146,6 @@ user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@dots.timer",
 install = [
     "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
     "@coding-solo/godot-mcp",      # run/inspect Godot projects
-    "rea-agents",                  # REA reverse-engineering MCP; setup_claude registers it. No ghidra: no native binaries
     "supernote-mcp",               # Supernote tablet MCP, [mcp.supernote] below
 ]
 

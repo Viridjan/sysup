@@ -612,28 +612,25 @@ class LinkTests(ExtrasCase):
         self.assertEqual(self.calls(), "")
         self.assertTrue(self.unit.exists())
 
-    def rea(self, listed):
-        self.plan("npm-install.list", "rea-agents\n" if listed else "other-tool\n")
+    def test_rea_leftovers_are_removed(self):
+        # REA dropped on every PC (2026-12-15): MCP entries, both skills, the npm tool.
+        skills = [self.home / ".claude/skills/reverse-engineer-anything", self.home / ".agents/skills/reverse-engineer-anything"]
+        for d in skills:
+            d.mkdir(parents=True)
         for name in ("rea", "claude", "codex"):
             self.recorder(name)
         self.recorder("npm", f'[ "$1" != uninstall ] || rm -f "{self.bin}/rea"')
-        return self.shell("_no_rea; _setup_rea; echo FAILED=$_FAILED")
-
-    def test_rea_is_removed_where_the_profile_does_not_list_it(self):
-        r = self.rea(False)
+        r = self.shell("_no_rea; echo FAILED=$_FAILED")
         calls = self.calls()
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertIn("claude mcp remove rea -s user", calls)
         self.assertIn("codex mcp remove rea\n", calls)
         self.assertIn("npm uninstall -g rea-agents", calls)
-        self.assertNotIn("rea uninstall", calls)  # deletes the skill through the folded link
-        self.assertNotIn("rea setup", calls)
-
-    def test_rea_stays_where_the_profile_lists_it(self):
-        r = self.rea(True)
-        self.assertIn("already registered: rea", r.stdout, r.stderr)
-        self.assertNotIn("remove", self.calls())
-        self.assertNotIn("uninstall", self.calls())
+        self.assertNotIn("rea uninstall", calls)
+        self.assertFalse(any(d.exists() for d in skills))
+        Path(self.env["CALLS"]).unlink()
+        r = self.shell("_no_rea; echo FAILED=$_FAILED")   # nothing left: nothing done
+        self.assertEqual(self.calls(), "", r.stdout)
 
     def test_mcp_servers_register_from_the_plan(self):
         # One loop over [mcp.*] (2026-12-15); was a function per server.
