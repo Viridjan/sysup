@@ -257,14 +257,20 @@ class HardeningTests(ExtrasCase):
         self.mock("udevadm", 'echo "udevadm $*" >> "$CALLS"')
         for tool in ("mkdir", "tee"):
             self.mock(tool, f'exec /usr/bin/{tool} "$@"')
+        self.mock("rm", 'exec /usr/bin/rm "$@"')
+        self.plan("not-joysticks.list", "26CE:01a2\n")
         r = self.shell("_fake_joysticks_off")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        rule = (etc / "udev/rules.d/71-dots-not-joysticks.rules").read_text()
-        self.assertIn('ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", ENV{ID_INPUT_JOYSTICK}=""', rule)
+        f = etc / "udev/rules.d/71-dots-not-joysticks.rules"
+        self.assertIn('ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", ENV{ID_INPUT_JOYSTICK}=""', f.read_text())
         self.assertIn("udevadm control --reload-rules", Path(self.env["CALLS"]).read_text())
         Path(self.env["CALLS"]).unlink()
         r = self.shell("_fake_joysticks_off")
         self.assertFalse(Path(self.env["CALLS"]).exists(), r.stdout)
+        # A machine without the device: nothing listed, the rule goes (was written on every PC until 2026-12-15).
+        self.plan("not-joysticks.list", "")
+        r = self.shell("_fake_joysticks_off")
+        self.assertFalse(f.exists(), r.stdout + r.stderr)
 
     def test_user_owned_greetd_config_goes_back_to_root(self):
         # DMS's autologin toggle mv's its temp file into place: viridjan-owned, 0600.

@@ -44,6 +44,10 @@ apps = [
     "sleep 2 && niri msg output DP-1 vrr off",
 ]
 
+[input]
+# USB devices that register as joysticks but aren't (_fake_joysticks_off: udev rule, every upgrade).
+not_joysticks = ["26ce:01a2"]  # ASRock LED Controller (motherboard RGB): Unity games took it as the gamepad
+
 # App settings written by every dotfiles deploy (_ini_settings); `app` = process to wait for.
 [[ini]]
 file = "~/.config/qBittorrent/qBittorrent.conf"

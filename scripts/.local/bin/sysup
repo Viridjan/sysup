@@ -3222,22 +3222,29 @@ _system_hardening() {
 # Devices that claim to be joysticks but aren't. Unity games (Silksong, 2026-12-12) take
 # the first js device as the gamepad, so the desktop's RGB chip (js0) hid the 8BitDo.
 # The rule matches by USB id, so it is inert on machines without the device.
-_FAKE_JOYSTICK_RULES='# sysup (_fake_joysticks_off): not game controllers
-# ASRock LED Controller (motherboard RGB)
-SUBSYSTEM=="input", ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", ENV{ID_INPUT_JOYSTICK}="", ENV{ID_INPUT_KEY}=""
-SUBSYSTEM=="input", KERNEL=="js*", ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", MODE="0000"
-'
-
+# USB devices that are not game controllers but register as joysticks (motherboard RGB controllers:
+# Unity games took the desktop's ASRock one, js0, as the gamepad, 2026-12-12). The layers' [input]
+# not_joysticks = ["vendor:product"] (plan not-joysticks.list); none = the rule file is removed.
 _fake_joysticks_off() {
-    local f=${SYSUP_ETC:-/etc}/udev/rules.d/71-dots-not-joysticks.rules
-    [[ "$(cat "$f" 2>/dev/null || true)"$'\n' == "$_FAKE_JOYSTICK_RULES" ]] && return 0
-    if sudo mkdir -p "${f%/*}" && printf '%s' "$_FAKE_JOYSTICK_RULES" | sudo tee "$f" >/dev/null; then
-        sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=input \
-            || warn "udev: reload failed (rule applies at next boot)"
-        ok "udev: RGB/LED controllers no longer count as joysticks"
+    local f=${SYSUP_ETC:-/etc}/udev/rules.d/71-dots-not-joysticks.rules want="" id v p
+    while read -r id _; do
+        [[ "$id" =~ ^([0-9a-fA-F]{4}):([0-9a-fA-F]{4})$ ]] || { warn "[input] not_joysticks: '$id' is not vendor:product"; continue; }
+        v=${BASH_REMATCH[1],,} p=${BASH_REMATCH[2],,}
+        want+="SUBSYSTEM==\"input\", ATTRS{idVendor}==\"$v\", ATTRS{idProduct}==\"$p\", ENV{ID_INPUT_JOYSTICK}=\"\", ENV{ID_INPUT_KEY}=\"\""$'\n'
+        want+="SUBSYSTEM==\"input\", KERNEL==\"js*\", ATTRS{idVendor}==\"$v\", ATTRS{idProduct}==\"$p\", MODE=\"0000\""$'\n'
+    done < <(_pkg_list "$SYSUP_PLAN_DIR/not-joysticks.list" 2>/dev/null || true)
+    if [[ -z "$want" ]]; then
+        [[ -e "$f" ]] || return 0
+        sudo rm -f "$f" && ok "udev: joystick rule removed (no [input] not_joysticks)" || warn "udev: could not remove $f"
     else
-        warn "udev: could not write $f"
+        want="# sysup (_fake_joysticks_off, [input] not_joysticks): not game controllers"$'\n'"$want"
+        [[ "$(cat "$f" 2>/dev/null || true)"$'\n' == "$want" ]] && return 0
+        sudo mkdir -p "${f%/*}" && printf '%s' "$want" | sudo tee "$f" >/dev/null \
+            || { warn "udev: could not write $f"; return 0; }
+        ok "udev: RGB/LED controllers no longer count as joysticks"
     fi
+    sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=input \
+        || warn "udev: reload failed (rule applies at next boot)"
 }
 
 optimize_system() {
