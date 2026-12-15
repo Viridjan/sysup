@@ -1,5 +1,5 @@
 @flatpak-per-pkg	2
-@pacman-per-pkg	3
+@pacman-per-pkg	11
 aur:cadcraft	228
 aur:cadcraft-bin	10
 aur:deckcraft	234
@@ -26,7 +26,7 @@ aur:pdfcraft-bin	15
 aur:photocraft	400
 aur:photocraft-bin	13
 aur:quiver-launcher-bin	3
-aur:solidcraft-bin	15
+aur:solidcraft-bin	22
 aur:surface-control	42
 aur:vectorcraft	454
 aur:vectorcraft-bin	15
