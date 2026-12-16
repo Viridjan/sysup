@@ -323,6 +323,7 @@ the lists is uninstalled), and `[ufw] allow` firewall rules (one `ufw allow <rul
 More tables in the same files:
 - `[mcp.<name>]`: MCP server for Claude Code (`command`, `env`, `codex = true` for Codex too, `codex_timeout_ms`).
 - `[restart.user]` / `[restart.system]`: `"unit" = [packages]`, restarted after an upgrade changed one of them.
+- `[launcher] hide_in_niri`: `.desktop` ids hidden from niri's launcher by "clean launchers" (KDE's launcher still shows them; KDE-only entries are hidden without being listed).
 - `[[ini]]`: app setting (`file`, `section`, `key`, `value`, `app` = process to wait for).
 - `[mime]`: default app, `"app.desktop" = ["video/*"]`.
 - `[input] not_joysticks`: USB `vendor:product` ids that are not game controllers.

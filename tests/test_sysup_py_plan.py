@@ -27,6 +27,7 @@ class PlanProducerTests(Tmp):
         self.repo.packages["systemd"].update(mask=["a.service"], disable=["b.service"])
         self.repo.apps["full"]["audit"] = {"ignore_units": ["u.service"]}
         self.repo.profiles["desktop"]["groups"] = {"add": ["docker"]}
+        self.repo.apps["full"]["launcher"] = {"hide_in_niri": ["org.kde.discover"]}
         self.repo.packages["pacnew"] = {"keep": ["/etc/x"], "discard": ["/etc/y"]}
         self.repo.apps["full"]["flatpak_override"] = [{"app": "a.b", "args": ["--nofilesystem=home", "--env=X=1"]}]
         out = self.plan()
@@ -35,13 +36,14 @@ class PlanProducerTests(Tmp):
         self.assertEqual(rd("systemd-disable.list"), ["b.service"])
         self.assertEqual(rd("audit-ignore-units.list"), ["u.service"])
         self.assertEqual(rd("groups.list"), ["docker"])
+        self.assertEqual(rd("launcher-hide.list"), ["org.kde.discover"])
         self.assertEqual(rd("pacnew.list"), ["keep\t/etc/x", "discard\t/etc/y"])
         self.assertEqual(rd("flatpak-override.list"), ["a.b\t--nofilesystem=home\t--env=X=1"])
 
     def test_missing_tables_write_empty_files(self):
         out = self.plan()
         for f in ("etc.list", "systemd-mask.list", "systemd-disable.list", "audit-ignore-units.list",
-                  "flatpak-override.list", "groups.list", "pacnew.list"):
+                  "flatpak-override.list", "groups.list", "pacnew.list", "launcher-hide.list"):
             self.assertEqual((out / f).read_text(), "", f)
 
     def test_flatpak_override_feature_and_later_layer(self):

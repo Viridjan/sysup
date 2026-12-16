@@ -375,7 +375,7 @@ def resolve(repo: Repo, cfg: dict) -> dict:
                             "codex_skills": ("codex", "skills"), "ollama_models": ("ollama", "models"),
                             "compose": ("docker", "compose"), "systemd_mask": ("systemd", "mask"),
                             "systemd_disable": ("systemd", "disable"), "audit_ignore_units": ("audit", "ignore_units"),
-                            "groups": ("groups", "add")}.items():
+                            "groups": ("groups", "add"), "launcher_hide": ("launcher", "hide_in_niri")}.items():
         out[key] = layered(repo, cfg, src, fld)
     # App settings: [[ini]] entries (file, section, key, value, app) and [mime] "<app>.desktop" = [types].
     ini = [e for layer in layers(repo, cfg) for e in layer.get("ini", [])]
@@ -594,6 +594,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "codex-skills.list": r["codex_skills"], "ollama-models.list": r["ollama_models"], "compose.list": r["compose"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
         "systemd-mask.list": r["systemd_mask"], "systemd-disable.list": r["systemd_disable"],
         "audit-ignore-units.list": r["audit_ignore_units"], "groups.list": r["groups"],
+        "launcher-hide.list": r["launcher_hide"],
         "flatpak-override.list": r["flatpak_override"], "pacnew.list": r["pacnew"],
         "etc.list": [f"{p}\t{m}\t{outdir / 'etc' / str(n)}\t{a or '-'}" for n, (p, m, _, a) in enumerate(r["etc"])],
         "flatpak-install.list": r["flatpak_install"],

@@ -703,6 +703,12 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   skips); paccache skips while `/var/cache/pacman/pkg` (`SYSUP_PKG_CACHE`) is unchanged.
   `update_claude_plugins` runs at most once a day (stamp `claude-plugins`). `paru -Qua` runs once per
   run (`_load_pending_aur`, main shell). `_mark_done` is builtin and best effort.
+- **niri launcher hides KDE entries (2026-12-16, user).** "Clean launchers" (`maintain_launchers`) runs `_niri_launcher_hide`
+  (niri on): DMS honours only NoDisplay/Hidden, not OnlyShowIn, so NoDisplay copies of every `/usr/share/applications` entry whose
+  OnlyShowIn lacks niri, plus `desktops/niri.toml` `[launcher] hide_in_niri` (plan `launcher-hide.list`), go to
+  `~/.local/share/sysup/niri-launcher/applications`; a `dms.service.d/niri-launcher.conf` drop-in puts that folder first in
+  `XDG_DATA_DIRS`, so KDE's launcher still shows them. DMS restarts only when something changed. Niri-only repo launchers
+  carry `OnlyShowIn=niri;` (mirror-screen) so KDE hides them.
 - **Steam Big Picture off (2026-11-13).** `launchers` first runs
   `_steam_no_bigpicture`: `_vdf_set` writes `StartupMode "7"` (desktop UI) in
   `~/.steam/registry.vdf` HKCU (plus `GPUAccelWebViewsV3 "0"`: GPU web views made

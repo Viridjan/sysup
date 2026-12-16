@@ -6,3 +6,4 @@ Exec=mirror-screen
 Icon=video-display
 Categories=Utility;
 Keywords=projector;duplicate;mirror;display;
+OnlyShowIn=niri;

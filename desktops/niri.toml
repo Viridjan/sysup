@@ -38,6 +38,19 @@ enable = ["greetd"]
 # fresh install, so niri came up empty on Plancia (2026-12-08). dsearch: DMS file search.
 user = ["dms.service", "dsearch"]
 
+[launcher]
+# Hidden from niri's launcher (DMS) by "clean launchers" (2026-12-16, user): DMS ignores OnlyShowIn,
+# so KDE's entries showed in niri. Entries whose OnlyShowIn lacks niri are hidden without being
+# listed (System Settings, Welcome Centre, Menu Editor, Info Centre, Emoji picker); these have none.
+# KDE's own launcher still shows them. System Monitor stays (user likes it under niri).
+hide_in_niri = [
+    "kdesystemsettings",            # System Settings for non-KDE desktops (NotShowIn=KDE)
+    "org.kde.discover",
+    "org.kde.drkonqi.coredump.gui", # Crashed Processes Viewer
+    "org.kde.foreground-booster",
+    "org.kde.spectacle",            # screenshots: niri/DMS take them
+]
+
 [restart.user]
 # Restarted after an upgrade that changed one of these packages (only while running).
 "dms.service" = ["dux-shell", "dux-gop", "quickshell"]

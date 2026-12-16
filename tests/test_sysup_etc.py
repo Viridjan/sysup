@@ -314,3 +314,45 @@ class HelperTests(EtcCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NiriLauncherHideTests(EtcCase):
+    """2026-12-16: clean launchers hides KDE entries from niri's launcher (DMS ignores OnlyShowIn)."""
+
+    def setUp(self):
+        super().setUp()
+        self.link("diff", "mktemp", "mv", "rm", "awk")
+        self.apps = self.root / "apps"; self.apps.mkdir()
+        self.hide = self.root / "hide"
+        self.env.update(SYSUP_SYSTEM_APPS=str(self.apps), SYSUP_NIRI_HIDE_DIR=str(self.hide),
+                        XDG_CONFIG_HOME=str(self.root / "cfg"), SYSUP_DESKTOPS="niri")
+        self.mock("systemctl", 'echo "systemctl $*" >> "$CALLS"; [ "$2" = -q ] && exit 0; exit 0')
+        for name, extra in (("kde-only", "OnlyShowIn=KDE;\n"), ("both", "OnlyShowIn=KDE;niri;\n"),
+                            ("listed", ""), ("plain", ""), ("hidden-ok", "NoDisplay=false\n")):
+            (self.apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nName={name}\n{extra}[Desktop Action x]\nName=x\n")
+        self.plan("launcher-hide.list", "listed\nhidden-ok\n")
+
+    def test_hides_kde_only_and_listed_entries_then_restarts_dms_once(self):
+        r = self.shell("_niri_launcher_hide")
+        out = self.hide / "applications"
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["hidden-ok.desktop", "kde-only.desktop", "listed.desktop"], r.stdout + r.stderr)
+        text = (out / "hidden-ok.desktop").read_text()
+        self.assertEqual(text.count("NoDisplay="), 1)
+        self.assertIn("NoDisplay=true\n[Desktop Action x]", text, "the key belongs to [Desktop Entry]")
+        conf = self.root / "cfg/systemd/user/dms.service.d/niri-launcher.conf"
+        self.assertIn(f"XDG_DATA_DIRS={self.hide}:", conf.read_text())
+        self.assertIn("systemctl --user restart dms.service", self.log())
+        self.reset_log()
+        r = self.shell("_niri_launcher_hide")
+        self.assertNotIn("restart", self.log(), "nothing changed: no restart")
+        self.assertNotIn("hidden", r.stdout)
+
+    def test_kde_alone_does_nothing(self):
+        r = self.shell("SYSUP_DESKTOPS=kde _niri_launcher_hide")
+        self.assertFalse(self.hide.exists(), r.stdout + r.stderr)
+
+    def test_part_of_clean_launchers(self):
+        self.assertIn("_niri_launcher_hide", subprocess.run(
+            ["bash", "-c", f"source {ROOT}/scripts/.local/bin/sysup; declare -f maintain_launchers"],
+            capture_output=True, text=True).stdout)
