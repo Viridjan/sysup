@@ -76,3 +76,4 @@
 - [compatibility](feedback-compatibility.md) — breaking backward compatibility in sysup is fine, but always tell the user what broke
 - [Stow settings](stow-settings.md) — 2026-12-14 adopt + DMS save + online report in one option; always runs before links/update; launchers cleanup on by default
 - [generic tables](feedback-generic-tables.md) — special cases → TOML tables + one loop ([mcp], [restart], [[ini]], [mime], [input], _REPO_KEYS); no per-app functions
+- [Whatsie zoom](whatsie-zoom.md) — hand-set by the user 2026-12-16; sysup never manages or resets it
