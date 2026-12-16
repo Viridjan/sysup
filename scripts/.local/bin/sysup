@@ -109,7 +109,7 @@ _is_protected() { [[ "$1" =~ $_PROTECTED_PKG_RE ]]; }
 # branch). Shell functions can't be timed out by `timeout`, so they run as they are.
 _to() {
     local secs=$1; shift
-    if [[ $(type -t "$1") == file ]]; then timeout "$secs" "$@"; else "$@"; fi
+    if [[ $(type -t "$1") == file ]]; then timeout --foreground "$secs" "$@"; else "$@"; fi
 }
 # Lowest priority for builds and scans: an absolute nice 19 (alacritty shells inherit ananicy's -4,
 # and plain `nice -n 19` is relative) + idle I/O. Sets _LOWPRIO, the command prefix.
@@ -177,6 +177,9 @@ _failw() { _record "$1" fail "$2"; warn "$2"; }
 _FIXES=()
 _queue_fix() { _FIXES+=("$1"$'\t'"$2"); }
 _fix_tty() { [[ -t 0 ]]; }
+# Every prompt gate: an interactive run (not --yes/timer) on a terminal. Gates that are TTY-only on
+# purpose (menu, --check's sudo prompt, first-run pickers, prune-unlisted) keep _fix_tty / [[ -t 0 ]].
+_can_ask() { $INTERACTIVE && _fix_tty; }
 # Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip).
 _ask() { local r=""; read -rp "    $1 " r || true; FIX_REPLY=${r,,}; }
 # The Python helper (plan, unused report, config edits). Found next to this
@@ -192,7 +195,7 @@ _strip_ver() {
 
 _offer_fixes() {
     (( ${#_FIXES[@]} )) || return 0
-    { $INTERACTIVE && _fix_tty; } || return 0
+    _can_ask || return 0
     _banner "$CYN" "Fixes (${#_FIXES[@]}) — Enter skips"
     local f fixed=0 left=0 p src
     local -A seen=()
@@ -206,7 +209,7 @@ _offer_fixes() {
         _ask "${#unl[@]} unlisted packages: [i]gnore all on this machine / Enter: one by one"
         if [[ "$FIX_REPLY" == i ]]; then
             for p in "${unl[@]}"; do
-                src=flatpak; [[ "$(pacman -Qq -- "$p" 2>/dev/null)" == "$p" ]] && src=paru
+                src=flatpak; _pkg_has "$p" && src=paru
                 # Only a saved ignore is done; a failed one is still offered below.
                 if _py add ignore "$src" "$p" >/dev/null; then
                     fixed=$((fixed + 1)); seen["unlisted"$'\t'"$p"]=1
@@ -282,12 +285,13 @@ prune_unlisted() {
 # when nothing was moved (nothing to retry).
 _stow_repo_wins() {
     local label=$1; shift
-    local -a args=("$@"); local target="$HOME" i t moved=0 bak
+    local -a args=("$@"); local target="$HOME" i t moved=0 bak="" root
     for i in "${!args[@]}"; do [[ "${args[i]}" == -t ]] && target=${args[i+1]}; done
-    bak="$STAMP_DIR/stow-replaced-$(date '+%Y%m%d-%H%M%S')/$label"
     while IFS= read -r t; do
         [[ -n "$t" && "$t" != /* && "/$t/" != *"/../"* ]] || continue
         [[ -e "$target/$t" || -L "$target/$t" ]] || continue
+        [[ -n "$bak" ]] || { root=$(_backup_dir stow-replaced) && bak="$root/$label"; } \
+            || { warn "stow '$label': cannot create a backup dir"; return 1; }
         mkdir -p -- "$bak/$(dirname -- "$t")" && mv -- "$target/$t" "$bak/$t" \
             || { warn "stow '$label': could not move ${target/#"$HOME"/\~}/$t aside"; continue; }
         moved=1
@@ -318,7 +322,7 @@ _fix_stow() {
             diff -u --label "repo/$t" --label "live/$t" -- "$repo" "$live" | head -n 40 || true  # diff exits 1; long diffs SIGPIPE
             _ask "$pkg: ${live/#"$HOME"/\~} differs. [r]epo wins / [l]ive wins (copied into the repo) / [s]kip"
             [[ "$FIX_REPLY" == r || "$FIX_REPLY" == l ]] || continue
-            [[ -n "$bak" ]] || bak=$(mktemp -d "$STAMP_DIR/fix-backup-$(date '+%Y%m%d-%H%M%S')-XXXXXX") \
+            [[ -n "$bak" ]] || bak=$(_backup_dir fix-backup) \
                 || { warn "cannot create backup dir — $pkg not fixed"; return 1; }
             mkdir -p "$bak/live/$(dirname -- "$t")" "$bak/repo/$(dirname -- "$t")" \
                 && cp -a -- "$live" "$bak/live/$t" && cp -a -- "$repo" "$bak/repo/$t" \
@@ -340,7 +344,7 @@ _fix_stow() {
 
 _fix_unlisted() {
     local p="$1" src=flatpak
-    [[ "$(pacman -Qq -- "$p" 2>/dev/null)" == "$p" ]] && src=paru
+    _pkg_has "$p" && src=paru
     _ask "unlisted $src package $p: [a]pp set ${SYSUP_APPS:-?} / [e]very app set / [m]achine ${MACHINE:-?} / [p] only this PC / [i]gnore / [s]kip"
     case "$FIX_REPLY" in
         a) _py add apps "$src" "$p" "${SYSUP_APPS:-}" && ok "$p → apps/$SYSUP_APPS.toml (commit it)" ;;
@@ -440,7 +444,7 @@ _conflict_names() {
     for w in $(sed -nE 's/^:: (\S+) and (\S+) are in conflict.*/\1 \2/p' "$1"
                awk '/[Cc]onflicts found:/ { on = 1; next } on && /^ +[^ ]+:/ { sub(/^ +[^ ]+: */, ""); print; next } { on = 0 }' "$1"); do
         n=$(_strip_ver "${w%.}")
-        [[ "$(pacman -Qq -- "$n" 2>/dev/null)" == "$n" ]] && printf '%s\n' "$n"
+        _pkg_has "$n" && printf '%s\n' "$n"
     done | sort -u
 }
 
@@ -821,13 +825,42 @@ _PKG_CACHE=${SYSUP_PKG_CACHE:-/var/cache/pacman/pkg}
 
 _needs_run() {
     local stamp="$STAMP_DIR/$1"
-    local max_age="${2:-172800}"
+    local max_age="${2:-172800}"   # seconds, or Nd / Nh
+    case $max_age in *d) max_age=$(( ${max_age%d} * 86400 )) ;; *h) max_age=$(( ${max_age%h} * 3600 )) ;; esac
     [[ ! -f "$stamp" ]] && return 0
     local age=$(( $(date +%s) - $(date -r "$stamp" +%s) ))
     (( age < 0 || age > max_age ))   # < 0: stamped while the clock was wrong
 }
+# A root step in an audit needs a terminal or a valid sudo ticket; else an info line
+# ("$1 — needs sudo ...") and return 1, so it waits for the next terminal audit.
+_sudo_ready() {
+    [[ -t 0 ]] || sudo -n true 2>/dev/null || { info "$1 — needs sudo, runs in the next terminal audit"; return 1; }
+}
+# Exactly this package is installed (`pacman -Qq X` also answers for a package that provides X).
+_pkg_has() { [[ "$(pacman -Qq -- "$1" 2>/dev/null)" == "$1" ]]; }
 # Builtin (O_TRUNC sets the mtime like touch). Best effort: a missing stamp only reruns the step.
 _mark_done() { { : > "$STAMP_DIR/$1"; } 2>/dev/null || true; }
+
+# Root file writes (2026-12-16). _sudo_put PATH SRCFILE [MODE]: install SRCFILE as PATH only when
+# its content or mode differ (an unreadable PATH counts as different). 0 = written, 1 = unchanged, 2 = failed.
+_sudo_put() {
+    local dst=$1 src=$2 mode=${3:-0644}
+    if [[ -f "$dst" ]] && cmp -s -- "$src" "$dst" && (( 8#$(stat -c %a "$dst" 2>/dev/null || echo 0) == 8#$mode )); then
+        return 1
+    fi
+    sudo install -D -m "$mode" -- "$src" "$dst" || return 2
+}
+# _sudo_edit FILE SEDARGS...: `sed -i` on a root file through a temp copy + sudo install (the file keeps
+# its mode). 0 = done (also when nothing matched), 1 = failed.
+_sudo_edit() {
+    local f=$1 t rc=0; shift
+    t=$(mktemp) || return 1
+    cp -- "$f" "$t" && sed -i "$@" "$t" && sudo install -m "$(stat -c %a "$f")" -- "$t" "$f" || rc=1
+    rm -f -- "$t"
+    return $rc
+}
+# Fresh backup directory $STAMP_DIR/<KIND>-<time>-XXXXXX; prints its path.
+_backup_dir() { mkdir -p "$STAMP_DIR" && mktemp -d "$STAMP_DIR/$1-$(date '+%Y%m%d-%H%M%S')-XXXXXX"; }
 
 # ─── Phase 1: Machine detection ──────────────────────────
 detect_machine() {
@@ -869,7 +902,7 @@ _active_repo_keys() {
     local r
     echo "$_CACHYOS_KEY"
     for r in "${!_REPO_KEYS[@]}"; do
-        if grep -q "^\[$r\]" "${SYSUP_PACMAN_CONF:-/etc/pacman.conf}" 2>/dev/null || _has_feature "$r"; then
+        if grep -q "^\[$r\]" "$_PACMAN_CONF" 2>/dev/null || _has_feature "$r"; then
             echo "${_REPO_KEYS[$r]}"
         fi
     done
@@ -1117,18 +1150,19 @@ _paru_log() {
 # Comment out each host named in "failed retrieving file ... from HOST" in every
 # mirrorlist, unless that would leave the list without a Server line. Returns 0
 # when a host was dropped (worth a retry). The next mirror ranking rewrites them.
-_MIRRORLISTS=(/etc/pacman.d/*mirrorlist)
+_PACMAN_CONF=${SYSUP_PACMAN_CONF:-/etc/pacman.conf}
+_mirrorlists() { compgen -G "${SYSUP_PACMAN_D:-/etc/pacman.d}/*mirrorlist" || true; }   # at call time
 _drop_failed_mirrors() {
     local host re f hit dropped=()
     for host in $(sed -n "s/^error: failed retrieving file '[^']*' from \([^ ]*\) : .*/\1/p" "$1" | sort -u); do
         [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] || continue
         re="^Server = https\?://${host//./\\.}/"
         hit=false
-        for f in "${_MIRRORLISTS[@]}"; do
+        while IFS= read -r f; do
             grep -q "$re" "$f" 2>/dev/null || continue
             grep -q '^Server' <<< "$(grep -v "$re" "$f")" || continue
-            sudo sed -i "s|$re|#&|" "$f" && hit=true
-        done
+            _sudo_edit "$f" "s|$re|#&|" && hit=true
+        done < <(_mirrorlists)
         ! $hit || dropped+=("$host")
     done
     ((${#dropped[@]})) || return 1
@@ -1185,7 +1219,7 @@ _syuu() {
 setup_linux_surface_repo() {
     _has_feature linux-surface || return 0
 
-    if grep -q '^\[linux-surface\]' /etc/pacman.conf; then
+    if grep -q '^\[linux-surface\]' "$_PACMAN_CONF"; then
         ok "already added: linux-surface repo"
         return
     fi
@@ -1196,7 +1230,7 @@ setup_linux_surface_repo() {
     read -r key url <<< "${_REPO_KEYS[linux-surface]}"
     _trust_key "$key" "$url" || { _failw keyrings "could not trust the linux-surface key (network?)"; return 0; }
     info "Adding linux-surface pacman repository..."
-    sudo tee -a /etc/pacman.conf > /dev/null <<'EOF'
+    sudo tee -a "$_PACMAN_CONF" > /dev/null <<'EOF'
 
 [linux-surface]
 Server = https://pkg.surfacelinux.com/arch/
@@ -1282,13 +1316,35 @@ _init_pkg_index() {
         [[ -n "$pkg" ]] && _INSTALLED_PKGS["$pkg"]=1
     done <<< "$installed"
 
-    if [[ -f "$SYSUP_PLAN_DIR/paru-skip.list" ]]; then
-        while IFS= read -r pkg; do
-            [[ -n "$pkg" ]] && _SKIPPED_PKGS["$pkg"]=1
-        done <<< "$skipped"
-    fi
+    while IFS= read -r pkg; do
+        [[ -n "$pkg" ]] && _SKIPPED_PKGS["$pkg"]=1
+    done <<< "$skipped"
 
     _PKG_INDEX_READY=true
+}
+
+# [[flatpak_override]] (plan flatpak-override.list: app, args...): `flatpak override --user` each run; an app
+# an earlier run overrode and the lists dropped gets `--reset` (state managed-flatpak-overrides).
+_flatpak_overrides() {
+    command -v flatpak &>/dev/null || return 0
+    local managed="$STAMP_DIR/managed-flatpak-overrides" rows app now="" f
+    local -a row
+    rows=$(_plan_list flatpak-override.list) || return 0
+    mkdir -p "$STAMP_DIR"
+    while IFS=$'\t' read -r -a row <&3; do
+        app=${row[0]:-}; [[ -n "$app" ]] || continue
+        now+="$app"$'\n'
+        if flatpak override --user "$app" "${row[@]:1}" </dev/null; then ok "flatpak override: $app ${row[*]:1}"
+        else _failw "flatpak-override:$app" "flatpak override failed: $app"; fi
+    done 3<<< "$rows"
+    if [[ -f "$managed" ]]; then
+        while IFS= read -r app <&3; do
+            [[ -n "$app" ]] && ! grep -qxF -- "$app" <<< "$now" || continue
+            if flatpak override --user --reset "$app" </dev/null; then ok "flatpak override reset (no longer listed): $app"
+            else _failw "flatpak-override:$app" "could not reset flatpak overrides: $app (will retry)"; now+="$app"$'\n'; fi
+        done 3< "$managed"
+    fi
+    printf '%s' "$now" > "$managed.tmp" && mv "$managed.tmp" "$managed"
 }
 
 INSTALL_FAIL_DETAIL=""
@@ -1413,7 +1469,7 @@ _check_packages_against_malware() {
 }
 
 refresh_mirrors() {
-    if ! _needs_run mirrors 2592000; then
+    if ! _needs_run mirrors 30d; then
         ok "skipped: mirrors (< 30 days)"
         return
     fi
@@ -1516,13 +1572,13 @@ refresh_mirrors() {
 # upgrade, not only in the one-time optimize: machines optimized before 2026-11-14
 # had it switched OFF, and a pacnew overwrite resets it.
 _pacman_verbose_lists() {
-    grep -q '^VerbosePkgLists' /etc/pacman.conf && return 0
-    if grep -q '^#VerbosePkgLists' /etc/pacman.conf; then
-        sudo sed -i 's/^#VerbosePkgLists/VerbosePkgLists/' /etc/pacman.conf
+    grep -q '^VerbosePkgLists' "$_PACMAN_CONF" && return 0
+    if grep -q '^#VerbosePkgLists' "$_PACMAN_CONF"; then
+        _sudo_edit "$_PACMAN_CONF" 's/^#VerbosePkgLists/VerbosePkgLists/'
     else
-        sudo sed -i '/^\[options\]/a VerbosePkgLists' /etc/pacman.conf
+        _sudo_edit "$_PACMAN_CONF" '/^\[options\]/a VerbosePkgLists'
     fi && ok "pacman: VerbosePkgLists enabled (one package per row)" \
-        || warn "pacman: could not enable VerbosePkgLists in /etc/pacman.conf"
+        || warn "pacman: could not enable VerbosePkgLists in $_PACMAN_CONF"
 }
 
 # Every locale /etc/locale.conf names must exist: the Surface had LC_TIME=it_IT.UTF-8
@@ -1542,7 +1598,7 @@ _ensure_locales() {
     local enabled=()
     for l in "${absent[@]}"; do
         if grep -q "^#\?${l//./\\.} " /etc/locale.gen; then
-            sudo sed -i "s/^#\(${l//./\\.} \)/\1/" /etc/locale.gen && enabled+=("$l")
+            _sudo_edit /etc/locale.gen "s/^#\(${l//./\\.} \)/\1/" && enabled+=("$l")
         else
             warn "locale $l (in /etc/locale.conf) is not in /etc/locale.gen — add it by hand"
         fi
@@ -1556,9 +1612,9 @@ _ensure_locales() {
 # dead hotspot paru -Syuu sat at 0 B/s for 15+ min (2026-11-27). Without it pacman
 # aborts a transfer under 1 B/s for 10 s, then the mirror retry takes over.
 _pacman_download_timeout() {
-    local conf=${_PACMAN_CONF_FILES[0]}
+    local conf=$_PACMAN_CONF
     grep -q '^DisableDownloadTimeout' "$conf" || return 0
-    sudo sed -i 's/^DisableDownloadTimeout/#DisableDownloadTimeout/' "$conf" \
+    _sudo_edit "$conf" 's/^DisableDownloadTimeout/#DisableDownloadTimeout/' \
         && ok "pacman: download timeout enabled (DisableDownloadTimeout commented out)" \
         || warn "pacman: could not comment out DisableDownloadTimeout in $conf"
 }
@@ -1567,7 +1623,7 @@ _upgrade_system() {
     _pacman_verbose_lists
     _pacman_download_timeout
     _ensure_locales
-    _system_hardening
+    _etc_files
     _fake_joysticks_off
     _remove_orphans      # before the upgrade: orphans make it fail (2026-12-06)
     _check_disk_space
@@ -1663,7 +1719,7 @@ install_all() {
         fi
     fi
     local _apps _out
-    if command -v flatpak &>/dev/null && ! _apps=$(_pkg_list "$SYSUP_PLAN_DIR/flatpak-install.list"); then
+    if command -v flatpak &>/dev/null && ! _apps=$(_plan_list flatpak-install.list); then
         _record "flatpak" fail "cannot read flatpak-install.list"
         warn "Cannot read flatpak-install.list — flatpak apps were not installed"
     elif command -v flatpak &>/dev/null; then
@@ -1690,6 +1746,7 @@ install_all() {
             _fail_out flatpak-update "flatpak update failed" "$_out"
         fi
     fi
+    _flatpak_overrides
     if ! $_UPGRADE_FAILED && _has_feature nvidia; then _nvidia_setup; fi
     update_ollama
     _no_local_ai
@@ -1748,7 +1805,7 @@ _demote_packages() {
     # -Rns also takes listed packages that only the removed ones needed
     # (hyprland under cachyos-hyprland-settings): warn only about what is left.
     for pkg in "${pkgs[@]}"; do
-        [[ "$(pacman -Qq "$pkg" 2>/dev/null)" == "$pkg" ]] || continue
+        _pkg_has "$pkg" || continue
         warn "kept as dependency (still required by: $(LC_ALL=C pacman -Qi "$pkg" 2>/dev/null | sed -n 's/^Required By *: //p')): $pkg"
     done
     _record "demote" ok
@@ -1831,7 +1888,7 @@ _review_aur_updates() {
         done < <(_aur_maint_changes "$(_aur_info "${names[@]}")")
     fi
     (( ${#flagged[@]} )) || return 0
-    if $INTERACTIVE && [[ -t 0 ]] && _confirm "Upgrade flagged AUR packages (${flagged[*]}) anyway? [y/N]"; then
+    if _can_ask && _confirm "Upgrade flagged AUR packages (${flagged[*]}) anyway? [y/N]"; then
         return 0
     fi
     _AUR_FLAGGED+=("${flagged[@]}")
@@ -2070,7 +2127,7 @@ _ini_settings() {
         else
             warn "could not set $key in $file"
         fi
-    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/ini.list" 2>/dev/null || true)
+    done 3< <(_plan_list ini.list 2>/dev/null || true)
 }
 
 # Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
@@ -2090,7 +2147,7 @@ _mime_defaults() {
             BEGIN { top = pat; wild = sub(/\/\*$/, "", top) }
             FILENAME == icons { if (wild && $2 == top "-x-generic") gen[$1] = 1; next }
             NF && ($0 == pat || (wild && (index($0, top "/") == 1 || ($0 in gen))))' "$icons" - 2>/dev/null || true)
-    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/mime.list" 2>/dev/null || true)
+    done 3< <(_plan_list mime.list 2>/dev/null || true)
     ((added)) || return 0
     command -v kbuildsycoca6 &>/dev/null && { kbuildsycoca6 &>/dev/null || true; }
     ok "default apps set for $added more types (commit mimeapps.list)"
@@ -2177,7 +2234,7 @@ _stow_niri_cfg() {
 _niri_keep_live() {
     local bak
     [[ -f "$1" && ! -L "$1" ]] && ! cmp -s -- "$1" "$2" || return 0
-    bak=$(mktemp -d "$STAMP_DIR/stow-replaced-$(date '+%Y%m%d-%H%M%S')-niri-XXXXXX") \
+    bak=$(_backup_dir stow-replaced-niri) \
         && cp -a -- "$1" "$bak/live-${1##*/}" && cp -a -- "$2" "$bak/repo-${2##*/}" \
         || { _failw niri-config "could not back up ${1/#"$HOME"/\~} — niri links unchanged"; return 1; }
     if $STOW_ADOPT && ! _old_repo_version "$1" "$2"; then
@@ -2218,7 +2275,7 @@ _warn_unfolded() {
 # Any failure puts the old dir back.
 _refold() {
     local pkg=$1 rel=$2 t="$HOME/$2" bak
-    bak="$STAMP_DIR/stow-replaced-$(date '+%Y%m%d-%H%M%S')/$pkg-unfolded/$rel"
+    bak=$(_backup_dir stow-replaced) && bak="$bak/$pkg-unfolded/$rel" || return 1
     [[ ! -e "$bak" ]] && mkdir -p -- "$(dirname -- "$bak")" || return 1
     stow -D -t "$HOME" "$pkg" 2>/dev/null || return 1
     if mv -- "$t" "$bak" && stow --restow -t "$HOME" "$pkg" 2>/dev/null && [[ -L "$t" ]]; then
@@ -2407,7 +2464,7 @@ deploy_dotfiles() {
             [[ "$(systemctl show -p NeedDaemonReload --value "$unit" 2>/dev/null)" == yes ]] && units+=("$unit")
         done
         (( ${#units[@]} )) || return 0
-        sudo systemctl daemon-reload && sudo systemctl try-restart "${units[@]}" \
+        _sc system daemon-reload && _sc system try-restart "${units[@]}" \
             && ok "drop-ins reloaded: ${units[*]}" \
             || _failw "$1" "reload failed — run: sudo systemctl daemon-reload && sudo systemctl restart ${units[*]}"
     }
@@ -2530,7 +2587,7 @@ _setup_kde_theme() {
 # rebuild its panel. Never again afterwards, so a theme picked by hand stays.
 _apply_kde_theme() {
     _has_feature kde && [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* && -s "$STAMP_DIR/kde-theme" \
-        && ! -e "$STAMP_DIR/kde-theme-applied" ]] && $INTERACTIVE && _fix_tty || return 0
+        && ! -e "$STAMP_DIR/kde-theme-applied" ]] && _can_ask || return 0
     if ! grep -qs Windows-modern "$HOME/.config/plasmarc" "$HOME/.config/kdedefaults/plasmarc"; then
         if _confirm "Apply the Windows 11 theme to Plasma now? It replaces the Plasma panel. [y/N]"; then
             bash "$_KDE_THEME_DIR/install.sh" lookfeel \
@@ -2629,7 +2686,7 @@ _adopt_backup() {
         return 1
     fi
     mkdir -p "$STAMP_DIR" || return 1
-    dest=$(mktemp -d "$STAMP_DIR/adopt-backup-$(date '+%Y%m%d-%H%M%S')-XXXXXX") || return 1
+    dest=$(_backup_dir adopt-backup) || return 1
     local t src repo_src
     while IFS= read -r t; do
         if [[ -z "$t" || "$t" == /* || "/$t/" == *"/../"* ]]; then
@@ -2661,6 +2718,82 @@ _sc() {
     if [[ "$kind" == user ]]; then systemctl --user "$@"; else sudo systemctl "$@"; fi
 }
 
+# A plan list's entries (comments and blank lines dropped). A missing file is an error on stderr
+# and status 1; an empty file is an empty list.
+_plan_list() {
+    [[ -r "$SYSUP_PLAN_DIR/$1" ]] || { echo "run plan has no $1" >&2; return 1; }
+    _pkg_list "$SYSUP_PLAN_DIR/$1"
+}
+
+# [[etc]] (plan etc.list: path, mode, content file, after command): each file is written when its content
+# or mode differ; every distinct `after` of a changed one runs once as root. A path an earlier run wrote
+# (state managed-etc) and the lists dropped is removed; the first run removes nothing. SYSUP_ETC
+# stands in for /etc (tests).
+_etc_files() {
+    _greetd_config_owner
+    local etc=${SYSUP_ETC:-/etc} managed="$STAMP_DIR/managed-etc" rows path mode src after dst rc now="" a
+    local -a order=(); local -A seen=(); local reload_systemd=false reload_udev=false
+    rows=$(_plan_list etc.list) || return 0
+    mkdir -p "$STAMP_DIR"
+    while IFS=$'\t' read -r path mode src after <&3; do
+        [[ -n "$path" ]] || continue
+        now+="$path"$'\n'
+        dst=$etc${path#/etc}; rc=0
+        _sudo_put "$dst" "$src" "$mode" || rc=$?
+        case $rc in
+            0) ok "wrote: $path"
+               [[ "$after" == - || -n "${seen[$after]:-}" ]] || { seen[$after]=1; order+=("$after"); } ;;
+            2) _failw etc "could not write $path" ;;
+        esac
+    done 3<<< "$rows"
+    for a in "${order[@]}"; do
+        sudo sh -c "$a" || warn "command after a change failed (applies at the next boot or by hand): $a"
+    done
+    if [[ -f "$managed" ]]; then
+        while IFS= read -r path <&3; do
+            [[ -n "$path" ]] && ! grep -qxF -- "$path" <<< "$now" || continue
+            dst=$etc${path#/etc}
+            if [[ -e "$dst" || -L "$dst" ]] && ! sudo rm -f -- "$dst"; then
+                _failw etc "could not remove $path (no longer listed)"; now+="$path"$'\n'; continue
+            fi
+            ok "removed (no longer listed): $path"
+            case $path in /etc/systemd/*) reload_systemd=true ;; /etc/udev/*) reload_udev=true ;; esac
+        done 3< "$managed"
+        ! $reload_systemd || _sc system daemon-reload || warn "systemd: daemon-reload failed"
+        ! $reload_udev || sudo udevadm control --reload-rules || warn "udev: reload failed"
+    fi
+    printf '%s' "$now" > "$managed.tmp" && mv "$managed.tmp" "$managed"
+}
+
+# [systemd] mask / disable (plan systemd-mask.list, systemd-disable.list): only units that exist and aren't there yet.
+_mask_disable_units() {
+    local verb list u state
+    for verb in mask disable; do
+        list=$(_plan_list "systemd-$verb.list") || continue
+        while IFS= read -r u; do
+            [[ -n "$u" ]] || continue
+            state=$(systemctl is-enabled "$u" 2>/dev/null || true)
+            case "$verb:$state" in
+                mask:masked|mask:|disable:disabled|disable:|disable:masked*|disable:static|disable:generated|disable:alias|disable:linked*) continue ;;
+            esac
+            if _sc system "$verb" "$u"; then ok "$verb: $u"; else _failw "service:system:$u" "could not $verb: $u"; fi
+        done <<< "$list"
+    done
+}
+
+# [groups] add (plan groups.list): the user joins each existing group once (applies at the next login).
+_add_groups() {
+    local list g
+    list=$(_plan_list groups.list) || return 0
+    while IFS= read -r g; do
+        [[ -n "$g" ]] || continue
+        getent group "$g" &>/dev/null || { info "group $g does not exist — skipped"; continue; }
+        [[ " $(id -nG "$USER") " != *" $g "* ]] || continue
+        if sudo usermod -aG "$g" "$USER"; then ok "added $USER to group $g (applies at the next login)"
+        else _failw groups "could not add $USER to group $g"; fi
+    done <<< "$list"
+}
+
 # Units come from [systemd] in the repo lists (systemd-*.list in the plan).
 # sysup records what it enabled; a unit dropped from the lists is disabled
 # (not stopped — that happens at the next boot, so nothing dies mid-session).
@@ -2675,6 +2808,7 @@ enable_services() {
         return 0
     fi
     _set_hostname
+    _etc_files
     info "Enabling services..."
     while read -r kind u; do
         [[ -n "$u" ]] || continue
@@ -2701,11 +2835,8 @@ enable_services() {
         fi
     done < <(_pkg_list "$sys" | sed 's/^/system /'; _pkg_list "$usr" | sed 's/^/user /')
 
-    if _has_feature desktop-services; then
-        sudo systemctl daemon-reload 2>/dev/null || true
-        sudo usermod -aG libvirt "$USER" 2>/dev/null || true
-        sudo usermod -aG docker "$USER" 2>/dev/null || true
-    fi
+    _mask_disable_units
+    _add_groups
 
     if [[ -f "$managed" ]]; then
         while read -r kind u; do
@@ -2794,14 +2925,14 @@ _ensure_graphical_login() {
         warn "Plasma session missing — run: sysup --actions install"
     fi
     if [[ ! -L "$etc/systemd/system/display-manager.service" ]] || _other_login_screen "$dm"; then
-        if sudo systemctl enable -f "$dm.service"; then
+        if _sc system enable -f "$dm.service"; then
             ok "login: $dm is the login screen (from the next boot)"
         else
             _failw login "could not make $dm the login screen"
         fi
     fi
     if [[ "$(systemctl get-default 2>/dev/null)" != graphical.target ]]; then
-        sudo systemctl set-default graphical.target && ok "login: boots to graphical.target" \
+        _sc system set-default graphical.target && ok "login: boots to graphical.target" \
             || _failw login "could not set the default target to graphical.target"
     fi
     _niri_on || return 0
@@ -3080,7 +3211,7 @@ setup_surface_secureboot() {
         ok "Secure Boot ${sb:-state unknown} — no key to enroll"
         return 0
     fi
-    if pacman -Q linux-surface-secureboot-mok &>/dev/null; then
+    if _pkg_has linux-surface-secureboot-mok; then
         ok "linux-surface MOK package installed (if the kernel still won't boot: reboot and enroll it in the MOK manager, password 'surface')"
     elif sudo pacman -S --needed --noconfirm linux-surface-secureboot-mok; then
         warn "linux-surface key queued — reboot, choose 'Enroll MOK' in the blue screen, password: surface"
@@ -3105,13 +3236,15 @@ setup_nvidia_niri() {
           "settings": [ { "key": "GLVidHeapReuseRatio", "value": 0 } ] }
     ]
 }'
-    if [[ "$(cat "$f" 2>/dev/null)" == "$json" ]]; then
-        ok "already configured: NVIDIA niri VRAM fix"
-        return 0
-    fi
-    sudo mkdir -p "${f%/*}" && printf '%s\n' "$json" | sudo tee "$f" >/dev/null \
-        && ok "configured: NVIDIA niri VRAM fix ($f) — log out and back in to apply" \
-        || _failw nvidia-niri "NVIDIA niri fix: failed to write $f"
+    local tmp rc=0; tmp=$(mktemp) || return 0
+    printf '%s\n' "$json" > "$tmp"
+    _sudo_put "$f" "$tmp" || rc=$?
+    rm -f "$tmp"
+    case $rc in
+        0) ok "configured: NVIDIA niri VRAM fix ($f) — log out and back in to apply" ;;
+        1) ok "already configured: NVIDIA niri VRAM fix" ;;
+        *) _failw nvidia-niri "NVIDIA niri fix: failed to write $f" ;;
+    esac
 }
 
 # NVIDIA machines (feature nvidia), every install/update (2026-12-08, user: fixes
@@ -3138,91 +3271,6 @@ _nvidia_setup() {
 # Safe to re-run; each step checks current state and skips if already applied.
 # Skips greetd autologin (conflicts with DMS greeter) and EFI cleanup (needs
 # manual review of efibootmgr output).
-# Lynis-suggested hardening (2026-11-24). Copied, not linked: /home mounts after
-# systemd-sysctl runs at boot, so a link into the repo would be dangling then.
-# Rewritten only when the content differs; also checked before every upgrade.
-_HARDEN_SYSCTL='# sysup (_system_hardening): Lynis KRNL-6000 suggestions
-fs.protected_fifos = 2
-fs.protected_regular = 2
-dev.tty.ldisc_autoload = 0
-fs.suid_dumpable = 0
-net.ipv4.conf.all.log_martians = 1
-net.ipv4.conf.default.log_martians = 1
-net.ipv4.conf.all.send_redirects = 0
-net.ipv4.conf.default.send_redirects = 0
-'
-_HARDEN_LIMITS='# sysup (_system_hardening): no core dumps (Lynis KRNL-5820; coredump.conf.d does the rest)
-* hard core 0
-'
-_HARDEN_MODPROBE='# sysup (_system_hardening): unused network protocols (Lynis NETW-3200)
-install dccp /bin/false
-install sctp /bin/false
-install rds /bin/false
-install tipc /bin/false
-'
-# CachyOS ships SystemMaxUse=50M (/usr/lib/systemd/journald.conf.d/00-journal-size.conf):
-# about one day of logs, too little to see when a problem started (2026-11-28).
-_HARDEN_JOURNALD='# sysup (_system_hardening): keep weeks of logs, not one day
-[Journal]
-SystemMaxUse=1G
-'
-_HARDEN_COREDUMP='# sysup (_system_hardening): no core dumps (Lynis KRNL-5820)
-[Coredump]
-Storage=none
-ProcessSizeMax=0
-'
-# fail2ban (Lynis "intrusion software", 2026-11-24): bans via ufw, reads the journal.
-# Only sshd is jailed: nothing else listens through ufw. Read by fail2ban, not at early boot.
-_HARDEN_FAIL2BAN='# sysup (_system_hardening): fail2ban defaults
-[DEFAULT]
-backend = systemd
-banaction = ufw
-bantime = 1h
-findtime = 10m
-maxretry = 5
-
-[sshd]
-enabled = true
-'
-# Lynis: suggestions decided against (2026-11-24) — the rest stays actionable.
-# Reasons: memory security-stack / CLAUDE.md; sysrq kept, umask 027 breaks AUR builds,
-# compilers needed by paru, USB drives in use, single-user desktop, greeter home is /.
-# forwarding: Docker needs it; arch-audit = the package audit tool; deleted files = PipeWire
-# memfd/flatpak caches; paccheck instead of AIDE; sshd_config 644 with no sshd; BOOT-5264 generic.
-# FILE-6344 /proc hidepid: single user; breaks polkit/logind without gid exceptions.
-_HARDEN_LYNIS='# sysup (_system_hardening): Lynis tests skipped on purpose
-skip-test=KRNL-6000:kernel.modules_disabled
-skip-test=KRNL-6000:kernel.sysrq
-skip-test=KRNL-6000:kernel.unprivileged_bpf_disabled
-skip-test=KRNL-6000:net.core.bpf_jit_harden
-skip-test=AUTH-9230
-skip-test=AUTH-9262
-skip-test=AUTH-9282
-skip-test=AUTH-9286
-skip-test=AUTH-9328
-skip-test=FILE-6310
-skip-test=LOGG-2154
-skip-test=ACCT-9622
-skip-test=ACCT-9626
-skip-test=ACCT-9628
-skip-test=USB-1000
-skip-test=STRG-1846
-skip-test=BANN-7126
-skip-test=HRDN-7222
-skip-test=TOOL-5002
-skip-test=NAME-4028
-skip-test=NAME-4404
-skip-test=PKGS-7308
-skip-test=HOME-9304
-skip-test=HOME-9306
-skip-test=KRNL-6000:net.ipv4.conf.all.forwarding
-skip-test=PKGS-7398
-skip-test=LOGG-2190
-skip-test=FINT-4350
-skip-test=FILE-7524
-skip-test=BOOT-5264
-skip-test=FILE-6344
-'
 # DMS's greeter autologin toggle mv's a user temp file over /etc/greetd/config.toml
 # (viridjan-owned, 0600). greetd runs its commands as root, so a user-writable
 # config lets any user process get root at the next login (2026-11-28).
@@ -3232,38 +3280,6 @@ _greetd_config_owner() {
     sudo chown root:root "$f" && sudo chmod 644 "$f" \
         && ok "greetd config is root:root 0644 again" \
         || warn "greetd: $f must be root:root 0644; run: sudo chown root:root $f && sudo chmod 644 $f"
-}
-
-_system_hardening() {
-    _greetd_config_owner
-    local etc=${SYSUP_ETC:-/etc} f rel content changed=()
-    local -A etc_files=(
-        [sysctl.d/99-dots-hardening.conf]=$_HARDEN_SYSCTL
-        [modprobe.d/dots-hardening.conf]=$_HARDEN_MODPROBE
-        [systemd/coredump.conf.d/dots-hardening.conf]=$_HARDEN_COREDUMP
-        [systemd/journald.conf.d/99-dots.conf]=$_HARDEN_JOURNALD
-        [fail2ban/jail.d/dots.local]=$_HARDEN_FAIL2BAN
-        [lynis/custom.prf]=$_HARDEN_LYNIS
-        [security/limits.d/dots-hardening.conf]=$_HARDEN_LIMITS
-    )
-    for rel in "${!etc_files[@]}"; do
-        f="$etc/$rel"; content=${etc_files[$rel]}
-        [[ "$(cat "$f" 2>/dev/null || true)"$'\n' == "$content" ]] && continue
-        if sudo mkdir -p "${f%/*}" && printf '%s' "$content" | sudo tee "$f" >/dev/null; then
-            changed+=("$rel")
-        else
-            warn "hardening: could not write $f"
-        fi
-    done
-    ((${#changed[@]})) || return 0
-    [[ " ${changed[*]} " != *" sysctl.d/"* ]] \
-        || sudo sysctl -q -p "$etc/sysctl.d/99-dots-hardening.conf" >/dev/null \
-        || warn "hardening: sysctl apply failed (applies at next boot)"
-    [[ " ${changed[*]} " != *" fail2ban/"* ]] \
-        || sudo systemctl try-reload-or-restart fail2ban 2>/dev/null || true
-    [[ " ${changed[*]} " != *" systemd/journald.conf.d/"* ]] \
-        || sudo systemctl restart systemd-journald || warn "hardening: journald restart failed (applies at next boot)"
-    ok "hardening applied: ${changed[*]}"
 }
 
 # Devices that claim to be joysticks but aren't. Unity games (Silksong, 2026-12-12) take
@@ -3279,15 +3295,17 @@ _fake_joysticks_off() {
         v=${BASH_REMATCH[1],,} p=${BASH_REMATCH[2],,}
         want+="SUBSYSTEM==\"input\", ATTRS{idVendor}==\"$v\", ATTRS{idProduct}==\"$p\", ENV{ID_INPUT_JOYSTICK}=\"\", ENV{ID_INPUT_KEY}=\"\""$'\n'
         want+="SUBSYSTEM==\"input\", KERNEL==\"js*\", ATTRS{idVendor}==\"$v\", ATTRS{idProduct}==\"$p\", MODE=\"0000\""$'\n'
-    done < <(_pkg_list "$SYSUP_PLAN_DIR/not-joysticks.list" 2>/dev/null || true)
+    done < <(_plan_list not-joysticks.list 2>/dev/null || true)
     if [[ -z "$want" ]]; then
         [[ -e "$f" ]] || return 0
         sudo rm -f "$f" && ok "udev: joystick rule removed (no [input] not_joysticks)" || warn "udev: could not remove $f"
     else
-        want="# sysup (_fake_joysticks_off, [input] not_joysticks): not game controllers"$'\n'"$want"
-        [[ "$(cat "$f" 2>/dev/null || true)"$'\n' == "$want" ]] && return 0
-        sudo mkdir -p "${f%/*}" && printf '%s' "$want" | sudo tee "$f" >/dev/null \
-            || { warn "udev: could not write $f"; return 0; }
+        local tmp rc=0; tmp=$(mktemp) || return 0
+        printf '%s\n%s' "# sysup (_fake_joysticks_off, [input] not_joysticks): not game controllers" "$want" > "$tmp"
+        _sudo_put "$f" "$tmp" || rc=$?
+        rm -f "$tmp"
+        (( rc != 2 )) || { warn "udev: could not write $f"; return 0; }
+        (( rc == 0 )) || return 0
         ok "udev: RGB/LED controllers no longer count as joysticks"
     fi
     sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=input \
@@ -3302,11 +3320,11 @@ optimize_system() {
         local _conf=/etc/default/cpupower-service.conf
         if [[ -f "$_conf" ]] && ! grep -q "^GOVERNOR='performance'" "$_conf"; then
             if grep -q "^#\?GOVERNOR=" "$_conf"; then
-                sudo sed -i "s/^#\?GOVERNOR=.*/GOVERNOR='performance'/" "$_conf"
+                _sudo_edit "$_conf" "s/^#\?GOVERNOR=.*/GOVERNOR='performance'/"
             else
                 echo "GOVERNOR='performance'" | sudo tee -a "$_conf" >/dev/null
             fi && ok "CPU governor → performance" || _failw optimize "could not write $_conf"
-            sudo systemctl restart cpupower.service 2>/dev/null || true
+            _sc system restart cpupower.service 2>/dev/null || true
             sudo cpupower frequency-set -g performance &>/dev/null || true
             command -v powerprofilesctl &>/dev/null && powerprofilesctl set performance 2>/dev/null || true
         else
@@ -3314,58 +3332,26 @@ optimize_system() {
         fi
     fi
 
-    # 2. Disable NetworkManager-wait-online (delays boot waiting for network)
-    if systemctl is-enabled NetworkManager-wait-online.service &>/dev/null; then
-        sudo systemctl disable NetworkManager-wait-online.service &>/dev/null \
-            && ok "disabled: NetworkManager-wait-online" || warn "could not disable NetworkManager-wait-online"
-    else
-        ok "NetworkManager-wait-online: already disabled"
-    fi
+    # 2. NetworkManager-wait-online: [systemd] disable (enable_services).
 
     # 3. Mask lvm2-monitor if no LVM volumes present
     if ! grep -q "LVM2_member" <<< "$(lsblk -no FSTYPE 2>/dev/null)"; then
         if [[ "$(systemctl is-enabled lvm2-monitor.service 2>/dev/null)" != "masked" ]]; then
-            sudo systemctl mask lvm2-monitor.service &>/dev/null \
+            _sc system mask lvm2-monitor.service &>/dev/null \
                 && ok "masked: lvm2-monitor (no LVM)" || warn "could not mask lvm2-monitor"
         else
             ok "lvm2-monitor: already masked"
         fi
     fi
 
-    # 4. cachyos-rate-mirrors — delay post-boot run from 10min to 2h
-    if systemctl list-unit-files cachyos-rate-mirrors.timer &>/dev/null; then
-        local _ovr=/etc/systemd/system/cachyos-rate-mirrors.timer.d/override.conf
-        if [[ ! -f "$_ovr" ]] || [[ "$(cat "$_ovr")" == $'[Timer]\nOnBootSec=2h' ]]; then
-            # Timer assignments accumulate. Clear the original boot trigger;
-            # also migrate the exact override generated by older sysup.
-            sudo mkdir -p "$(dirname "$_ovr")" \
-                && printf '[Timer]\nOnBootSec=\nOnBootSec=2h\n' | sudo tee "$_ovr" >/dev/null \
-                && sudo systemctl daemon-reload \
-                && ok "cachyos-rate-mirrors: OnBootSec → 2h" || _failw optimize "could not write $_ovr"
-        else
-            ok "cachyos-rate-mirrors: override already present"
-        fi
-    fi
-
-    # 5. AMD GPU performance level (desktop only; persistent udev rule)
-    if _has_feature amd-gpu-tuning && grep -qi "VGA.*AMD\|Display.*AMD\|VGA.*ATI" <<< "$(lspci 2>/dev/null)"; then
-        local _rule=/etc/udev/rules.d/99-amdgpu-performance.rules
-        if [[ ! -f "$_rule" ]]; then
-            printf 'ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x1002", ATTR{class}=="0x030000", ATTR{power_dpm_force_performance_level}="high"\n' \
-                | sudo tee "$_rule" >/dev/null \
-                && sudo udevadm control --reload-rules && sudo udevadm trigger \
-                && ok "AMD GPU: performance level → high (udev rule)" || _failw optimize "could not apply $_rule"
-        else
-            ok "AMD GPU: udev rule already present"
-        fi
-    fi
+    # 4-5. cachyos-rate-mirrors drop-in, AMD GPU udev rule: [[etc]] in packages.toml.
 
     # 6. Upgrade list as a table + download timeout (also checked before every upgrade).
     _pacman_verbose_lists
     _pacman_download_timeout
 
-    # 7. Lynis hardening: sysctl, unused protocols, core dumps (also before every upgrade).
-    _system_hardening
+    # 7. Lynis hardening, drop-ins, udev rules: the [[etc]] files (also before every upgrade).
+    _etc_files
 
     # 8. LTS kernel boots first (limine machines with feature lts-kernel).
     _limine_lts_default
@@ -3431,7 +3417,7 @@ _no_boot_splash() {
         if ! grep -qE '(["[:space:]])splash([[:space:]"])' <<< "$(grep -E "$re" "$f" || true)"; then
             [[ -e "$STAMP_DIR/no-splash" ]] && { ok "boot splash: off"; continue; }
         else
-            sudo sed -i -E "/$re/{s/([\"[:space:]])splash([[:space:]\"])/\1\2/g; s/  +/ /g; s/\" /\"/; s/ \"/\"/}" "$f" \
+            _sudo_edit "$f" -E "/$re/{s/([\"[:space:]])splash([[:space:]\"])/\1\2/g; s/  +/ /g; s/\" /\"/; s/ \"/\"/}" \
                 || { _failw boot-splash "could not edit $f"; continue; }
         fi
         if "${regen[@]}"; then
@@ -3445,7 +3431,7 @@ _no_boot_splash() {
 _limine_lts_default() {
     _has_feature lts-kernel || return 0
     [[ -f "$_LIMINE_DEFAULT" ]] || return 0
-    if ! pacman -Q linux-cachyos-lts &>/dev/null; then
+    if ! _pkg_has linux-cachyos-lts; then
         warn "lts-kernel: linux-cachyos-lts not installed — run: sysup --actions install"
         return 0
     fi
@@ -3463,7 +3449,7 @@ _limine_lts_default() {
     if [[ "$cur" == "$want" ]]; then
         true    # BOOT_ORDER already set; limine-update not confirmed yet
     elif grep -q '^BOOT_ORDER=' "$_LIMINE_DEFAULT"; then
-        sudo sed -i "s|^BOOT_ORDER=.*|BOOT_ORDER=\"$want\"|" "$_LIMINE_DEFAULT"
+        _sudo_edit "$_LIMINE_DEFAULT" "s|^BOOT_ORDER=.*|BOOT_ORDER=\"$want\"|"
     else
         printf 'BOOT_ORDER="%s"\n' "$want" | sudo tee -a "$_LIMINE_DEFAULT" >/dev/null
     fi && _limine_update && { mkdir -p "$STAMP_DIR"; _mark_done limine-lts; } \
@@ -3597,7 +3583,7 @@ install_dms_plugins() {
 
     info "Installing DMS plugins..."
     local installed added=false
-    installed=$(dms plugins list 2>/dev/null) || { warn "dms plugins list failed — plugins not checked"; return; }
+    installed=$(dms plugins list 2>/dev/null) || { _failw dms-plugins "dms plugins list failed — plugins not checked"; return 0; }
 
     while IFS= read -r plugin || [[ -n "$plugin" ]]; do
         [[ -z "$plugin" || "$plugin" == \#* ]] && continue
@@ -3631,7 +3617,7 @@ _run_pinned_sh() {
     if [[ -f "$dir/$key" ]] && ! cmp -s "$tmp" "$dir/$key"; then
         warn "installer changed since its last run: $url"
         diff -u "$dir/$key" "$tmp" | head -80 || true
-        if ! { $INTERACTIVE && [[ -t 0 ]] && _confirm "Run the changed installer? [y/N]"; }; then
+        if ! { _can_ask && _confirm "Run the changed installer? [y/N]"; }; then
             rm -f "$tmp"
             warn "skipped changed installer — review with: curl -fsSL $url | less"
             return 1
@@ -3724,7 +3710,7 @@ setup_ollama() {
     # Re-pulling an unchanged tag only checks the manifest, so updates call this too.
     # The layers' [ollama] models (plan ollama-models.list).
     local models=() model mf
-    mapfile -t models < <(_pkg_list "$SYSUP_PLAN_DIR/ollama-models.list" 2>/dev/null | awk '{ print $1 }' || true)
+    mapfile -t models < <(_plan_list ollama-models.list 2>/dev/null | awk '{ print $1 }' || true)
     for model in "${models[@]}"; do
         info "Pulling ollama model: $model..."
         timeout 1800 ollama pull "$model" &>/dev/null \
@@ -3749,7 +3735,7 @@ update_claude_plugins() {
     command -v claude &>/dev/null || return 0
     command -v jq &>/dev/null || { warn "jq missing — Claude plugins not updated"; return 0; }
     # The marketplace refresh alone takes ~15 s; once a day is enough.
-    _needs_run claude-plugins 86400 || { ok "skipped: Claude plugins (updated < 24h ago)"; return 0; }
+    _needs_run claude-plugins 1d || { ok "skipped: Claude plugins (updated < 24h ago)"; return 0; }
     info "Updating Claude Code plugins..."
     local out rc=0
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
@@ -3813,7 +3799,7 @@ update_ollama() {
     for mf in "$DOTS_DIR"/scripts/.local/share/ollama/*.Modelfile; do
         [[ ! "$mf" -nt "$STAMP_DIR/ollama-models" ]] || changed=true
     done
-    if ! $changed && ! _needs_run ollama-models 86400; then ok "skipped: ollama models (updated < 24h ago)"; return 0; fi
+    if ! $changed && ! _needs_run ollama-models 1d; then ok "skipped: ollama models (updated < 24h ago)"; return 0; fi
     systemctl is-active -q ollama || { warn "ollama not running — model update skipped"; return 0; }
     setup_ollama
     [[ " ${_RESULT_STATES[*]:$start} " == *" fail "* ]] || _mark_done ollama-models
@@ -3872,7 +3858,7 @@ _review_project() {
     hits=$(_review_hits "$diff")
     [[ -n "$hits" ]] || return 0
     warn "$name: upstream adds download/exec lines: ${hits:0:200}(diff: $diff)"
-    if $INTERACTIVE && [[ -t 0 ]] && _confirm "Update and build $name anyway? [y/N]"; then
+    if _can_ask && _confirm "Update and build $name anyway? [y/N]"; then
         return 0
     fi
     _record "build:$name" skip "upstream change flagged — read $diff, then: git -C $dir pull and sysup --update"
@@ -4015,7 +4001,7 @@ setup_claude() {
         else
             _fail_out claude "${plugin%@*} plugin install failed — run manually: $hint" "$out"
         fi
-    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/claude-plugins.list" 2>/dev/null || true)
+    done 3< <(_plan_list claude-plugins.list 2>/dev/null || true)
 
     # Graphify is distributed as a CLI plus an assistant skill, not a
     # marketplace plugin. The CLI itself is managed by [uv].install.
@@ -4323,7 +4309,7 @@ _review_mark() {   # FILE APP MARK: the same mark twice clears it
         "$1" > "$1.new" && mv -f "$1.new" "$1"
 }
 _offer_app_review() {
-    ${_SCORES_SHOWN:-false} && $INTERACTIVE && _fix_tty && command -v fzf &>/dev/null || return 0
+    ${_SCORES_SHOWN:-false} && _can_ask && command -v fzf &>/dev/null || return 0
     _SCORES_SHOWN=false
     local f app mark label rows kept todo
     if ! rows=$(_py score-rows) || [[ -z "$rows" ]]; then
@@ -4371,7 +4357,7 @@ _warn_to_remove() {
 # --check's recap opens with sysup --status (2026-12-14, user), without its last-check line: the
 # section below is that check. _send_report cuts it by its first and last line: keep both.
 _show_status() {
-    { $INTERACTIVE && _fix_tty; } || return 0
+    _can_ask || return 0
     echo; echo "── Status: this PC"
     _status | sed '/^check /,+1d' || warn "status: could not be read"
     echo "── End of status"
@@ -4425,7 +4411,7 @@ report_lynis() {
 # Reminder only: the last Lynis report (above) is older than 90 days.
 check_lynis_age() {
     command -v lynis &>/dev/null || return 0
-    _needs_run lynis-report.dat $((90 * 86400)) || return 0
+    _needs_run lynis-report.dat 90d || return 0
     info "Lynis: no audit in 90 days — sysup --actions lynis"
 }
 
@@ -4464,6 +4450,15 @@ check_foreign_orphans() {
 }
 
 # ─── Maintenance: python rebuild check ───────────────────
+# Tail of both rebuild checks: without --rebuild only name the packages, else rebuild them.
+# $1 = headline, $2 = "" or "python " (result wording), $3 = space-separated packages.
+_rebuild_or_warn() {
+    if ! $AUDIT_REBUILD; then warn "$1: $3 — sysup --update --rebuild"; return 0; fi
+    # shellcheck disable=SC2086  # word-split intended: multiple package args
+    if _paru -S --rebuild --noconfirm $3; then ok "${2}packages rebuilt"
+    else _failw rebuild "${2}rebuild failed: $3"; fi
+}
+
 check_python_rebuilds() {
     if ! $AUDIT_REBUILD && _unchanged_since python-rebuilds "$_PACMAN_LOCAL"; then
         ok "skipped: python rebuild check (no package changes since the last clean check)"; return
@@ -4501,10 +4496,7 @@ check_python_rebuilds() {
         return
     fi
 
-    if ! $AUDIT_REBUILD; then warn "Packages built for an old Python: $unique_packages — sysup --update --rebuild"; return; fi
-    # shellcheck disable=SC2086  # word-split intended: multiple package args
-    if _paru -S --rebuild --noconfirm $unique_packages; then ok "python packages rebuilt"
-    else _failw rebuild "python rebuild failed: $unique_packages"; fi
+    _rebuild_or_warn "Packages built for an old Python" "python " "$unique_packages"
 }
 
 # ─── Maintenance: rebuild check ──────────────────────────
@@ -4531,10 +4523,7 @@ check_rebuilds() {
         ok "no unheld rebuilds needed"; _mark_done rebuilds
         return
     fi
-    if ! $AUDIT_REBUILD; then warn "Packages needing rebuild: $packages — sysup --update --rebuild"; return; fi
-    # shellcheck disable=SC2086  # word-split intended: multiple package args
-    if _paru -S --rebuild --noconfirm $packages; then ok "packages rebuilt"
-    else _failw rebuild "rebuild failed: $packages"; fi
+    _rebuild_or_warn "Packages needing rebuild" "" "$packages"
 }
 
 # ─── Maintenance: pacnew files ───────────────────────────
@@ -4542,12 +4531,11 @@ check_rebuilds() {
 # (CachyOS repos and multilib gone) and the mirrorlist with an all-commented
 # one, breaking pacman (2026-11-01). Snapshot both before the merge and put
 # the old file back if a merge drops a repo section or every Server line.
-_PACMAN_CONF_FILES=(/etc/pacman.conf /etc/pacman.d/*mirrorlist)
 _snapshot_pacman_conf() {
     local f
-    for f in "${_PACMAN_CONF_FILES[@]}"; do
+    while IFS= read -r f; do
         [[ -f "$f" ]] && cp -p "$f" "$1/${f//\//%}"
-    done
+    done < <(printf '%s\n' "$_PACMAN_CONF"; _mirrorlists)
     return 0
 }
 _restore_lost_repos() {
@@ -4572,8 +4560,30 @@ _restore_lost_repos() {
     done
 }
 
+# [pacnew] keep/discard (plan pacnew.list): settled without pacdiff, only for files that exist.
+# keep: the .pacnew is deleted; discard: the live file is saved as P.bak and replaced by the .pacnew.
+_settle_pacnew() {
+    local rows kind p
+    local -a todo=()
+    rows=$(_plan_list pacnew.list) || return 0
+    while IFS=$'\t' read -r kind p <&3; do
+        [[ -e "$p.pacnew" ]] && todo+=("$kind"$'\t'"$p")
+    done 3<<< "$rows"
+    (( ${#todo[@]} )) || return 0
+    _sudo_ready "${#todo[@]} .pacnew file(s) to settle" || return 0
+    for p in "${todo[@]}"; do
+        kind=${p%%$'\t'*}; p=${p#*$'\t'}
+        case $kind in
+            keep) sudo rm -f -- "$p.pacnew" && ok "pacnew: kept $p, deleted $p.pacnew" || _failw pacnew "could not delete $p.pacnew" ;;
+            discard) sudo cp -a -- "$p" "$p.bak" && sudo mv -- "$p.pacnew" "$p" \
+                && ok "pacnew: $p replaced by its .pacnew (old one in $p.bak)" || _failw pacnew "could not replace $p by its .pacnew" ;;
+        esac
+    done
+}
+
 check_pacnew() {
     info "Checking for pacnew files..."
+    _settle_pacnew
     if ! command -v pacdiff &>/dev/null; then
         warn "pacdiff not found — install pacman-contrib"
         return
@@ -4588,7 +4598,7 @@ check_pacnew() {
     # pacdiff prompts per file and opens $DIFFPROG (here micro: both files as
     # tabs, no diff view — use 'd' to see the diff first), so it needs a
     # terminal — a --yes run would block on stdin forever.
-    if ! $INTERACTIVE || ! _fix_tty; then
+    if ! _can_ask; then
         warn "pacnew merge skipped — needs a terminal, run: sysup --actions pacnew-merge"
         return
     fi
@@ -4809,23 +4819,74 @@ check_aur_health() {
     (( n )) || ok "AUR health: no maintainer changes, bad accounts or removed packages"
 }
 
+# Failed systemd units (system and user) except the layers' [audit] ignore_units (audit-ignore-units.list).
+check_failed_units() {
+    local ign kind u n=0
+    local -a flag
+    ign=$(_plan_list audit-ignore-units.list) || ign=""
+    for kind in system user; do
+        flag=(); [[ "$kind" == user ]] && flag=(--user)
+        while read -r u _; do
+            [[ -n "$u" ]] || continue
+            ! grep -qxF -- "$u" <<< "$ign" || continue
+            warn "failed $kind unit: $u (systemctl ${flag[*]} status $u)"; n=$((n + 1))
+        done < <(systemctl "${flag[@]}" --failed --no-legend --plain 2>/dev/null || true)
+    done
+    (( n )) || ok "no failed systemd units"
+}
+
+# SMART health of every disk and the error counters of every mounted btrfs; both need root.
+check_disk_health() {
+    local have_smart=false have_btrfs=false name type m out rc n=0 line
+    command -v smartctl &>/dev/null && have_smart=true
+    command -v btrfs &>/dev/null && have_btrfs=true
+    $have_smart || $have_btrfs || return 0
+    _sudo_ready "disk health check due" || return 0
+    if $have_smart; then
+        while read -r name type <&3; do
+            [[ "$type" == disk && "$name" != zram* && "$name" != loop* && "$name" != sr* ]] || continue
+            rc=0; out=$(sudo smartctl -H "/dev/$name" 2>&1 </dev/null) || rc=$?
+            if grep -q 'FAILED' <<< "$out" || (( rc & 8 )); then
+                warn "disk /dev/$name: SMART health check FAILED — back it up and replace it"; n=$((n + 1))
+            elif grep -qE 'PASSED|result: OK' <<< "$out"; then
+                ok "disk /dev/$name: SMART health PASSED"
+            else
+                info "disk /dev/$name: no SMART health status"
+            fi
+        done 3< <(lsblk -dno NAME,TYPE 2>/dev/null || true)
+    fi
+    if $have_btrfs; then
+        local -A seen=()
+        while IFS= read -r m <&3; do
+            [[ -n "$m" ]] || continue
+            while IFS= read -r line; do
+                [[ -z "${seen[$line]:-}" ]] || continue
+                seen[$line]=1
+                warn "btrfs error counter on $m: $line (btrfs device stats $m)"; n=$((n + 1))
+            done < <(sudo btrfs device stats "$m" 2>/dev/null </dev/null | awk '$NF != 0 && $NF ~ /^[0-9]+$/' \
+                     || echo "could not read (sudo btrfs device stats failed)")
+        done 3< <(findmnt -t btrfs -no TARGET 2>/dev/null | awk '!s[$0]++' || true)
+    fi
+    (( n )) || ok "disk health: no SMART failures or btrfs errors"
+}
+
 # File contents of every package vs. its sha256 in MTREE (backup/config files
 # excluded). Takes minutes, so at most every 60 days; needs root to read all
 # files, so a run without a terminal or sudo ticket waits for the next one.
+_PACCHECK_EVERY=60d
 check_package_files() {
     command -v paccheck &>/dev/null || return 0
-    _needs_run paccheck $((60 * 86400)) || return 0
-    if [[ ! -t 0 ]] && ! sudo -n true 2>/dev/null; then
-        info "package file check due — needs sudo, runs in the next terminal audit"
-        return 0
-    fi
+    _needs_run paccheck "$_PACCHECK_EVERY" || return 0
+    _sudo_ready "package file check due" || return 0
     local out="$STAMP_DIR/paccheck.txt" err="$STAMP_DIR/paccheck.err" n rc=0
     mkdir -p "$STAMP_DIR"
     info "Verifying package files against their sha256 sums (a few minutes, every 60 days)..."
-    # Problems are on stdout, paccheck's own errors on stderr: an error is not a changed file.
+    # paccheck prints each finding (sha256 mismatch, unreadable file) as a "warning:" line on stderr;
+    # anything else there ("error:", sudo) is not a changed file.
     # shellcheck disable=SC2024  # the report belongs to the user, not root
-    sudo paccheck --sha256sum --quiet > "$out" 2> "$err" || rc=$?
+    sudo paccheck --sha256sum --quiet > "$err" 2>&1 || rc=$?
     if grep -q '^sudo:' "$err"; then warn "package file check needs sudo: $(grep -m1 '^sudo:' "$err")"; return 0; fi
+    grep '^warning:' "$err" > "$out" || true
     n=$(grep -c . "$out" || true)
     if (( n == 0 && rc != 0 )); then
         warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true) — not stamped, runs again next audit"
@@ -4843,7 +4904,7 @@ check_package_files() {
 # At most every 6 days (the weekly check timer runs it); a hit only warns.
 check_malware_scan() {
     command -v clamscan &>/dev/null || return 0
-    _needs_run clamscan $((6 * 86400)) || return 0
+    _needs_run clamscan 6d || return 0
     local d dirs=() out="$STAMP_DIR/clamscan.txt" rc=0 n
     for d in ${SYSUP_SCAN_DIRS:-"$HOME/Downloads" "$HOME/Shared" /mnt/data/Downloads}; do
         [[ -d "$d" ]] && dirs+=("$d")
@@ -5191,7 +5252,7 @@ AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_a
               check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_kernel
               check_logins check_firmware check_aur_malware_report check_aur_health check_pacman_db
               check_secureboot_certs check_cpu_vulns check_arch_audit check_malware_scan check_lynis_age
-              check_package_files check_local_changes)
+              check_package_files check_local_changes check_failed_units check_disk_health)
 _run_audit_checks() {
     local c
     for c in "${AUDIT_CHECKS[@]}"; do
@@ -5387,6 +5448,9 @@ update() {
     # The pull brought new dotfiles too: link them and apply the niri binds (2026-12-14:
     # machines had the packages of a new shortcut, but neither its script nor the bind).
     deploy_dotfiles
+    _etc_files
+    _mask_disable_units
+    _add_groups
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     ! $LAUNCHERS || maintain_launchers
     _apply_choices
@@ -5401,7 +5465,7 @@ update() {
 # picker when apps no list knows are installed. Timer, --yes and pipes never
 # remove anything; nothing shows when there is nothing to sort.
 _prune_after_update() {
-    { $INTERACTIVE && _fix_tty && command -v fzf &>/dev/null; } || return 0
+    { _can_ask && command -v fzf &>/dev/null; } || return 0
     local rows
     rows=$(_py unlisted "$SYSUP_PLAN_DIR" 2>/dev/null) || return 0
     [[ -n "$rows" ]] || return 0
@@ -5428,7 +5492,7 @@ _show_reports() {
 }
 # What an update would do here. _send_report cuts it by its first and last line: keep both.
 _show_plan() {
-    { $INTERACTIVE && _fix_tty; } || return 0
+    _can_ask || return 0
     local cols
     cols=$(stty size 2>/dev/null) || cols=""
     echo "── Plan: what an update would install, link and enable on this PC"
@@ -5444,7 +5508,9 @@ check() {
     local _CHECK_ONLY=true
     info "Running all checks, the results come at the end"
     # Lynis and the 60-day package file check need sudo: ask before the output is held back.
-    if [[ -t 0 ]] && { $DEEP || { command -v paccheck &>/dev/null && _needs_run paccheck $((60 * 86400)); }; }; then
+    if [[ -t 0 ]] && { $DEEP || command -v smartctl btrfs &>/dev/null \
+        || compgen -G '/etc/*.pacnew' >/dev/null || compgen -G '/etc/*/*.pacnew' >/dev/null \
+        || { command -v paccheck &>/dev/null && _needs_run paccheck "$_PACCHECK_EVERY"; }; }; then
         sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo ticket: the checks that need root will fail"
     fi
     _hold_reports

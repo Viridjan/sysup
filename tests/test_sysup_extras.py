@@ -55,7 +55,7 @@ case "$*" in
   -Qdtq) echo obs; echo unrelated-orphan ;;
   -Qdttq) echo obs; echo yad; echo unrelated-orphan ;;   # yad: optional for another package
   "-Qi kicad") echo "Required By     : kicad-library" ;;
-  "-Qq kicad") echo kicad ;;
+  "-Qq -- kicad") echo kicad ;;
 esac
 exit 0''')
         self.mock("sudo", '"$@"')
@@ -222,41 +222,12 @@ class LynisOnlyFilteredWarningTests(ExtrasCase):
 
 
 class HardeningTests(ExtrasCase):
-    def test_hardening_files_written_once_and_sysctl_applied(self):
-        etc = self.root / "etc"
-        self.env["SYSUP_ETC"] = str(etc)
-        self.mock("sudo", 'echo "sudo $1" >> "$CALLS"; "$@"')
-        self.mock("sysctl", 'echo "sysctl $*" >> "$CALLS"')
-        self.mock("systemctl", 'echo "systemctl $*" >> "$CALLS"')
-        for tool in ("mkdir", "tee"):
-            self.mock(tool, f'exec /usr/bin/{tool} "$@"')
-        r = self.shell("_system_hardening")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        sysctl = (etc / "sysctl.d/99-dots-hardening.conf").read_text()
-        self.assertIn("fs.protected_regular = 2\n", sysctl)
-        self.assertIn("install tipc /bin/false\n", (etc / "modprobe.d/dots-hardening.conf").read_text())
-        self.assertIn("Storage=none\n", (etc / "systemd/coredump.conf.d/dots-hardening.conf").read_text())
-        self.assertIn("banaction = ufw\n", (etc / "fail2ban/jail.d/dots.local").read_text())
-        self.assertIn("skip-test=KRNL-6000:kernel.sysrq\n", (etc / "lynis/custom.prf").read_text())
-        self.assertIn("* hard core 0\n", (etc / "security/limits.d/dots-hardening.conf").read_text())
-        self.assertIn("SystemMaxUse=1G\n", (etc / "systemd/journald.conf.d/99-dots.conf").read_text())
-        self.assertIn("systemctl restart systemd-journald", Path(self.env["CALLS"]).read_text())
-        self.assertIn("net.ipv4.conf.all.send_redirects = 0\n", sysctl)
-        self.assertIn("systemctl", Path(self.env["CALLS"]).read_text())   # fail2ban reloaded
-        self.assertIn(f"sysctl -q -p {etc}/sysctl.d/99-dots-hardening.conf", Path(self.env["CALLS"]).read_text())
-        # Second run: identical content, nothing written or applied.
-        Path(self.env["CALLS"]).unlink()
-        r = self.shell("_system_hardening")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertFalse(Path(self.env["CALLS"]).exists(), r.stdout)
-
     def test_fake_joystick_rule_written_once_and_udev_reloaded(self):
         etc = self.root / "etc"
         self.env["SYSUP_ETC"] = str(etc)
         self.mock("sudo", '"$@"')
         self.mock("udevadm", 'echo "udevadm $*" >> "$CALLS"')
-        for tool in ("mkdir", "tee"):
-            self.mock(tool, f'exec /usr/bin/{tool} "$@"')
+        self.link("cmp")
         self.mock("rm", 'exec /usr/bin/rm "$@"')
         self.plan("not-joysticks.list", "26CE:01a2\n")
         r = self.shell("_fake_joysticks_off")
@@ -456,51 +427,6 @@ print_recap
         self.assertNotIn("fisher install", self.calls())
         self.assertNotIn("tide install failed", r.stdout)
 
-    def test_mirror_override_replaces_existing_boot_trigger(self):
-        self.env["TIMER_OUTPUT"] = str(self.root / "timer.conf")
-        # Redirect the fixed /etc path in a test copy so host overrides cannot
-        # cause this test to skip generating the configuration.
-        script = self.root / "sysup"
-        script.write_text(Path(self.env["SCRIPT"]).read_text().replace(
-            "/etc/systemd/system/cachyos-rate-mirrors.timer.d/override.conf",
-            str(self.root / "override.conf")))
-        self.env["SCRIPT"] = str(script)
-        for existing in (None, "[Timer]\nOnBootSec=2h\n", "[Timer]\nOnBootSec=3h\n"):
-            with self.subTest(existing=existing):
-                override = self.root / "override.conf"
-                if existing is not None:
-                    override.write_text(existing)
-                output = Path(self.env["TIMER_OUTPUT"])
-                output.unlink(missing_ok=True)
-                r = self.shell('''
-systemctl() { [[ "$1" == list-unit-files ]]; }
-lsblk() { echo LVM2_member; }
-_pacman_verbose_lists() { :; }
-_pacman_download_timeout() { :; }
-_system_hardening() { :; }
-_fake_joysticks_off() { :; }
-sudo() {
-    if [[ "$1" == tee ]]; then cat > "$TIMER_OUTPUT"; fi
-    return 0
-}
-optimize_system
-''')
-                self.assertEqual(r.returncode, 0, r.stderr)
-                if existing and "3h" in existing:
-                    self.assertFalse(output.exists(), "custom override overwritten")
-                    self.assertEqual(override.read_text(), existing)
-                    continue
-                triggers = ["10min"]
-                for line in output.read_text().splitlines():
-                    if line.startswith("OnBootSec="):
-                        value = line.partition("=")[2]
-                        if value:
-                            triggers.append(value)
-                        else:
-                            triggers.clear()
-                self.assertEqual(triggers, ["2h"])
-
-
     def test_verbose_pkg_lists_enabled_before_every_upgrade(self):
         # Machines optimized before 2026-11-14 had it OFF; optimize never runs again there.
         conf = self.root / "pacman.conf"
@@ -511,7 +437,7 @@ optimize_system
         stubs = "".join(f"{n}() {{ :; }}\n" for n in (
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
             "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_syuu", "_sync_pinned",
-            "_ensure_locales", "_system_hardening"))
+            "_ensure_locales", "_etc_files"))
         r = self.shell(stubs + 'sudo() { "$@"; }\n_upgrade_system up prog')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(conf.read_text(), "[options]\nVerbosePkgLists\nColor\n")
@@ -551,7 +477,7 @@ optimize_system
                 conf.write_text(before)
                 r = self.shell('systemctl() { [[ "$1" == list-unit-files ]]; }\nlsblk() { :; }\n'
                                'sudo() { [[ "$1" == tee ]] && { cat >/dev/null; return 0; }; '
-                               '[[ "$1" == sed ]] && "$@"; return 0; }\noptimize_system')
+                               '[[ "$1" == install ]] && "$@"; return 0; }\noptimize_system')
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertEqual(conf.read_text(), after)
 
@@ -1419,7 +1345,7 @@ esac; done''')
 
     def test_paccheck_every_60_days_and_needs_sudo(self):
         self.link("touch")
-        self.mock("paccheck", "echo \"x: '/usr/bin/x' sha256 digest mismatch\"")
+        self.mock("paccheck", "echo \"warning: x: '/usr/bin/x' sha256 digest mismatch\" >&2")
         self.mock("sudo", 'exit 1')
         r = self.shell("check_package_files")
         self.assertIn("needs sudo", r.stdout, r.stderr)
@@ -1468,11 +1394,11 @@ class DownloadTimeoutTests(ExtrasCase):
         conf = self.root / "pacman.conf"
         conf.write_text("[options]\nDisableDownloadTimeout\nParallelDownloads = 10\n")
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; exec "$@"')
-        body = f'_PACMAN_CONF_FILES=("{conf}"); _pacman_download_timeout; _pacman_download_timeout'
+        body = f'_PACMAN_CONF="{conf}"; _pacman_download_timeout; _pacman_download_timeout'
         r = self.shell(body)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(conf.read_text(), "[options]\n#DisableDownloadTimeout\nParallelDownloads = 10\n")
-        self.assertEqual(self.calls().count("sudo sed"), 1)
+        self.assertEqual(self.calls().count("sudo install"), 1)
 
 
 class SecretHookTests(unittest.TestCase):

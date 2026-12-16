@@ -159,7 +159,7 @@ echo RC=$rc''')
         r = self.shell("check_package_files; echo STAMP=$([[ -f $STAMP_DIR/paccheck ]] && echo y)")
         self.assertIn("STAMP=\n", r.stdout, r.stderr)
         self.assertIn("package file check failed", r.stdout)
-        self.mock("paccheck", "echo \"zlib: '/usr/lib/libz.so' sha256sum mismatch\"; exit 1")
+        self.mock("paccheck", "echo \"warning: zlib: '/usr/lib/libz.so' sha256 digest mismatch\" >&2; exit 1")
         r = self.shell("check_package_files; echo STAMP=$([[ -f $STAMP_DIR/paccheck ]] && echo y)")
         self.assertIn("1 changed or unreadable", r.stdout)
 

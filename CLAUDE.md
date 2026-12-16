@@ -429,18 +429,15 @@ sysup --check
 # Detect internal partitions and add to /etc/fstab interactively
 sysup --actions automount
 
-# Apply CachyOS tuning (idempotent): CPU governor, disable NM-wait-online,
-# mask lvm2-monitor, rate-mirrors 2h delay, AMD GPU performance udev rule,
+# Apply CachyOS tuning (idempotent): CPU governor, mask lvm2-monitor (no LVM; NM-wait-online is
+# [systemd] disable, the rate-mirrors 2h drop-in and AMD GPU udev rule are [[etc]], 2026-12-16),
 # VerbosePkgLists on in pacman.conf (one package per row; was turned OFF until 2026-11-14;
 # since 2026-11-24 also re-checked before every upgrade by _pacman_verbose_lists;
 # _pacman_download_timeout there too (2026-11-27): comments out CachyOS's DisableDownloadTimeout,
 # which let a stalled download (dead hotspot) hang paru -Syuu forever;
 # _ensure_locales there too: generates locales /etc/locale.conf names but locale -a lacks;
-# _system_hardening too (2026-11-24, Lynis): /etc/sysctl.d/99-dots-hardening.conf,
-# modprobe.d (dccp/sctp/rds/tipc off), coredump.conf.d + security/limits.d (no core dumps),
-# fail2ban/jail.d/dots.local
-# (backend systemd, banaction ufw, sshd jail; fail2ban in [systemd].enable), lynis/custom.prf
-# (skip-test for every suggestion decided against). COPIED, not stowed:
+# Lynis hardening (2026-11-24; [[etc]] in packages.toml since 2026-12-16, written by _etc_files: sysctl.d,
+# modprobe.d, coredump.conf.d, journald, security/limits.d, fail2ban/jail.d, lynis/custom.prf). COPIED, not stowed:
 # /home mounts after systemd-sysctl at boot. Skipped: umask 027 (AUR builds would ship
 # files others can't read), modules_disabled, sysrq=0, bpf_jit_harden (OpenSnitch eBPF));
 # _no_boot_splash (2026-12-07, user): drops `splash` from limine KERNEL_CMDLINE / GRUB_CMDLINE_LINUX*
@@ -581,6 +578,12 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | `packages.toml` `[paru].pin` | `repo/name`: held from `-Syuu`, then `pacman -S --needed repo/name` (fixed source repo) |
 | any layer `[flatpak].install` | Flatpak apps |
 | any layer `[systemd].enable` / `.user` | Units enabled by "Enable system services"; dropping one disables it next time (state: `~/.local/state/dots/managed-units`; first run disables nothing) |
+| any layer `[[etc]]` (2026-12-16) | Root file under /etc: `path`, `content`, `mode` (0644), `after` (shell command run once as root after a change), `feature`. `_etc_files` (services action, every upgrade and `--update`) writes it only when content or mode differ (`_sudo_put`); an entry dropped later removes the file (state `managed-etc`, first run removes nothing). Systemd drop-ins: `after = "systemctl daemon-reload"`. Hardening, rate-mirrors timer and AMD udev rule live in `packages.toml` |
+| any layer `[systemd].mask` / `.disable` | Units masked / disabled by the services action (only when present and not already) |
+| any layer `[groups].add` | Groups the user joins (services action; missing group skipped) — libvirt, docker in vj_desktop + plancia |
+| any layer `[[flatpak_override]]` | `app`, `args`: `flatpak override --user` after the flatpak installs; a dropped app is `--reset` (state `managed-flatpak-overrides`) |
+| any layer `[audit].ignore_units` | Failed systemd units `check_failed_units` does not warn about |
+| `packages.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
 | any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
 | any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
@@ -686,6 +689,14 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
     a `timestamp_type=global` drop-in would need a second password). Sudo failures are named in
     the recap: `_syuu_fail_detail` reports paru's `sudo:` line, paccache warnings append
     `_sudo_cause` (`sudo -n true` fails = no ticket).
+- **Helpers (2026-12-16).** `_sudo_put PATH SRC [MODE]` (0 written / 1 unchanged / 2 failed; unreadable PATH counts as changed),
+  `_sudo_edit FILE SEDARGS…` (root `sed -i` through a temp copy + `sudo install`, mode kept; pacman.conf, locale.gen,
+  limine/grub, mirrorlists, cpupower), `_can_ask` (= `$INTERACTIVE && _fix_tty`, every prompt gate; menu, first-run pickers,
+  `--check`'s sudo prompt and prune-unlisted stay TTY-only), `_sudo_ready MSG` (terminal or valid ticket, else an info line and 1:
+  paccheck, disk health, pacnew), `_pkg_has NAME` (exact name, not a provider), `_plan_list NAME` (plan list; missing file = error
+  on stderr and 1, empty = empty), `_needs_run NAME 60d|2h|secs`, `_rebuild_or_warn`, `_backup_dir KIND`, `_sc system|user` for
+  systemctl, `_PACMAN_CONF` (`SYSUP_PACMAN_CONF`) and `_mirrorlists` (glob at call time, `SYSUP_PACMAN_D`). Audit checks
+  `check_failed_units` and `check_disk_health` (SMART via smartctl, `btrfs device stats`; needs sudo) are in `AUDIT_CHECKS`.
 - **Skip-when-unchanged (2026-12-02).** `_unchanged_since STAMP PATH` (stamp newer than PATH):
   `check_rebuilds`/`check_python_rebuilds` skip while `/var/lib/pacman/local` (`SYSUP_PACMAN_LOCAL`)
   is unchanged since the last clean result (findings are never stamped; the `rebuild` action never
@@ -733,7 +744,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   Overrides `SYSUP_ETC`/`SYSUP_SESSIONS`/`SYSUP_GREETER_CACHE` (tests: `GraphicalLoginTests`).
 - **greetd config ownership (2026-11-28).** DMS's greeter autologin toggle (`greeterAutoLogin`,
   shared settings.json) `mv`s a user-owned 0600 temp file over `/etc/greetd/config.toml`; greetd runs
-  as root, so that is a user→root path. `_greetd_config_owner` (start of `_system_hardening`,
+  as root, so that is a user→root path. `_greetd_config_owner` (start of `_etc_files`,
   and before `_ensure_graphical_login` reads the file) restores root:root 0644; it checked only the owner until
   2026-12-13, so a root-owned 0600 file made a configured greeter look missing and `services` ran its setup again
   (`setup_greeter` exports `DMS_PRIVESC=sudo`: no sudo/run0 question). Only the toggle writes `[initial_session]`; the setting alone doesn't.

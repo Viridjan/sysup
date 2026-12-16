@@ -29,7 +29,7 @@ class FixtureCase(unittest.TestCase):
         for name in ("bash", "cat", "grep", "sed", "awk", "cut", "tail", "head",
                      "tr", "sort", "tee", "date", "mkdir", "cp", "rm", "dirname",
                      "basename", "mktemp", "python3", "readlink", "jq", "flock", "mv", "ln", "du", "xargs", "echo",
-                     "nice", "ionice", "timeout"):
+                     "nice", "ionice", "timeout", "install", "stat", "id", "sh"):
             (self.bin / name).symlink_to(Path("/usr/bin") / name)
         for name in ("pacman", "paru", "sudo", "systemctl", "stow", "git",
                      "flatpak", "paccache", "curl", "pacman-key", "makepkg"):
@@ -48,6 +48,9 @@ class FixtureCase(unittest.TestCase):
         self.env["SYSUP_PLAN_DIR"] = str(self.plan_dir)
         # Existing tests treat the repo root as the dotfile set (the pre-dotsets layout).
         self.env["SYSUP_DOTSET_DIR"] = str(self.home / "Projects/dots")
+        for n in ("etc.list", "systemd-mask.list", "systemd-disable.list", "audit-ignore-units.list",
+                  "flatpak-override.list", "groups.list", "pacnew.list"):
+            (self.plan_dir / n).write_text("")
         (self.plan_dir / "env").write_text(f"SYSUP_PROFILE=desktop\nSYSUP_DOTSET_DIR={self.env['SYSUP_DOTSET_DIR']}\n")
 
     def plan(self, name, content):
@@ -133,7 +136,7 @@ reset_keyrings
     def test_failed_upgrade_skips_dependent_packages_and_keeps_cleanup(self):
         r = self.shell("""
 for helper in _pacman_verbose_lists _pacman_download_timeout _ensure_locales \
-    _system_hardening _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
+    _etc_files _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
     _check_disk_space _review_aur_updates _estimate_aur_builds _unit_versions \
     _restart_changed_units; do
     eval "$helper() { :; }"
@@ -155,7 +158,7 @@ print_recap
         # The repo upgrade finished; only an AUR package failed to build.
         r = self.shell("""
 for helper in _pacman_verbose_lists _pacman_download_timeout _ensure_locales \
-    _system_hardening _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
+    _etc_files _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
     _check_disk_space _review_aur_updates _estimate_aur_builds _unit_versions \
     _restart_changed_units; do
     eval "$helper() { :; }"
@@ -854,7 +857,7 @@ class UpgradeFailureReportingTests(FixtureCase):
         v3.write_text("Server = https://mirror5.krfoss.org/cachyos/repo/$arch_v3/$repo\n"
                       "Server = https://mirror.krfoss.org/cachyos/repo/$arch_v3/$repo\n")
         solo.write_text("Server = https://solo.example/$repo\n")
-        r = self.shell(f'_MIRRORLISTS=("{v3}" "{solo}")\n_syuu')
+        r = self.shell(f'_mirrorlists() {{ printf "%s\\n" "{v3}" "{solo}"; }}\n_syuu')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(v3.read_text(),
                          "#Server = https://mirror5.krfoss.org/cachyos/repo/$arch_v3/$repo\n"
@@ -1037,7 +1040,7 @@ fi
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
         stubs = "".join(f"{n}() {{ :; }}\n" for n in (
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
-            "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_system_hardening", "_fake_joysticks_off", "_remove_orphans"))
+            "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_etc_files", "_fake_joysticks_off", "_remove_orphans"))
         r = self.shell(stubs + '_upgrade_system up prog; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.calls(), ["paru -Syuu --noconfirm --ignore vectorcraft-bin,go",
@@ -1094,6 +1097,8 @@ check_pacman_db() { :; }
 check_secureboot_certs() { :; }
 check_cpu_vulns() { :; }
 check_package_files() { :; }
+check_failed_units() { :; }
+check_disk_health() { :; }
 phase_audit
 echo RECAP_START
 print_recap
@@ -1638,7 +1643,7 @@ class RunPlanTests(FixtureCase):
         mirrors.write_text("Server = https://a/$repo\n")
         snap = self.root / "snap"
         snap.mkdir()
-        r = self.shell(f'_PACMAN_CONF_FILES=("{conf}" "{mirrors}"); _snapshot_pacman_conf "{snap}"\n'
+        r = self.shell(f'_PACMAN_CONF="{conf}"; _mirrorlists() {{ echo "{mirrors}"; }}; _snapshot_pacman_conf "{snap}"\n'
                        f'printf "[options]\\n[core]\\n" > "{conf}"; printf "#Server = x\\n" > "{mirrors}"\n'
                        f'_restore_lost_repos "{snap}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -2131,7 +2136,7 @@ class LimineLtsDefaultTests(FixtureCase):
         super().setUp()
         self.conf = self.root / "limine"
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [ "$1" = limine-update ] && exit 0; "$@"')
-        self.mock("pacman", "exit 0")
+        self.mock("pacman", 'echo "${@: -1}"')
 
     def run_it(self, features="lts-kernel"):
         self.env["SYSUP_LIMINE_DEFAULT"] = str(self.conf)  # read when sysup is sourced
@@ -2476,13 +2481,13 @@ class NvidiaNiriTests(FixtureCase):
 
     def setUp(self):
         super().setUp()
-        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$1" == tee ]] && cat > "$CALLS.tee"; exit 0')
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"; [[ "$1" == install ]] && cp "${@: -2:1}" "$CALLS.tee"; exit 0')
 
     def test_writes_profile_with_feature(self):
         r = self.shell('SYSUP_FEATURES="nvidia"; _act nvidia-niri setup_nvidia_niri; printf "%s\\n" "${_RESULT_STATES[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         calls = Path(self.env["CALLS"]).read_text()
-        self.assertIn("sudo tee /etc/nvidia/nvidia-application-profiles-rc.d/", calls)
+        self.assertIn("sudo install -D -m 0644 -- ", calls)
         written = Path(self.env["CALLS"] + ".tee").read_text()
         self.assertIn('"GLVidHeapReuseRatio", "value": 0', written)
         self.assertIn('"matches": "niri"', written)
@@ -3240,7 +3245,7 @@ esac''')
 class OrphanRemovalTests(FixtureCase):
     """Orphans go before every upgrade (2026-12-06): a stale machine's orphans broke -Syuu."""
     STUBS = "".join(f"{n}() {{ :; }}\n" for n in (
-        "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_system_hardening", "_fake_joysticks_off",
+        "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_etc_files", "_fake_joysticks_off",
         "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
         "_estimate_aur_builds", "_unit_versions", "_restart_changed_units", "_sync_pinned"))
 

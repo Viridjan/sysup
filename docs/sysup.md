@@ -326,6 +326,8 @@ More tables in the same files:
 - `[[ini]]`: app setting (`file`, `section`, `key`, `value`, `app` = process to wait for).
 - `[mime]`: default app, `"app.desktop" = ["video/*"]`.
 - `[input] not_joysticks`: USB `vendor:product` ids that are not game controllers.
+- `[[etc]]`: a root file under `/etc` (`path`, `content`, `mode`, `after`, `feature`); written only when it differs, removed when the entry is dropped.
+- `[systemd] mask` / `disable`, `[groups] add`, `[audit] ignore_units`, `[pacnew] keep` / `discard`, `[[flatpak_override]]` (`app`, `args`).
 - `[claude] plugins` (`"owner/repo plugin-id"`, `-` = official marketplace), `[codex] skills` (`"owner/repo path"`).
 - `[ollama] models`: pulled models. `[docker] compose`: repo folders whose `docker-compose.yml` is started.
 A dotset package with an `etc/` folder is linked into `/` (with sudo).

@@ -49,7 +49,6 @@ install = [
     "duf",
     "glances",
     "fastfetch",
-    "rclone",
     "libdvdcss",
 
     # Containers (Windows VM, Milvus)

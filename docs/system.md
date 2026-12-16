@@ -66,9 +66,8 @@ cp /.snapshots/<N>/snapshot/path/to/file ~/restored-file
 
 ## System optimisations (CachyOS / Arch)
 
-Most of these are automated — run `sysup --actions optimize`. It applies steps 1–5 below idempotently: CPU governor,
-disabling NetworkManager-wait-online, masking lvm2-monitor, the rate-mirrors 2h
-delay, the AMD GPU performance udev rule, and pacman's `VerbosePkgLists` (install and
+Most of these are automated — run `sysup --actions optimize`. It applies steps 1–5 below idempotently (since 2026-12-16 steps 2, 4 and 5 are `[systemd] disable` and `[[etc]]` entries applied by the services action and every update): CPU governor,
+masking lvm2-monitor, and pacman's `VerbosePkgLists` (install and
 upgrade lists as a table, one package per row; paru follows it too). It also comments out CachyOS's `DisableDownloadTimeout`, so a stalled download aborts instead of hanging forever (both also re-checked before every upgrade). Step 7 (EFI cleanup) stays manual
 (EFI needs review); step 8 (autologin) is a DMS setting.
 

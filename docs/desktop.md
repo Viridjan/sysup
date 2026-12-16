@@ -106,7 +106,7 @@ check; the other checks still run and the results are saved.
   `~/.local/state/dots/clamscan.txt`). Signatures update daily; no always-on daemon.
 - **Lynis** — `sysup --actions lynis` (menu: health): hardening index, warnings, suggestions
   (report only). `sysup --check` reminds you after 90 days without one.
-- **Hardening** (from Lynis): `sysup --actions optimize`, and every update, writes stricter
+- **Hardening** (from Lynis): the services action, every upgrade and `--update` write stricter
   kernel settings (`/etc/sysctl.d/99-dots-hardening.conf`), blocks unused network protocols
   (dccp, sctp, rds, tipc) and turns core dumps off. Delete those files to undo.
 - **fail2ban** — bans an address after 5 failed logins in 10 minutes (1 hour, through ufw).
