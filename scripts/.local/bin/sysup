@@ -1759,7 +1759,8 @@ install_all() {
     update_claude_plugins
 
     install_user_tools
-    _setup_mcps   # after their npm install; the claude action doesn't repeat in --update
+    _compose_up   # Milvus for the claude-context MCP; the claude action doesn't repeat in --update
+    _setup_mcps   # after their npm install
     install_codex
     _codex_skills
     ! $CLEAN || clean_caches
@@ -4051,9 +4052,12 @@ _setup_mcps() {
         [[ -n "$name" && -n "$cmd" ]] || continue
         env=(); [[ -z "$rest" ]] || IFS=$'\t' read -ra env <<< "$rest"
         bin=$(command -v "$cmd") || { warn "$cmd not installed — $name MCP skipped (install phase)"; continue; }
-        if claude mcp get "$name" &>/dev/null; then
+        if out=$(claude mcp get "$name" 2>/dev/null) && grep -qxF "  Command: $bin" <<< "$out"; then
             ok "already registered: $name (MCP)"
-        elif out=$(_to 60 claude mcp add -s user "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
+        # Registered with another command (an old `npx …@latest` line: a download at every start, too slow
+        # for Claude's startup timeout, 2026-12-16): replaced.
+        elif { [[ -z "$out" ]] || claude mcp remove "$name" -s user &>/dev/null || true; } \
+            && out=$(_to 60 claude mcp add -s user "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (MCP)"
         else
             _fail_out claude "$name MCP registration failed" "$out"

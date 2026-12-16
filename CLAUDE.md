@@ -169,7 +169,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 - **Codex skills (2026-12-15).** `packages.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
-  command is installed, `codex mcp add` too with `codex`.
+  command is installed (one registered with another command, e.g. an old `npx …@latest`, is replaced, 2026-12-16), `codex mcp add` too with `codex`.
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
   `imagemagick` in `viridjan` + `viridjan_light`; `[mcp.supernote]` registers the MCP (`_setup_mcps`; claude action and, after the npm tools, every `--update`). The `/supernote` skill
   is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
@@ -211,7 +211,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
-  `ollama-model`, `windows-vm`, RAG tools (desktop, no feature since 2026-12-15: app set viridjan's `[docker] compose = ["rag"]` → `_compose_up` in the claude action starts
+  `ollama-model`, `windows-vm`, RAG tools (desktop, no feature since 2026-12-15: app set viridjan's `[docker] compose = ["rag"]` → `_compose_up` in the claude action and every `--update` starts
   Milvus from `rag/`; the claude-context + godot MCPs are `[mcp.*]` entries of app set viridjan; npm/uv/
   `lightrag@summit` (:9621) + `lightrag@dots` (:9622) user units from template `lightrag@.service`, one per document set; docs indexed by `lightrag-index <project>` (scripts; set + sources from the project's `.lightrag.json`; a file whose suffix the server can't parse is uploaded as `<name>.sh`/`.py` (shebang) or `<name>.txt`, so the `dots` set also holds sysup, sysup.py and the TOML lists since 2026-12-15; unknown flags and two files mapping to one upload name (`a/b.md`, `a_b.md`) exit before any upload; waiting for an idle pipeline has the same deadline as indexing); `lightrag-index@dots.timer` (desktop `[systemd].user`) re-indexes daily (`lightrag-hku[api] --with ollama`: [npm]/[uv] entries may carry installer args); `nomic-embed-text` pulled; see `docs/rag-tools.md`),
   `lts-kernel` (desktop, plancia, 2026-12-05: optimize's `_limine_lts_default` puts `*lts` first in

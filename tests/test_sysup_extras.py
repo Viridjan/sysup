@@ -611,6 +611,22 @@ install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertNotIn("git clone", self.calls())
 
+    def test_mcp_registered_with_another_command_is_replaced(self):
+        # An old `npx -y …@latest` registration timed out at Claude's start (2026-12-16).
+        self.plan("mcp.list", "ctx\tctx-mcp\t0\t-\nok\tok-mcp\t0\t-\n")
+        for tool in ("ctx-mcp", "ok-mcp"):
+            self.recorder(tool)
+        self.recorder("claude", f"""[ "$2" = get ] || exit 0
+case $3 in ctx) printf 'ctx:\\n  Command: npx\\n' ;; ok) printf 'ok:\\n  Command: {self.bin}/ok-mcp\\n' ;; esac""")
+        self.link("grep")
+        r = self.shell("_setup_mcps; echo FAILED=$_FAILED")
+        calls = self.calls()
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn("claude mcp remove ctx -s user", calls)
+        self.assertIn(f"claude mcp add -s user ctx -- {self.bin}/ctx-mcp", calls)
+        self.assertNotIn("claude mcp add -s user ok", calls)
+        self.assertNotIn("remove ok", calls)
+
     def test_no_mcp_entries_register_nothing(self):
         self.plan("mcp.list", "")
         self.recorder("claude")
