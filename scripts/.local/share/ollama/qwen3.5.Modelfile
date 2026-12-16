@@ -12,3 +12,6 @@ PARAMETER num_ctx 32768
 # 6 LightRAG docs failed, sysup and sysup.py among them (2026-12-16).
 PARAMETER repeat_penalty 1.1
 PARAMETER repeat_last_n 256
+# A looping answer still ran past LightRAG's 15-min timeout (chunk 15/79 of sysup, 2026-12-16): cap the
+# answer length so it ends and the chunk is saved. 4096 tokens is far above a normal reply.
+PARAMETER num_predict 4096
