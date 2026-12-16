@@ -3039,10 +3039,17 @@ class ProjectBuildTests(FixtureCase):
 
     def test_local_changes_are_not_pulled_or_built(self):
         (self.work / "wip.txt").write_text("mine")
+        self.g("add", "wip.txt", cwd=self.work)
         r = self.run_update()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.builds(), 0)
         self.assertIn("local changes", r.stdout)
+
+    def test_untracked_file_does_not_block_the_build(self):
+        (self.work / "SUGGESTIONS.md").write_text("notes")
+        r = self.run_update()
+        self.assertEqual(self.builds(), 1, r.stdout + r.stderr)
+        self.assertNotIn("local changes", r.stdout)
 
     def test_failed_build_is_recorded_without_aborting(self):
         self.plan("project-builds.list", "app\tfalse\n")

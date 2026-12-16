@@ -3817,7 +3817,8 @@ update_projects() {
         [[ -n "$name" && -n "$cmd" ]] || continue
         dir="$HOME/Projects/$name"
         [[ -e "$dir/.git" ]] || continue  # clone_projects failed or was skipped
-        if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
+        # Untracked files (notes such as SUGGESTIONS.md) never block a fast-forward: only tracked edits count.
+        if [[ -n "$(git -C "$dir" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
             warn "$name: local changes — not pulled or rebuilt"
             continue
         fi
