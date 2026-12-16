@@ -217,3 +217,18 @@ models = [
 [docker]
 # Repo folders whose docker-compose.yml is started (_compose_up, claude action): rag/ = Milvus for claude-context.
 compose = ["rag"]
+
+# Whatsie's page zoom: 100% was too big (2026-12-16, user). Both window states.
+[[ini]]
+file = "~/.config/org.keshavnrj.ubuntu/WhatSie.conf"
+section = "view"
+key = "zoomFactor"
+value = "0.9"
+app = "whatsie"   # rewrites its config on exit
+
+[[ini]]
+file = "~/.config/org.keshavnrj.ubuntu/WhatSie.conf"
+section = "view"
+key = "zoomFactorMaximized"
+value = "0.9"
+app = "whatsie"

@@ -137,3 +137,18 @@ keep = [
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
+
+# Whatsie's page zoom: 100% was too big (2026-12-16, user). Both window states.
+[[ini]]
+file = "~/.config/org.keshavnrj.ubuntu/WhatSie.conf"
+section = "view"
+key = "zoomFactor"
+value = "0.9"
+app = "whatsie"   # rewrites its config on exit
+
+[[ini]]
+file = "~/.config/org.keshavnrj.ubuntu/WhatSie.conf"
+section = "view"
+key = "zoomFactorMaximized"
+value = "0.9"
+app = "whatsie"
