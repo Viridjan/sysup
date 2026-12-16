@@ -8,3 +8,7 @@
 FROM qwen3.5
 PARAMETER num_gpu 24
 PARAMETER num_ctx 32768
+# Without it qwen looped on some code chunks and ollama aborted them ("token repeat limit reached"):
+# 6 LightRAG docs failed, sysup and sysup.py among them (2026-12-16).
+PARAMETER repeat_penalty 1.1
+PARAMETER repeat_last_n 256
