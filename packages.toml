@@ -41,7 +41,6 @@ install = [
     "profile-sync-daemon",
     "bpftune-git",
     "dmemcg-booster",
-    "plasma-foreground-booster",
     "openssh",
     "pacman-contrib",
     "rebuild-detector",
