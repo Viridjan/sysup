@@ -1408,6 +1408,14 @@ class ReviewFollowupTests(FixtureCase):
         r = self.shell(self.MENU_PY + '_menu_run() { echo "RAN $2"; [ "$2" != --update ] || return 4; }\n_menu || echo "RC=$?"')
         self.assertIn("RAN --update\nRAN --actions\nRC=4", r.stdout, r.stderr)
 
+    def test_menu_pull_depends_on_the_updates_own_status(self):
+        # A failed check must not make the pull repeat what a successful update linked already.
+        self._menu_fzf()
+        self.env.update(KEYS="dotfiles check run")
+        r = self.shell(self.MENU_PY + '_menu_run() { echo "RAN $2"; [ "$2" != --check ] || return 3; }\n_menu || echo "RC=$?"')
+        self.assertIn("RAN --check\nRAN --update\nRC=3", r.stdout, r.stderr)
+        self.assertNotIn("dotfiles-pull", r.stdout)
+
     def test_menu_runs_ticked_activities_in_order(self):
         for keys, want in (("run", ["--update --rebuild --launchers"]),             # what starts ticked
                            ("dotfiles check run", ["--check", "--update --rebuild --launchers"]),  # the update pulled already
@@ -2630,12 +2638,11 @@ update
                           if line in ("REQUESTED", "INSTALLED", "INSTALL")],
                          ["REQUESTED", "INSTALLED", "INSTALL"])
 
-    def test_offline_audit_does_not_attempt_rebuild(self):
-        self.mock("checkrebuild", "printf 'foreign\tsafe-pkg\n'")
+    def test_offline_audit_skips_network_checks(self):
+        self.mock("fwupdmgr", 'echo x >> "$CALLS"')
         r = self.shell("""
 _NET_STATE=offline
-AUDIT_REBUILD=true
-AUDIT_CHECKS=(check_held_updates check_rebuilds)
+AUDIT_CHECKS=(check_held_updates check_firmware)
 _held_packages() { echo held; }
 _run_audit_checks
 print_recap
@@ -2837,7 +2844,8 @@ class GraphicalLoginTests(FixtureCase):
         (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/greetd.service")
         (self.etc / "greetd/config.toml").write_text('command = "dms-greeter"\n')
         r, calls = self.run_check("graphical.target")
-        self.assertIn("sudo install -D -o greeter -g greeter -m 0660 /dev/stdin", calls, r.stdout + r.stderr)
+        self.assertIn("sudo install -d -o greeter -g greeter -m 0755 ", calls, r.stdout + r.stderr)
+        self.assertIn("sudo install -o greeter -g greeter -m 0660 /dev/stdin", calls, r.stdout + r.stderr)
         written = json.loads(Path(self.env["CALLS"] + ".mem").read_text())
         niri = str(self.sessions / "niri.desktop")
         self.assertEqual(written["lastSessionId"], niri)
@@ -2923,7 +2931,7 @@ chmod +x "$(dirname "$0")/flatpak"''')
         r = self.shell('install_user_tools; printf "W:%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("      npm error code EACCES", r.stdout)
-        self.assertIn("W:failed to install: example-tool (npm): npm error code EACCES", r.stdout)
+        self.assertIn("W:failed to install: example-tool (npm) — npm error code EACCES", r.stdout)
 
     def test_empty_lists_do_not_install_managers(self):
         self.plan("npm-install.list", "")
@@ -3762,8 +3770,8 @@ class ScriptReviewTests(FixtureCase):
     def test_cachyos_lists_get_their_own_architecture(self):
         out = self.root / "lists"
         out.mkdir()
-        r = self.mirrors(f'[[ "$1" == install ]] && cat "${{@: -2:1}}" > {out}/"${{@: -1}}" 2>/dev/null || '
-                         f'{{ [[ "$1" != install ]] || cat "${{@: -2:1}}" > "{out}/$(basename "${{@: -1}}")"; }}; exit 0')
+        # `install` copies SRC to OUT/<name>; the .sysup-new staging suffix is dropped (the later mv is a no-op).
+        r = self.mirrors(f'[[ "$1" == install ]] && {{ f=$(basename "${{@: -1}}"); cat "${{@: -2:1}}" > "{out}/${{f%.sysup-new}}"; }}; exit 0')
         self.assertIn("STAMP", r.stdout, r.stderr)
         self.assertIn("/$arch_v3/", (out / "cachyos-v3-mirrorlist").read_text())
         self.assertIn("/$arch_v4/", (out / "cachyos-v4-mirrorlist").read_text())

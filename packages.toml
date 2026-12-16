@@ -166,12 +166,21 @@ enable = [
     "NetworkManager", "bluetooth", "cups", "bpftune", "ananicy-cpp",
     "dmemcg-booster-system", "systemd-oomd", "power-profiles-daemon",
     "snapper-timeline.timer", "snapper-cleanup.timer",
+    "btrfs-scrub@-.timer",  # monthly scrub of / (btrfs on every PC)
     "clamav-freshclam-once.timer",  # daily ClamAV signature update
     "fail2ban",
 ]
 # User units (systemctl --user). sysup-check.timer: weekly report-only
 # health check, unit files in dotset package systemd-user.
 user = ["psd", "sysup-check.timer"]
+# Boot waits for the network for nothing (NetworkManager-wait-online).
+disable = ["NetworkManager-wait-online.service"]
+
+[pacnew]
+# .pacnew files settled without pacdiff (never mirrorlists or pacman.conf: ours differ on purpose,
+# and pacman.conf.pacnew would drop the cachyos/sublime-text repos).
+# Ours stays, the .pacnew is deleted:
+keep = ["/etc/locale.gen", "/etc/limine-snapper-sync.conf", "/etc/resolv.conf"]
 
 [evaluator]
 # Never scored or reported unused by the System check; app sets and desktops have their own

@@ -184,14 +184,20 @@ def config_path() -> Path:
     return Path(base) / "sysup/config.toml"
 
 
-def load_local(path: Path | None = None) -> dict:
-    """Full-shape config: file values over defaults, so callers never KeyError."""
+def _merge_defaults(raw: dict) -> dict:
+    """Values of a config file over DEFAULTS."""
     cfg = copy.deepcopy(DEFAULTS)
-    for k, v in _toml(path or config_path()).items():
+    for k, v in raw.items():
         if isinstance(cfg.get(k), dict) and isinstance(v, dict):
             cfg[k].update(v)
         else:
             cfg[k] = v
+    return cfg
+
+
+def load_local(path: Path | None = None) -> dict:
+    """Full-shape config: file values over defaults, so callers never KeyError."""
+    cfg = _merge_defaults(_toml(path or config_path()))
     for k in ("repos", "repos_seen"):  # this repo was called dots until 2026-12-13
         if isinstance(cfg["select"].get(k), list):
             cfg["select"][k] = ["sysup" if r == "dots" else r for r in cfg["select"][k]]
@@ -208,8 +214,8 @@ def _val(v) -> str:
         return v.isoformat() if isinstance(v, datetime.date) else str(v)
     if isinstance(v, list):
         return "[" + ", ".join(_val(x) for x in v) + "]"
-    if isinstance(v, dict):
-        raise ValueError("nested tables deeper than one level are not supported")
+    if isinstance(v, dict):   # inline table (a nested table below the first level)
+        return "{" + ", ".join(f"{_key(k)} = {_val(x)}" for k, x in v.items() if x is not None) + "}"
     # JSON strings are valid TOML basic strings, except a raw DEL (TOML rejects it)
     return json.dumps(str(v), ensure_ascii=False).replace("\x7f", "\\u007f")
 
@@ -258,13 +264,7 @@ def migrate_config() -> str:
     sel = {k: last[k] for k in ("dotfiles", "repos") if k in last}
     if sel:
         raw["select"] = sel
-    cfg = copy.deepcopy(DEFAULTS)
-    for k, v in raw.items():
-        if isinstance(cfg.get(k), dict) and isinstance(v, dict):
-            cfg[k].update(v)
-        else:
-            cfg[k] = v
-    save_local(cfg, new)
+    save_local(_merge_defaults(raw), new)
     old.unlink()
     return f"moved {old} → {new}"
 
@@ -287,13 +287,13 @@ def add_to_list(path: Path, section: str, name: str) -> None:
         end = nxt.start() if nxt else len(text)
         key = re.compile(r"^install[ \t]*=[ \t]*\[", re.M).search(text, head.end(), end)
         if not key:
-            new = text[:head.end()] + f"\ninstall = [{item}]" + text[head.end():]
+            new = text[:head.end()] + f"\ninstall = [\n    {item},\n]" + text[head.end():]
         elif (rest := text[key.end():].split("\n", 1)[0].strip()) == "" or rest.startswith("#"):
             close = re.compile(r"^\][ \t]*$", re.M).search(text, key.end())  # multi-line array
             if not close:
                 raise ConfigError(f"{path}: cannot find the end of [{section}] install")
             new = text[:close.start()] + f"    {item},\n" + text[close.start():]
-        else:
+        else:   # single-line array: items follow `[` on the same line
             new = text[:key.end()] + f"{item}, " + text[key.end():]
     try:
         ok = name in tomllib.loads(new).get(section, {}).get("install", [])
@@ -331,15 +331,39 @@ def layered(repo: Repo, cfg: dict, src: str, fld: str) -> list:
     return _uniq(x for layer in layers(repo, cfg) for x in layer.get(src, {}).get(fld, []))
 
 
+def _field(v) -> str:
+    """A plan-file field: empty is `-`, bools are TOML-style, the rest str()."""
+    if v is None or v == "":
+        return "-"
+    return ("true" if v else "false") if isinstance(v, bool) else str(v)
+
+
+def _layer_files(repo: Repo, cfg: dict):
+    """(file name, layer) pairs, for error messages."""
+    names = ["packages.toml", f"profiles/{cfg.get('profile')}.toml", f"apps/{cfg.get('apps')}.toml",
+             *(f"desktops/{d}.toml" for d in cfg.get("desktops") or ["niri"])]
+    return zip(names, layers(repo, cfg))
+
+
+def _wanted(entry: dict, feats) -> bool:
+    return not entry.get("feature") or entry["feature"] in feats
+
+
 def resolve(repo: Repo, cfg: dict) -> dict:
     """install = every layer + local add − local remove − declined − skip."""
     out = {}
     skip = layered(repo, cfg, "paru", "skip")
+    feats = features(repo, cfg)
     for src in ("paru", "flatpak"):
         # Nothing uninstalls a local remove: an installed one shows up in prune-unlisted.
         drop = set(cfg[src]["remove"]) | set(cfg["declined"][src]) | (set(skip) if src == "paru" else set())
         out[f"{src}_install"] = [p for p in _uniq(layered(repo, cfg, src, "install") + cfg[src]["add"]) if p not in drop]
     out["ignore"] = _uniq(cfg["ignored"]["paru"] + cfg["ignored"]["flatpak"])
+    # Audit membership ignores [declined]: a declined package is still known. A local remove is
+    # not: installed here, it is unlisted, so prune-unlisted offers it.
+    out["known"] = _uniq([p for src in ("paru", "flatpak")
+                          for p in (layered(repo, cfg, src, "install") + cfg[src]["add"] + layered(repo, cfg, src, "keep"))
+                          if p not in cfg[src]["remove"]])
     out["paru_hold"] = layered(repo, cfg, "paru", "hold")
     out["paru_pin"] = layered(repo, cfg, "paru", "pin")
     out["paru_skip"] = skip
@@ -349,14 +373,16 @@ def resolve(repo: Repo, cfg: dict) -> dict:
                             "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow"),
                             "not_joysticks": ("input", "not_joysticks"), "claude_plugins": ("claude", "plugins"),
                             "codex_skills": ("codex", "skills"), "ollama_models": ("ollama", "models"),
-                            "compose": ("docker", "compose")}.items():
+                            "compose": ("docker", "compose"), "systemd_mask": ("systemd", "mask"),
+                            "systemd_disable": ("systemd", "disable"), "audit_ignore_units": ("audit", "ignore_units"),
+                            "groups": ("groups", "add")}.items():
         out[key] = layered(repo, cfg, src, fld)
     # App settings: [[ini]] entries (file, section, key, value, app) and [mime] "<app>.desktop" = [types].
     ini = [e for layer in layers(repo, cfg) for e in layer.get("ini", [])]
     bad = [e for e in ini if not isinstance(e, dict) or not e.get("file") or not e.get("key")]
     if bad:
         raise ConfigError(f"[[ini]] entry needs file and key: {bad[0]}")
-    out["ini"] = _uniq("\t".join(str(e.get(f, "")) for f in ("file", "section", "key", "value", "app")) for e in ini)
+    out["ini"] = _uniq("\t".join(_field(e.get(f)) for f in ("file", "section", "key", "value", "app")) for e in ini)
     out["mime"] = _uniq(f"{app}\t{t}" for layer in layers(repo, cfg) for app, types in layer.get("mime", {}).items()
                         for t in types)
     # Units restarted when their packages change ([restart.user] / [restart.system]): kind, unit, packages.
@@ -375,6 +401,31 @@ def resolve(repo: Repo, cfg: dict) -> dict:
         raise ConfigError(f"[mcp.{bad[0]}] needs a command")
     out["mcp"] = ["\t".join([n, m["command"], "1" if m.get("codex") else "0", str(m.get("codex_timeout_ms") or "-"),
                               *m.get("env", [])]) for n, m in servers.items()]
+    # [[etc]] files (later layers win per path): path, mode, content file (written by write_plan), after. src = content here.
+    etc = {}
+    for fname, layer in _layer_files(repo, cfg):
+        for e in layer.get("etc", []):
+            if not isinstance(e, dict):
+                raise ConfigError(f"{fname}: [[etc]] entry must be a table: {e}")
+            path, mode, after = str(e.get("path", "")), str(e.get("mode", "0644")), str(e.get("after", ""))
+            if not re.fullmatch(r"/etc/[^\0\t\n]+", path) or ".." in path.split("/"):
+                raise ConfigError(f"{fname}: [[etc]] path must be absolute under /etc, no '..': {path!r}")
+            if not re.fullmatch(r"0?[0-7]{3,4}", mode) or not isinstance(e.get("content"), str) or re.search(r"[\t\n]", after):
+                raise ConfigError(f"{fname}: [[etc]] {path} needs string content, an octal mode (0644) and a one-line after: {mode!r}")
+            if _wanted(e, feats):
+                etc[path] = (mode, e["content"], after)
+    out["etc"] = [(p, m, c, a) for p, (m, c, a) in etc.items()]
+    # [[flatpak_override]]: app, then its `flatpak override --user` args (later layers win per app).
+    ov = {}
+    for fname, layer in _layer_files(repo, cfg):
+        for e in layer.get("flatpak_override", []):
+            if not isinstance(e, dict) or not e.get("app") or not isinstance(e.get("args", []), list):
+                raise ConfigError(f"{fname}: [[flatpak_override]] needs app and args = [...]: {e}")
+            if _wanted(e, feats):
+                ov[e["app"]] = [str(a) for a in e.get("args", [])]
+    out["flatpak_override"] = ["\t".join([a, *args]) for a, args in ov.items()]
+    # [pacnew] keep / discard: files whose .pacnew sysup settles without pacdiff.
+    out["pacnew"] = [f"{k}\t{p}" for k in ("keep", "discard") for p in layered(repo, cfg, "pacnew", k)]
     # Login commands (niri spawn-sh-at-startup).
     auto = cfg["autostart"]
     out["autostart"] = [c for c in _uniq(layered(repo, cfg, "autostart", "apps") + auto["add"])
@@ -450,8 +501,14 @@ def usage_types(*files: Path) -> dict:
         head, inside, prev_comment = "Other", False, False
         for line in f.read_text().splitlines():
             t = line.strip()
-            if re.match(r"install\s*=\s*\[", t):
-                inside, head = True, "Other"
+            if m := re.match(r"install\s*=\s*\[(.*)", t):
+                head = "Other"
+                body = m.group(1).split("#", 1)[0]
+                for name in re.findall(r'"([^"]+)"', body.split("]")[0]):
+                    out.setdefault(name, head)
+                inside = "]" not in body   # a same-line `]` ends the block
+            elif inside and t.startswith("["):   # next [section]: array was never closed
+                inside = False
             elif inside and t.startswith("]"):
                 inside = False
             elif inside and t.startswith("#"):
@@ -522,17 +579,12 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
-    # Audit membership ignores [declined]: a declined package is still known. A local remove is
-    # not: installed here, it is unlisted, so prune-unlisted offers it.
-    known = _uniq([p for src in ("paru", "flatpak")
-                   for p in (layered(repo, cfg, src, "install") + cfg[src]["add"] + layered(repo, cfg, src, "keep"))
-                   if p not in cfg[src]["remove"]])
     # Build tools of the projects cloned here (projects.toml `deps`): only PCs that build them get them,
     # even when the app review marked one to remove (cmake, 2026-12-15).
     deps = _deps(projects)
     drop = set(cfg["declined"]["paru"]) | set(r["paru_skip"])
     files = {
-        "known-packages.list": _uniq(known + deps),
+        "known-packages.list": _uniq(r["known"] + deps),
         "paru-install.list": _uniq(r["paru_install"] + [d for d in deps if d not in drop]),
         "paru-hold.list": r["paru_hold"], "paru-pin.list": r["paru_pin"], "paru-skip.list": r["paru_skip"],
         "ignore.list": r["ignore"],
@@ -540,12 +592,21 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
         "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"],
         "codex-skills.list": r["codex_skills"], "ollama-models.list": r["ollama_models"], "compose.list": r["compose"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
+        "systemd-mask.list": r["systemd_mask"], "systemd-disable.list": r["systemd_disable"],
+        "audit-ignore-units.list": r["audit_ignore_units"], "groups.list": r["groups"],
+        "flatpak-override.list": r["flatpak_override"], "pacnew.list": r["pacnew"],
+        "etc.list": [f"{p}\t{m}\t{outdir / 'etc' / str(n)}\t{a or '-'}" for n, (p, m, _, a) in enumerate(r["etc"])],
         "flatpak-install.list": r["flatpak_install"],
         "projects.list": [f"{name}\t{url}" for name, url in clone_destinations.items()], "stow.list": stow,
         "project-builds.list": [f'{p["name"]}\t{p["build"]}' for p in projects if p.get("build")],
     }
     for name, items in files.items():
         (outdir / name).write_text("".join(f"{i}\n" for i in items))
+    (outdir / "etc").mkdir(exist_ok=True)
+    for old in (outdir / "etc").iterdir():
+        old.unlink()
+    for n, (_, _, content, _) in enumerate(r["etc"]):
+        (outdir / "etc" / str(n)).write_text(content)
     # Included by config.kdl as cfg/autostart.kdl; json.dumps escapes " and \\ the KDL way.
     (outdir / "autostart.kdl").write_text("// Generated by sysup from [autostart] (desktop, app set, machine, local config).\n"
         + "".join(f"spawn-sh-at-startup {json.dumps(c, ensure_ascii=False)}\n" for c in r["autostart"]))
@@ -1011,8 +1072,16 @@ def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
               "ignore": cfg["ignored"][src]}.get(where)
     if target is None:
         raise ConfigError(f"unknown target '{where}' (shared machine apps all-apps local remove ignore)")
-    if name not in target:
+    # local and remove undo each other (and a decline), so `--pkg local X` after `--pkg remove X` installs X.
+    undo = {"local": [cfg[src]["remove"], cfg["declined"][src]], "remove": [cfg[src]["add"]]}.get(where, [])
+    changed = name not in target
+    if changed:
         target.append(name)
+    for lst in undo:
+        if name in lst:
+            lst.remove(name)
+            changed = True
+    if changed:
         save_local(cfg)
 
 
@@ -1072,10 +1141,11 @@ def main(argv) -> int:
                 print(f"{label}: {' '.join(names)}")
         return 0
     if cmd == "unused" and len(args) in (1, 2) and (len(args) == 1 or args[1].isdigit()):
+        cfg = load_local()
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
-                               keep=load_local()["evaluator"]["ignore"] + shared_keep(),
-                               marked=load_local()["paru"]["remove"] + load_local()["flatpak"]["remove"],
-                               tracked="niri" in (load_local()["desktops"] or ["niri"]))))
+                               keep=cfg["evaluator"]["ignore"] + shared_keep(),
+                               marked=cfg["paru"]["remove"] + cfg["flatpak"]["remove"],
+                               tracked="niri" in (cfg["desktops"] or ["niri"]))))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)

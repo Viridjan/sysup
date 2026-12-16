@@ -624,9 +624,9 @@ class UnusedTests(unittest.TestCase):
         d = {"a": "x\x7fy\"\\\n", "we ird.k": 1, "t": {"k.1": "v", "ok_-": ["a\x7f"]}, "t t": {"z": True}}
         self.assertEqual(tomllib.loads(S.dumps(d)), d)
 
-    def test_dumps_deep_nesting_raises(self):
-        with self.assertRaises(ValueError):
-            S.dumps({"t": {"u": {"v": 1}}})
+    def test_dumps_deep_nesting_is_an_inline_table(self):
+        d = {"t": {"u": {"v": 1, "w": ["a"]}}}
+        self.assertEqual(tomllib.loads(S.dumps(d)), d)
 
 
 
@@ -635,12 +635,12 @@ class CommandTests(Tmp):
         return tomllib.loads(self.cfg_path.read_text())
 
     def test_add_targets(self):
-        for where, src in (("local", "paru"), ("remove", "paru"), ("ignore", "flatpak")):
-            r = self.cli("add", where, src, "x")
+        for where, src, name in (("local", "paru", "x"), ("remove", "paru", "y"), ("ignore", "flatpak", "x")):
+            r = self.cli("add", where, src, name)
             self.assertEqual(r.returncode, 0, r.stderr)
         d = self.local()
         self.assertEqual(d["paru"]["add"], ["x"])
-        self.assertEqual(d["paru"]["remove"], ["x"])
+        self.assertEqual(d["paru"]["remove"], ["y"])
         self.assertEqual(d["ignored"]["flatpak"], ["x"])
 
     def test_add_edits_the_chosen_repo_files(self):
@@ -851,7 +851,7 @@ class RepoMenuTests(Tmp):
         self.repo.apps["full"]["mime"] = {"x.desktop": ["video/*", "a/b"]}
         out = self.root / "plan"
         S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
-        self.assertEqual((out / "ini.list").read_text(), "~/a.conf\tS\tk\tv\t\n")
+        self.assertEqual((out / "ini.list").read_text(), "~/a.conf\tS\tk\tv\t-\n")
         self.assertEqual((out / "mime.list").read_text().splitlines(), ["x.desktop\tvideo/*", "x.desktop\ta/b"])
         self.repo.apps["full"]["ini"] = [{"file": "~/a.conf"}]
         with self.assertRaises(S.ConfigError):

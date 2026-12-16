@@ -105,6 +105,20 @@ _niri_on() { [[ " ${SYSUP_DESKTOPS:-niri} " == *" niri "* ]]; }
 _PROTECTED_PKG_RE='^(base|base-devel|linux|linux-[a-z0-9-]+|.*-firmware.*|.*-ucode|limine.*|mkinitcpio.*|systemd|systemd-libs|glibc|pacman|paru|sudo|.*-keyring|cachyos-.*mirrorlist|networkmanager|mesa|lib32-mesa|niri|greetd)$'
 _is_protected() { [[ "$1" =~ $_PROTECTED_PKG_RE ]]; }
 
+# _to SECONDS CMD...: run CMD under timeout (exit 124 = timed out, handled by each caller's failure
+# branch). Shell functions can't be timed out by `timeout`, so they run as they are.
+_to() {
+    local secs=$1; shift
+    if [[ $(type -t "$1") == file ]]; then timeout "$secs" "$@"; else "$@"; fi
+}
+# Lowest priority for builds and scans: an absolute nice 19 (alacritty shells inherit ananicy's -4,
+# and plain `nice -n 19` is relative) + idle I/O. Sets _LOWPRIO, the command prefix.
+_lowprio_set() {
+    local n; n=$(nice 2>/dev/null) || n=0
+    [[ $n =~ ^-?[0-9]+$ ]] || n=0
+    _LOWPRIO=(nice -n "$(( 19 - n ))" ionice -c 3)
+}
+
 # Print installed protected packages that any of the given targets conflicts
 # with. `pacman -Qq` resolves providers on purpose: a conflict may name one.
 _protected_conflicts() {
@@ -112,7 +126,7 @@ _protected_conflicts() {
     while IFS= read -r c; do
         owner=$(pacman -Qq "$c" 2>/dev/null) || continue
         _is_protected "$owner" && printf '%s ' "$owner"
-    done < <(LC_ALL=C paru -Si "$@" 2>/dev/null | awk '
+    done < <(LC_ALL=C _to 60 paru -Si "$@" 2>/dev/null | awk '
         /^[A-Z]/ { on = /^Conflicts With/; if (on) sub(/^[^:]*:/, "") }
         on { for (i = 1; i <= NF; i++) if ($i != "None") { sub(/[<>=].*/, "", $i); print $i } }' | sort -u)
     return 0
@@ -159,7 +173,7 @@ _failw() { _record "$1" fail "$2"; warn "$2"; }
 # ─── Post-run fixes ──────────────────────────────────────
 # Problems with a known fix are queued while the run goes; before the recap,
 # _offer_fixes asks about each one (terminal runs only). Kinds = _fix_<kind>:
-# stow, unlisted, conflict, aur, pacnew, firmware, orphans. Payload is one string.
+# stow, unlisted, conflict, aur, pacnew, firmware. Payload is one string.
 _FIXES=()
 _queue_fix() { _FIXES+=("$1"$'\t'"$2"); }
 _fix_tty() { [[ -t 0 ]]; }
@@ -224,7 +238,7 @@ prune_unlisted() {
     if ! _fix_tty || ! command -v fzf &>/dev/null; then
         warn "prune-unlisted needs a terminal and fzf"; return 0
     fi
-    local rows src name pick=() tmp input n
+    local rows src name pick=() tmp input n g
     if (( $# )); then
         rows=$1
     else
@@ -585,17 +599,21 @@ _send_report() {
         # Cut before tail, so no half table slips through.
         sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^── Status: /,/^── End of status/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
-    local tagline="${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}"
+    local tagline msg
+    tagline=$(_redact <<< "${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}")
     local title="sysup failed on $tagline: ${fails[*]:-exit $rc}" tag=warning
     if (( rc == 0 )); then
         title="sysup audit on $tagline: ${#fails[@]} failed, ${#WARNINGS[@]} warnings"
         (( ${#fails[@]} + ${#WARNINGS[@]} )) || tag=white_check_mark
         ! ${_REPORT_STOW:-false} || { title="sysup settings of $tagline"; tag=white_check_mark; }
     fi
+    # Header values go through _redact too (name, host, user) like the body.
+    title=$(_redact <<< "$title")
+    msg=$(_redact <<< "${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})${_TO_REMOVE:+. Apps to remove on $tagline: $_TO_REMOVE}")
     if curl -fsS --max-time 20 -T "$body" \
         -H "Title: $title" -H "Tags: $tag" \
         -H "Filename: sysup-${SYSUP_PROFILE:-unknown}-$(date +%F-%H%M).txt" \
-        -H "Message: ${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})${_TO_REMOVE:+. Apps to remove on $tagline: $_TO_REMOVE}" \
+        -H "Message: $msg" \
         "$url" >/dev/null 2>&1; then
         { printf 'sysup: report sent (%s)\n' "$url" >/dev/tty; } 2>/dev/null || true
     elif ${_REPORT_STOW:-false}; then
@@ -605,8 +623,14 @@ _send_report() {
     return 0
 }
 
+_PACNEW_SNAP=""
 _cleanup() {
     local _rc=$?
+    # A merge cut short (Ctrl-C in pacdiff) may have dropped repos or every Server line.
+    if [[ -n "$_PACNEW_SNAP" && -d "$_PACNEW_SNAP" ]]; then
+        _restore_lost_repos "$_PACNEW_SNAP" || true
+        rm -rf "$_PACNEW_SNAP"; _PACNEW_SNAP=""
+    fi
     _show_reports
     _sudo_run_revoke
     [[ -n "${_SUDO_PID:-}" ]] && kill "$_SUDO_PID" 2>/dev/null
@@ -785,12 +809,11 @@ _ensure_dots_repo() {
     fi
     info "sysup repo not found — cloning from GitHub..."
     mkdir -p "$(dirname "$DOTS_DIR")"
-    git clone https://github.com/Viridjan/sysup.git "$DOTS_DIR" \
+    _to 600 git clone https://github.com/Viridjan/sysup.git "$DOTS_DIR" \
         || die "Failed to clone the sysup repo — check network/git access"
     ok "cloned: $DOTS_DIR"
 }
 
-# Returns 0 (run it) if stamp is absent or older than max_age seconds (default 48h).
 # Stamp newer than PATH: nothing changed there since the last clean result.
 _unchanged_since() { [[ -e "$STAMP_DIR/$1" && "$STAMP_DIR/$1" -nt "$2" ]]; }
 _PACMAN_LOCAL=${SYSUP_PACMAN_LOCAL:-/var/lib/pacman/local}   # mtime moves on install/upgrade/remove
@@ -824,7 +847,7 @@ install_paru() {
     # CachyOS ships it built; the AUR copy compiles for minutes.
     if sudo pacman -S --needed --noconfirm paru; then ok "installed: paru"; return; fi
     local tmp; tmp=$(mktemp -d)
-    git clone https://aur.archlinux.org/paru.git "$tmp/paru"
+    _to 600 git clone https://aur.archlinux.org/paru.git "$tmp/paru"
     (cd "$tmp/paru" && makepkg -si --noconfirm)
     rm -rf "$tmp"
     ok "installed: paru"
@@ -897,7 +920,7 @@ _trust_key() {
     local key=$1 url=${2:-} ks
     if ! sudo pacman-key --list-keys "$key" &>/dev/null; then
         if [[ -n "$url" ]]; then
-            curl -sf "$url" | sudo pacman-key --add - || true
+            _to 60 curl -sf --max-time 60 "$url" | sudo pacman-key --add - || true
         else
             for ks in keyserver.ubuntu.com keys.openpgp.org pgp.mit.edu; do
                 sudo pacman-key --recv-keys "$key" --keyserver "$ks" && break
@@ -922,8 +945,9 @@ _fix_untrusted_keys() {
     # The name is a package for -Syuu, not a repo: refresh the keyrings and every known key instead.
     if (( ${#unmapped[@]} )); then
         info "Unknown trust (${unmapped[*]}) — refreshing keyrings..."
-        sudo pacman-key --populate &>/dev/null && fixed=0
-        while read -r key url <&3; do _trust_key "$key" "$url" || true; done 3< <(_active_repo_keys)
+        sudo pacman-key --populate &>/dev/null || true
+        # Only a key that is now trusted counts: a populate that merely ran fixes nothing.
+        while read -r key url <&3; do _trust_key "$key" "$url" && fixed=0 || true; done 3< <(_active_repo_keys)
         (( fixed == 0 )) || warn "unknown trust not fixed for ${unmapped[*]} — fix manually"
     fi
     return "$fixed"
@@ -951,7 +975,7 @@ _syuu_fail_detail() {
     fi
     # sudo never got a password: name that, not paru's generic exit.
     local su
-    su=$(sed -n 's/^sudo: //p' "$log" | grep -v '^a password is required' | tail -n 1)
+    su=$(sed -n 's/^sudo: //p' "$log" | grep -v '^a password is required' | tail -n 1 || true)
     if [[ -n "$su" ]]; then
         echo "sudo: $su (password not entered)"
         return
@@ -1062,7 +1086,8 @@ _estimate_aur_builds() {
 # and \r redraws — _clean_log them before grepping.
 _pty_ok() { [[ -t 0 ]] && command -v script &>/dev/null; }
 _paru() {
-    local cmd=(nice -n "$(( 19 - $(nice) ))" ionice -c 3 paru "$@")
+    _lowprio_set
+    local cmd=("${_LOWPRIO[@]}" paru "$@")
     if _pty_ok; then
         SHELL=/bin/bash script -qefc "$(printf '%q ' "${cmd[@]}")" /dev/null
     else
@@ -1136,7 +1161,7 @@ _syuu() {
     # Once more without downgrades: the installed newer version stays.
     if (( rc != 0 )) && grep -q "breaks dependency" "$logfile"; then
         local down
-        down=$(grep -oE 'warning: [^ :]+: downgrading from' "$logfile" | awk '{ sub(/:$/, "", $2); print $2 }' | sort -u | tr '\n' ' ')
+        down=$(grep -oE 'warning: [^ :]+: downgrading from' "$logfile" | awk '{ sub(/:$/, "", $2); print $2 }' | sort -u | tr '\n' ' ') || true
         if [[ -n "$down" ]]; then
             # Handled, nothing to do (2026-12-15, user: info, not a warning); a failed retry still fails full-upgrade.
             info "kept ${down% }: a repo only has an older version that would break other packages — upgrading without downgrades"
@@ -1348,10 +1373,10 @@ _update_malware_defs() {
     $_MALWARE_DEFS_FRESH && return 0
     local repo_dir="$HOME/.local/share/aur-malware-check"
     if [[ -d "$repo_dir" ]]; then
-        git -C "$repo_dir" fetch --quiet 2>/dev/null || return 1
+        _to 60 git -C "$repo_dir" fetch --quiet 2>/dev/null || return 1
         git -C "$repo_dir" reset --hard --quiet '@{u}' 2>/dev/null || return 1
     else
-        git clone --quiet https://github.com/lenucksi/aur-malware-check.git "$repo_dir" 2>/dev/null || return 1
+        _to 600 git clone --quiet https://github.com/lenucksi/aur-malware-check.git "$repo_dir" 2>/dev/null || return 1
     fi
     _MALWARE_DEFS_FRESH=true
 }
@@ -1400,7 +1425,7 @@ refresh_mirrors() {
 
     info "Detecting region..."
     local country
-    country=$(curl --connect-timeout 10 -sSL 'https://geoip.kde.org/v1/ubiquity' 2>/dev/null \
+    country=$(curl --connect-timeout 10 --max-time 30 -sSL 'https://geoip.kde.org/v1/ubiquity' 2>/dev/null \
         | grep -Po '<CountryCode>\K([A-Z]{2})' || true)
     [[ -n "$country" ]] && ok "region: $country"
 
@@ -1451,14 +1476,22 @@ refresh_mirrors() {
     # v3/v4 are edited before they go live: a copy with the plain $arch serves the wrong packages.
     sed 's|/$arch/|/$arch_v3/|g' "$tmp_cachyos" > "$tmp_cachyos.v3"
     sed 's|/$arch/|/$arch_v4/|g' "$tmp_cachyos" > "$tmp_cachyos.v4"
+    # All three lists are staged next to the live ones first and moved in only when every one was
+    # written, so a failure never leaves the lists out of step with each other.
+    local _md=/etc/pacman.d
     if (( rc_cachyos == 0 )) \
-        && sudo install -m 0644 --backup=simple --suffix=-backup "$tmp_cachyos" /etc/pacman.d/cachyos-mirrorlist \
-        && sudo install -m 0644 "$tmp_cachyos.v3" /etc/pacman.d/cachyos-v3-mirrorlist \
-        && sudo install -m 0644 "$tmp_cachyos.v4" /etc/pacman.d/cachyos-v4-mirrorlist; then
+        && sudo install -m 0644 "$tmp_cachyos" "$_md/cachyos-mirrorlist.sysup-new" \
+        && sudo install -m 0644 "$tmp_cachyos.v3" "$_md/cachyos-v3-mirrorlist.sysup-new" \
+        && sudo install -m 0644 "$tmp_cachyos.v4" "$_md/cachyos-v4-mirrorlist.sysup-new" \
+        && { sudo cp -f "$_md/cachyos-mirrorlist" "$_md/cachyos-mirrorlist-backup" 2>/dev/null || true; } \
+        && sudo mv -f "$_md/cachyos-mirrorlist.sysup-new" "$_md/cachyos-mirrorlist" \
+        && sudo mv -f "$_md/cachyos-v3-mirrorlist.sysup-new" "$_md/cachyos-v3-mirrorlist" \
+        && sudo mv -f "$_md/cachyos-v4-mirrorlist.sysup-new" "$_md/cachyos-v4-mirrorlist"; then
         ok "ranked: $(grep -c '^Server' "$tmp_cachyos") CachyOS mirrors"
     else
         rc_cachyos=1
-        warn "CachyOS mirror refresh failed — keeping existing"
+        sudo rm -f "$_md"/cachyos{,-v3,-v4}-mirrorlist.sysup-new 2>/dev/null || true
+        warn "CachyOS mirror refresh failed — existing CachyOS mirror lists kept (check /etc/pacman.d if a move failed midway)"
     fi
 
     if (( rc_arch != 0 && rc_cachyos != 0 )); then
@@ -1625,7 +1658,7 @@ install_all() {
     # Ensure the tool and its remote before attempting the selected app installs.
     if [[ -s "$SYSUP_PLAN_DIR/flatpak-install.list" ]]; then
         if _ensure_package_command flatpak flatpak; then
-            flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+            _to 60 flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
                 || _failw flathub "failed to configure Flathub"
         fi
     fi
@@ -1641,7 +1674,7 @@ install_all() {
                 ok "already installed: $app"
             else
                 local _t0=$SECONDS _sec
-                if _out=$(flatpak install -y flathub "$app" 2>&1 </dev/null); then
+                if _out=$(_to 600 flatpak install -y flathub "$app" 2>&1 </dev/null); then
                     _sec=$(( SECONDS - _t0 ))
                     _record_time @flatpak-per-pkg "$(( _sec > 0 ? _sec : 1 ))" || true
                     ok "installed: $app"
@@ -1651,7 +1684,7 @@ install_all() {
             fi
         done <<< "$_apps"
         info "Updating flatpak apps..."
-        if _out=$(flatpak update -y 2>&1 </dev/null); then
+        if _out=$(_to 600 flatpak update -y 2>&1 </dev/null); then
             ok "flatpaks up to date"
         else
             _fail_out flatpak-update "flatpak update failed" "$_out"
@@ -1810,7 +1843,7 @@ _review_aur_updates() {
 # One paru -Sai = one RPC call. Empty output = no answer (offline).
 _aur_info() {
     # LC_ALL=C: Plancia's Italian locale printed "Nome"/"Manutentore", so every audit said "no answer".
-    LC_ALL=C paru -Sai "$@" 2>&1 | awk -F' *: ' '
+    LC_ALL=C _to 60 paru -Sai "$@" 2>&1 | awk -F' *: ' '
         /^Name /        { n = $2 }
         /^Maintainer /  { m = $2 }
         /^Out Of Date / { print n "\t" m "\t" $2 }
@@ -1941,11 +1974,10 @@ _user_tools() {
         # -i: VSCodium extension IDs are case-insensitive (James-Yu.x = james-yu.x).
         if grep -qixF -- "${args[0]%%\[*}" <<< "$have"; then
             ok "already installed: $pkg ($tool)"
-        elif out=$("$@" "${args[@]}" 2>&1 </dev/null); then
+        elif out=$(_to 600 "$@" "${args[@]}" 2>&1 </dev/null); then
             ok "installed: $pkg ($tool)"
         else
-            _show_install_error "$out"
-            _failw "$tool:$pkg" "failed to install: $pkg ($tool): $(grep . <<< "$out" | tail -n 1 || true)"
+            _fail_out "$tool:$pkg" "failed to install: $pkg ($tool)" "$out"
         fi
     done < <(_pkg_list "$list")
     mapfile -t names < <(_pkg_list "$list" | awk '{ sub(/\[.*/, "", $1); print tolower($1) }')
@@ -1954,7 +1986,7 @@ _user_tools() {
             [[ "$t" == "$tool" && -n "$n" ]] || continue
             grep -qxF -- "$n" < <(printf '%s\n' "${names[@]}") && continue
             grep -qixF -- "$n" <<< "$have" || continue   # already gone
-            if out=$("${drop[@]}" "$n" 2>&1 </dev/null); then
+            if out=$(_to 600 "${drop[@]}" "$n" 2>&1 </dev/null); then
                 ok "uninstalled (no longer listed): $n ($tool)"
             else
                 _fail_out "$tool:$n" "could not uninstall $n ($tool)" "$out"; kept+=("$n")
@@ -2028,6 +2060,8 @@ _ini_settings() {
     local file sec key val app
     while IFS=$'\t' read -r file sec key val app <&3; do
         [[ -n "$file" && -n "$key" ]] || continue
+        # plan lists write "-" for an empty field (tab is whitespace to read, empty fields would collapse)
+        [[ $sec != - ]] || sec=; [[ $val != - ]] || val=; [[ $app != - ]] || app=
         file=${file/#\~/$HOME}
         if [[ -n "$app" ]] && pgrep -x "$app" >/dev/null; then
             info "$app running — $key not checked (quit it and rerun)"
@@ -2512,10 +2546,10 @@ _apply_kde_theme() {
 _npm_drop() {
     local out
     command -v "$1" &>/dev/null || return 0
-    if out=$(npm uninstall -g "$2" 2>&1) && hash -r && ! command -v "$1" &>/dev/null; then
+    if out=$(_to 600 npm uninstall -g "$2" 2>&1) && hash -r && ! command -v "$1" &>/dev/null; then
         ok "uninstalled: $2 (npm)"
     else
-        _failw "npm:$2" "could not uninstall $2: $(grep . <<< "$out" | tail -n 1)"
+        _fail_out "npm:$2" "could not uninstall $2" "$out"
     fi
 }
 
@@ -2553,8 +2587,8 @@ _prune_dead_links() {
         t=$(realpath -m -- "$t") || continue
         [[ "$t" == "$DOTS_DIR"/* ]] || continue
         rm -f -- "$l" && ok "removed dead link: ${l/#"$HOME"/\~}"
-    done < <(find "$HOME/.config" -maxdepth 3 -xtype l -print0 2>/dev/null
-             find "$HOME/.local/bin" "$HOME/.local/share/applications" -maxdepth 1 -xtype l -print0 2>/dev/null)
+    done < <(find "$HOME/.config" -maxdepth 3 -xtype l -print0 2>/dev/null || true
+             find "$HOME/.local/bin" "$HOME/.local/share/applications" -maxdepth 1 -xtype l -print0 2>/dev/null || true)
     return 0
 }
 
@@ -2742,7 +2776,7 @@ _stale_app_locks() {
         d=${l%/*}
         rm -f -- "$d"/Singleton{Lock,Socket,Cookie} && ok "removed app lock from old hostname ${BASH_REMATCH[1]}: ${d/#"$HOME"/\~}" \
             || warn "could not remove the old app lock $l"
-    done < <(find "$HOME"/{.config,.var/app,.local/share,.cache} -maxdepth 6 -type l -name SingletonLock ! -newermt "@$boot" -print0 2>/dev/null)
+    done < <(find "$HOME"/{.config,.var/app,.local/share,.cache} -maxdepth 6 -type l -name SingletonLock ! -newermt "@$boot" -print0 2>/dev/null || true)
     return 0
 }
 
@@ -2787,6 +2821,7 @@ _ensure_graphical_login() {
 _greeter_default_niri() {
     local niri=$1 mem=${SYSUP_GREETER_CACHE:-/var/cache/dms-greeter}/.local/state/memory.json old new
     [[ -f "$niri" ]] || return 0
+    command -v jq &>/dev/null || { warn "greeter: jq is not installed — default session not checked"; return 0; }
     old=$(sudo cat "$mem" 2>/dev/null) || old='{}'
     new=$(NIRI="$niri" U="$USER" python3 -c '
 import json, os, sys
@@ -2802,7 +2837,8 @@ if user in us and gone((us[user] or {}).get("sessionId")):
 if us: m["userSessions"] = us
 print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read its session memory"; return 0; }
     [[ "$(jq -S . <<< "$new" 2>/dev/null)" == "$(jq -S . <<< "$old" 2>/dev/null)" ]] && return 0
-    if sudo install -D -o greeter -g greeter -m 0660 /dev/stdin "$mem" <<< "$new"; then
+    if sudo install -d -o greeter -g greeter -m 0755 "${mem%/*}" \
+        && sudo install -o greeter -g greeter -m 0660 /dev/stdin "$mem" <<< "$new"; then
         ok "login: niri is the preselected session"
     else
         warn "greeter: could not set niri as the default session"
@@ -2871,7 +2907,11 @@ setup_greeter() {
 # ─── Phase 7f: Keyring PAM integration ───────────────────
 
 setup_keyring_pam() {
-    local pam=/etc/pam.d/greetd
+    local pam=${SYSUP_ETC:-/etc}/pam.d/greetd
+    if [[ ! -f "$pam" ]]; then
+        warn "keyring PAM: $pam does not exist (greetd not installed?) — not creating it"
+        return 0
+    fi
     if grep -q "pam_gnome_keyring" "$pam" 2>/dev/null; then
         ok "already configured: keyring PAM"
         return
@@ -2880,7 +2920,7 @@ setup_keyring_pam() {
     printf '\nauth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' \
         | sudo tee -a "$pam" > /dev/null \
         && ok "configured: keyring PAM (/etc/pam.d/greetd)" \
-        || _failw keyring-pam "keyring PAM: failed — add manually to /etc/pam.d/greetd"
+        || _failw keyring-pam "keyring PAM: failed — add manually to $pam"
 }
 
 # ─── NVIDIA: niri VRAM fix (niri wiki, "Nvidia") ─────────
@@ -2951,9 +2991,9 @@ setup_ssh_key() {
         return 0
     fi
     body=$(awk '{print $2}' "$key.pub")
-    if grep -qF "$body" <<< "$(gh ssh-key list 2>/dev/null)"; then
+    if grep -qF "$body" <<< "$(_to 60 gh ssh-key list 2>/dev/null)"; then
         ok "SSH key already on GitHub"
-    elif gh ssh-key add "$key.pub" --title "$(hostname)" >/dev/null 2>&1; then
+    elif _to 60 gh ssh-key add "$key.pub" --title "$(hostname)" >/dev/null 2>&1; then
         ok "SSH key added to GitHub as $(hostname)"
     else
         warn "gh could not add the key (needs scope: gh auth refresh -s admin:public_key) — or paste $key.pub at github.com/settings/keys"
@@ -3557,7 +3597,7 @@ install_dms_plugins() {
 
     info "Installing DMS plugins..."
     local installed added=false
-    installed=$(dms plugins list 2>/dev/null) || true
+    installed=$(dms plugins list 2>/dev/null) || { warn "dms plugins list failed — plugins not checked"; return; }
 
     while IFS= read -r plugin || [[ -n "$plugin" ]]; do
         [[ -z "$plugin" || "$plugin" == \#* ]] && continue
@@ -3599,8 +3639,9 @@ _run_pinned_sh() {
     elif [[ ! -f "$dir/$key" ]]; then
         info "first run of $url (sha256 $(sha256sum < "$tmp" | cut -c1-16)) — recorded for next time"
     fi
-    if ! sh "$tmp"; then rm -f "$tmp"; return 1; fi
-    mv -f "$tmp" "$dir/$key"
+    # Recorded before it runs: a failed first run still pins what was fetched, so a changed script is caught next time.
+    mv -f "$tmp" "$dir/$key" || return 1
+    sh "$dir/$key"
 }
 
 # Codex is a normal install prerequisite; skill installers remain optional.
@@ -3850,19 +3891,23 @@ setup_vms() {
     fi
 
     info "Setting up VM storage directories..."
-    local win_storage=/mnt/data/windows-vm-storage
-    if ! mountpoint -q /mnt/data; then
-        _failw vms "/mnt/data is not mounted — VM storage not created (run: sysup --actions automount)"
+    local data=${SYSUP_DATA_DIR:-/mnt/data} win_ws="$DOTS_DIR/windows/storage"
+    local win_storage=$data/windows-vm-storage
+    if ! mountpoint -q "$data"; then
+        _failw vms "$data is not mounted — VM storage not created (run: sysup --actions automount)"
         return 0
     fi
-    if [[ -d /mnt/data && "$(stat -c '%U' /mnt/data)" != "$USER" ]] && ! sudo chown "$USER:$USER" /mnt/data; then
-        _failw vms "could not take ownership of /mnt/data"
+    if [[ -d "$data" && "$(stat -c '%U' "$data")" != "$USER" ]] && ! sudo chown "$USER:$USER" "$data"; then
+        _failw vms "could not take ownership of $data"
         return 0
     fi
     mkdir -p "$win_storage"
-    if [[ ! -L "$DOTS_DIR/windows/storage" ]]; then
-        ln -sfn "$win_storage" "$DOTS_DIR/windows/storage"
+    # A real directory there would take the link inside it (ln -sfn into a directory): empty → replace, else ask.
+    if [[ -d "$win_ws" && ! -L "$win_ws" ]] && ! rmdir "$win_ws" 2>/dev/null; then
+        _failw vms "$win_ws is a real directory with files in it — move them to $win_storage and remove it, then rerun"
+        return 0
     fi
+    [[ -L "$win_ws" ]] || ln -sfn "$win_storage" "$win_ws"
     ok "VM storage dirs ready"
 
     info "Pulling VM images..."
@@ -3961,15 +4006,14 @@ setup_claude() {
         fi
         hint="claude plugin install $plugin --scope user"
         [[ "$market" == - ]] || {
-            claude plugin marketplace add "$market" || true
+            _to 120 claude plugin marketplace add "$market" || true
             hint="claude plugin marketplace add $market && $hint"
         }
-        if out=$(claude plugin install "$plugin" --scope user 2>&1); then
+        if out=$(_to 600 claude plugin install "$plugin" --scope user 2>&1); then
             [[ -z "$out" ]] || printf '%s\n' "$out"
             ok "installed: ${plugin%@*}"
         else
-            [[ -z "$out" ]] || printf '%s\n' "$out"
-            _failw claude "${plugin%@*} plugin install failed — run manually: $hint"
+            _fail_out claude "${plugin%@*} plugin install failed — run manually: $hint" "$out"
         fi
     done 3< <(_pkg_list "$SYSUP_PLAN_DIR/claude-plugins.list" 2>/dev/null || true)
 
@@ -4022,22 +4066,20 @@ _setup_mcps() {
         bin=$(command -v "$cmd") || { warn "$cmd not installed — $name MCP skipped (install phase)"; continue; }
         if claude mcp get "$name" &>/dev/null; then
             ok "already registered: $name (MCP)"
-        elif out=$(claude mcp add -s user "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
+        elif out=$(_to 60 claude mcp add -s user "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (MCP)"
         else
-            _show_install_error "$out"
-            _failw claude "$name MCP registration failed"
+            _fail_out claude "$name MCP registration failed" "$out"
         fi
         [[ "$codex" == 1 ]] && command -v codex &>/dev/null || continue
         if codex mcp get "$name" &>/dev/null; then
             ok "already registered: $name (Codex MCP)"
-        elif out=$(codex mcp add "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
+        elif out=$(_to 60 codex mcp add "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (Codex MCP)"
             [[ "$ms" == - ]] || sed -i "/^\[mcp_servers\.$name\]\$/a startup_timeout_ms = $ms" "$HOME/.codex/config.toml" \
                 || warn "could not set the $name startup timeout in ~/.codex/config.toml"
         else
-            _show_install_error "$out"
-            _failw claude "$name Codex MCP registration failed"
+            _fail_out claude "$name Codex MCP registration failed" "$out"
         fi
     done 3< "$list"
 }
@@ -4049,16 +4091,16 @@ setup_caveman_code() {
 
     info "Installing caveman-code..."
     local out
-    if out=$(npm install -g @juliusbrussee/caveman-code 2>&1); then
+    if out=$(_to 600 npm install -g @juliusbrussee/caveman-code 2>&1); then
         ok "installed: caveman-code"
     else
-        _show_install_error "$out"
-        _failw caveman-code "caveman-code npm install failed: $(grep . <<< "$out" | tail -n 1)"
+        _fail_out caveman-code "caveman-code npm install failed" "$out"
         return
     fi
 
-    local cli
-    cli="$(npm root -g 2>/dev/null)/@juliusbrussee/caveman-code/dist/cli.js"
+    local cli root
+    root=$(npm root -g 2>/dev/null) || { _failw caveman-code "caveman-code installed, but npm root -g failed — not linked"; return 0; }
+    cli="$root/@juliusbrussee/caveman-code/dist/cli.js"
     ln -sfn "$cli" "$HOME/.local/bin/caveman-code"
     ln -sfn "$cli" "$HOME/.local/bin/caveman"
     ok "linked: caveman-code → $cli"
@@ -4084,7 +4126,7 @@ clone_projects() {
             [[ -n "$only_missing" ]] || ok "already exists: $name ($DOTS_DIR)"
         elif [[ -e "$target/.git" ]]; then
             [[ -n "$only_missing" ]] || ok "already exists: $name"
-        elif GIT_TERMINAL_PROMPT=0 git clone -- "$repo" "$target" </dev/null; then
+        elif GIT_TERMINAL_PROMPT=0 _to 600 git clone -- "$repo" "$target" </dev/null; then
             ok "cloned: $name"
         else
             _failw "repo:$name" "clone failed: $repo"
@@ -4256,7 +4298,7 @@ check_logins() {
     _has_feature no-dev-logins && dev=false
     if $dev && command -v gh &>/dev/null && ! gh auth token &>/dev/null; then need+=("GitHub: gh auth login"); fi
     if $dev && ! compgen -G "$HOME/.ssh/id_*.pub" >/dev/null; then need+=("SSH key for git@ clones/pushes: ssh-keygen -t ed25519, add the .pub on GitHub"); fi
-    if $dev && command -v claude &>/dev/null && [[ ! -f "$HOME/.claude/.credentials.json" ]]; then need+=("Claude Code: run claude, then /login"); fi
+    if $dev && command -v claude &>/dev/null && [[ ! -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json" ]]; then need+=("Claude Code: run claude, then /login"); fi
     if command -v codex &>/dev/null && [[ ! -f "$HOME/.codex/auth.json" ]]; then need+=("Codex: codex login"); fi
     if command -v vesktop &>/dev/null && [[ ! -d "$HOME/.config/vesktop/sessionData" ]]; then need+=("Vesktop: open it and log in to Discord"); fi
     local m
@@ -4514,8 +4556,8 @@ _restore_lost_repos() {
         [[ -f "$snap" ]] || continue
         f=${snap##*/}; f=${f//%//}
         if [[ "$f" == */pacman.conf ]]; then
-            lost=$(comm -23 <(grep -o '^\[[^]]*\]' "$snap" | sort -u) \
-                            <(grep -o '^\[[^]]*\]' "$f" 2>/dev/null | sort -u) | tr '\n' ' ')
+            lost=$(comm -23 <(grep -o '^\[[^]]*\]' "$snap" | sort -u || true) \
+                            <(grep -o '^\[[^]]*\]' "$f" 2>/dev/null | sort -u || true) | tr '\n' ' ')
         elif grep -q '^Server' "$snap" && ! grep -q '^Server' "$f" 2>/dev/null; then
             lost="every Server line"
         else
@@ -4556,8 +4598,10 @@ check_pacnew() {
     info "Merging pacnew files (per file: v=view d=diff s=skip r=remove o=overwrite q=quit)"
     local snap; snap=$(mktemp -d) || return 0
     _snapshot_pacman_conf "$snap"
+    _PACNEW_SNAP=$snap   # _cleanup restores from it too when Ctrl-C ends the run inside pacdiff
     DIFFPROG="${DIFFPROG:-micro}" pacdiff -s -b || true
     _restore_lost_repos "$snap"
+    _PACNEW_SNAP=""
     rm -rf "$snap"
     ok "pacnew merge done"
 }
@@ -4669,7 +4713,7 @@ check_firmware() {
     fi
     info "Checking firmware updates..."
     local rc=0 failed=false
-    fwupdmgr refresh || rc=$?   # no --force: fwupd's cache spares LVFS a download every audit
+    _to 600 fwupdmgr refresh || rc=$?   # no --force: fwupd's cache spares LVFS a download every audit
     # fwupdmgr documents exit 2 as success with nothing to do.
     if (( rc != 0 && rc != 2 )); then
         failed=true
@@ -4679,7 +4723,7 @@ check_firmware() {
     # Exit 0 = updates available. It used to pass silently (only fwupd's own listing
     # in the log), so Plancia's pending updates never reached the report (2026-12-08).
     local json list
-    json=$(LC_ALL=C fwupdmgr get-updates --json 2>/dev/null) || rc=$?
+    json=$(LC_ALL=C _to 600 fwupdmgr get-updates --json 2>/dev/null) || rc=$?
     case "$rc" in
         0|2)
             list=$(jq -r '.Devices[]? | "\(.Name // "?") \(.Version // "?") → \(.Releases[0].Version // "?")"' <<< "$json" 2>/dev/null || true)
@@ -4775,14 +4819,18 @@ check_package_files() {
         info "package file check due — needs sudo, runs in the next terminal audit"
         return 0
     fi
-    local out="$STAMP_DIR/paccheck.txt" n
+    local out="$STAMP_DIR/paccheck.txt" err="$STAMP_DIR/paccheck.err" n rc=0
     mkdir -p "$STAMP_DIR"
     info "Verifying package files against their sha256 sums (a few minutes, every 60 days)..."
+    # Problems are on stdout, paccheck's own errors on stderr: an error is not a changed file.
     # shellcheck disable=SC2024  # the report belongs to the user, not root
-    sudo paccheck --sha256sum --quiet > "$out" 2>&1 || true
-    if grep -q '^sudo:' "$out"; then warn "package file check needs sudo: $(grep -m1 '^sudo:' "$out")"; return 0; fi
+    sudo paccheck --sha256sum --quiet > "$out" 2> "$err" || rc=$?
+    if grep -q '^sudo:' "$err"; then warn "package file check needs sudo: $(grep -m1 '^sudo:' "$err")"; return 0; fi
     n=$(grep -c . "$out" || true)
-    if (( n )); then
+    if (( n == 0 && rc != 0 )); then
+        warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true) — not stamped, runs again next audit"
+        return 0
+    elif (( n )); then
         warn "package files: $n changed or unreadable — see $out (reinstall: sudo pacman -S <pkg>)"
     else
         ok "package files match their sha256 sums"
@@ -4803,7 +4851,7 @@ check_malware_scan() {
     ((${#dirs[@]})) || return 0
     mkdir -p "$STAMP_DIR"
     info "ClamAV: scanning ${dirs[*]} (weekly, lowest priority)..."
-    nice -n 19 ionice -c 3 clamscan -r -i --no-summary "${dirs[@]}" >"$out" 2>&1 || rc=$?
+    _lowprio_set; "${_LOWPRIO[@]}" clamscan -r -i --no-summary "${dirs[@]}" >"$out" 2>&1 || rc=$?
     n=$(grep -c ' FOUND$' "$out" || true)
     if (( n )); then
         warn "ClamAV: $n infected file(s) — see $out"
@@ -4872,8 +4920,8 @@ check_arch_audit() {
         warn "arch-audit: could not read the Arch security tracker (exit $rc)"; return 0
     fi
     local all=() fixable=()
-    mapfile -t all < <(timeout 60 arch-audit -C never -q -q 2>/dev/null)
-    mapfile -t fixable < <(timeout 60 arch-audit -C never -u -q -q 2>/dev/null)
+    mapfile -t all < <(timeout 60 arch-audit -C never -q -q 2>/dev/null || true)
+    mapfile -t fixable < <(timeout 60 arch-audit -C never -u -q -q 2>/dev/null || true)
     open=$(( ${#all[@]} - ${#fixable[@]} ))
     if [[ -n "$fixed" ]]; then
         local l
@@ -4928,7 +4976,6 @@ print_recap() {
     return $_FAILED
 }
 
-# ─── Phase 9: Summary ────────────────────────────────────
 # ─── Phase groups ────────────────────────────────────────
 phase_sources() {
     # Offline, reset_keyrings would wipe /etc/pacman.d/gnupg with no way to re-import.
@@ -5149,12 +5196,6 @@ _run_audit_checks() {
     local c
     for c in "${AUDIT_CHECKS[@]}"; do
         case "$c" in
-            check_rebuilds|check_python_rebuilds)
-                if $AUDIT_REBUILD && ! _wait_online; then
-                    _record "${c#check_}-repair" skip "offline"
-                    AUDIT_REBUILD=false "$c"
-                    continue
-                fi ;;
             check_firmware|check_aur_malware_report|check_aur_health|check_arch_audit)
                 if ! _wait_online; then
                     _record "${c#check_}" skip "offline"
@@ -5489,7 +5530,7 @@ check_app_launchers() {
     local f base exec_line bin removed=0
 
     for f in "$apps_dir"/*.desktop; do
-        [[ -f "$f" ]] || continue
+        [[ -f "$f" && ! -L "$f" ]] || continue   # links point into the repo (or a package): never ours to delete
         base=${f##*/}
         [[ "$base" == steam_app_* ]] && continue
 
@@ -5541,7 +5582,7 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0
     setup=$(_py setup) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
@@ -5610,11 +5651,13 @@ _menu() {
                         check)    args=(--check); o="--deep" ;;
                         update)   args=(--update); o="--clean --rebuild --launchers" ;;
                         # A successful update already linked and imported the same files.
-                        pull)     [[ "$on" != *" update "* ]] || (( rc )) && args=(--actions dotfiles-pull) || continue
+                        # (its own status: a failed check must not make the pull repeat the links)
+                        pull)     if [[ "$on" != *" update "* ]] || (( urc )); then args=(--actions dotfiles-pull); else continue; fi
                                   o="--launchers" ;;
                     esac
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
+                    [[ "$id" != update ]] || urc=$r
                     (( r < 128 )) || return "$r"     # Ctrl-C: the rest too
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
@@ -5630,7 +5673,7 @@ _menu() {
     done
 }
 
-# "N to do", "first run not finished" or "done" for the main menu's Setup row (arg: `sysup.py menu` rows).
+# "N to do", "first run not finished" or "done" for the main menu's Setup row (arg: `sysup.py setup` rows).
 _menu_setup_todo() {
     local n
     _first_run_pending && { echo "first run not finished"; return 0; }
@@ -5722,7 +5765,7 @@ _menu_pick() {
 # awk: n = fzf line of a row, after the RUN row and a header per group (field 2).
 _MENU_POS='NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }'
 
-# One-time steps (`sysup.py menu` rows) under a header per category, every step marked
+# One-time steps (`sysup.py setup` rows) under a header per category, every step marked
 # (2026-12-15, user). Enter on a header marks its whole category, or unmarks it when all
 # of it is marked. Prints the marked IDs comma-separated; fails on Esc or no marks.
 # Header rows: id "@CATEGORY", field 4 = "LINE:ID ..." of its steps (fzf line numbers).
@@ -5922,6 +5965,9 @@ _warn_unused_options() {
     local acts=" ${SYSUP_ACTIONS:-} " run=other bad=()
     case "$ACTION" in --update|-u) run=update ;; --yes|-y) run=full ;; --check|-c) run=check ;; --actions) run=actions ;; esac
     acts=${acts//,/ }
+    local a n=" "
+    for a in $acts; do n+="${ACTION_ALIASES[$a]:-$a} "; done
+    acts=$n
     ! $CLEAN || [[ $run == @(update|full) || ( $run == actions && "$acts" == *" install "* ) ]] || bad+=(--clean)
     ! $DEEP || [[ $run == check ]] || bad+=(--deep)
     ! $REBUILD || [[ $run == update ]] || bad+=(--rebuild)
@@ -6036,7 +6082,7 @@ if [[ "$ACTION" == --first-run ]]; then
     ACTION=--actions; FIRST_RUN=true
 fi
 case "$ACTION" in
-    ""|--actions|--yes|-y|--update|-u|--check|-c|--restore) ;;
+    --actions|--yes|-y|--update|-u|--check|-c|--restore) ;;
     *) die "Unknown option: $ACTION. Use --help." ;;
 esac
 # Root would write stamps, logs and links into /root; sudo is called per command.
