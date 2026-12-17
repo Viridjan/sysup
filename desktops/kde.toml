@@ -12,3 +12,16 @@ install = [
 
 [evaluator]
 keep = ["kvantum"]
+
+# Terminal apps (micro, …) opened from KDE: Konsole is not installed (2026-12-17).
+[[ini]]
+file = "~/.config/kdeglobals"
+section = "General"
+key = "TerminalApplication"
+value = "alacritty"
+
+[[ini]]
+file = "~/.config/kdeglobals"
+section = "General"
+key = "TerminalService"
+value = "Alacritty.desktop"

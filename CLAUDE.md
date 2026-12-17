@@ -207,7 +207,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
   `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its
   `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
-  a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `kded6rc` Module-gtkconfig is off: Plasma
+  a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `desktops/kde.toml` `[[ini]]`: kdeglobals
+  `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). `scripts/.config/environment.d/10-local-bin.conf` puts
+  `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it). `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
@@ -463,7 +465,7 @@ sysup --actions export
 sysup --actions dms-import
 
 # Remove Steam game .desktop launchers (games start from Steam) + keep Big Picture off,
-# then stale non-Steam app launchers
+# then stale non-Steam app launchers (subfolders too, e.g. wine/; an entry without [Desktop Entry] = broken, 2026-12-17)
 sysup --actions launchers
 
 # Rebuild packages flagged by rebuild-detector or built for an old Python

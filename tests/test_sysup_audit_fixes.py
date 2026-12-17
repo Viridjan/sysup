@@ -123,6 +123,7 @@ echo RC=$rc''')
 
     # 9
     def test_app_launcher_links_are_not_stale_launchers(self):
+        self.link("find")
         apps = self.home / ".local/share/applications"
         apps.mkdir(parents=True)
         real = self.root / "repo.desktop"
@@ -133,6 +134,27 @@ echo RC=$rc''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue((apps / "linked.desktop").is_symlink())
         self.assertFalse((apps / "plain.desktop").exists())
+
+    def test_broken_launchers_in_subfolders_are_removed(self):
+        self.link("find")
+        apps = self.home / ".local/share/applications"
+        sub = apps / "wine/Programs/Autodesk/2"
+        sub.mkdir(parents=True)
+        (sub / "Fusion.desktop").write_text("[Desktop Entry]\nType=Application\nExec=/nonexistent/fusion.sh\n")
+        (sub / "opener.desktop").write_text("Exec=sh -c 'wine x.exe'\n")   # no [Desktop Entry] group
+        (sub / "ok.desktop").write_text("[Desktop Entry]\nType=Application\nExec=sh -c true\n")
+        (apps / "hidden.desktop").write_text("[Desktop Entry]\nHidden=true\n")
+        r = self.shell("check_app_launchers")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((sub / "Fusion.desktop").exists())
+        self.assertFalse((sub / "opener.desktop").exists())
+        self.assertTrue((sub / "ok.desktop").exists())
+        self.assertTrue((apps / "hidden.desktop").exists())
+
+    def test_missing_applications_dir_is_fine(self):
+        self.link("find")
+        r = self.shell("check_app_launchers; echo DONE")
+        self.assertIn("DONE", r.stdout, r.stderr)
 
     # 10
     def test_unused_option_check_resolves_action_aliases(self):

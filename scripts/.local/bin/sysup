@@ -5664,10 +5664,12 @@ check_app_launchers() {
     local apps_dir="$HOME/.local/share/applications"
     local f base exec_line bin removed=0
 
-    for f in "$apps_dir"/*.desktop; do
-        [[ -f "$f" && ! -L "$f" ]] || continue   # links point into the repo (or a package): never ours to delete
+    # Subfolders too: wine writes wine/Programs/… (2026-12-17: dead Autodesk Fusion entries KDE complained about).
+    while IFS= read -r -d '' f; do
         base=${f##*/}
         [[ "$base" == steam_app_* ]] && continue
+        # No [Desktop Entry] group: not a launcher at all (half-written by an installer).
+        grep -qxF '[Desktop Entry]' "$f" || { rm -f "$f"; (( removed++ )) || true; continue; }
 
         # grep exits 1 when a .desktop carries no Exec= (Hidden=true override
         # stubs, and .directory-style entries). With set -euo pipefail that
@@ -5689,7 +5691,7 @@ check_app_launchers() {
 
         rm -f "$f"
         (( removed++ )) || true
-    done
+    done < <(find "$apps_dir" -name '*.desktop' -type f -print0 2>/dev/null || true)   # -type f: links point into the repo (or a package), never ours to delete
     ok "removed: $removed stale (non-Steam) app launcher(s)"
 
     local missing=0
