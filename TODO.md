@@ -25,7 +25,6 @@
 - [ ] Security (2026-11-24): `sysup --actions install,services,optimize,stow-symlinks` (arch-audit,
       lynis, ClamAV + freshclam timer, /etc hardening), then `sysup --actions lynis` once.
       OpenSnitch removed 2026-12-02; if present: `sudo rm -rf /etc/opensnitchd`.
-- [ ] If present: Open Notebook (`cd ~/Projects/open_notebook && docker compose down --rmi all; cd ~ && sudo rm -rf ~/Projects/open_notebook`).
 
 No Flatpak: `alacritty` (terminal sandboxing issues), `shelly`.
 

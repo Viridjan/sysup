@@ -11,7 +11,7 @@ metadata:
 Fresh install completed on 2026-06-18. System functional.
 
 **Pending:**
-- SSH key not set up → repos not cloned (crosses-zmk, Tournaments, lamp, open_notebook), graphify plugin not installed
+- SSH key not set up → repos not cloned (crosses-zmk, Tournaments, lamp), graphify plugin not installed
 - ollama: deepseek-r1:7b pulled + capped 2026-10-30, see [[ollama-limits]]
 - **niri config drift (found AND resolved 2026-08-24):** `cfg/animation.kdl`, `cfg/autostart.kdl`, `cfg/keybinds.kdl`, `cfg/layout.kdl`, `cfg/misc.kdl`, `cfg/rules.kdl` were symlinked live but never `include`d in `config.kdl`. Diffed each against its live equivalent: `misc`/`autostart` were pure duplicates (deleted); `keybinds`/`rules` had a mix of genuinely-missing content (ported: `Mod+E`/`Mod+B`/`Mod+TAB` keybinds → `dms/binds.kdl`; dgop-monitor/spotify-player/vesktop/libreoffice widths + thunderbird/whatsie/telegram social-workspace + steam VRR/fullscreen rules → inline `config.kdl` window-rules) and risky broad overrides that were dropped (a global `open-focused false` catch-all, and layout/animation values that conflicted with what's actually live — user chose to keep current gaps=4/focus-ring=2/corner-radius=12 over the file's 13/4/15). Machine-pkg `cfg/input.kdl` (`layout "us" variant "intl"`) was genuinely missing and got restored via a new `include`. `niri/.config/niri/cfg/` is now empty; vjupdate's now-dead symlink loop for it was removed too. Full detail in CLAUDE.md's "Resolved 2026-08-24" note. See [[niri-gaming]] for the related VRR/display-mode fix from the same session.
 

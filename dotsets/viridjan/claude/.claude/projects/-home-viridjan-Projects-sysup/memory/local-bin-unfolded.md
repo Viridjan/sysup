@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-27T10:03:44.017Z
 ---
 
-2026-09-25: `scripts` is now stowed `--no-folding` (commit 680e17d). `~/.local/bin` is a real dir; only the tracked scripts link into the repo (vjupdate, start-windows, start-open-notebook, start-keep as of 2026-10-13; adding one means updating the KEEP lists in CLAUDE.md and surface-sync.sh). Installer outputs (uv, codex, graphify, unsloth, AppImages…) live outside git.
+2026-09-25: `scripts` is now stowed `--no-folding` (commit 680e17d). `~/.local/bin` is a real dir; only the tracked scripts link into the repo (vjupdate, start-windows, start-keep as of 2026-10-13; adding one means updating the KEEP lists in CLAUDE.md and surface-sync.sh). Installer outputs (uv, codex, graphify, unsloth, AppImages…) live outside git.
 
 **Why:** the folded link made every installer write into the repo (tracked absolute symlinks, growing .gitignore list of binaries).
 

@@ -8,7 +8,7 @@ metadata:
   modified: 2026-08-15T17:38:28.832Z
 ---
 
-The dots shell scripts (`vjupdate`, `start-windows`, `start-open-notebook`) all run
+The dots shell scripts (`vjupdate`, `start-windows`) all run
 `set -euo pipefail`. Established 2026-08-15 while fixing 18 bugs in `vjupdate`.
 
 **The dominant bug class:** `var=$(cmd)` where *the failure is the signal*. Under

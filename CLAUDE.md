@@ -291,7 +291,7 @@ Before 2026-09-25 `~/.local/bin` was a folded link into `scripts/.local/bin/`, s
 bash <<'EOF'
 set -eu
 B=~/Projects/sysup/scripts/.local/bin
-KEEP=" sysup start-windows start-open-notebook start-keep "
+KEEP=" sysup start-windows start-keep "
 [ -L ~/.local/bin ] || { echo "already unfolded"; exit 0; }
 T=$(mktemp -d ~/.local/bin-migrate.XXXX)
 for f in "$B"/* "$B"/.[!.]*; do
@@ -785,8 +785,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   `surface-secureboot` (feature `linux-surface`; only with Secure Boot on:
   installs `linux-surface-secureboot-mok`). Each is ok when already done, and
   warns (so it is not stamped) when it needs a terminal or a device. The DMS
-  init step is covered by stow-symlinks + dms-import; Open Notebook (removed 2026-11-24),
-  gamescope and maintenance hints were dropped.
+  init step is covered by stow-symlinks + dms-import; gamescope and maintenance hints were dropped.
 - **`vjsurface`** (2026-11-01, Surface only: machine `vj_surface` or DMI "Surface"):
   separate script, run before or after sysup (waits out sysup's flock).
   Idempotent steps — pacman.conf/mirrorlists restored from `.bak` if they lost
