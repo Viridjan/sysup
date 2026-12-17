@@ -2,6 +2,45 @@ description = "KDE Plasma with a Windows 11 look"
 # Turns on sysup's Plasma steps (_has_feature kde): theme, session check.
 features = ["kde"]
 
+ini = [
+    # Terminal apps (micro, …) opened from KDE: Konsole is not installed (2026-12-17).
+    { file = "~/.config/kdeglobals", section = "General", key = "TerminalApplication", value = 'alacritty' },
+    { file = "~/.config/kdeglobals", section = "General", key = "TerminalService", value = 'Alacritty.desktop' },
+    # Shortcuts like niri (2026-12-17, user). kglobalshortcutsrc lines are "current,default,label"; \t (two characters)
+    # separates keys, none = unbound. ⌘Space = KRunner (was Alt+Space), ⌘⏎ = terminal.
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.krunner.desktop", key = "_launch", value = 'Meta+Space' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][Alacritty.desktop", key = "_launch", value = 'Meta+Return' },
+    # Same keys on both desktops: close ⌘Q + Alt+F4, fullscreen ⌘⇧F, power menu ⌘X + Ctrl+Alt+Del.
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window Close", value = 'Meta+Q\tAlt+F4,Alt+F4,Close Window' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window Fullscreen", value = 'Meta+Shift+F,none,Make Window Fullscreen' },
+    { file = "~/.config/kglobalshortcutsrc", section = "ksmserver", key = "Log Out", value = 'Ctrl+Alt+Del\tMeta+X,Ctrl+Alt+Del,Show Logout Screen' },
+    # No lock shortcut (user).
+    { file = "~/.config/kglobalshortcutsrc", section = "ksmserver", key = "Lock Session", value = 'none,Screensaver\tMeta+L,Lock Session' },
+    # Screenshots as in niri: Print = region, Ctrl+Print = screen, Alt+Print = window.
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "_launch", value = 'Meta+Shift+S' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "RectangularRegionScreenShot", value = 'Print' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "FullScreenScreenShot", value = 'Ctrl+Print' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "ActiveWindowScreenShot", value = 'Alt+Print' },
+    # Workspaces (desktops, activities) have no shortcuts in KDE (user).
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Grid View", value = 'none,Meta+G,Toggle Grid View' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop Down", value = 'none,Meta+Ctrl+Down,Switch One Desktop Down' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop Down", value = 'none,Meta+Ctrl+Shift+Down,Window One Desktop Down' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop Up", value = 'none,Meta+Ctrl+Up,Switch One Desktop Up' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop Up", value = 'none,Meta+Ctrl+Shift+Up,Window One Desktop Up' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop to the Left", value = 'none,Meta+Ctrl+Left,Switch One Desktop to the Left' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop to the Left", value = 'none,Meta+Ctrl+Shift+Left,Window One Desktop to the Left' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop to the Right", value = 'none,Meta+Ctrl+Right,Switch One Desktop to the Right' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop to the Right", value = 'none,Meta+Ctrl+Shift+Right,Window One Desktop to the Right' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 1", value = 'none,Ctrl+F1\tMeta+F1,Switch to Desktop 1' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 2", value = 'none,Ctrl+F2\tMeta+F2,Switch to Desktop 2' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 3", value = 'none,Ctrl+F3\tMeta+F3,Switch to Desktop 3' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 4", value = 'none,Ctrl+F4\tMeta+F4,Switch to Desktop 4' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "manage activities", value = 'none,Meta+Q,Show Activity Switcher' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "next activity", value = 'none,none,Walk through activities' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "previous activity", value = 'none,none,Walk through activities (Reverse)' },
+]
+
+
 [paru]
 install = [
     # KDE Plasma
@@ -12,29 +51,3 @@ install = [
 
 [evaluator]
 keep = ["kvantum"]
-
-# Terminal apps (micro, …) opened from KDE: Konsole is not installed (2026-12-17).
-[[ini]]
-file = "~/.config/kdeglobals"
-section = "General"
-key = "TerminalApplication"
-value = "alacritty"
-
-[[ini]]
-file = "~/.config/kdeglobals"
-section = "General"
-key = "TerminalService"
-value = "Alacritty.desktop"
-
-# Same keys as niri (2026-12-17, user): ⌘Space = search launcher (KRunner, was Alt+Space), ⌘⏎ = terminal.
-[[ini]]
-file = "~/.config/kglobalshortcutsrc"
-section = "services][org.kde.krunner.desktop"
-key = "_launch"
-value = "Meta+Space"
-
-[[ini]]
-file = "~/.config/kglobalshortcutsrc"
-section = "services][Alacritty.desktop"
-key = "_launch"
-value = "Meta+Return"

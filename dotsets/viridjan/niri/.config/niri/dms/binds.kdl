@@ -17,6 +17,7 @@ binds {
     }
 
     Super+X hotkey-overlay-title="Power Menu: Toggle" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
+    Ctrl+Alt+Delete hotkey-overlay-title="Power Menu: Toggle" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
     Mod+Y hotkey-overlay-title="Browse Wallpapers" {
         spawn "dms" "ipc" "call" "dankdash" "wallpaper";
     }
@@ -30,11 +31,6 @@ binds {
     Mod+Alt+Right { spawn "shortcut-overlay" "right"; }
     Mod+Shift+Space hotkey-overlay-title="Toggle Bar" { spawn "dms" "ipc" "call" "bar" "toggle" "id" "default"; }
 
-    // === Security ===
-    Mod+Alt+L hotkey-overlay-title="Lock Screen" {
-        spawn "dms" "ipc" "call" "lock" "lock";
-    }
-    Mod+Shift+E { quit; }
 
     // === Audio Controls ===
     XF86AudioRaiseVolume allow-when-locked=true {
@@ -79,11 +75,10 @@ binds {
 
     // === Window Management ===
     Mod+Q repeat=false { close-window; }
-    Mod+F { maximize-column; }
+    Alt+F4 repeat=false { close-window; }
     Mod+Shift+F { fullscreen-window; }
     Mod+T { toggle-window-floating; }
     Mod+W { toggle-column-tabbed-display; }
-    Mod+Shift+W hotkey-overlay-title="Create window rule" { spawn "dms" "ipc" "call" "window-rules" "toggle"; }
 
     // === Focus Navigation ===
     Mod+Left  { focus-column-left; }
@@ -92,10 +87,10 @@ binds {
     Mod+Right { focus-column-right; }
 
     // === Window Movement ===
-    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Left  { move-column-left-or-to-monitor-left; }
     Mod+Shift+Down  { move-window-down; }
     Mod+Shift+Up    { move-window-up; }
-    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Right { move-column-right-or-to-monitor-right; }
 
     // === Column Navigation ===
 
@@ -147,7 +142,6 @@ binds {
 
     // === Sizing & Layout ===
     Mod+R { switch-preset-column-width; }
-    Mod+C { center-column; }
 
     // === Manual Sizing ===
     Mod+Minus { set-column-width "-10%"; }
@@ -165,7 +159,6 @@ binds {
     Mod+Ctrl+X hotkey-overlay-title="Stop casting target" { clear-dynamic-cast-target; }
     // === System Controls ===
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
-    Mod+Shift+P { power-off-monitors; }
     // Projector: mirror the built-in screen full screen on the other output; again = stop
     Mod+P hotkey-overlay-title="Mirror screen to projector" { spawn "mirror-screen"; }
     XF86Display { spawn "mirror-screen"; }

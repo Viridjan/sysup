@@ -209,7 +209,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
   a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `desktops/kde.toml` `[[ini]]`: kdeglobals
   `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). `scripts/.config/environment.d/10-local-bin.conf` puts
-  `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it). `kded6rc` Module-gtkconfig is off: Plasma
+  `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it). Shortcuts (2026-12-17, user): KDE gets niri's keys through `[[ini]]` in `kglobalshortcutsrc` (⌘Space KRunner, ⌘⏎ Alacritty,
+  close ⌘Q + Alt+F4 and power menu ⌘X + Ctrl+Alt+Del on both, ⌘⇧F fullscreen, Print/Ctrl+Print/Alt+Print screenshots); workspace
+  and activity keys unbound in KDE, maximize only in KDE; ⌘⇧←/→ moves a niri column to the other monitor at the edge. `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,
@@ -1165,9 +1167,8 @@ Failed npm/uv installs now print their output tail and put the last line in the 
 | App keybinds | none since 2026-12-08 (user: only ⌘⏎ terminal launches an app; was ⌘⌥B/S/D/W/T/M — `nirius focus-or-spawn` (jump to open window, else launch; 2026-10-28)) | dms/binds.kdl |
 | App launcher keybind | ⌘Space → `launcher-ws` (records the focused workspace, then `dms ipc call spotlight toggle`) | dms/binds.kdl |
 | Overview keybind | ⌘D | dms/binds.kdl |
-| Power menu keybind | ⌘X | dms/binds.kdl |
-| Lock screen keybind | ⌘⌥L | dms/binds.kdl |
-| Fullscreen keybind | ⌘⇧F (game-friendly); ⌘F = maximize-column | dms/binds.kdl |
+| Power menu keybind | ⌘X, Ctrl+Alt+Del | dms/binds.kdl |
+| Fullscreen keybind | ⌘⇧F (game-friendly). No maximize, lock, log-out, screen-off, center or window-rule binds (2026-12-17, user) | dms/binds.kdl |
 | Media keys (Play/Pause/Next/Prev) | `playerctl --player=spotify` (bypasses DMS's generic mpris picker so it doesn't hand control to Brave/other players) | dms/binds.kdl |
 | Keybinds cheatsheet | ⌘G | dms/binds.kdl |
 | Toggle bar | ⌘⇧Space | dms/binds.kdl |

@@ -11,7 +11,7 @@ metadata:
 niri has no exclusive fullscreen — all fullscreen is compositor-controlled (windowed). For true exclusive + mode-set, use gamescope per-game (README documents resolutions).
 
 **Keybinds (don't confuse):**
-- `Mod+F` → `maximize-column` — fills width, KEEPS gaps/borders/bar, still tiled.
+- `Mod+F` (maximize-column) removed 2026-12-17 (user: no maximize in niri); fullscreen stays ⌘⇧F.
 - `Mod+Shift+F` → `fullscreen-window` — whole screen, no gaps/borders/bar. What games want. Works on ANY window.
 
 **Auto-fullscreen rule gotcha** (now inline in `config.kdl`, not `cfg/rules.kdl` — that file was deleted 2026-08-24):
