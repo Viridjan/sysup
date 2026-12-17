@@ -393,6 +393,7 @@ Both rows were proven empirically on 2026-08-25, not assumed:
   without a reload, then `niri-ws-order` (a reload after a rename shuffled them, 2026-12-06).
 - **Brave's app-id is `brave-origin`** (not `brave-browser`): match `^brave-`. Its PiP title follows the UI language (`Picture-in-picture` en-GB, `Picture in picture` en-US/it; strings in `/opt/brave-origin-bin/locales/*.pak`) — the PiP and width rules never matched until 2026-11-24.
 - **Games (2026-12-15, user)**: `steam_app_*` + title `Dota 2` open fullscreen except MTG Arena (`steam_app_2141910`, windowed); `steam_app_*` have `focus-ring`/`border` off (the ring was a lavender strip on top of fullscreen games).
+- **Whatsie column** 0.4 (2026-12-17): at 0.3 (1015 px, its zoom 0.9) WhatsApp Web showed the chat list without names.
 - **Window rules**: edit the inline `window-rule {}` blocks in `config.kdl` (per-app column widths, workspace assignments, gaming fullscreen/VRR rules are all there together, in file order — later rules override earlier ones for the same property on a matching window).
 - **Machine-specific niri overrides**: both `vj_desktop/` and `vj_surface/` packages provide identically-named `.kdl` files under `cfg/`. `sysup` symlinks the active machine's version into `~/.config/niri/cfg/`. `config.kdl` includes them unconditionally — the machine-specific content differs, or one side is empty. Current files:
   - Login apps (2026-12-06, replaced `autostart-machine.kdl`): `[autostart] apps` (shell commands) in the layers + local `[autostart]` add/remove → `resolve()` → plan `autostart.kdl` (`spawn-sh-at-startup`, `json.dumps` escaping) → `_stow_niri_cfg` copies it to `~/.config/niri/cfg/autostart.kdl` (real file; `include optional=true`, so a machine without it still validates). Placement stays in config.kdl window rules. Desktop's list includes the `niri msg output DP-1 vrr off` line (2026-08-25). Vesktop is in the desktop list since 2026-12-14 (its own XDG autostart file stored `/usr/lib/vesktop/vesktop`, gone with `vesktop-bin`; leave that switch off in Vesktop). Terminal for spawned TUIs is `alacritty`.
@@ -552,7 +553,8 @@ and `scripts/.local/share/dbus-1/services/org.freedesktop.FileManager1.service` 
 `/usr`) so "show in folder" opens it. Pickers: the GNOME portal delegates
 FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback picker), so
 `config.kdl` starts `nautilus --gapplication-service` at login.
-Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
+Dux Edit (`dedit`, `dux-edit-bin`, app sets viridjan*) is the text editor since 2026-12-17 (user): `[mime]` makes it the default for every
+`text/*` and `application/*` type its launcher lists, `text/html` too (links stay in Brave). Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 
 `projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only with feature `all-repos` (app sets viridjan, viridjan_light), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list). Every install/`--update` clones the missing ones too (`clone_projects missing`, 2026-12-13, user), so a deleted clone comes back unless unmarked in the menu; deferred when the `repos` action follows (first run: SSH key first).

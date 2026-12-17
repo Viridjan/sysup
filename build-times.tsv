@@ -1,5 +1,5 @@
 @flatpak-per-pkg	2
-@pacman-per-pkg	11
+@pacman-per-pkg	12
 aur:cadcraft	228
 aur:cadcraft-bin	10
 aur:deckcraft	234
@@ -7,7 +7,10 @@ aur:deckcraft-bin	6
 aur:designcraft	286
 aur:designcraft-bin	6
 aur:dsearch-bin	5
+aur:dux-calendar-bin	9
+aur:dux-greeter-bin	4
 aur:dux-greeter-git	14
+aur:dux-search-bin	4
 aur:figcraft	317
 aur:figcraft-bin	14
 aur:graphify-bin	16
