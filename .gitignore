@@ -140,3 +140,7 @@ dotsets/*/micro/.config/micro/syntax/
 
 # REA skill: written by `rea setup`, desktop only. Tracked, it reached every machine.
 dotsets/*/claude/.claude/skills/reverse-engineer-anything/
+
+# Plasma writes colors.css from the KDE colour scheme at every KDE login (follows the wallpaper).
+dotsets/*/gtk-3.0/.config/gtk-3.0/colors.css
+dotsets/*/gtk-4.0/.config/gtk-4.0/colors.css

@@ -213,9 +213,11 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   close ⌘Q + Alt+F4 and power menu ⌘X + Ctrl+Alt+Del on both, ⌘⇧F fullscreen, Print/Ctrl+Print/Alt+Print screenshots); workspace
   and activity keys unbound in KDE, maximize only in KDE, KDE overview on ⌘D, no taskbar-entry keys; ⌘⇧←/→ moves a niri column
   to the other monitor at the edge. Plasma rewrites the GTK settings at every KDE login (kde-gtk-config's kded module loads on
-  demand despite `autoload=false`) through the folded gtk links into the repo: `sysup-gtk-restore` (scripts; run at Plasma logout
-  via `~/.config/plasma-workspace/shutdown/` and at niri login) checks the repo files out again when KDE's `colors.css` is there
-  and resets the cursor/icon gsettings. `kded6rc` Module-gtkconfig is off: Plasma
+  demand despite `autoload=false`) through the folded gtk links into the repo, so KDE is configured to produce niri's values
+  (2026-12-17, user): `sysup-kde-colors` (scripts; `~/.config/plasma-workspace/env/`, before Plasma starts) copies the colour
+  groups of DMS's `DankMatugen.colors` into kdeglobals (plasma-apply-colorscheme skips a scheme already set by name), `[[ini]]`
+  sets the Adwaita 24 cursor and KDE's default Breeze icons. Repo `gtk.css` imports KDE's `colors.css` (gitignored) BEFORE
+  `dank-colors.css`, so DMS's current colours win in niri. `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,

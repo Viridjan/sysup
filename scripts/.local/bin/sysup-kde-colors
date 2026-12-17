@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# KDE uses Dux's colours (2026-12-17, user): copies the colour groups of DMS's DankMatugen.colors (DMS rewrites it
+# when the wallpaper changes) into kdeglobals before Plasma starts (~/.config/plasma-workspace/env). Plasma then
+# writes GTK settings and colors.css that match niri's. plasma-apply-colorscheme refuses a scheme that is already
+# set, so a changed palette under the same name would never reach KDE.
+set -u
+src="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/DankMatugen.colors"
+dst="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+[[ -r $src ]] || exit 0
+[[ -e $dst ]] || : > "$dst"
+tmp=$(mktemp "$dst.XXXXXX") || exit 0
+awk -v src="$src" '
+    function colour(h) { return h ~ /^\[(Colors|ColorEffects):/ || h == "[WM]" }
+    FILENAME == src { if (/^\[/) keep = colour($0); if (keep) add = add $0 "\n"; next }
+    /^\[/ { skip = colour($0); gen = ($0 == "[General]") }
+    skip || (gen && /^ColorScheme=/) { next }
+    /^$/ { blank++; next }                         # held: blank lines before a dropped group would pile up
+    { for (; blank; blank--) print ""; print }
+    gen && /^\[General\]$/ { print "ColorScheme=DankMatugen"; had = 1 }
+    END { if (!had) print "\n[General]\nColorScheme=DankMatugen"; printf "\n%s", add }
+' "$src" "$dst" > "$tmp" && mv -f "$tmp" "$dst" || rm -f "$tmp"
+exit 0

@@ -6,6 +6,11 @@ ini = [
     # Terminal apps (micro, …) opened from KDE: Konsole is not installed (2026-12-17).
     { file = "~/.config/kdeglobals", section = "General", key = "TerminalApplication", value = 'alacritty' },
     { file = "~/.config/kdeglobals", section = "General", key = "TerminalService", value = 'Alacritty.desktop' },
+    # GTK settings Plasma writes at login = niri's (2026-12-17, user): Dux colours (sysup-kde-colors, Plasma env script),
+    # Adwaita cursor as niri, KDE's default Breeze icons.
+    { file = "~/.config/kcminputrc", section = "Mouse", key = "cursorTheme", value = 'Adwaita' },
+    { file = "~/.config/kcminputrc", section = "Mouse", key = "cursorSize", value = '24' },
+    { file = "~/.config/kdeglobals", section = "Icons", key = "Theme", value = 'breeze' },
     # Shortcuts like niri (2026-12-17, user). kglobalshortcutsrc lines are "current,default,label"; \t (two characters)
     # separates keys, none = unbound. ⌘Space = KRunner (was Alt+Space), ⌘⏎ = terminal.
     { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.krunner.desktop", key = "_launch", value = 'Meta+Space' },
