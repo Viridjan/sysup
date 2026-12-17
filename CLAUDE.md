@@ -211,7 +211,11 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). `scripts/.config/environment.d/10-local-bin.conf` puts
   `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it). Shortcuts (2026-12-17, user): KDE gets niri's keys through `[[ini]]` in `kglobalshortcutsrc` (⌘Space KRunner, ⌘⏎ Alacritty,
   close ⌘Q + Alt+F4 and power menu ⌘X + Ctrl+Alt+Del on both, ⌘⇧F fullscreen, Print/Ctrl+Print/Alt+Print screenshots); workspace
-  and activity keys unbound in KDE, maximize only in KDE; ⌘⇧←/→ moves a niri column to the other monitor at the edge. `kded6rc` Module-gtkconfig is off: Plasma
+  and activity keys unbound in KDE, maximize only in KDE, KDE overview on ⌘D, no taskbar-entry keys; ⌘⇧←/→ moves a niri column
+  to the other monitor at the edge. Plasma rewrites the GTK settings at every KDE login (kde-gtk-config's kded module loads on
+  demand despite `autoload=false`) through the folded gtk links into the repo: `sysup-gtk-restore` (scripts; run at Plasma logout
+  via `~/.config/plasma-workspace/shutdown/` and at niri login) checks the repo files out again when KDE's `colors.css` is there
+  and resets the cursor/icon gsettings. `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.
 - **Features** (union over the layers) replace every old `MACHINE == desktop|surface` check:
   `linux-surface`, `desktop-services`, `cpu-performance`, `amd-gpu-tuning`,

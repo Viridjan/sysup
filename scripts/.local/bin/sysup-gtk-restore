@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Plasma rewrites the GTK settings at every KDE login (kde-gtk-config's kded module, loaded on demand even with
+# autoload=false): light theme, Breeze cursor and icons, colors.css. Through the folded gtk-3.0/gtk-4.0 links
+# that lands in the sysup repo, and niri's GTK apps follow it (2026-12-17). Runs at Plasma logout
+# (~/.config/plasma-workspace/shutdown) and niri login: puts the repo files back, only when KDE's colors.css
+# is there (the repo has none), and resets the cursor and icon gsettings Plasma changed.
+set -u
+undone=false
+for d in "${XDG_CONFIG_HOME:-$HOME/.config}"/gtk-{3,4}.0; do
+    [[ -e $d/colors.css ]] || continue
+    real=$(realpath "$d") || continue
+    git -C "$real" rev-parse --git-dir &>/dev/null || continue   # not a repo checkout: leave it alone
+    git -C "$real" ls-files -z -- settings.ini gtk.css | xargs -0 -r git -C "$real" checkout -q -- || continue
+    rm -f "$real/colors.css"
+    undone=true
+done
+if $undone && command -v gsettings &>/dev/null; then
+    gsettings reset org.gnome.desktop.interface cursor-theme
+    gsettings reset org.gnome.desktop.interface icon-theme
+fi
+exit 0

@@ -21,6 +21,18 @@ ini = [
     { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "RectangularRegionScreenShot", value = 'Print' },
     { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "FullScreenScreenShot", value = 'Ctrl+Print' },
     { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "ActiveWindowScreenShot", value = 'Alt+Print' },
+    # ⌘D = overview, as in niri (show desktop unbound); no taskbar entry keys (⌘1–9).
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Overview", value = 'Meta+D,Meta+W,Toggle Overview' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Show Desktop", value = 'none,Meta+D,Peek at Desktop' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 1", value = 'none,Meta+1,Activate Task Manager Entry 1' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 2", value = 'none,Meta+2,Activate Task Manager Entry 2' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 3", value = 'none,Meta+3,Activate Task Manager Entry 3' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 4", value = 'none,Meta+4,Activate Task Manager Entry 4' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 5", value = 'none,Meta+5,Activate Task Manager Entry 5' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 6", value = 'none,Meta+6,Activate Task Manager Entry 6' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 7", value = 'none,Meta+7,Activate Task Manager Entry 7' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 8", value = 'none,Meta+8,Activate Task Manager Entry 8' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 9", value = 'none,Meta+9,Activate Task Manager Entry 9' },
     # Workspaces (desktops, activities) have no shortcuts in KDE (user).
     { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Grid View", value = 'none,Meta+G,Toggle Grid View' },
     { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop Down", value = 'none,Meta+Ctrl+Down,Switch One Desktop Down' },
