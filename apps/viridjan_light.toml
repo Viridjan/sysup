@@ -18,6 +18,7 @@ install = [
 
     # Applications
     "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "dux-edit-bin",  # Dux Edit (dedit): text editor, default for every type it opens (2026-12-17, user)
     "vlc",
     "vlc-plugins-all",
     "qbittorrent",
@@ -166,3 +167,4 @@ command = "supernote-mcp"
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
+"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too

@@ -269,9 +269,13 @@ window-rule {
     default-column-width { proportion 0.33; }
 }
 window-rule {
-    match app-id="com.ktechpit.whatsie"
     match app-id="org.telegram.desktop"
     default-column-width { proportion 0.3; }
+}
+// Whatsie: below ~1130 CSS px (0.3 at zoom 0.9) WhatsApp Web shows the chat list as pictures only, no names (2026-12-17).
+window-rule {
+    match app-id="com.ktechpit.whatsie"
+    default-column-width { proportion 0.4; }
 }
 window-rule {
     match app-id="spotify"
