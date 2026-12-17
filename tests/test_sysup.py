@@ -170,6 +170,36 @@ install_all
 """)
         self.assertIn("PACKAGE_INSTALL", r.stdout, r.stdout + r.stderr)
 
+    def test_missing_aur_dependency_names_it_and_still_installs(self):
+        # 2026-12-17: dux-calendar-bin 2.2 wanted libdux-qt-runtime.so after the repo upgrade had finished.
+        log = self.root / "paru.log"
+        log.write_text(":: Starting full system upgrade...\n there is nothing to do\n"
+                       ":: Looking for AUR upgrades...\n:: Resolving dependencies...\n"
+                       "error: could not find all required packages:\n"
+                       "    libdux-qt-runtime.so (wanted by: dux-calendar-bin)\n")
+        r = self.shell(f'_syuu_fail_detail "{log}"')
+        self.assertEqual(r.stdout.strip(),
+                         "AUR dependency missing: libdux-qt-runtime.so (wanted by: dux-calendar-bin)")
+        r = self.shell("""
+for helper in _pacman_verbose_lists _pacman_download_timeout _ensure_locales \
+    _etc_files _fake_joysticks_off _remove_orphans _remove_conflicts _demote_packages \
+    _check_disk_space _review_aur_updates _estimate_aur_builds _unit_versions \
+    _restart_changed_units; do
+    eval "$helper() { :; }"
+done
+_syuu() { SYUU_FAIL_DETAIL=$(_syuu_fail_detail "%s"); return 1; }
+_install_list() { echo PACKAGE_INSTALL; }
+clean_caches() { :; }
+install_all
+""" % log)
+        self.assertIn("PACKAGE_INSTALL", r.stdout, r.stdout + r.stderr)
+
+    def test_missing_repo_package_still_blocks_installs(self):
+        log = self.root / "pacman.log"
+        log.write_text("error: could not find all required packages:\n    foo (wanted by: bar)\n")
+        r = self.shell(f'_syuu_fail_detail "{log}"')
+        self.assertEqual(r.stdout.strip(), "could not find all required packages: foo (wanted by: bar)")
+
     def test_unknown_trust_without_mapped_key_refreshes_keyrings(self):
         r = self.shell("""
 sudo() { echo "SUDO $*" >> "$CALLS"; }

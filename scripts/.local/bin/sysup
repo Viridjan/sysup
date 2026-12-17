@@ -1013,8 +1013,15 @@ _syuu_fail_detail() {
         echo "sudo: $su (password not entered)"
         return
     fi
-    # No build failure: fall back to the last error line paru printed.
-    sed -n 's/^error: //p' "$log" | tail -n 1
+    # No build failure: the last error line paru printed, with the indented lines under it
+    # ("could not find all required packages:" lists the missing ones there, 2026-12-17).
+    local err
+    err=$(awk '/^error: /{e=substr($0,8); open=1; next} open && /^[ \t]+[^ \t]/{sub(/^[ \t]+/,""); e=e" "$0; next} {open=0} END{print e}' "$log")
+    # Missing after the repo upgrade finished (a renamed AUR dependency): the system is consistent.
+    if [[ $err == "could not find all required packages:"* ]] && grep -q '^:: Looking for AUR upgrades' "$log"; then
+        err="AUR dependency missing: ${err#could not find all required packages: }"
+    fi
+    printf '%s\n' "$err"
 }
 
 # Why a sudo command failed, when the cause is sudo itself (no ticket left).
@@ -1638,8 +1645,9 @@ _upgrade_system() {
         ok "$1"
         _sync_pinned
     else
-        # An AUR build failure comes after the repo upgrade: installing is safe then.
-        [[ "$SYUU_FAIL_DETAIL" == "AUR build failed:"* ]] || _UPGRADE_FAILED=true
+        # An AUR failure (build, missing dependency) comes after the repo upgrade: installing is safe
+        # then, and may install what the AUR upgrade lacked (dux-qt-runtime-bin, 2026-12-17).
+        [[ "$SYUU_FAIL_DETAIL" == "AUR "* ]] || _UPGRADE_FAILED=true
         _record_upgrade_failure
     fi
     # Also after a partial failure: a unit's packages may have upgraded before it.
@@ -1687,8 +1695,8 @@ install_all() {
         if $INSTALL_CONFLICT; then
             _record "packages" fail "$INSTALL_FAIL_DETAIL"
             warn "Package conflict — check package selections and regenerate the run plan: $INSTALL_FAIL_DETAIL"
-        elif [[ "$INSTALL_FAIL_DETAIL" == "AUR build failed:"* ]]; then
-            # A mirror refresh can't fix a build; retrying only rebuilds it (hours for rustc).
+        elif [[ "$INSTALL_FAIL_DETAIL" == "AUR "* ]]; then
+            # A mirror refresh can't fix a build or an AUR dependency; retrying only rebuilds it (hours for rustc).
             _record "packages" fail "$INSTALL_FAIL_DETAIL"
             warn "Package install failed: $INSTALL_FAIL_DETAIL — not retried"
         else

@@ -139,7 +139,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   declare the conflict now needs a manual `pacman -R` (or the install-conflict post-run fix). A recorded package
   failure never aborts the phase (`install_all` returns 0; the recap sets the exit). Skipped, with a warning,
   when `_protected_conflicts` (`paru -Si` "Conflicts With") hits a protected
-  package. A failed repo upgrade skips new installs; an AUR build failure (`SYUU_FAIL_DETAIL` "AUR build failed:") doesn't, and one during the installs isn't retried behind a mirror refresh.
+  package. A failed repo upgrade skips new installs; an AUR failure (`SYUU_FAIL_DETAIL` "AUR build failed:", or "AUR dependency missing:" = paru's `could not find all required packages` after `Looking for AUR upgrades`, 2026-12-17) doesn't, and one during the installs isn't retried behind a mirror refresh. The detail keeps the indented lines under paru's last error.
   Listed packages pacman reports as orphans are kept but warned once per run (`_warn_listed_orphans`,
   2026-12-13: "we shouldn't use orphaned packages"; `_mark_listed_explicit` removed). `_PROTECTED_PKG_RE` (kernels, firmware,
   ucode, limine, base, glibc, pacman, keyrings…) is never removed by any path.
@@ -565,8 +565,8 @@ doesn't stamp. Software built from a git repo (dux-player, renamed Dux Music / `
 `obsolete` (2026-12-17): files under `~/.local` an older build installed, removed by `_project_obsolete` once the current build is in
 place (plan `project-obsolete.list`); the review skips `*.md` (prose quoting `sh -c` was flagged).
 Its build tools are the entry's `deps` (2026-12-15): installed only where the repo is cloned, and they win over a local
-remove (the app review had marked cmake), which `review-pending` then skips. dux-player: `go` + `dux-qt-base-bin`
-(AUR, prebuilt runtime; its Makefile then builds with QTBASE=0, Go only). Without it the build compiles dux-qt-base and
+remove (the app review had marked cmake), which `review-pending` then skips. dux-player: `go` + `dux-qt-runtime-bin`
+(AUR, prebuilt runtime, `dux-qt-base-bin` until its 2026-12-17 rename; its Makefile then builds Go only). Without it the build compiles dux-qt-runtime and
 needs its PKGBUILD makedepends (cmake, ninja, cli11, vulkan-headers, …; Surface failures 2026-12-15).
 
 `TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
