@@ -30,7 +30,7 @@ install = [
 
     # Music
     "beets",  # music library organizer and tagger (beet)
-    "mpv",  # dux-player playback backend; launcher entry hidden (VLC plays video)
+    "mpv",  # Dux Music playback backend (repo dux-player); launcher entry hidden (VLC plays video)
     "nicotine+",  # Soulseek client (re-added 2026-11-03)
 
     # Chat

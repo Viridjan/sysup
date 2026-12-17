@@ -3026,6 +3026,31 @@ class ProjectBuildTests(FixtureCase):
         self.assertIn("upstream adds download/exec lines", r.stdout)
         self.assertIn("project-app.diff", r.stdout)
 
+    def commit(self, name, text):
+        (self.origin / name).write_text(text)
+        self.g("add", name, cwd=self.origin)
+        self.g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name, cwd=self.origin)
+
+    def test_markdown_quoting_commands_is_not_flagged(self):
+        self.run_update()
+        self.commit("AGENTS.md", "Processes run with argv, never `sh -c` with data in it.\n")
+        r = self.shell('INTERACTIVE=false; update_projects; print_recap')
+        self.assertNotIn("upstream adds download/exec lines", r.stdout)
+        self.assertEqual(self.builds(), 2, r.stdout + r.stderr)
+
+    def test_obsolete_files_of_an_old_build_are_removed(self):
+        old = self.home / ".local/bin/oldapp"
+        old.parent.mkdir(parents=True)
+        old.write_text("x")
+        data = self.home / ".config/oldapp"
+        data.mkdir(parents=True)
+        self.plan("project-obsolete.list", f"app\t~/.local/bin/oldapp\napp\t{data}\nother\t~/.local/bin/oldapp\n")
+        r = self.run_update()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(old.exists())
+        self.assertTrue(data.exists())               # outside ~/.local: never removed
+        self.assertIn("outside ~/.local", r.stdout)
+
     def test_builds_once_then_only_after_new_commit(self):
         r = self.run_update()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

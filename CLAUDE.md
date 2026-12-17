@@ -561,7 +561,9 @@ Optional `build = "<cmd>"` → plan `project-builds.list` (`name\tcmd`) →
 the command in the repo at lowest priority when HEAD differs from
 `~/.local/state/dots/builds/<name>`. A dirty tree is skipped with a warning
 (neither pulled nor built); a failed pull/build records `build:<name>` and
-doesn't stamp. Software built from a git repo (dux-player) goes here, not `.install-scripts.list`.
+doesn't stamp. Software built from a git repo (dux-player, renamed Dux Music / `dmusic` upstream 2026-12-17) goes here, not `.install-scripts.list`.
+`obsolete` (2026-12-17): files under `~/.local` an older build installed, removed by `_project_obsolete` once the current build is in
+place (plan `project-obsolete.list`); the review skips `*.md` (prose quoting `sh -c` was flagged).
 Its build tools are the entry's `deps` (2026-12-15): installed only where the repo is cloned, and they win over a local
 remove (the app review had marked cmake), which `review-pending` then skips. dux-player: `go` + `dux-qt-base-bin`
 (AUR, prebuilt runtime; its Makefile then builds with QTBASE=0, Go only). Without it the build compiles dux-qt-base and

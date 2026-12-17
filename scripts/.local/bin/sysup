@@ -3837,6 +3837,7 @@ update_projects() {
         stamp="$STAMP_DIR/builds/$name"
         if [[ "$(cat "$stamp" 2>/dev/null || true)" == "$head" ]]; then
             ok "up to date: $name"
+            _project_obsolete "$name"
             continue
         fi
         info "Building $name..."
@@ -3845,10 +3846,27 @@ update_projects() {
             printf '%s\n' "$head" > "$stamp"
             _record "build:$name" ok
             ok "built: $name"
+            _project_obsolete "$name"
         else
             _failw "build:$name" "$name: build failed: $cmd"
         fi
     done 3< "$list"
+}
+
+# projects.toml `obsolete`: files an older build installed (the app was renamed upstream), removed once the
+# current build is in place. Only paths under ~/.local; the app's own data folders are left to it.
+_project_obsolete() {
+    local name=$1 n p
+    while IFS=$'\t' read -r n p; do
+        [[ $n == "$name" && -n $p ]] || continue
+        p=${p/#\~/$HOME}
+        if [[ $p != "$HOME"/.local/?* || $p == *..* ]]; then
+            warn "$name: obsolete path outside ~/.local ignored: $p"
+            continue
+        fi
+        [[ -e $p || -L $p ]] || continue
+        rm -rf -- "$p" && ok "$name: removed old ${p/#$HOME/\~}" || warn "$name: could not remove $p"
+    done < <(_plan_list project-obsolete.list 2>/dev/null || true)
 }
 
 # Build code from someone else's repo runs as you: upstream changes that add
@@ -3857,7 +3875,8 @@ _review_project() {
     local name=$1 dir=$2 diff hits
     diff="$STAMP_DIR/aur-review/project-$name.diff"
     mkdir -p "${diff%/*}"
-    git -C "$dir" diff HEAD '@{u}' > "$diff" 2>/dev/null || return 0   # no upstream: the merge reports it
+    # Markdown is prose (AGENTS.md quoting `sh -c` flagged dux-player, 2026-12-17): never run, not reviewed.
+    git -C "$dir" diff HEAD '@{u}' -- . ':(exclude)*.md' > "$diff" 2>/dev/null || return 0   # no upstream: the merge reports it
     hits=$(_review_hits "$diff")
     [[ -n "$hits" ]] || return 0
     warn "$name: upstream adds download/exec lines: ${hits:0:200}(diff: $diff)"
