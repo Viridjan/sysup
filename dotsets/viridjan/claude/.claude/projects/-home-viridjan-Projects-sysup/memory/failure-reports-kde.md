@@ -13,6 +13,8 @@ User 2026-12-06: failed sysup runs must report online without any authentication
 
 2026-12-17: vj-desktop runs niri + KDE. KDE black screen = prune-unlisted had removed plasma-meta (user answered y while niri-only). User decisions: same shortcuts in both where both have the action (kde.toml `[[ini]]` kglobalshortcutsrc); Plasma's GTK rewrite at login is handled by matching KDE to niri (Dux colours via sysup-kde-colors, Adwaita cursor, Breeze icons), not by undoing it. Still unverified after a real KDE login: shortcuts, dark colours, whether Plasma leaves a gtk settings diff in the repo (commit its format once), Kvantum apps.
 
+2026-12-18 (user): KDE tested and works; installs stay niri-based — KDE alone no longer exists (niri always a desktop, `with_niri`).
+
 **Why:** user can't see failures on Surface/Plancia/friends' machines when away from them.
 
 **How to apply:** a pasted or received report → `~/.local/state/dots/reports/*.txt` on the desktop first. KDE problems will come as issues; plasma-meta pulls plasma-login-manager (not enabled; greetd stays). See [[feedback-sysup-warning-logs]], [[feedback-shared-vs-per-device]].

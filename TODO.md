@@ -6,8 +6,6 @@
       (root port `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8,
       test the card straight in the slot (16 there = riser fault). Check:
       `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`. x8 costs ~1-2%, fine to leave.
-- [ ] KDE alone (2026-12-14): never tested on a real PC. Where a text console is reachable: `sysup --desktop kde && sysup --update`,
-      reboot: Plasma's login screen, session starts, no niri/DMS. Back: `sysup --desktop niri && sysup --update`, reboot: DMS greeter.
 - [ ] Add an update counter to the terminal screen (2026-12-17, user).
 - [ ] After the Surface ran `sysup --update`: delete the compatibility link `dotsets/viridjan/surface` (renamed `vj_surface`, 2026-12-14).
 

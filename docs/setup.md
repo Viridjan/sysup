@@ -13,7 +13,7 @@ What the first run does, the one-time personal steps, optional extras, KDE and f
 - enables systemd services
 - boots into the DMS login screen with niri preselected (greetd, `graphical.target`, the DMS
   shell enabled for the session); Hyprland and Sway are uninstalled when nothing needs them,
-  so niri and Plasma are the only sessions (KDE alone boots into Plasma's login screen)
+  so niri and Plasma are the only sessions
 - replaces live config files that clash with the repo (old ones kept in
   `~/.local/state/dots/stow-replaced-<time>/`)
 - clones every `projects.toml` repo with the app sets `viridjan` and `viridjan_light`, only `sysup` elsewhere
@@ -62,28 +62,23 @@ touchscreen daemon and relinks dotfile folders that stow split. Every step is
 a no-op when done, a failure never stops the others, and it always ends with a
 summary (log: `~/.local/state/dots/vjsurface.log`).
 
-## KDE Plasma (experimental)
+## KDE Plasma
 
-Plasma can run **next to** niri (you choose at the login screen) or **alone**. The first run asks; later:
+Plasma runs **next to** niri (you choose at the login screen); niri is always installed (KDE alone was dropped
+2026-12-17). The first run asks; later:
 
 ```bash
-sysup --desktop niri,kde && sysup --update     # both
-sysup --desktop kde && sysup --update          # KDE alone
-sysup --desktop niri && sysup --update         # back to niri
+sysup --desktop niri,kde && sysup --update     # niri + KDE (`--desktop kde` means the same)
+sysup --desktop niri && sysup --update         # niri only
 ```
 
 Same switch in the menu: **Profile > Desktop**. It installs `desktops/kde.toml` (`plasma-meta`) and the Windows 11 look from
 [KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern), fixed to a reviewed commit.
 
-**KDE alone** boots into Plasma's own login screen and leaves out niri, DankMaterialShell and their settings.
-It is **not tested on a real PC yet**: try it where you can reach a text console (Ctrl+Alt+F3). If the login screen does not come
-up, log in there and run `sysup --desktop niri && sysup --update`, then reboot. niri stays installed until you remove it from the unlisted apps,
-so keep it until Plasma has worked after a reboot. Apps can't be scored or reported as unused there (DankMaterialShell records the use).
-
 To apply the look, choose Plasma at the login screen and run `sysup --update` there: it asks once,
 then replaces the Plasma panel. KDE's own tray, taskbar, lock and login screens stay.
 
-- Plasma does not sync its theme to GTK apps: those settings are shared with niri through the repo.
+- KDE gets niri's shortcuts, DMS's colours, the Adwaita cursor and Breeze icons, so the GTK settings Plasma writes at login match niri's.
 - Login apps from `[autostart]` open in niri only; in Plasma choose them in System Settings > Autostart.
 - Back to the standard look: `bash ~/.local/share/windows-modern/src/uninstall.sh all`.
 - Leaving a desktop out uninstalls nothing by itself: the next `--update` lists its packages under unlisted apps.

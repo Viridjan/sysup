@@ -48,8 +48,8 @@ git clone https://github.com/Viridjan/sysup.git ~/Projects/sysup
 bash ~/Projects/sysup/scripts/.local/bin/sysup --first-run   # asks the three choices, then sets up
 ```
 
-KDE Plasma with a Windows 11 look can run next to niri or alone (`sysup --desktop niri,kde`, experimental): see
-[docs/setup.md](docs/setup.md#kde-plasma-experimental); problems →
+KDE Plasma with a Windows 11 look can run next to niri (`sysup --desktop niri,kde`): see
+[docs/setup.md](docs/setup.md#kde-plasma); problems →
 [open an issue](https://github.com/Viridjan/sysup/issues/new). A failed run sends a masked
 report online (no account; [details](docs/setup.md#failure-reports)).
 

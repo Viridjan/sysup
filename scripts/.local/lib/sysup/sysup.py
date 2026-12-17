@@ -204,7 +204,14 @@ def load_local(path: Path | None = None) -> dict:
     if "kde" in cfg["features"]:   # KDE was a feature until 2026-12-14
         cfg["features"].remove("kde")
         cfg["desktops"] = cfg["desktops"] or ["niri", "kde"]
+    if cfg["desktops"]:
+        cfg["desktops"] = with_niri(cfg["desktops"])
     return cfg
+
+
+def with_niri(desktops) -> list:
+    """niri is always installed (2026-12-17, user: no KDE alone); other desktops come next to it."""
+    return ["niri", *sorted({d for d in desktops if d != "niri"})]
 
 
 def _val(v) -> str:
@@ -574,8 +581,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     dotset = cfg.get("dotset")
     feats = features(repo, cfg)
     stow = [p for p in repo.stow_pkgs(dotset, cfg.get("profile"))
-            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)
-            and (p != "niri" or "niri" in (cfg.get("desktops") or ["niri"]))]
+            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)]
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
@@ -653,7 +659,7 @@ def effective(repo: Repo, persist=True) -> dict:
                               f"({', '.join(repo.profiles)})")
     if cfg["apps"] not in repo.apps:
         cfg["apps"] = repo.profiles[cfg["profile"]].get("apps")
-    cfg["desktops"] = [d for d in cfg["desktops"] or [] if d in repo.desktops] or ["niri"]
+    cfg["desktops"] = with_niri(d for d in cfg["desktops"] or [] if d in repo.desktops)
     if cfg["dotset"] != "none" and cfg["dotset"] not in repo.dotsets:
         cfg["dotset"] = suggested_dotset(repo, cfg["apps"])
     return cfg
@@ -797,7 +803,7 @@ def unlisted_rows(plan: Path, explicit=None) -> list:
 
 
 def report(plan: Path, days: int, now: float | None = None, installed=None, seen=None, explicit=None, keep=(),
-           marked=(), tracked=True) -> list:
+           marked=()) -> list:
     """Lines to print; empty when nothing to report. `explicit`: every explicitly
     installed package/flatpak (unlisted check); `installed`: apps with a launcher."""
     explicit = set(detect_explicit()) if explicit is None else explicit
@@ -808,8 +814,6 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     unlisted = sorted(a for a in explicit if a not in listed and a not in marked)   # marked to remove: own warning
     if unlisted:
         lines.append(f"{len(unlisted)} installed but in no package list: " + " ".join(unlisted))
-    if not tracked:   # KDE alone: DMS records nothing, so every app would look unused
-        return lines
     cutoff = now - days * 86400
     if not first or time.mktime(time.strptime(first, "%Y-%m-%d")) > cutoff:
         # Launcher data alone misses keybind/autostart launches: wait for a full window.
@@ -1146,8 +1150,7 @@ def main(argv) -> int:
         cfg = load_local()
         print("\n".join(report(Path(args[0]), int(args[1]) if len(args) == 2 else 60,
                                keep=cfg["evaluator"]["ignore"] + shared_keep(),
-                               marked=cfg["paru"]["remove"] + cfg["flatpak"]["remove"],
-                               tracked="niri" in (cfg["desktops"] or ["niri"]))))
+                               marked=cfg["paru"]["remove"] + cfg["flatpak"]["remove"])))
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)
@@ -1180,7 +1183,7 @@ def main(argv) -> int:
         repo, cfg = load_repo(), load_local()
         for d in args:
             _known("desktop", d, repo.desktops)
-        cfg["desktops"] = sorted(set(args), key=lambda d: (d != "niri", d))
+        cfg["desktops"] = with_niri(args)
         save_local(cfg)
         print(f"desktop: {' + '.join(cfg['desktops'])}")
         return 0

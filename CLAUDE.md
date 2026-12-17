@@ -113,8 +113,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   autostart, features, evaluator keep). "Common" app lists are not wanted: an app in two sets is written in both;
   `packages.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. Unset: machine by hostname,
   its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
-  `ONCE_FEATURE` values may also name a desktop. `_niri_on` = niri among the desktops. KDE alone: no `niri` stow package, DMS
-  import/greeter/dms-plugins/scores skipped, `plasmalogin.service` instead of greetd (greetd kept until that unit exists).
+  `ONCE_FEATURE` values may also name a desktop. niri is always a desktop (2026-12-17, user: KDE tested, KDE alone dropped):
+  `with_niri()` (sysup.py) puts it first in `load_local`, `effective` and `choose-desktops`, so a saved `["kde"]` becomes `["niri", "kde"]`.
   `_apply_choices` (`--update`, after the links) runs `enable_services` once per change (stamp `choices-applied`, retried when
   it failed). `_machine_ok` asks when the hostname matches another machine. No `drop` lists any more.
 - **Run plan.** `sysup.py plan DIR` resolves the layers +
@@ -200,7 +200,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.
   `.last` (the resume id) moves only after the report file is written, so a failed write is retried (2026-12-13);
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.
-- **KDE.** Desktop `kde` (feature `kde`, `plasma-meta`, `kvantum`), next to niri or alone. Replaced `--feature kde`
+- **KDE.** Desktop `kde` (feature `kde`, `plasma-meta`, `kvantum`), next to niri only (2026-12-17). Replaced `--feature kde`
   and `[feature.<name>]` (2026-12-14; `load_local` converts a local `features = ["kde"]`). Local `features = [...]` still adds
   to the layers' (by hand). dms.service is WantedBy `graphical-session.target`, which Plasma reaches too: `_dms_niri_only` (services action + every `--update`, niri on) writes the drop-in `dms.service.d/not-in-plasma.conf` (`ConditionEnvironment=!XDG_CURRENT_DESKTOP=KDE`), 2026-12-17 (the DMS bar came up on top of Plasma).
   Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
@@ -757,7 +757,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Graphical login (2026-12-08).** Plancia booted to a TTY. `_ensure_graphical_login` (end of
   `enable_services`): greetd → `display-manager.service` (`enable -f`, replaces another DM), `set-default
   graphical.target`, `setup_greeter` when `/etc/greetd/config.toml` has no `dms-greeter` command; warns
-  when `wayland-sessions/niri.desktop` (or plasma with feature kde) is missing; on KDE alone the same for `plasmalogin.service`, no greeter setup. `niri` itself is in
+  when `wayland-sessions/niri.desktop` (or plasma with feature kde) is missing. `niri` itself is in
   `desktops/niri.toml`. `_greeter_default_niri`: the DMS greeter preselects its remembered session
   (`/var/cache/dms-greeter/.local/state/memory.json`, `lastSessionId` + `userSessions.<user>`), else the
   first listed; a missing or removed one is pointed at `niri.desktop`, a remembered existing one stays.

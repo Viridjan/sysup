@@ -160,7 +160,7 @@ class ResolveTests(Tmp):
 
     def test_lists_add_up_from_machine_app_set_and_desktops(self):
         self.cfg["apps"], self.cfg["features"] = "light", ["mine"]
-        for desktops, want in ((["niri"], False), (["niri", "kde"], True), (["kde"], True)):
+        for desktops, want in ((["niri"], False), (["niri", "kde"], True)):
             self.cfg["desktops"] = desktops
             r = S.resolve(self.repo, self.cfg)
             self.assertLessEqual({"fish", "vulkan-radeon", "vlc"}, set(r["paru_install"]))
@@ -168,19 +168,12 @@ class ResolveTests(Tmp):
         self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos", "kde", "mine"])
         self.assertEqual(S.layered(self.repo, self.cfg, "evaluator", "keep"), ["vlc"])
 
-    def test_kde_alone_leaves_out_what_runs_on_niri(self):
-        (self.dots / "dotsets/mine/niri").mkdir()
-        for desktops, want in ((["niri"], True), (["niri", "kde"], True), (["kde"], False)):
-            cfg = {**copy.deepcopy(self.cfg), "dotset": "mine", "desktops": desktops}
-            S.write_plan(self.repo, cfg, self.root / "plan")
-            self.assertEqual("niri" in (self.root / "plan/stow.list").read_text().split(), want)
-            ids = [i for i, _ in S.once_tasks(self.repo, cfg)]
-            for i in ("greeter", "keyring-pam", "dms-plugins"):
-                self.assertEqual(i in ids, want, i)
-        # DMS records no use there: every app would look unused.
-        seen = ({}, "2020-01-01")
-        self.assertEqual(S.report(self.root / "plan", 60, installed={"gimp": ["gimp"]}, seen=seen, explicit=[], tracked=False), [])
-        self.assertIn("gimp", S.report(self.root / "plan", 60, installed={"gimp": ["gimp"]}, seen=seen, explicit=[])[0])
+    def test_niri_is_always_a_desktop(self):
+        # 2026-12-17, user: KDE only next to niri; a saved KDE-alone choice gets niri back.
+        path = self.root / "kde-alone.toml"
+        path.write_text('desktops = ["kde"]\n')
+        self.assertEqual(S.load_local(path)["desktops"], ["niri", "kde"])
+        self.assertEqual(S.with_niri(["kde", "niri", "kde"]), ["niri", "kde"])
 
     def test_report_url_repo_default_local_override(self):
         out = self.root / "plan"
@@ -775,7 +768,7 @@ class CommandTests(Tmp):
         r = self.cli("choose-desktops", "kde", cfg=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         new = tomllib.loads((xdg / "sysup/config.toml").read_text())
-        self.assertEqual((new["profile"], new["once"]["services"], new["desktops"]), ("surface", "2026-01-01", ["kde"]))
+        self.assertEqual((new["profile"], new["once"]["services"], new["desktops"]), ("surface", "2026-01-01", ["niri", "kde"]))
         self.assertFalse((xdg / "vjupdate/config.toml").exists())
 
     def test_stale_dotset_keeps_chosen_profile(self):

@@ -185,7 +185,7 @@ sudo efibootmgr -b <XXXX> -B   # repeat for each duplicate
 Every `sysup --actions services` run (part of the first run) checks that the machine boots to the
 greeter, not a text console: greetd is the display manager (it takes over from SDDM or any other),
 the default target is `graphical.target`, and greetd runs the DMS greeter instead of its text login.
-The greeter offers every installed session: niri (always installed) and Plasma if chosen. With KDE alone, Plasma's login screen replaces greetd once it is installed.
+The greeter offers every installed session: niri (always installed) and Plasma if chosen.
 Changes apply at the next boot.
 
 ### 9. No autologin

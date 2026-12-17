@@ -97,8 +97,6 @@ _ensure_plan() {
 }
 # Switches of the machine, app set and desktops, e.g. `_has_feature linux-surface` (`features` in their TOML).
 _has_feature() { [[ " ${SYSUP_FEATURES:-} " == *" $1 "* ]]; }
-# False on a PC with KDE alone: no niri config, DMS, or DMS login screen there.
-_niri_on() { [[ " ${SYSUP_DESKTOPS:-niri} " == *" niri "* ]]; }
 
 # Never removed by sysup (conflict swaps, demotions, orphan removal), whatever
 # the lists say: kernels, firmware, microcode, bootloader, base system, keyrings.
@@ -2853,11 +2851,6 @@ enable_services() {
             [[ -n "$u" ]] || continue
             grep -qxF "$kind $u" <<< "$now" && continue
             local tag="$u"; [[ "$kind" == user ]] && tag="$u (user)"
-            # KDE alone: the old login screen stays until Plasma's is there to replace it.
-            if [[ "$u" == greetd ]] && ! _niri_on && ! systemctl cat plasmalogin.service &>/dev/null; then
-                _failw login "Plasma's login screen is not installed — keeping the current one"
-                now+="$kind $u"$'\n'; continue
-            fi
             if ! _sc "$kind" cat "$u" &>/dev/null; then
                 info "no longer installed, forgotten: $tag"
             elif _sc "$kind" disable "$u"; then
@@ -2925,12 +2918,11 @@ _stale_app_locks() {
 # greetd must own display-manager.service (`enable` fails while another display
 # manager holds the alias), the default target must be graphical, and greetd must
 # run dms-greeter, not its stock agreety text login. The greeter lists every
-# session in /usr/share/wayland-sessions. With KDE alone it is Plasma's own login screen instead.
+# session in /usr/share/wayland-sessions (niri always; KDE only next to it, 2026-12-17).
 _ensure_graphical_login() {
     local etc=${SYSUP_ETC:-/etc} sessions=${SYSUP_SESSIONS:-/usr/share/wayland-sessions} dm=greetd
-    _niri_on || dm=plasmalogin   # the DMS greeter itself runs on niri
     systemctl cat "$dm.service" &>/dev/null || { warn "$dm not installed — login screen not changed"; return 0; }
-    ! _niri_on || [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop) — run: sysup --actions install"
+    [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop) — run: sysup --actions install"
     if _has_feature kde && ! compgen -G "$sessions/plasma*.desktop" >/dev/null; then
         warn "Plasma session missing — run: sysup --actions install"
     fi
@@ -2945,7 +2937,6 @@ _ensure_graphical_login() {
         _sc system set-default graphical.target && ok "login: boots to graphical.target" \
             || _failw login "could not set the default target to graphical.target"
     fi
-    _niri_on || return 0
     # At 0600 (DMS's autologin toggle) neither this check nor dms-greeter can read it, and a
     # configured greeter looked missing (2026-12-13).
     _greetd_config_owner
@@ -3031,7 +3022,6 @@ setup_keyboard() {
 }
 
 setup_greeter() {
-    _niri_on || { info "KDE only — Plasma's login screen is used (Enable system services)"; return 0; }
     # Greeter split out of the dms binary; `dms greeter` is now a deprecated shim.
     if ! command -v dms-greeter &>/dev/null; then
         warn "dms-greeter not found — skipping greeter setup"
@@ -3500,7 +3490,6 @@ _dms_copy() {
 }
 
 dms_export() {
-    _niri_on || { info "KDE only — no DMS settings to save"; return 0; }
     if [[ ! -d "$DMS_LIVE" ]]; then
         warn "DMS live dir not found: $DMS_LIVE — skipping"
         return
@@ -3549,7 +3538,6 @@ _dms_valid() {
 }
 
 dms_import() {
-    _niri_on || { info "KDE only — DMS settings not applied"; return 0; }
     if [[ ! -d "$DMS_LIVE" ]]; then
         warn "DMS live dir not found: $DMS_LIVE — run 'dms setup' first"
         return
@@ -4328,7 +4316,6 @@ check_logins() {
 # App evaluator (2026-12-14, user): usage score per app. Report only, and never in the
 # online report: _send_report cuts the table out of the log by its first and last line.
 check_app_scores() {
-    _niri_on || { info "App scores need niri: its DMS shell records how apps are used"; return 0; }
     info "Scoring apps by use..."
     if _py evaluate; then _SCORES_SHOWN=true; else warn "app evaluator: could not read app usage"; fi
 }
@@ -5143,7 +5130,6 @@ _dms_dropin() {
 # dms.service is WantedBy=graphical-session.target, which Plasma reaches too: the DMS bar came up on top
 # of KDE (2026-12-17). It stays out of a Plasma session (every --update and the services action).
 _dms_niri_only() {
-    _niri_on || return 0
     local rc=0
     _dms_dropin not-in-plasma.conf "# sysup: DMS is niri's shell, never started in Plasma (_dms_niri_only)" "[Unit]" \
         "ConditionEnvironment=!XDG_CURRENT_DESKTOP=KDE" || rc=$?
@@ -5156,7 +5142,6 @@ _dms_niri_only() {
 # OnlyShowIn lacks niri, and of the plan's launcher-hide.list ([launcher] hide_in_niri), go to a
 # folder that only dms.service reads first (XDG_DATA_DIRS drop-in): KDE's launcher keeps them.
 _niri_launcher_hide() {
-    _niri_on || return 0
     local apps="${SYSUP_SYSTEM_APPS:-/usr/share/applications}" base="${SYSUP_NIRI_HIDE_DIR:-$HOME/.local/share/sysup/niri-launcher}"
     local f id only tmp n=0 changed=false
     local -A want=()
@@ -5895,9 +5880,9 @@ _first_run_setup() {
     _py choose-apps "$PICKED" >/dev/null || die "could not save the app set '$PICKED'"
     ok "apps: $PICKED"
     info "Which desktop? KDE Plasma gets a Windows 11 look."
-    printf '  1) niri\n  2) KDE Plasma\n  3) both (you choose on the login screen)\n'
+    printf '  1) niri\n  2) niri + KDE Plasma (you choose on the login screen)\n'
     read -rp "  Choice [1]: " ans || ans=""
-    case "$ans" in 2) ans="kde" ;; 3) ans="niri kde" ;; *) ans="niri" ;; esac
+    case "$ans" in 2) ans="niri kde" ;; *) ans="niri" ;; esac
     # shellcheck disable=SC2086
     _py choose-desktops $ans >/dev/null && ok "desktop: ${ans/ / + }" || warn "could not save the desktop choice"
 }
@@ -6045,7 +6030,7 @@ _menu_desktops() {
     local rows pick pos=1 names
     while :; do
         rows=$(_py choices desktops) || { _menu_pause; return 0; }
-        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | At least one stays ticked" }' <<< "$rows" \
+        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | niri always stays: KDE only comes next to it" }' <<< "$rows" \
             | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --header='Enter: tick   q: back') || return 0
         pick=${pick%%$'\t'*}
         pos=$(awk -F'\t' -v id="$pick" '$1 == id { print NR }' <<< "$rows")

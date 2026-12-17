@@ -343,10 +343,6 @@ class NiriLauncherHideTests(EtcCase):
         r = self.shell("_dms_niri_only")
         self.assertNotIn("daemon-reload", self.log(), "unchanged: no reload")
         self.assertNotIn("not started in Plasma", r.stdout)
-        conf.unlink()
-        self.env["SYSUP_DESKTOPS"] = "kde"
-        self.shell("_dms_niri_only")
-        self.assertFalse(conf.exists(), "no niri, no DMS")
 
     def test_hides_kde_only_and_listed_entries_then_restarts_dms_once(self):
         r = self.shell("_niri_launcher_hide")
@@ -363,10 +359,6 @@ class NiriLauncherHideTests(EtcCase):
         r = self.shell("_niri_launcher_hide")
         self.assertNotIn("restart", self.log(), "nothing changed: no restart")
         self.assertNotIn("hidden", r.stdout)
-
-    def test_kde_alone_does_nothing(self):
-        r = self.shell("SYSUP_DESKTOPS=kde _niri_launcher_hide")
-        self.assertFalse(self.hide.exists(), r.stdout + r.stderr)
 
     def test_part_of_clean_launchers(self):
         self.assertIn("_niri_launcher_hide", subprocess.run(

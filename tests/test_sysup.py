@@ -2818,32 +2818,17 @@ class GraphicalLoginTests(FixtureCase):
         self.assertIn(f"sudo chmod 644 {conf}", calls)
         self.assertNotIn("dms-greeter install", calls)
 
-    def test_kde_alone_uses_plasmas_login_screen(self):
-        (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/greetd.service")
-        (self.sessions / "niri.desktop").unlink()
-        self.env["SYSUP_DESKTOPS"] = "kde"
-        r, calls = self.run_check("graphical.target")
-        self.assertEqual(calls, "sudo systemctl enable -f plasmalogin.service\n", r.stdout + r.stderr)
-        self.assertNotIn("niri session", r.stdout)
-
-    def services(self, desktops, units, plasmalogin=True):
+    def services(self, desktops, units):
         """enable_services with greetd managed so far; returns (result, systemctl calls)."""
         self.plan("systemd-enable.list", units); self.plan("systemd-user.list", "")
         self.env.update(SYSUP_DESKTOPS=desktops)
         self.mock("sudo", 'echo "$*" >> "$CALLS"')
-        self.mock("systemctl", f'[[ "$*" == "cat plasmalogin.service" ]] && exit {0 if plasmalogin else 1}; exit 0')
+        self.mock("systemctl", 'exit 0')
         r = self.shell('mkdir -p "$STAMP_DIR"; echo "system greetd" > "$STAMP_DIR/managed-units"; _ensure_graphical_login() { echo LOGIN; }\n'
                        'enable_services; echo "MANAGED $(cat "$STAMP_DIR/managed-units")"')
         calls = (self.root / "calls").read_text() if (self.root / "calls").exists() else ""
         (self.root / "calls").unlink(missing_ok=True)
         return r, calls
-
-    def test_old_login_screen_stays_until_plasmas_is_installed(self):
-        r, calls = self.services("kde", "", plasmalogin=False)
-        self.assertNotIn("disable", calls, r.stdout + r.stderr)
-        self.assertIn("MANAGED system greetd", r.stdout)
-        r, calls = self.services("kde", "")
-        self.assertIn("disable greetd", calls, r.stdout + r.stderr)
 
     def test_back_to_niri_replaces_the_login_screen_without_starting_it(self):
         (self.etc / "systemd/system/display-manager.service").symlink_to("/usr/lib/systemd/system/plasmalogin.service")
@@ -3767,7 +3752,7 @@ class ConfigFlagTests(FixtureCase):
         self.assertIn('dotset = "none"', self.cfg.read_text())
         self.assertNotEqual(self.cli("--profile", "nope").returncode, 0)
         for args, want in ((("--apps", "light"), 'apps = "light"'), (("--desktop", "niri,kde"), 'desktops = ["niri", "kde"]'),
-                           (("--desktop", "kde"), 'desktops = ["kde"]')):
+                           (("--desktop", "kde"), 'desktops = ["niri", "kde"]')):
             r = self.cli(*args)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn(want, self.cfg.read_text())
