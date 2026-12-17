@@ -25,3 +25,16 @@ file = "~/.config/kdeglobals"
 section = "General"
 key = "TerminalService"
 value = "Alacritty.desktop"
+
+# Same keys as niri (2026-12-17, user): ⌘Space = search launcher (KRunner, was Alt+Space), ⌘⏎ = terminal.
+[[ini]]
+file = "~/.config/kglobalshortcutsrc"
+section = "services][org.kde.krunner.desktop"
+key = "_launch"
+value = "Meta+Space"
+
+[[ini]]
+file = "~/.config/kglobalshortcutsrc"
+section = "services][Alacritty.desktop"
+key = "_launch"
+value = "Meta+Return"
