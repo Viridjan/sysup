@@ -723,7 +723,7 @@ P/O summary:
 - cliamp: `p` = Playlist manager, `o` = file browser, Shift+`O` = Podcasts provider, Shift+`P` = Plex provider. ⚠ P/O
 - Quiver Launcher: `O` = Options (opens the focused item's menu). ⚠ P/O
 - Dux Files: P/O are not bound while "Vim keys" is off (your setting: off). They jump to a name (type-ahead). With Vim keys on, `p` = paste. ⚠ P/O (conditional)
-- Dux Calendar, Dux Player, Spotify, Bitwarden, Proton VPN: nothing on P or O alone. Bitwarden: Ctrl+P = copy password (menu accelerator).
+- Dux Calendar, Dux Music, Spotify, Bitwarden, Proton VPN: nothing on P or O alone. Bitwarden: Ctrl+P = copy password (menu accelerator).
 
 
 ### Dux Calendar (dcal)
@@ -771,10 +771,10 @@ Single keys with no modifier: t h l j k g d w m a s r c / ? [ ] { } Tab Enter Es
 | Ctrl+, | Settings | No |
 | ? | Toggle this help | No |
 
-### Dux Player (dplayer)
+### Dux Music (dmusic)
 
 Changeable: **No** — fixed (README), except the two search keys.
-Source: `~/Projects/dux-player/README.md` "Keyboard" section (keys "fixed") and `quickshell/Modules/MainWindow.qml`, `Common/UiConfig.qml`, `MediaSeekbar.qml`, `LyricsView.qml`, `QueueList.qml`. User config `~/.config/dplayer/ui-settings.json`: `shortcuts: {}` (no overrides; only the two search shortcuts are rebindable). Reliability: high (source). Installed binary is built from this repo.
+Source: `~/Projects/dux-player/README.md` "Keyboard" section (keys "fixed") and `quickshell/Modules/MainWindow.qml`, `Common/UiConfig.qml`, `MediaSeekbar.qml`, `LyricsView.qml`, `QueueList.qml`. User config `~/.config/dmusic/ui-settings.json` (`~/.config/dplayer` before the 2026-12-17 rename): `shortcuts: {}` (no overrides; only the two search shortcuts are rebindable). Reliability: high (source). Installed binary is built from this repo.
 Single keys with no modifier: Space, Left, Right, `F`, Esc, Del/Backspace (queue). None on P or O.
 Also: Space/arrows/F are ignored while typing in a text field, and Space/Left/Right stay with a focused control reached by Tab.
 
@@ -795,7 +795,7 @@ Also: Space/arrows/F are ignored while typing in a text field, and Space/Left/Ri
 | Lyrics view: Up/Down scroll, PgUp/PgDn page | Lyrics | No |
 | Queue: Del / Backspace remove entry, Menu = context menu | Queue | No |
 | Menu key, Shift+F10 | Context menu on rows/bars | No |
-CLI for global keybinds: `dplayer play|next|...` (README).
+CLI for global keybinds: `dmusic play|next|...` (README).
 
 ### Quiver Launcher (quiver-launcher)
 
