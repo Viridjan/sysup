@@ -59,7 +59,7 @@
 - [LTS kernel](lts-kernel.md) — 2026-12-05 LTS default everywhere, mainline fallback; Plancia nvidia flavour pending; no Surface lts
 - [graphify removed](graphify-removed.md) — 2026-12-06 graphify-out/ deleted (stale 314 commits); /graphify only on demand, no tracked graph
 - [niri workspaces + autostart](niri-workspaces-autostart.md) — names shared (social/media/main/extra), list order = monitor order (niri-ws-order at login); login apps in TOML [autostart]
-- [failure reports + KDE](failure-reports-kde.md) — ntfy.sh topic in repo, desktop sysup-reports listener → ~/.local/state/dots/reports; KDE = --desktop niri,kde or kde, untested
+- [failure reports + KDE](failure-reports-kde.md) — ntfy.sh topic in repo, desktop sysup-reports listener → ~/.local/state/dots/reports; KDE in use on vj-desktop since 2026-12-17 (shortcuts + GTK matched to niri, login check pending)
 - [review with agents](feedback-review-agents.md) — parallel sonnet reviewers per slice, verify, fix, re-review fix diff; agents must mock notify-send/xdg-open
 - [no boot splash](no-boot-splash.md) — 2026-12-07 Plymouth "three dots" screen removed via optimize `_no_boot_splash`; slow boot steps not investigated
 - [uniform output](feedback-uniform-output.md) — sysup Results recap same layout for every command; no per-command summaries
