@@ -17,7 +17,6 @@
 - [ ] KDE alone (2026-12-14): never tested on a real PC. Where a text console is reachable: `sysup --desktop kde && sysup --update`,
       reboot: Plasma's login screen, session starts, no niri/DMS. Back: `sysup --desktop niri && sysup --update`, reboot: DMS greeter.
 - [ ] Add an update counter to the terminal screen (2026-12-17, user).
-
 - [ ] After the Surface ran `sysup --update`: delete the compatibility link `dotsets/viridjan/surface` (renamed `vj_surface`, 2026-12-14).
 
 ## Plancia, once each
