@@ -34,7 +34,8 @@ install = [
 [systemd]
 # The login screen; sysup switches to Plasma's own on a PC with KDE alone (_ensure_graphical_login).
 enable = ["greetd"]
-# dms.service: the DMS shell (bar, launcher, wallpaper); WantedBy=niri.service. Not enabled on a
+# dms.service: the DMS shell (bar, launcher, wallpaper); WantedBy=graphical-session.target (a sysup drop-in
+# keeps it out of Plasma: _dms_niri_only). Not enabled on a
 # fresh install, so niri came up empty on Plancia (2026-12-08). dsearch: DMS file search.
 user = ["dms.service", "dsearch"]
 

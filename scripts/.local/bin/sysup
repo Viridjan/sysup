@@ -2810,6 +2810,7 @@ enable_services() {
     fi
     _set_hostname
     _etc_files
+    _dms_niri_only
     info "Enabling services..."
     while read -r kind u; do
         [[ -n "$u" ]] || continue
@@ -5103,6 +5104,26 @@ export_live_settings() { dms_export; }
 # Steam game launchers out (Big Picture off), then stale app launchers.
 maintain_launchers() { setup_steam_launchers; check_app_launchers; _niri_launcher_hide; }
 
+# Writes dms.service.d/NAME with the given lines: 0 written (daemon reloaded), 1 unchanged, 2 failed.
+_dms_dropin() {
+    local dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/dms.service.d" name=$1 want; shift
+    want=$(printf '%s\n' "$@")
+    [[ "$(cat "$dir/$name" 2>/dev/null)" != "$want" ]] || return 1
+    mkdir -p "$dir" && printf '%s\n' "$want" > "$dir/$name" || return 2
+    systemctl --user daemon-reload 2>/dev/null || true
+}
+
+# dms.service is WantedBy=graphical-session.target, which Plasma reaches too: the DMS bar came up on top
+# of KDE (2026-12-17). It stays out of a Plasma session (every --update and the services action).
+_dms_niri_only() {
+    _niri_on || return 0
+    local rc=0
+    _dms_dropin not-in-plasma.conf "# sysup: DMS is niri's shell, never started in Plasma (_dms_niri_only)" "[Unit]" \
+        "ConditionEnvironment=!XDG_CURRENT_DESKTOP=KDE" || rc=$?
+    case $rc in 0) ok "dms.service: not started in Plasma" ;; 2) _failw services "could not write the dms.service drop-in" ;; esac
+    return 0
+}
+
 # niri's launcher (DMS, Quickshell) honours only NoDisplay/Hidden, not OnlyShowIn/NotShowIn, so KDE's
 # entries showed there (2026-12-16). Hidden copies (NoDisplay=true) of every system entry whose
 # OnlyShowIn lacks niri, and of the plan's launcher-hide.list ([launcher] hide_in_niri), go to a
@@ -5110,7 +5131,7 @@ maintain_launchers() { setup_steam_launchers; check_app_launchers; _niri_launche
 _niri_launcher_hide() {
     _niri_on || return 0
     local apps="${SYSUP_SYSTEM_APPS:-/usr/share/applications}" base="${SYSUP_NIRI_HIDE_DIR:-$HOME/.local/share/sysup/niri-launcher}"
-    local unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/dms.service.d" f id only tmp n=0 changed=false
+    local f id only tmp n=0 changed=false
     local -A want=()
     if [[ -r "$SYSUP_PLAN_DIR/launcher-hide.list" ]]; then
         while IFS= read -r id; do want[${id%.desktop}]=1; done < <(_plan_list launcher-hide.list || true)
@@ -5132,14 +5153,11 @@ _niri_launcher_hide() {
     else
         rm -rf "$tmp"
     fi
-    local conf="$unit_dir/niri-launcher.conf" want_conf
-    want_conf=$(printf '%s\n' "# sysup: niri's launcher hides the entries in this folder (_niri_launcher_hide)" "[Service]" \
-        "Environment=\"XDG_DATA_DIRS=$base:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share\"")
-    if [[ "$(cat "$conf" 2>/dev/null)" != "$want_conf" ]]; then
-        mkdir -p "$unit_dir" && printf '%s\n' "$want_conf" > "$conf" || { _failw launchers "could not write $conf"; return 0; }
-        systemctl --user daemon-reload 2>/dev/null || true
-        changed=true
-    fi
+    local rc=0
+    _dms_dropin niri-launcher.conf "# sysup: niri's launcher hides the entries in this folder (_niri_launcher_hide)" "[Service]" \
+        "Environment=\"XDG_DATA_DIRS=$base:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share\"" \
+        || rc=$?
+    case $rc in 0) changed=true ;; 2) _failw launchers "could not write the dms.service drop-in"; return 0 ;; esac
     if $changed; then
         ok "niri launcher: $n KDE-only entries hidden"
         ! systemctl --user -q is-active dms.service 2>/dev/null || systemctl --user restart dms.service 2>/dev/null \
@@ -5504,6 +5522,7 @@ update() {
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     ! $LAUNCHERS || maintain_launchers
     _apply_choices
+    _dms_niri_only
     _stale_app_locks
     check_held_updates
     _apply_kde_theme

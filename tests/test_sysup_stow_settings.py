@@ -87,7 +87,7 @@ class StowSettingsTests(RepoCase):
         self.plan("stow.list", "app\n")
         r = self.shell("""
 detect_machine() { :; }; _wait_online() { return 1; }; check_held_updates() { :; }; _apply_choices() { :; }
-_stale_app_locks() { :; }; _prune_after_update() { :; }; _ini_settings() { :; }; _mime_defaults() { :; }
+_dms_niri_only() { :; }; _stale_app_locks() { :; }; _prune_after_update() { :; }; _ini_settings() { :; }; _mime_defaults() { :; }
 install_all() { echo "AT INSTALL: $(cat "$SYSUP_DOTSET_DIR/app/.config/app/edited")"; }
 SYSUP_REPORT_URL=https://x.invalid/t STOW_ADOPT=true; mkdir -p "$STAMP_DIR"; update
 echo "REPORT $_REPORT_STOW"; cat "$_LOCAL_DIFF" """)

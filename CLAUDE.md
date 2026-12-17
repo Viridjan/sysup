@@ -202,7 +202,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   a running listener keeps its old code until `systemctl --user restart sysup-reports`.
 - **KDE.** Desktop `kde` (feature `kde`, `plasma-meta`, `kvantum`), next to niri or alone. Replaced `--feature kde`
   and `[feature.<name>]` (2026-12-14; `load_local` converts a local `features = ["kde"]`). Local `features = [...]` still adds
-  to the layers' (by hand). dms.service is wanted by `niri.service`, so it doesn't start in Plasma.
+  to the layers' (by hand). dms.service is WantedBy `graphical-session.target`, which Plasma reaches too: `_dms_niri_only` (services action + every `--update`, niri on) writes the drop-in `dms.service.d/not-in-plasma.conf` (`ConditionEnvironment=!XDG_CURRENT_DESKTOP=KDE`), 2026-12-17 (the DMS bar came up on top of Plasma).
   Windows 11 look (2026-12-14, user): `_setup_kde_theme` (`install_all`) clones Jeysef/KDE-Windows-Modern at
   `_KDE_THEME_REV` into `~/.local/share/windows-modern/src` and runs its user-level parts with `WM_BATCH=1` (stamp
   `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its

@@ -332,6 +332,22 @@ class NiriLauncherHideTests(EtcCase):
             (self.apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nName={name}\n{extra}[Desktop Action x]\nName=x\n")
         self.plan("launcher-hide.list", "listed\nhidden-ok\n")
 
+    def test_dms_stays_out_of_plasma(self):
+        # 2026-12-17: dms.service is WantedBy=graphical-session.target, which Plasma reaches too.
+        conf = self.root / "cfg/systemd/user/dms.service.d/not-in-plasma.conf"
+        r = self.shell("_dms_niri_only; echo FAILED=$_FAILED")
+        self.assertIn("FAILED=0", r.stdout, r.stderr)
+        self.assertIn("[Unit]\nConditionEnvironment=!XDG_CURRENT_DESKTOP=KDE\n", conf.read_text())
+        self.assertIn("systemctl --user daemon-reload", self.log())
+        self.reset_log()
+        r = self.shell("_dms_niri_only")
+        self.assertNotIn("daemon-reload", self.log(), "unchanged: no reload")
+        self.assertNotIn("not started in Plasma", r.stdout)
+        conf.unlink()
+        self.env["SYSUP_DESKTOPS"] = "kde"
+        self.shell("_dms_niri_only")
+        self.assertFalse(conf.exists(), "no niri, no DMS")
+
     def test_hides_kde_only_and_listed_entries_then_restarts_dms_once(self):
         r = self.shell("_niri_launcher_hide")
         out = self.hide / "applications"

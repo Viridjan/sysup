@@ -352,7 +352,7 @@ _run_phase fixture broken_step
 
     UPDATE_ALL = """
 detect_machine() { :; }; refresh_mirrors() { :; }; _package_preflight() { :; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; _apply_choices() { :; }; _stale_app_locks() { :; }; _prune_after_update() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _stale_app_locks() { :; }; _prune_after_update() { :; }
 deploy_dotfiles() { echo LINK; }; maintain_launchers() { echo LAUNCH; }
 """
 
@@ -2593,7 +2593,7 @@ class PruneUnlistedTests(FixtureCase):
         return self.shell(
             f"INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
             "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { :; }\n"
-            "check_held_updates() { :; }; _apply_choices() { :; }\ncheck_flatpak_orphans() { :; }\n"
+            "check_held_updates() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }\ncheck_flatpak_orphans() { :; }\n"
             f"_py() {{ [[ $1 == unlisted ]] && printf '{unlisted}'; return 0; }}\n"
             "prune_unlisted() { echo PRUNE >> \"$CALLS\"; }\n"
             "deploy_dotfiles() { :; }; dms_import() { :; }\nupdate")
@@ -2608,7 +2608,7 @@ class PruneUnlistedTests(FixtureCase):
 detect_machine() { :; }
 _wait_online() { return 1; }
 install_all() { :; }
-check_held_updates() { :; }; _apply_choices() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }
 check_flatpak_orphans() { :; }
 _prune_after_update() { _failw prune-unlisted "could not uninstall app"; }
 deploy_dotfiles() { :; }; dms_import() { :; }
@@ -2634,7 +2634,7 @@ _check_packages_against_malware() { echo REQUESTED; }
 check_aur_malware() { echo INSTALLED; }
 refresh_mirrors() { :; }
 install_all() { echo INSTALL; }
-check_held_updates() { :; }; _apply_choices() { :; }
+check_held_updates() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }
 check_flatpak_orphans() { :; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update
