@@ -142,3 +142,8 @@ keep = [
 # Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
 # which no list installs: Plancia reported the missing group).
 add = ["docker"]
+
+[kde]
+# Plasma wallpaper (2026-12-18, user: like a standard Windows one): an original look-alike in
+# scripts/.local/share/wallpapers (the real Windows image is Microsoft's, not for a public repo).
+wallpaper = "sysup-bloom.svg"

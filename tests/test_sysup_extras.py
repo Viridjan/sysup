@@ -1515,3 +1515,20 @@ class KeyboardLayoutTests(FixtureCase):
         self.run_layout("    X11 Layout: us\\n   X11 Variant: intl\\n", "us intl")
         self.assertEqual(self.calls(), "")
         self.assertFalse((self.home / ".config/kxkbrc").exists())
+
+
+class KdeWallpaperTests(FixtureCase):
+    """[kde] wallpaper, set inside Plasma once per value (2026-12-18, user: Plancia)."""
+    def run_wp(self, desktop="KDE"):
+        wp = self.home / ".local/share/wallpapers"
+        wp.mkdir(parents=True, exist_ok=True)
+        (wp / "bloom.svg").write_text("<svg/>")
+        self.mock("plasma-apply-wallpaperimage", 'printf "%s\\n" "apply $*" >> "$CALLS"')
+        return self.shell(f'XDG_CURRENT_DESKTOP={desktop} SYSUP_KDE_WALLPAPER=bloom.svg; _kde_wallpaper; _kde_wallpaper')
+
+    def test_applied_once_in_plasma_only(self):
+        self.run_wp(desktop="niri")
+        self.assertFalse(Path(self.env["CALLS"]).exists())
+        r = self.run_wp()
+        self.assertEqual(Path(self.env["CALLS"]).read_text().count("apply "), 1, r.stdout + r.stderr)
+        self.assertIn("wallpapers/bloom.svg", Path(self.env["CALLS"]).read_text())

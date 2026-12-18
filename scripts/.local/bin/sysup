@@ -2800,6 +2800,23 @@ _apply_kde_theme() {
     _mark_done kde-theme-applied
 }
 
+# Plasma wallpaper from the layers' [kde] wallpaper (plan env SYSUP_KDE_WALLPAPER, a file name in
+# ~/.local/share/wallpapers; Plancia: sysup-bloom.svg, 2026-12-18, user). Needs a running Plasma, so only
+# an --update inside it sets it, and once per value: a wallpaper picked by hand later stays.
+_kde_wallpaper() {
+    local name=${SYSUP_KDE_WALLPAPER:-} f stamp="$STAMP_DIR/kde-wallpaper"
+    [[ -n "$name" && "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] && command -v plasma-apply-wallpaperimage &>/dev/null || return 0
+    [[ "$(cat "$stamp" 2>/dev/null)" != "$name" ]] || return 0
+    f="$HOME/.local/share/wallpapers/$name"
+    [[ -r "$f" ]] || { _failw kde-wallpaper "wallpaper $name not found in ~/.local/share/wallpapers"; return 0; }
+    if plasma-apply-wallpaperimage "$f" >/dev/null 2>&1; then
+        mkdir -p "$STAMP_DIR" && printf '%s\n' "$name" > "$stamp"
+        ok "Plasma wallpaper: $name"
+    else
+        _failw kde-wallpaper "plasma-apply-wallpaperimage $name failed"
+    fi
+}
+
 # Uninstall a global npm tool if its command exists. Usage: _npm_drop COMMAND PACKAGE
 _npm_drop() {
     local out
@@ -5828,6 +5845,7 @@ update() {
     check_held_updates
     _refresh_update_count
     _apply_kde_theme
+    _kde_wallpaper
     print_recap
 }
 

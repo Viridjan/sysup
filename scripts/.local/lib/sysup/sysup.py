@@ -633,7 +633,10 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
            # profile set_hostname: the services action makes it this machine's hostname
            "SYSUP_SET_HOSTNAME": str(repo.profiles.get(cfg.get("profile"), {}).get("set_hostname", "")),
            # profile keyboard = "layout [variant]": system keymap + KDE (_keyboard_layout)
-           "SYSUP_KEYBOARD": str(repo.profiles.get(cfg.get("profile"), {}).get("keyboard", "us intl"))}
+           "SYSUP_KEYBOARD": str(repo.profiles.get(cfg.get("profile"), {}).get("keyboard", "us intl")),
+           # [kde] wallpaper (later layers win): a file in ~/.local/share/wallpapers, set in Plasma (_kde_wallpaper)
+           "SYSUP_KDE_WALLPAPER": next((str(l["kde"]["wallpaper"]) for l in reversed(layers(repo, cfg))
+                                        if l.get("kde", {}).get("wallpaper")), "")}
     (outdir / "env").write_text("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items()))
 
 

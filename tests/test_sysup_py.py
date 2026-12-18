@@ -289,6 +289,12 @@ class ResolveTests(Tmp):
                              capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning all-repos")
 
+    def test_kde_wallpaper_later_layer_wins(self):
+        self.repo.packages["kde"] = {"wallpaper": "base.svg"}
+        out = self.root / "plan"
+        S.write_plan(self.repo, self.cfg, out)
+        self.assertIn("SYSUP_KDE_WALLPAPER=base.svg", (out / "env").read_text())
+
     def test_keep_is_known_not_installed(self):
         self.repo.packages.setdefault("paru", {})["keep"] = ["base"]
         out = self.root / "plan"

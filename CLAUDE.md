@@ -208,7 +208,9 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `kde-theme` = commit). Moving the pin = read the upstream diff first (the run holds a NOPASSWD sudo grant). Never its
   `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
   a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `desktops/kde.toml` `[[ini]]`: kdeglobals
-  `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). `scripts/.config/environment.d/10-local-bin.conf` puts
+  `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). Wallpaper: a layer's `[kde] wallpaper` (file in `scripts/.local/share/wallpapers`, plan env
+  `SYSUP_KDE_WALLPAPER`) → `_kde_wallpaper` (end of `--update`, only inside Plasma, once per value: stamp `kde-wallpaper`);
+  Plancia: `sysup-bloom.svg`, an original Windows 11-style look-alike (2026-12-18, user; Microsoft's image can't go in a public repo). `scripts/.config/environment.d/10-local-bin.conf` puts
   `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it); `${PATH:-…}` fallback since 2026-12-18: a user manager without PATH left Plancia's KDE session with `~/.local/bin:` alone (no journalctl, no panel). Shortcuts (2026-12-17, user): KDE gets niri's keys through `[[ini]]` in `kglobalshortcutsrc` (⌘Space KRunner, ⌘⏎ Alacritty,
   close ⌘Q + Alt+F4 and power menu ⌘X + Ctrl+Alt+Del on both, ⌘⇧F fullscreen, Print/Ctrl+Print/Alt+Print screenshots); workspace
   and activity keys unbound in KDE, maximize only in KDE, KDE overview on ⌘D, no taskbar-entry keys; ⌘⇧←/→ moves a niri column
