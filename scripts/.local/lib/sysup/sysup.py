@@ -106,6 +106,7 @@ ACTIONS = {
     "rebuild": ("packages", "Rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded."),
     "pacnew-merge": ("health", "Merge pending configuration files", "Review .pacnew files interactively with pacdiff. Runs the health check."),
     "git-identity": ("accounts", "Set Git name and email", "Set git user.name/email if unset."),
+    "github-login": ("accounts", "Log in to GitHub", "Asks once; gh auth login in the browser, so this PC can push its settings and add its SSH key."),
     "ssh-key": ("accounts", "Create SSH key and add it to GitHub", "ssh-keygen if missing, then gh ssh-key add if GitHub lacks it."),
     "fingerprint": ("accounts", "Enroll fingerprint", "Enroll a fingerprint with fprintd (needs the device)."),
     "fingerprint-delete": ("accounts", "Delete fingerprint", "Delete your enrolled fingerprints (needs the device)."),
@@ -117,7 +118,7 @@ ACTIONS = {
 # One-time setup actions, stamped in [once].
 ONCE = ["services", "snapper", "automount", "optimize", "keyboard", "greeter", "keyring-pam",
         "nvidia-niri", "install-scripts", "fish", "claude", "caveman-code", "dms-plugins", "ollama",
-        "vms", "git-identity", "ssh-key", "fingerprint", "bitwarden", "yubikey-pin", "surface-secureboot"]
+        "vms", "git-identity", "github-login", "ssh-key", "fingerprint", "bitwarden", "yubikey-pin", "surface-secureboot"]
 # Offered only when this PC has every feature (or desktop) named.
 ONCE_FEATURE = {"nvidia-niri": "nvidia niri", "ollama": "ollama-model", "vms": "windows-vm", "surface-secureboot": "linux-surface",
                 # The DMS greeter and shell run on niri; KDE alone has its own.

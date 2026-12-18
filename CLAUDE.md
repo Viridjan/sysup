@@ -781,7 +781,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   (`/usr/lib/modules/<release>/pkgbase`) isn't one the machine lists.
 - **Post-install checklist removed (2026-11-01).** `print_manual_steps` /
   `manual-steps` are gone; its steps 1–7 are one-time actions (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
-  `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
+  `github-login` (2026-12-18, user: asks once, `gh auth login --web --git-protocol ssh --scopes admin:public_key` + `gh auth setup-git`; skipped with `no-dev-logins`), `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
   `fingerprint`, `bitwarden` (logged in = `global_account_activeAccountId` in
   `~/.config/Bitwarden/data.json`; else opens the app), `yubikey-pin`,
   `surface-secureboot` (feature `linux-surface`; only with Secure Boot on:

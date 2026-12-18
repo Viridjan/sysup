@@ -3856,6 +3856,30 @@ class SshKeyTests(FixtureCase):
         self.assertIn("gh auth token", Path(self.env["CALLS"]).read_text())
 
 
+class GithubLoginTests(FixtureCase):
+    """First setup asks once to log in to GitHub (2026-12-18, user)."""
+    def setUp(self):
+        super().setUp()
+        self.mock("gh", 'printf "%s\\n" "gh $*" >> "$CALLS"; [[ "$1 $2" == "auth token" ]] && exit 1; exit 0')
+
+    def login(self, script, answer):
+        return self.shell('_can_ask() { return 0; }\n' + script + f'\nsetup_github_login <<< "{answer}"; echo DONE')
+
+    def calls(self):
+        p = Path(self.env["CALLS"])
+        return p.read_text() if p.exists() else ""
+
+    def test_yes_logs_in_with_the_ssh_key_scope(self):
+        r = self.login("", "y")
+        self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
+        self.assertIn("gh auth login --hostname github.com --git-protocol ssh --web --scopes admin:public_key", self.calls())
+        self.assertIn("gh auth setup-git", self.calls())
+
+    def test_no_and_no_dev_logins_never_log_in(self):
+        self.login("", "n")
+        self.login("SYSUP_FEATURES=no-dev-logins", "y")
+        self.assertNotIn("auth login", self.calls())
+
 class SshPubMissingTests(FixtureCase):
     def setUp(self):
         super().setUp()

@@ -3283,6 +3283,23 @@ setup_git_identity() {
         || _failw git-identity "could not write git identity"
 }
 
+# First setup asks once (2026-12-18, user): a GitHub login lets this PC push its settings and add its
+# SSH key (scope admin:public_key, for ssh-key right after). Declined = stamped; Setup offers it again.
+setup_github_login() {
+    if _has_feature no-dev-logins; then ok "GitHub login: not used on this PC"; return 0; fi
+    command -v gh &>/dev/null || { _failw github-login "gh (github-cli) is not installed"; return 0; }
+    if gh auth token &>/dev/null; then ok "GitHub: already logged in"; return 0; fi
+    _can_ask || { warn "GitHub login needs a terminal: sysup --actions github-login"; return 0; }
+    if ! _confirm "Log in to GitHub? Needed to push this PC's settings and add its SSH key [y/N]"; then
+        note "GitHub login skipped (later: sysup --actions github-login)"; return 0
+    fi
+    if gh auth login --hostname github.com --git-protocol ssh --web --scopes admin:public_key && gh auth setup-git; then
+        ok "GitHub: logged in"
+    else
+        _failw github-login "gh auth login failed"
+    fi
+}
+
 setup_ssh_key() {
     local key="$HOME/.ssh/id_ed25519" body
     if [[ ! -f "$key" ]]; then
@@ -5352,7 +5369,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import
@@ -5553,6 +5570,7 @@ phase_configure() {
     _sel "install-scripts" && _act install-scripts run_install_scripts
     _sel "fish"            && _act fish setup_fish
     _sel "git-identity"    && _act git-identity setup_git_identity
+    _sel "github-login"    && _act github-login setup_github_login
     _sel "ssh-key"         && _act ssh-key setup_ssh_key
     _sel "repos"           && _act repos prepare_projects
     _sel "dms-plugins"     && _act dms-plugins install_dms_plugins
