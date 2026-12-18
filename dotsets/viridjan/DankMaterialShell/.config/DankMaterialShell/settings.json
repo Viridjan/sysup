@@ -329,7 +329,7 @@
     }
   },
   "barInsetPaddingShared": 4,
-  "configVersion": 42,
+  "configVersion": 52,
   "radiusStrength": 38,
   "dockConfigs": [
     {
@@ -356,10 +356,12 @@
       "smartAutoHide": false,
       "useOverlayLayer": false,
       "editOnRightClick": false,
+      "showEditWidgetsInContextMenu": true,
       "showOnFullscreen": false,
       "openOnOverview": true,
       "groupByApp": true,
       "separatePinnedAndRunningApps": false,
+      "showRunningApps": true,
       "restoreSpecialWorkspaceOnClick": false,
       "isolateDisplays": false,
       "indicatorStyle": "circle",
@@ -649,5 +651,6 @@
   "matugenTemplateZed": false,
   "greeterAutoLogin": false,
   "greeterEnableFprint": false,
-  "audioShowStreamDevices": false
+  "audioShowStreamDevices": false,
+  "motionDuration": 0
 }

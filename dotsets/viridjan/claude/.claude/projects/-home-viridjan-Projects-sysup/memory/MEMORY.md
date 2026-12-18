@@ -76,4 +76,6 @@
 - [compatibility](feedback-compatibility.md) — breaking backward compatibility in sysup is fine, but always tell the user what broke
 - [Stow settings](stow-settings.md) — 2026-12-14 adopt + DMS save + online report in one option; always runs before links/update; launchers cleanup on by default
 - [generic tables](feedback-generic-tables.md) — special cases → TOML tables + one loop ([mcp], [restart], [[ini]], [mime], [input], _REPO_KEYS); no per-app functions
-- [Whatsie zoom](whatsie-zoom.md) — hand-set by the user 2026-12-16; sysup never manages or resets it
+- [Whatsie zoom](whatsie-zoom.md) — hand-set by the user 2026-12-16; sysup never manages it; config + cache reset 2026-12-18 (backup in state dir), result unconfirmed
+- [sysup output style](feedback-sysup-output-style.md) — 2026-12-18 colour meanings, grouped/column lists, one recap + reports after all menu steps, question countdown, Space/r keys
+- [dux pin](dux-pin-extra.md) — dux-shell/dux-gop pinned to extra 2.2.0 (2026-12-18); drop when cachyos-extra-v3 catches up
