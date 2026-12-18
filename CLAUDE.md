@@ -587,7 +587,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 |---|---|
 | `packages.toml` `[paru].install` | Every PC |
 | `profiles/` / `apps/` / `desktops/` `[paru].install`, `[flatpak].install` | Machine (hardware) / app set (wishes, complete list) / desktop |
-| `packages.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed/removed, not reported unlisted, never offered by prune-unlisted |
+| `packages.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed, not reported unlisted, never offered by prune-unlisted; an orphaned one is removed like any orphan (plan `listed-packages.list` = install names only, 2026-12-18: Plancia's jfsutils warned every run) |
 | `packages.toml` `[paru].skip` | Skipped by install + audit even if listed above |
 | `packages.toml` `[paru].hold` | Installed normally but excluded from automatic upgrades and rebuilds |
 | `packages.toml` `[paru].pin` | `repo/name`: held from `-Syuu`, then `pacman -S --needed repo/name` (fixed source repo) |
@@ -929,7 +929,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   saves live DMS settings except colors. Git export follows it and precedes
   Stow and DMS import. It requires interactive staging, diff review, commit-message
   entry and push confirmation; normal hooks stay enabled and local commits survive
-  push failures. Nothing commits or pushes without that confirmation. Noninteractive
+  push failures. A failed push (or no upstream) sends the changes with the online report instead
+  (`_upload_by_report`, 2026-12-18, user: Plancia can't push); the push never asks for credentials (`GIT_TERMINAL_PROMPT=0`). Nothing commits or pushes without that confirmation. Noninteractive
   `--yes` retains the legacy dotfiles phase (deploy and DMS import).
 - **Stow settings (2026-12-14, user: adopt + save unified; never after the repo version was applied).** `_stow_first` (start of
   `update()` and of `bootstrap`'s phases, again before the first deploy when stow was only just installed) runs `dotfiles_save` once:

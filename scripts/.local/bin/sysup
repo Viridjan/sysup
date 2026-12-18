@@ -457,11 +457,12 @@ _fix_firmware() {
 # Orphans (dependencies nothing needs any more) break upgrades: stale deps conflict
 # or block -Syuu on a machine that wasn't updated for a while (2026-12-06). So
 # _upgrade_system clears them before every upgrade, and the audit/fix paths use
-# this same helper. Never removes protected packages or names a plan list installs.
+# this same helper. Never removes protected packages or names a plan list installs
+# (listed-packages.list; [paru].keep names are not in it, so an orphaned one goes).
 # $1 = space-separated names; default: what pacman reports now.
 _remove_orphans() {
-    local list o keep=() known="$SYSUP_PLAN_DIR/known-packages.list"
-    [[ -r "$known" ]] || { warn "orphan removal skipped: no known-packages.list in the plan"; return 0; }
+    local list o keep=() known="$SYSUP_PLAN_DIR/listed-packages.list"
+    [[ -r "$known" ]] || { warn "orphan removal skipped: no listed-packages.list in the plan"; return 0; }
     if (( $# )); then list=$1; else list=$(pacman -Qdtq 2>/dev/null || true); _warn_listed_orphans "$list"; fi
     for o in $list; do
         if _is_protected "$o"; then note "protected orphan kept: $o"; continue; fi
@@ -483,7 +484,7 @@ _remove_orphans() {
 # — drop the list entry if nothing uses it. $1 = orphan names, one per line.
 _LISTED_ORPHANS_WARNED=false
 _warn_listed_orphans() {
-    local known="$SYSUP_PLAN_DIR/known-packages.list" o
+    local known="$SYSUP_PLAN_DIR/listed-packages.list" o
     { ! $_LISTED_ORPHANS_WARNED && [[ -r "$known" && -n "$1" ]]; } || return 0
     _LISTED_ORPHANS_WARNED=true
     while IFS= read -r o; do
@@ -4549,8 +4550,8 @@ check_foreign_orphans() {
     orphans=$(paru -Qdtq 2>/dev/null || true)
     _warn_listed_orphans "$orphans"
     # Listed packages are not removed (same rule as _remove_orphans).
-    [[ -r "$SYSUP_PLAN_DIR/known-packages.list" && -n "$orphans" ]] \
-        && orphans=$(grep -vxFf "$SYSUP_PLAN_DIR/known-packages.list" <<< "$orphans" || true)
+    [[ -r "$SYSUP_PLAN_DIR/listed-packages.list" && -n "$orphans" ]] \
+        && orphans=$(grep -vxFf "$SYSUP_PLAN_DIR/listed-packages.list" <<< "$orphans" || true)
     if [[ -z "$orphans" ]]; then
         ok "no orphans"
         return
@@ -5211,10 +5212,27 @@ dotfiles_save() {
     info "Dotfiles save: saving this PC's settings into the repo"
     dms_export
     deploy_dotfiles
+    _report_local_changes
+}
+
+# This PC's repo changes into the online report (Stow settings, and an upload that can't push).
+_report_local_changes() {
     check_local_changes
     if [[ -z "$_LOCAL_DIFF" ]]; then note "nothing new to report"
     elif [[ -z "${SYSUP_REPORT_URL:-}" ]]; then warn "reports are off on this PC: the changes are only in the repo folder"
     else _REPORT_STOW=true; fi
+}
+
+# A machine that can't push (no GitHub login: Plancia) sends its changes with the report (2026-12-18, user).
+_upload_by_report() {   # $1 = why the push did not happen
+    _report_local_changes
+    if ${_REPORT_STOW:-false}; then
+        _record "dotfiles-upload" skip "$1: changes sent with the online report"
+        note "$1: changes sent with the online report instead"
+    else
+        _record "dotfiles-upload" fail "$1; local commits preserved"
+        warn "$1; local commits are preserved. Resolve the remote error and retry."
+    fi
 }
 
 # Once per run, at the first point where stow is installed. A failure ends the run: going on
@@ -5334,8 +5352,7 @@ dotfiles_upload() {
     remote=$(git -C "$DOTS_DIR" config --get "branch.$branch.remote") || remote=""
     merge_ref=$(git -C "$DOTS_DIR" config --get "branch.$branch.merge") || merge_ref=""
     if [[ -z "$remote" || "$remote" == . || "$merge_ref" != refs/heads/* ]]; then
-        _record "dotfiles-upload" fail "no remote upstream configured"
-        warn "Configure a remote upstream for $branch before uploading"
+        _upload_by_report "no remote upstream configured for $branch"
         return 0
     fi
     changes=$(git -C "$DOTS_DIR" status --porcelain) \
@@ -5371,12 +5388,12 @@ dotfiles_upload() {
             return 0
         fi
     fi
-    if git -C "$DOTS_DIR" push "$remote" "HEAD:$merge_ref"; then
+    # No credential prompt: an https clone without a login fails at once and goes by report.
+    if GIT_TERMINAL_PROMPT=0 git -C "$DOTS_DIR" push "$remote" "HEAD:$merge_ref"; then
         _record "dotfiles-upload" ok
         ok "uploaded: $remote/${merge_ref#refs/heads/}"
     else
-        _record "dotfiles-upload" fail "push failed; local commits preserved"
-        warn "Push failed; local commits are preserved. Resolve the remote error and retry."
+        _upload_by_report "push failed"
     fi
     return 0
 }

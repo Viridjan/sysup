@@ -561,6 +561,16 @@ for a in steam-launchers app-launchers python-rebuild dms-export stow-settings d
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn('local commits preserved', r.stdout)
 
+    def test_push_failure_sends_changes_by_report(self):
+        # 2026-12-18, user: a machine that can't push sends its changes with the online report.
+        self.env['UPLOAD_FAIL'] = 'push'
+        self.env['SYSUP_REPORT_URL'] = 'https://ntfy.invalid/t'
+        r = self.shell('_confirm() { return 0; }\ncheck_local_changes() { _LOCAL_DIFF=$(mktemp); }\n'
+                       'dotfiles_upload <<< "Sync dotfiles"\necho "STOW=$_REPORT_STOW"; print_recap')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('STOW=true', r.stdout)
+        self.assertIn('changes sent with the online report', r.stdout)
+
     def test_clean_tree_can_retry_push_without_commit(self):
         self.env['UPLOAD_CHANGES'] = ''
         r = self.shell('_confirm() { return 0; }\ndotfiles_upload\nprint_recap')
@@ -2840,7 +2850,7 @@ class LocalChangesTests(FixtureCase):
 
 class ListedOrphanTests(FixtureCase):
     def test_listed_orphan_is_kept_and_warned_once(self):
-        self.plan("known-packages.list", "lib32-mangohud\nsteam\n")
+        self.plan("listed-packages.list", "lib32-mangohud\nsteam\n")
         self.mock("pacman", '[[ "$1" == -Qdtq ]] && printf "lib32-mangohud\\njunk-orphan\\n"; exit 0')
         self.mock("paru", 'echo lib32-mangohud; echo junk-orphan')
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
@@ -2850,6 +2860,16 @@ class ListedOrphanTests(FixtureCase):
         self.assertEqual(r.stdout.count("W:listed but orphaned"), 1, r.stdout)
         self.assertIn("W:listed but orphaned (installed as a dependency, nothing needs it): lib32-mangohud", r.stdout)
         self.assertNotIn("junk-orphan —", r.stdout)
+
+    def test_orphaned_keep_name_is_removed_not_warned(self):
+        # 2026-12-18, Plancia: jfsutils ([paru].keep, installer base) warned "listed but orphaned" every run.
+        self.plan("known-packages.list", "jfsutils\nsteam\n")
+        self.plan("listed-packages.list", "steam\n")
+        self.mock("pacman", '[[ "$1" == -Qdtq ]] && printf "jfsutils\\n"; exit 0')
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
+        r = self.shell('_remove_orphans\nprintf "W:%s\\n" "${WARNINGS[@]}"')
+        self.assertIn("sudo pacman -Rns --noconfirm -- jfsutils\n", (self.root / "calls").read_text(), r.stdout + r.stderr)
+        self.assertNotIn("listed but orphaned", r.stdout)
 
 
 class NvidiaSetupTests(FixtureCase):
@@ -3400,7 +3420,7 @@ class OrphanRemovalTests(FixtureCase):
         self.mock("pacman", '[ "$1" = -Qdtq ] && { printf "old-dep\\nlinux-firmware\\nlisted-dep\\n"; exit 0; }\n'
                             'printf "%s\\n" "pacman $*" >> "$CALLS"')
         self.mock("sudo", f'printf "%s\\n" "sudo $*" >> "$CALLS"; exit {rns_rc}')
-        self.plan("known-packages.list", "listed-dep\n")
+        self.plan("listed-packages.list", "listed-dep\n")
 
     def upgrade(self):
         return self.shell(self.STUBS + '_syuu() { echo "SYUU" >> "$CALLS"; }\n_upgrade_system up prog; print_recap >/dev/null || true')

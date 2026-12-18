@@ -295,6 +295,7 @@ class ResolveTests(Tmp):
         S.write_plan(self.repo, self.cfg, out)
         self.assertIn("base", (out / "known-packages.list").read_text().split())
         self.assertNotIn("base", (out / "paru-install.list").read_text().split())
+        self.assertNotIn("base", (out / "listed-packages.list").read_text().split())   # an orphaned keep name is removed
         self.assertEqual(S.unlisted_rows(out, explicit={"base": "paru"}), [])
 
     def test_renamed_profile_is_moved_in_local_config(self):

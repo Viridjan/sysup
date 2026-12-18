@@ -368,9 +368,11 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     out["ignore"] = _uniq(cfg["ignored"]["paru"] + cfg["ignored"]["flatpak"])
     # Audit membership ignores [declined]: a declined package is still known. A local remove is
     # not: installed here, it is unlisted, so prune-unlisted offers it.
-    out["known"] = _uniq([p for src in ("paru", "flatpak")
-                          for p in (layered(repo, cfg, src, "install") + cfg[src]["add"] + layered(repo, cfg, src, "keep"))
-                          if p not in cfg[src]["remove"]])
+    out["listed"] = _uniq([p for src in ("paru", "flatpak")
+                           for p in layered(repo, cfg, src, "install") + cfg[src]["add"] if p not in cfg[src]["remove"]])
+    # keep names are known (never unlisted) but not wanted: an orphaned one is removed (2026-12-18, Plancia jfsutils).
+    out["known"] = _uniq(out["listed"] + [p for src in ("paru", "flatpak")
+                                          for p in layered(repo, cfg, src, "keep") if p not in cfg[src]["remove"]])
     out["paru_hold"] = layered(repo, cfg, "paru", "hold")
     out["paru_pin"] = layered(repo, cfg, "paru", "pin")
     out["paru_skip"] = skip
@@ -591,6 +593,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     drop = set(cfg["declined"]["paru"]) | set(r["paru_skip"])
     files = {
         "known-packages.list": _uniq(r["known"] + deps),
+        "listed-packages.list": _uniq(r["listed"] + deps),
         "paru-install.list": _uniq(r["paru_install"] + [d for d in deps if d not in drop]),
         "paru-hold.list": r["paru_hold"], "paru-pin.list": r["paru_pin"], "paru-skip.list": r["paru_skip"],
         "ignore.list": r["ignore"],

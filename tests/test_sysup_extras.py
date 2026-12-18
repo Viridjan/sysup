@@ -73,7 +73,7 @@ exit 0''')
         self.mock("paru", 'echo linux-firmware-nfp; echo libfoo')
         self.mock("pacman", 'printf "%s\\n" "pacman $*" >> "$CALLS"')
         self.mock("sudo", '"$@"')
-        self.plan("known-packages.list", "")
+        self.plan("listed-packages.list", "")
         r = self.shell('AUDIT_ORPHAN_REMOVAL=true; check_foreign_orphans')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("pacman -Rns --noconfirm -- libfoo\n", self.calls())
@@ -766,7 +766,7 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
 
     def test_check_uninstalls_nothing_and_notifies_what_to_remove(self):
         self.mock("paru", 'echo old-orphan')
-        self.plan("known-packages.list", "")
+        self.plan("listed-packages.list", "")
         self.recorder("sudo")
         r = self.shell('check_foreign_orphans; echo "FIXES ${_FIXES[*]}"; FIX_REPLY=u; _ask() { echo "$1"; }; _fix_unlisted foo || true')
         self.assertIn("1 orphan(s) left", r.stdout, r.stderr)
