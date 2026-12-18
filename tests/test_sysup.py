@@ -3361,10 +3361,10 @@ esac''')
         self.assertNotIn("DONE", r.stdout)   # stops: the tree on disk has conflict markers
         self.assertNotEqual(r.returncode, 0)
 
-    @unittest.skipUnless(shutil.which("git"), "needs git")
-    def test_diverged_clone_rebases_local_commits(self):
+    def real_git(self):
+        """Bare upstream, this machine's clone (dots) and another machine's (other), both at commit a."""
         (self.bin / "git").unlink()
-        for n in ("git", "timeout", "env", "id", "uname", "ls", "wc", "touch", "chmod"):
+        for n in ("git", "timeout", "env", "id", "uname", "ls", "wc", "touch", "chmod", "cmp", "dirname", "mkdir", "mv", "rm", "date", "sed", "awk", "grep"):
             if shutil.which(n) and not (self.bin / n).exists():
                 (self.bin / n).symlink_to(shutil.which(n))
         g = lambda *a, cwd=None: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True,
@@ -3376,10 +3376,52 @@ esac''')
         g("clone", "-q", str(up), str(dots))
         (dots / "a").write_text("1\n"); g("add", "a", cwd=dots); g("commit", "-qm", "a", cwd=dots); g("push", "-q", "origin", "HEAD:main", cwd=dots)
         g("clone", "-q", str(up), str(other))
+        self.env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+        commit = lambda repo, name, text: ((repo / name).write_text(text), g("add", name, cwd=repo), g("commit", "-qm", name, cwd=repo))
+        return g, dots, other, commit
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_untracked_file_in_the_way_is_moved_and_pulled(self):
+        # 2026-12-18: another machine committed a file this one had untracked; --autostash skips untracked.
+        g, dots, other, commit = self.real_git()
+        commit(other, "x", "upstream\n"); commit(other, "same", "s\n"); g("push", "-q", cwd=other)
+        (dots / "x").write_text("local\n"); (dots / "same").write_text("s\n")
+        r = self.run_check_raw("")
+        self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
+        self.assertEqual((dots / "x").read_text(), "upstream\n")
+        moved = list((self.home / ".state/dots").glob("pull-moved-*/x"))
+        self.assertEqual([m.read_text() for m in moved], ["local\n"])
+        self.assertFalse(list((self.home / ".state/dots").glob("pull-moved-*/same")))   # identical: just removed
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_build_times_conflict_takes_upstream(self):
+        g, dots, other, commit = self.real_git()
+        commit(other, "build-times.tsv", "aur:x\t1\n"); g("push", "-q", cwd=other)
+        commit(dots, "build-times.tsv", "aur:x\t2\n")               # only build times: dropped
+        commit(dots, "c", "local\n")
+        (dots / "build-times.tsv").write_text("aur:x\t3\n")
+        commit(dots, "build-times.tsv", "aur:x\t3\n")
+        r = self.run_check_raw("")
+        self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
+        self.assertEqual((dots / "build-times.tsv").read_text(), "aur:x\t1\n")
+        self.assertEqual((dots / "c").read_text(), "local\n")
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_real_conflict_names_its_cause(self):
+        g, dots, other, commit = self.real_git()
+        commit(other, "a", "upstream\n"); g("push", "-q", cwd=other)
+        commit(dots, "a", "local\n")
+        r = self.run_check_raw("")
+        self.assertNotIn("EXEC", r.stdout)
+        self.assertIn("pull failed (CONFLICT", r.stdout + r.stderr)
+        self.assertEqual((dots / "a").read_text(), "local\n")   # rebase aborted, local commit kept
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_diverged_clone_rebases_local_commits(self):
+        g, dots, other, commit = self.real_git()
         (other / "b").write_text("upstream\n"); g("add", "b", cwd=other); g("commit", "-qm", "b", cwd=other); g("push", "-q", cwd=other)
         (dots / "c").write_text("local\n"); g("add", "c", cwd=dots); g("commit", "-qm", "c", cwd=dots)  # diverged
         (dots / "a").write_text("edited\n")  # uncommitted edit survives
-        self.env["GIT_CONFIG_GLOBAL"] = "/dev/null"
         r = self.run_check_raw("")
         self.assertIn("rebased", r.stdout + r.stderr)
         self.assertIn("EXEC", r.stdout)

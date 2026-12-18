@@ -584,11 +584,18 @@ _check_repo_current() {
     local id=()
     # A fresh machine has no git identity yet; a rebase needs one for the replayed commits.
     git -C "$DOTS_DIR" config user.email >/dev/null || id=(-c user.name=sysup -c user.email=sysup@localhost)
-    if git -C "$DOTS_DIR" pull --ff-only; then
+    local out ff=0
+    _PULL_ERR=""
+    if ! out=$(git -C "$DOTS_DIR" pull --ff-only 2>&1); then
+        ff=1
+        if _pull_clear_untracked "$out" && out=$(git -C "$DOTS_DIR" pull --ff-only 2>&1); then ff=0; fi
+    fi
+    [[ -z "$out" ]] || printf '%s\n' "$out" | sed 's/^/    /'
+    if (( ff == 0 )); then
         ok "pulled — relaunching"
     # Diverged (Plancia 2026-12-08: local commits made the pull ask for a merge):
     # replay local commits on top of upstream, uncommitted edits stashed and put back.
-    elif git -C "$DOTS_DIR" "${id[@]}" pull --rebase --autostash --quiet; then
+    elif _pull_rebase; then
         # The autostash pop can conflict (build-times.tsv on two machines) and git
         # still exits 0: relaunching would run a tree with conflict markers.
         if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
@@ -599,11 +606,56 @@ _check_repo_current() {
         ok "local commits rebased onto upstream — relaunching"
     else
         git -C "$DOTS_DIR" rebase --abort 2>/dev/null || true
-        warn "pull failed (local commits conflict with upstream) — continuing with this version; fix with: git -C ~/Projects/sysup status"
+        warn "pull failed${_PULL_ERR:+ ($_PULL_ERR)} — continuing with this version; fix with: git -C ~/Projects/sysup status"
         return 0
     fi
     export SYSUP_SELF_UPDATED=1
     exec "$DOTS_DIR/scripts/.local/bin/sysup" "$@"
+}
+
+# Untracked files a pull would overwrite (2026-12-18: --autostash keeps only tracked edits, so a file
+# another machine committed while this one had it untracked failed every pull). Same content as
+# upstream: removed; else moved to $STAMP_DIR/pull-moved-<time>/. Returns 1 when nothing was in the way.
+_pull_clear_untracked() {   # $1 = git's output
+    local f moved=1 dir
+    dir="$STAMP_DIR/pull-moved-$(date +%Y%m%d-%H%M%S)"
+    while IFS= read -r f; do
+        [[ -e "$DOTS_DIR/$f" || -L "$DOTS_DIR/$f" ]] || continue
+        if cmp -s <(git -C "$DOTS_DIR" show "@{u}:$f" 2>/dev/null) "$DOTS_DIR/$f"; then
+            rm -f -- "$DOTS_DIR/$f"
+        else
+            mkdir -p "$(dirname -- "$dir/$f")" && mv -- "$DOTS_DIR/$f" "$dir/$f" || return 1
+            warn "moved untracked $f out of the pull's way: ${dir/#$HOME/\~}/$f"
+        fi
+        moved=0
+    done < <(awk '/untracked working tree files would be/ { on = 1; next } on && /^\t/ { sub(/^\t/, ""); print; next } { on = 0 }' <<< "$1")
+    return $moved
+}
+
+_rebasing() {
+    local g; g=$(git -C "$DOTS_DIR" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+    [[ -d "$g/rebase-merge" || -d "$g/rebase-apply" ]]
+}
+
+# Replays local commits on upstream. build-times.tsv (every machine commits its timings) is the
+# only conflict settled here: upstream's copy wins. Anything else: git's first error in _PULL_ERR.
+_pull_rebase() {
+    local out
+    out=$(git -C "$DOTS_DIR" "${id[@]}" pull --rebase --autostash --quiet 2>&1) \
+        || { _pull_clear_untracked "$out" && out=$(git -C "$DOTS_DIR" "${id[@]}" pull --rebase --autostash --quiet 2>&1); } \
+        && return 0
+    while _rebasing && [[ "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U)" == build-times.tsv ]]; do
+        git -C "$DOTS_DIR" checkout --ours -- build-times.tsv && git -C "$DOTS_DIR" add build-times.tsv || break
+        if git -C "$DOTS_DIR" diff --cached --quiet; then
+            out=$(git -C "$DOTS_DIR" "${id[@]}" rebase --skip 2>&1)
+        else
+            out=$(GIT_EDITOR=true git -C "$DOTS_DIR" "${id[@]}" rebase --continue 2>&1)
+        fi
+        _rebasing || { note "build-times.tsv: kept upstream's copy"; return 0; }
+    done
+    printf '%s\n' "$out" | sed 's/^/    /'
+    _PULL_ERR=$(grep -m1 -E '^(error|fatal|CONFLICT)' <<< "$out" || true)
+    return 1
 }
 
 # ─── Cleanup ─────────────────────────────────────────────
