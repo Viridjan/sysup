@@ -11,7 +11,7 @@ function fish_greeting
     # header (2026-12-18, user): title, blank and Hardware header come first, then one row per hardware line,
     # which differs per PC (disks, GPUs, screens), so they are counted.
     set -l row (math 3 + (fastfetch --pipe true -l none -s host:cpu:gpu:display:disk:memory:swap | count))
-    set -l logo (cat ~/.config/fish/vj-logo.txt)
+    set -l logo '' '' (cat ~/.config/fish/vj-logo.txt)  # two rows down (2026-12-18, user)
     while test (count $logo) -lt $row
         set -a logo ''
     end
