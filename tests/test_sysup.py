@@ -1396,6 +1396,15 @@ class ReviewFollowupTests(FixtureCase):
         # "py setup" = the Setup rows every menu start reads
         return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py setup"]
 
+    def test_space_ticks_in_every_picker(self):
+        # 2026-12-18, user: Space ticks like Enter; in the main menu it never runs or opens a screen.
+        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
+        self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu || true")
+        self.shell('_menu_pick Save true <<< "" || true')
+        calls = [l for l in Path(self.env["CALLS"]).read_text().splitlines() if l.startswith("fzf ")]
+        self.assertIn("space:transform(case {1} in run|profile|setup|repos) ;; *) echo accept ;; esac)", calls[0])
+        self.assertIn("space:toggle+down", calls[1])
+
     def test_r_runs_in_the_main_menu_and_setup_only(self):
         # 2026-12-18, user: r = run; in the uninstall and save pickers r must not act.
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
