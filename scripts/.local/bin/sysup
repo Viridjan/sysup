@@ -4499,7 +4499,8 @@ check_dms_owner() {
     command -v dms &>/dev/null || return 0
     systemctl --user is-enabled --quiet dms.service 2>/dev/null || return 0
     local spawn
-    spawn=$(grep -RhsE '^[[:space:]]*spawn(-sh)?-at-startup.*\b(dms|qs)\b' --include='*.kdl' "$HOME/.config/niri" | head -1 || true)
+    # DMS = `dms run` or `qs -c dms`; other Quickshell configs (qs -p widgets.qml, 2026-12-18) are not DMS.
+    spawn=$(grep -RhsE '^[[:space:]]*spawn(-sh)?-at-startup.*(\bdms\b|\bqs\b.*-c[ "]*dms\b)' --include='*.kdl' "$HOME/.config/niri" | head -1 || true)
     if [[ -n "$spawn" ]]; then
         warn "DMS is started twice: dms.service is enabled and niri runs '${spawn#"${spawn%%[![:space:]]*}"}' — keep one"
     else

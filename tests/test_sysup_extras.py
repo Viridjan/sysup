@@ -1261,7 +1261,11 @@ class AuditTests(ExtrasCase):
         (niri / "config.kdl").write_text('spawn-at-startup "dms" "run"\n')
         r = self.shell("check_dms_owner")
         self.assertIn("DMS is started twice", r.stdout, r.stderr)
-        (niri / "config.kdl").write_text('spawn-at-startup "waybar"\n')
+        (niri / "config.kdl").write_text('spawn-at-startup "qs" "-c" "dms"\n')
+        self.assertIn("DMS is started twice", self.shell("check_dms_owner").stdout)
+        # Plancia 2026-12-18: the desktop widgets are Quickshell too, not DMS.
+        (niri / "config.kdl").write_text('spawn-at-startup "waybar"\n'
+                                         'spawn-sh-at-startup r#"exec qs -n -p "$(dirname x)/widgets.qml""#\n')
         r = self.shell("check_dms_owner")
         self.assertIn("one owner", r.stdout)
 
