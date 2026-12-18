@@ -168,3 +168,8 @@ command = "supernote-mcp"
 [mime]
 "vlc.desktop" = ["video/*"]
 "dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too
+
+[groups]
+# Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
+# which no list installs: Plancia reported the missing group).
+add = ["docker"]

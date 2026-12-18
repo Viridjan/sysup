@@ -137,3 +137,8 @@ keep = [
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
+
+[groups]
+# Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
+# which no list installs: Plancia reported the missing group).
+add = ["docker"]

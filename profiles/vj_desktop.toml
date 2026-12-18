@@ -56,7 +56,3 @@ section = "BitTorrent"
 key = 'Session\DefaultSavePath'
 value = "/mnt/data/Downloads"   # data partition: the root disk fills up
 app = "qbittorrent"             # rewrites its config on exit
-
-[groups]
-# desktop-services: libvirt VMs and Docker without sudo
-add = ["libvirt", "docker"]

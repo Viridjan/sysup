@@ -219,3 +219,8 @@ models = [
 [docker]
 # Repo folders whose docker-compose.yml is started (_compose_up, claude action): rag/ = Milvus for claude-context.
 compose = ["rag"]
+
+[groups]
+# Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
+# which no list installs: Plancia reported the missing group).
+add = ["docker"]
