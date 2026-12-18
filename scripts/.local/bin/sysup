@@ -572,6 +572,8 @@ _check_repo_current() {
     [[ -z "${SYSUP_SELF_UPDATED:-}" ]] && _fix_tty || return 0
     command -v git >/dev/null || return 0
     git -C "$DOTS_DIR" rev-parse --abbrev-ref '@{u}' &>/dev/null || return 0
+    # Said out loud (2026-12-19, user): on a slow network the fetch took 15 s of a silent start.
+    info "Checking GitHub for a newer sysup (up to 15 s)..."
     if ! timeout 15 git -C "$DOTS_DIR" fetch --quiet 2>/dev/null; then
         warn "could not reach the sysup remote — update check skipped"; return 0
     fi
