@@ -99,6 +99,10 @@ hold = [
 # then pacman -S --needed repo/name, which also swaps a build from another repo).
 pin = [
     # "extra/go" until 2026-11-24: cachyos-v3 go 1.27.4-2 was an x86-64-v4 binary; -3 runs on v3
+    # 2026-12-18, user: extra had Dux Shell 2.2.0, cachyos-extra-v3 still 2.1.2 (it wins as the first repo).
+    # Drop both once cachyos-extra-v3 has 2.2.0 or newer.
+    "extra/dux-shell",
+    "extra/dux-gop",
 ]
 
 # Skipped by install and audit even if listed above.
