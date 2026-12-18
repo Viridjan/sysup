@@ -1,0 +1,9 @@
+[Unit]
+Description=Count pending updates for the terminal greeting (update-count)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=%h/.local/bin/update-count

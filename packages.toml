@@ -169,9 +169,9 @@ enable = [
     "clamav-freshclam-once.timer",  # daily ClamAV signature update
     "fail2ban",
 ]
-# User units (systemctl --user). sysup-check.timer: weekly report-only
+# User units (systemctl --user). sysup-updates.timer: hourly update count for the terminal greeting. sysup-check.timer: weekly report-only
 # health check, unit files in dotset package systemd-user.
-user = ["psd", "sysup-check.timer"]
+user = ["psd", "sysup-check.timer", "sysup-updates.timer"]
 # Boot waits for the network for nothing (NetworkManager-wait-online).
 disable = ["NetworkManager-wait-online.service"]
 
