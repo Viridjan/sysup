@@ -176,7 +176,8 @@ class AuditTests(EtcCase):
         self.mock("lsblk", 'printf "sda disk\\nzram0 disk\\nloop0 loop\\nsr0 rom\\nnvme0n1 disk\\n"')
         self.mock("smartctl", f'echo "smartctl $*" >> "$CALLS"; echo "{smart_out}"; exit {smart_rc}')
         self.mock("btrfs", f'echo "btrfs $*" >> "$CALLS"; printf "%b" "{stats}"')
-        self.mock("findmnt", 'printf "/\\n/home\\n/\\n"')
+        # Without -l findmnt draws a tree (├─/home): the warning named "├─/home" (2026-12-18).
+        self.mock("findmnt", '[[ " $* " == *" -l "* ]] && printf "/\\n/home\\n/\\n" || printf "/\\n├─/home\\n/\\n"')
 
     def test_disk_health_ok_checks_each_real_disk_and_mount_once(self):
         self.disk_mocks(stats="[/dev/sda2].write_io_errs   0\\n[/dev/sda2].corruption_errs 0\\n")

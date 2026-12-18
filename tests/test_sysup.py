@@ -228,6 +228,22 @@ update
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertEqual(r.stdout.count("  Warnings / Errors"), 1, r.stdout)
 
+    def test_menu_runs_end_with_one_recap(self):
+        # 2026-12-18, user: a check and an update from the menu printed a recap each.
+        f = self.root / "recap"
+        child = ('SYSUP_RECAP_FILE=%s; _record %s ok; warn "%s"; warn "reboot needed"; print_recap; echo "RC=$?"')
+        a = self.shell(child % (f, "firmware", "pam changed"))
+        b = self.shell(child % (f, "full-upgrade", "kept pcre2"))
+        for r in (a, b):
+            self.assertNotIn("Warnings / Errors", r.stdout)
+            self.assertIn("RC=0", r.stdout)
+        r = self.shell(f'_menu_recap {f}')
+        self.assertEqual(r.stdout.count("Warnings / Errors"), 1, r.stdout)
+        self.assertEqual(r.stdout.count("reboot needed"), 1)
+        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2", "0 skipped · 0 failed · 3 warnings"):
+            self.assertIn(want, r.stdout)
+        self.assertFalse(f.exists())
+
     def test_recap_layout_is_the_same_for_every_command(self):
         # Unselected phases and the phase:/action: prefixes never show; every
         # command ends with the same totals line, even with nothing recorded.
@@ -1352,7 +1368,7 @@ class ReviewFollowupTests(FixtureCase):
                "  printf 'sources\\troutine\\tRefresh\\t\\tdesc\\nfish\\ttools\\tFish\\tnever run\\tdesc2\\n'"
                '\n  printf "py %s\\n" "$*" >> "$CALLS"; }\n'
                '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n'
-               '_menu_pause() { :; }\n')
+               '_menu_pause() { :; }\n_menu_recap() { rm -f -- "$1"; }\n')
 
     def menu(self, keys, pick=""):
         self._menu_fzf()

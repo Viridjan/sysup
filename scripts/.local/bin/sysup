@@ -4895,7 +4895,7 @@ check_disk_health() {
                 warn "btrfs error counter on $m: $line (btrfs device stats $m)"; n=$((n + 1))
             done < <(sudo btrfs device stats "$m" 2>/dev/null </dev/null | awk '$NF != 0 && $NF ~ /^[0-9]+$/' \
                      || echo "could not read (sudo btrfs device stats failed)")
-        done 3< <(findmnt -t btrfs -no TARGET 2>/dev/null | awk '!s[$0]++' || true)
+        done 3< <(findmnt -l -t btrfs -no TARGET 2>/dev/null | awk '!s[$0]++' || true)   # -l: no ├─ tree
     fi
     (( n )) || ok "disk health: no SMART failures or btrfs errors"
 }
@@ -5039,7 +5039,23 @@ print_recap() {
     ! ${_REPORT_AUDIT:-false} || _warn_to_remove
     ! ${_CHECK_ONLY:-false} || _show_status
     _warn_reboot
-    # Same layout for every command, one section (2026-12-14, user): steps, warnings, totals line.
+    (( _FAILED != 0 )) && _RECAP_FAILURE_REPORTED=true
+    # A menu run of several steps: the menu prints one recap after the last (2026-12-18, user).
+    if [[ -n ${SYSUP_RECAP_FILE:-} ]]; then
+        local j
+        for j in "${!_RESULT_NAMES[@]}"; do
+            printf 'R\t%s\t%s\t%s\n' "${_RESULT_NAMES[$j]}" "${_RESULT_STATES[$j]}" "${_RESULT_NOTES[$j]}"
+        done >> "$SYSUP_RECAP_FILE"
+        for j in "${WARNINGS[@]}"; do printf 'W\t%s\n' "${j//$'\n'/ }"; done >> "$SYSUP_RECAP_FILE"
+        return $_FAILED
+    fi
+    _recap_table
+    return $_FAILED
+}
+
+# The Warnings / Errors section: steps, warnings, totals line. Same layout for every command, one
+# section (2026-12-14, user).
+_recap_table() {
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
         case "$i" in ok) ;; fail) (( ++n_fail )) ;; *) (( ++n_skip )) ;; esac
@@ -5061,10 +5077,22 @@ print_recap() {
     printf '\n%b  %d skipped · %d failed · %d warnings%b\n' \
         "$col" "$n_skip" "$n_fail" "${#WARNINGS[@]}" "$NC"
     echo ""
-    # Exit status reflects whether the requested work actually succeeded, so a
-    # failed run is visible to a caller/cron after recoverable failures too.
-    (( _FAILED != 0 )) && _RECAP_FAILURE_REPORTED=true
-    return $_FAILED
+}
+
+# The menu's one recap for its child runs (their print_recap wrote FILE); a warning two runs share
+# (reboot needed) shows once.
+_menu_recap() {
+    local kind a b c
+    _RESULT_NAMES=(); _RESULT_STATES=(); _RESULT_NOTES=(); WARNINGS=()
+    local -A seen=()
+    while IFS=$'\t' read -r kind a b c; do
+        case "$kind" in
+            R) _RESULT_NAMES+=("$a"); _RESULT_STATES+=("$b"); _RESULT_NOTES+=("$c") ;;
+            W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); } ;;
+        esac
+    done < "$1"
+    rm -f -- "$1"
+    _recap_table
 }
 
 # ─── Phase groups ────────────────────────────────────────
@@ -5797,9 +5825,10 @@ _menu() {
             # A run ends the menu: return its exit status.
             run)
                 rc=-1
+                SYSUP_RECAP_FILE=$(mktemp) || return; export SYSUP_RECAP_FILE
                 # Push runs first: an update would replace what it saves. A failed save stops everything.
                 if [[ "$on" == *" push "* ]]; then
-                    _menu_run "$self" --actions dotfiles-save || return
+                    _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; return "$r"; }
                     rc=0
                 fi
                 for id in push check update pull; do
@@ -5818,10 +5847,11 @@ _menu() {
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
                     [[ "$id" != update ]] || urc=$r
-                    (( r < 128 )) || return "$r"     # Ctrl-C: the rest too
+                    (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; return "$r"; }    # Ctrl-C: the rest too
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
-                (( rc < 0 )) || return "$rc" ;;      # nothing ticked: back to the menu
+                if (( rc >= 0 )); then _menu_recap "$SYSUP_RECAP_FILE"; return "$rc"; fi
+                rm -f -- "$SYSUP_RECAP_FILE"; unset SYSUP_RECAP_FILE ;;   # nothing ticked: back to the menu
             # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
             setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
                      [[ -n "$setup" ]] || continue
