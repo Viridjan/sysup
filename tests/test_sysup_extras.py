@@ -1479,8 +1479,13 @@ class SessionPathTests(unittest.TestCase):
             d = Path(home, ".config/environment.d")
             d.mkdir(parents=True)
             shutil.copy(Path(__file__).resolve().parent.parent / "scripts/.config/environment.d/10-local-bin.conf", d)
-            out = subprocess.run([str(self.GEN)], env={"HOME": home}, capture_output=True, text=True).stdout
-            path = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)["PATH"].split(":")
+            (d / "99-mark.conf").write_text("SYSUP_TEST_MARK=1\n")
+            out = subprocess.run([str(self.GEN)], env={"HOME": home, "XDG_CONFIG_HOME": f"{home}/.config"},
+                                 capture_output=True, text=True).stdout
+            env = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+            if "SYSUP_TEST_MARK" not in env:
+                self.skipTest("this systemd's generator does not read the test HOME (Ubuntu CI)")
+            path = env["PATH"].split(":")
             self.assertIn(f"{home}/.local/bin", path)   # other environment.d files (Ubuntu: /snap/bin) may come first
             self.assertIn("/usr/bin", path)
 
