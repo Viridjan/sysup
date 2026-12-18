@@ -1039,8 +1039,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the layers' `[evaluator] keep`
   (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)
-  warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also the end of an
-interactive `--update`: `_prune_after_update`, before the recap, only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`
+  warns, never removes. Bulk cleanup = action `prune-unlisted` (2026-12-08, Plancia; since 2026-12-09 also an
+interactive `--update`: `_prune_before_update`, before `install_all` (2026-12-18, user: no downloads for apps about to go), only with a terminal + fzf, not `--yes`/timer, silent when nothing is unlisted): `sysup.py unlisted`
   rows in `_menu_pick`, nothing pre-marked (2026-12-09, user), `_SYSTEM_PKG_RE` matches in their own group, protected skipped; marked paru →
   `_demote_packages` (temp plan dir), flatpak → uninstall; unmarked stay unlisted (offered again; ignoring = `sysup --pkg ignore` or the post-run fix). Unlisted = every explicit package/flatpak
   in no plan list (incl. remove/demote/`ignore.list`); idle = only apps with a

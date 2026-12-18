@@ -5676,6 +5676,8 @@ update() {
         _package_preflight
         refresh_mirrors
     fi
+    # Unlisted apps go first (2026-12-18, user): no upgrade downloads for what is about to leave.
+    _prune_before_update
     # The install action: upgrade, then every listed package/flatpak/tool that is
     # missing (replacements for removed conflicts too), ollama/projects/plugins, caches.
     install_all
@@ -5695,14 +5697,13 @@ update() {
     check_held_updates
     _refresh_update_count
     _apply_kde_theme
-    _prune_after_update
     print_recap
 }
 
-# End of an interactive --update (2026-12-09, user): offer the prune-unlisted
-# picker when apps no list knows are installed. Timer, --yes and pipes never
-# remove anything; nothing shows when there is nothing to sort.
-_prune_after_update() {
+# Start of an interactive --update, before the upgrade (2026-12-09, user; moved first 2026-12-18):
+# offer the prune-unlisted picker when apps no list knows are installed. Timer, --yes and pipes
+# never remove anything; nothing shows when there is nothing to sort.
+_prune_before_update() {
     { _can_ask && command -v fzf &>/dev/null; } || return 0
     local rows
     rows=$(_py unlisted "$SYSUP_PLAN_DIR" 2>/dev/null) || return 0

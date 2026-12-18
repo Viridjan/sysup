@@ -671,7 +671,7 @@ class StaleAppLockTests(ExtrasCase):
                 self.lock(".config/odd", "no_pid_here")]               # not a Chromium lock
         r = self.shell("""
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { :; }; deploy_dotfiles() { :; }
-dms_import() { :; }; check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
+dms_import() { :; }; check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }
 update""")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual([p.name for p in stale.iterdir()], ["Preferences"], r.stdout + r.stderr)

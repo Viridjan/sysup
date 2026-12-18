@@ -427,7 +427,7 @@ _run_phase fixture broken_step
 
     UPDATE_ALL = """
 detect_machine() { :; }; refresh_mirrors() { :; }; _package_preflight() { :; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _stale_app_locks() { :; }; _prune_after_update() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _stale_app_locks() { :; }; _prune_before_update() { :; }
 deploy_dotfiles() { echo LINK; }; maintain_launchers() { echo LAUNCH; }
 """
 
@@ -2053,7 +2053,7 @@ class DotsetTests(FixtureCase):
     UPDATE = """
 _greetd_config_owner() { :; }  # Dotfile tests must not inspect the host greeter.
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }
 deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }
 """
 
@@ -2732,7 +2732,7 @@ class PruneUnlistedTests(FixtureCase):
         self.mock("fzf", "exit 0")
         return self.shell(
             f"INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
-            "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { :; }\n"
+            "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { echo INSTALL >> \"$CALLS\"; }\n"
             "check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }\ncheck_flatpak_orphans() { :; }\n"
             f"_py() {{ [[ $1 == unlisted ]] && printf '{unlisted}'; return 0; }}\n"
             "prune_unlisted() { echo PRUNE >> \"$CALLS\"; }\n"
@@ -2741,7 +2741,8 @@ class PruneUnlistedTests(FixtureCase):
     def test_update_offers_picker_when_unlisted_apps_exist(self):
         r = self.run_update_with_unlisted("paru\\tgimp\\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual((self.root / "calls").read_text(), "PRUNE\n")
+        # Before the upgrade (2026-12-18, user): nothing is downloaded for apps about to go.
+        self.assertEqual((self.root / "calls").read_text(), "PRUNE\nINSTALL\n")
 
     def test_update_reports_picker_failure(self):
         r = self.shell("""
@@ -2750,7 +2751,7 @@ _wait_online() { return 1; }
 install_all() { :; }
 check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }
 check_flatpak_orphans() { :; }
-_prune_after_update() { _failw prune-unlisted "could not uninstall app"; }
+_prune_before_update() { _failw prune-unlisted "could not uninstall app"; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update
 """)
@@ -2800,7 +2801,7 @@ print_recap
         for kw in ({"tty": False}, {"interactive": "false"}):
             self.run_update_with_unlisted("paru\\tgimp\\n", **kw)
         self.run_update_with_unlisted("")
-        self.assertFalse((self.root / "calls").exists())
+        self.assertNotIn("PRUNE", (self.root / "calls").read_text())
 
 
 class HostnameTests(FixtureCase):
