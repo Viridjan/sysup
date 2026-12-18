@@ -244,6 +244,14 @@ update
             self.assertIn(want, r.stdout)
         self.assertFalse(f.exists())
 
+    def test_a_failure_is_red_and_shown_once(self):
+        # 2026-12-18, user: colours. A failure was a yellow warning too, so the recap listed it twice.
+        r = self.shell('_failw npm "failed to install: x"; note "a note"; print_recap')
+        self.assertIn("\033[0;31m[✗] failed to install: x", r.stdout)
+        self.assertEqual(r.stdout.count("failed to install: x"), 2, r.stdout)   # live + recap row
+        self.assertIn("1 failed · 0 warnings", r.stdout)
+        self.assertIn("  ->\033[0m a note", r.stdout)
+
     def test_recap_layout_is_the_same_for_every_command(self):
         # Unselected phases and the phase:/action: prefixes never show; every
         # command ends with the same totals line, even with nothing recorded.
@@ -2990,10 +2998,10 @@ chmod +x "$(dirname "$0")/flatpak"''')
     def test_failed_tool_install_shows_error_output(self):
         self.plan("npm-install.list", "example-tool\n")
         self.mock("npm", '[[ "$1" == ls ]] && exit 0; [[ "$*" == "config get prefix" ]] && { echo "$HOME/.local"; exit 0; }; echo "npm error code EACCES" >&2; exit 1')
-        r = self.shell('install_user_tools; printf "W:%s\\n" "${WARNINGS[@]}"')
+        r = self.shell('install_user_tools; printf "N:%s\\n" "${_RESULT_NOTES[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("      npm error code EACCES", r.stdout)
-        self.assertIn("W:failed to install: example-tool (npm) — npm error code EACCES", r.stdout)
+        self.assertIn("N:failed to install: example-tool (npm) — npm error code EACCES", r.stdout)
 
     def test_empty_lists_do_not_install_managers(self):
         self.plan("npm-install.list", "")

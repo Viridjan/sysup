@@ -1121,6 +1121,7 @@ Gotchas when linting these scripts:
 - The scripts are `set -euo pipefail`, so `var=$(cmd)` **exits before** any `rc=$?` or
   error branch below it. Where the failure is the signal (`pacman -Dk`, `aur_check`),
   guard with `|| true` or `|| rc=$?` — otherwise the handling code is unreachable.
+- Colours (2026-12-18, user): bold blue `==>` = a step starts (`info`, the only output live during a check), blue `  ->` = note, no action (`note`), green = done (`ok`), yellow `[!]` = warning (`warn`, recap), red `[✗]` = failed (`_failw`: recap row only, not also a warning) or fatal (`die`), cyan = sections and questions.
 - `warn()` only captures its own `$*` into the `WARNINGS[]` recap array — anything
   `echo`'d on a separate line after it is printed live but silently dropped from the
   end-of-run summary. Fold detail into the `warn` call itself (`warn "... : $detail"`),

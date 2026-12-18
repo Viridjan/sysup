@@ -15,8 +15,13 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 
+# Colours, one meaning each (2026-12-18, pacman style): bold blue ==> a step starts (shown live during a check),
+# blue -> a note under it (no action needed), green = done, yellow [!] = warning (recap), red [✗] = failed or
+# fatal, cyan = sections and questions.
 RED='\033[0;31m'; YEL='\033[0;33m'; GRN='\033[0;32m'; BLU='\033[0;34m'; CYN='\033[0;36m'; NC='\033[0m'
-info()    { echo -e "${BLU}==> $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BLU}==> $*${NC}" >&"$_LIVE_FD"; }
+BBLU='\033[1;34m'
+info()    { echo -e "${BBLU}==> $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BBLU}==> $*${NC}" >&"$_LIVE_FD"; }
+note()    { echo -e "${BLU}  ->${NC} $*"; }
 ok()      { echo -e "${GRN}    $*${NC}"; }
 warn()    { echo -e "${YEL}[!] $*${NC}"; WARNINGS+=("$*"); }
 die()     { echo -e "${RED}[✗] $*${NC}" >&2; exit 1; }
@@ -86,7 +91,7 @@ _ensure_plan() {
             die "${err:-could not build the run plan (sysup.py plan)}"
         fi
         # The only stderr on success: the one-time config migration notice.
-        [[ -z "$err" ]] || info "$err"
+        [[ -z "$err" ]] || note "$err"
     fi
     if [[ -r "$SYSUP_PLAN_DIR/env" ]]; then
         # shellcheck source=/dev/null
@@ -166,7 +171,8 @@ _record() {
 }
 # A command the user asked for failed: record it (nonzero recap) and warn.
 # Plain warn is for intentional skips (tool missing, profile, declined).
-_failw() { _record "$1" fail "$2"; warn "$2"; }
+# A failure is red, and the recap shows it once, on its row (it was a yellow warning too, so twice).
+_failw() { _record "$1" fail "$2"; echo -e "${RED}[✗] $2${NC}"; }
 
 # ─── Post-run fixes ──────────────────────────────────────
 # Problems with a known fix are queued while the run goes; before the recap,
@@ -223,7 +229,7 @@ _offer_fixes() {
         if "_fix_${f%%$'\t'*}" "${f#*$'\t'}"; then fixed=$((fixed + 1)); else left=$((left + 1)); fi
     done
     echo ""
-    info "fixes: $fixed applied, $left left"
+    note "fixes: $fixed applied, $left left"
 }
 
 # System packages a fresh install marks explicit but no list names (drivers,
@@ -257,15 +263,15 @@ prune_unlisted() {
                 { print $2 "\t" $3 "\t" $4 }')
     [[ "$input" == *$'\n'* ]] || { ok "no unlisted apps"; return 0; }   # only the Run row: all protected
     tmp=$(_menu_pick "Uninstall marked" "{ LC_ALL=C pacman -Qi {3} 2>/dev/null || flatpak info {3} 2>/dev/null; } | grep -m3 -E '^ *(Description|Name|Required By)'" \
-        <<< "$input") || { info "nothing changed"; return 0; }
+        <<< "$input") || { note "nothing changed"; return 0; }
     while IFS=$'\t' read -r n _; do
         [[ -n "$n" && "$n" != RUN ]] || continue
         grep -qxF "$n" <<< "$tmp" && pick+=("$n")
     done <<< "$input"
-    (( ${#pick[@]} )) || { info "nothing marked, nothing changed"; return 0; }
+    (( ${#pick[@]} )) || { note "nothing marked, nothing changed"; return 0; }
     printf '    %s\n' "${pick[@]#*:}"
     _confirm "Uninstall these ${#pick[@]} (pacman ones only if nothing needs them)? [y/N]" \
-        || { info "nothing changed"; return 0; }
+        || { note "nothing changed"; return 0; }
     local plan; plan=$(mktemp -d) || return 0
     for n in "${pick[@]}"; do [[ "$n" == paru:* ]] && printf '%s\n' "${n#paru:}"; done > "$plan/paru-demote.list"
     SYSUP_PLAN_DIR="$plan" _demote_packages
@@ -305,7 +311,7 @@ _fix_stow() {
     dir=${args[0]}; args=("${args[@]:1}"); pkg=${args[-1]}
     for i in "${!args[@]}"; do [[ "${args[i]}" == -t ]] && target=${args[i+1]}; done
     targets=$(cd "$dir" && LC_ALL=C stow -n "${args[@]}" 2>&1 | _conflict_paths) || true
-    [[ -n "$targets" ]] || { info "stow '$pkg': no conflicts left"; return 1; }
+    [[ -n "$targets" ]] || { note "stow '$pkg': no conflicts left"; return 1; }
     # fd 4: the prompts below read stdin.
     while IFS= read -r t <&4; do
         [[ -n "$t" && "$t" != /* && "/$t/" != *"/../"* ]] || continue
@@ -407,7 +413,7 @@ _remove_orphans() {
     [[ -r "$known" ]] || { warn "orphan removal skipped: no known-packages.list in the plan"; return 0; }
     if (( $# )); then list=$1; else list=$(pacman -Qdtq 2>/dev/null || true); _warn_listed_orphans "$list"; fi
     for o in $list; do
-        if _is_protected "$o"; then info "protected orphan kept: $o"; continue; fi
+        if _is_protected "$o"; then note "protected orphan kept: $o"; continue; fi
         grep -qxF -- "$o" "$known" && continue
         keep+=("$o")
     done
@@ -688,7 +694,7 @@ _sudo_prime() {
             ok "root access granted"
         elif [[ "$err" == *"timed out reading password"* ]]; then
             # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
-            info "password not entered: root steps will ask again"; return 0
+            note "password not entered: root steps will ask again"; return 0
         else
             warn "no sudo ticket: steps that need root will fail${err:+ (${err##*$'\n'})}"; return 0
         fi
@@ -832,7 +838,7 @@ _needs_run() {
 # A root step in an audit needs a terminal or a valid sudo ticket; else an info line
 # ("$1 — needs sudo ...") and return 1, so it waits for the next terminal audit.
 _sudo_ready() {
-    [[ -t 0 ]] || sudo -n true 2>/dev/null || { info "$1 — needs sudo, runs in the next terminal audit"; return 1; }
+    [[ -t 0 ]] || sudo -n true 2>/dev/null || { note "$1 — needs sudo, runs in the next terminal audit"; return 1; }
 }
 # Exactly this package is installed (`pacman -Qq X` also answers for a package that provides X).
 _pkg_has() { [[ "$(pacman -Qq -- "$1" 2>/dev/null)" == "$1" ]]; }
@@ -1109,7 +1115,7 @@ _aur_estimate_text() {
 _estimate_aur_builds() {
     local msg
     msg=$(_aur_estimate_text)
-    [[ -z "$msg" ]] || info "$msg"
+    [[ -z "$msg" ]] || note "$msg"
 }
 
 # Run paru (and the makepkg/compiler tree under it) at the lowest CPU priority
@@ -1203,7 +1209,7 @@ _syuu() {
         down=$(grep -oE 'warning: [^ :]+: downgrading from' "$logfile" | awk '{ sub(/:$/, "", $2); print $2 }' | sort -u | tr '\n' ' ') || true
         if [[ -n "$down" ]]; then
             # Handled, nothing to do (2026-12-15, user: info, not a warning); a failed retry still fails full-upgrade.
-            info "kept ${down% }: a repo only has an older version that would break other packages — upgrading without downgrades"
+            note "kept ${down% }: a repo only has an older version that would break other packages — upgrading without downgrades"
             rc=0
             LC_MESSAGES=C LC_TIME=C _paru_log "$logfile" "${args[@]/#-Syuu/-Syu}" || rc=$?
         fi
@@ -2132,7 +2138,7 @@ _ini_settings() {
         [[ $sec != - ]] || sec=; [[ $val != - ]] || val=; [[ $app != - ]] || app=
         file=${file/#\~/$HOME}
         if [[ -n "$app" ]] && pgrep -x "$app" >/dev/null; then
-            info "$app running — $key not checked (quit it and rerun)"
+            note "$app running — $key not checked (quit it and rerun)"
         elif mkdir -p "${file%/*}" && : >>"$file" && before=$(<"$file") && _ini_set "$file" "$sec" "$key" "$val"; then
             # One summary line, changed keys only: 40 KDE shortcut lines filled the deploy output (2026-12-18, user).
             [[ "$(<"$file")" != "$before" ]] || continue
@@ -2374,17 +2380,17 @@ restore_dotset() {
     rel=${SYSUP_DOTSET_DIR#"$DOTS_DIR"/}; set=${rel##*/}
     commit=$(git -C "$DOTS_DIR" rev-parse -q --verify "refs/tags/backup/$set/$n^{commit}") \
         || die "no backup/$set/$n yet — backups are made before deploy, dms-import and git export"
-    info "backup/$set/$n: $(git -C "$DOTS_DIR" log -1 --format='%cs %s' "$commit")"
+    note "backup/$set/$n: $(git -C "$DOTS_DIR" log -1 --format='%cs %s' "$commit")"
     if git -C "$DOTS_DIR" diff --quiet "$commit" -- "$rel"; then
         ok "$rel already matches backup $n"; return 0
     fi
     git -C "$DOTS_DIR" --no-pager diff --stat "$commit" -- "$rel"
     _confirm "Restore $rel from backup $n? The current state becomes backup 1. [y/N]" \
-        || { info "nothing changed"; return 0; }
+        || { note "nothing changed"; return 0; }
     _backup_dotset work restore || die "backup failed — restore cancelled"
     if git -C "$DOTS_DIR" restore --source="$commit" --worktree -- "$rel"; then
         ok "restored $rel from backup $n (not committed — review with git diff)"
-        info "DMS overrides are copies: run 'sysup --actions dms-import' to apply them"
+        note "DMS overrides are copies: run 'sysup --actions dms-import' to apply them"
     else
         _failw restore "git restore from backup $n failed"
     fi
@@ -2487,7 +2493,7 @@ deploy_dotfiles() {
     }
 
     if [[ -z "${SYSUP_DOTSET_DIR:-}" ]]; then
-        info "dotfile set: none — only scripts linked"
+        note "dotfile set: none — only scripts linked"
     else
         cd "$SYSUP_DOTSET_DIR" || die "cannot cd to dotfile set $SYSUP_DOTSET_DIR"
         local pkg
@@ -2507,7 +2513,7 @@ deploy_dotfiles() {
                     if [[ -d "$HOME/.local/share/torbrowser/tbb" ]]; then
                         _deploy_pkg --restow --no-folding -t "$HOME" "$pkg" "$pkg" || true
                     else
-                        info "$pkg: Tor Browser not downloaded yet (start it once) — linked on a later run"
+                        note "$pkg: Tor Browser not downloaded yet (start it once) — linked on a later run"
                     fi ;;
                 *)            _deploy_pkg --restow -t "$HOME" "$pkg" "$pkg" && _warn_unfolded "$pkg" ;;
             esac
@@ -2610,7 +2616,7 @@ _apply_kde_theme() {
             bash "$_KDE_THEME_DIR/install.sh" lookfeel \
                 || { _failw kde-theme "could not apply the Plasma theme"; return 0; }
         else
-            info "later: System Settings > Global Theme > Windows Modern"
+            note "later: System Settings > Global Theme > Windows Modern"
         fi
     fi
     _mark_done kde-theme-applied
@@ -2723,7 +2729,7 @@ _adopt_backup() {
         # Only an outdated copy of the repo file, not an edit: the newer repo version stays.
         # Moving it away leaves nothing to adopt (root-owned targets are adopted as they are).
         if [[ "$target" == "$HOME" ]] && _old_repo_version "$src" "$repo_src"; then
-            rm -f -- "$src" && info "$t: older repo version, the current one is kept"
+            rm -f -- "$src" && note "$t: older repo version, the current one is kept"
         fi
     done <<< "$_targets"
     ok "adopt backups in $dest"
@@ -2804,7 +2810,7 @@ _add_groups() {
     list=$(_plan_list groups.list) || return 0
     while IFS= read -r g; do
         [[ -n "$g" ]] || continue
-        getent group "$g" &>/dev/null || { info "group $g does not exist — skipped"; continue; }
+        getent group "$g" &>/dev/null || { note "group $g does not exist — skipped"; continue; }
         [[ " $(id -nG "$USER") " != *" $g "* ]] || continue
         if sudo usermod -aG "$g" "$USER"; then ok "added $USER to group $g (applies at the next login)"
         else _failw groups "could not add $USER to group $g"; fi
@@ -2862,7 +2868,7 @@ enable_services() {
             grep -qxF "$kind $u" <<< "$now" && continue
             local tag="$u"; [[ "$kind" == user ]] && tag="$u (user)"
             if ! _sc "$kind" cat "$u" &>/dev/null; then
-                info "no longer installed, forgotten: $tag"
+                note "no longer installed, forgotten: $tag"
             elif _sc "$kind" disable "$u"; then
                 ok "disabled (no longer listed): $tag"
             else
@@ -3532,7 +3538,7 @@ dms_export() {
         if cat "$new" > "$repo"; then ok "saved: $f"; n=$((n + 1)); else _failw dms-export "could not write $f"; fi
     done
     rm -f "$new"
-    info "skipped (auto-generated, repo copy is authoritative): ${DMS_AUTO[*]}"
+    note "skipped (auto-generated, repo copy is authoritative): ${DMS_AUTO[*]}"
     if (( n )); then ok "DMS config: $n file(s) saved into the repo (commit niri/dms/)"; else ok "DMS config: nothing new here"; fi
 }
 
@@ -3631,7 +3637,7 @@ _run_pinned_sh() {
             return 1
         fi
     elif [[ ! -f "$dir/$key" ]]; then
-        info "first run of $url (sha256 $(sha256sum < "$tmp" | cut -c1-16)) — recorded for next time"
+        note "first run of $url (sha256 $(sha256sum < "$tmp" | cut -c1-16)) — recorded for next time"
     fi
     # Recorded before it runs: a failed first run still pins what was fetched, so a changed script is caught next time.
     mv -f "$tmp" "$dir/$key" || return 1
@@ -3644,7 +3650,7 @@ _run_pinned_sh() {
 _codex_skills() {
     local inst="$HOME/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py" repo path out
     [[ -s "$SYSUP_PLAN_DIR/codex-skills.list" ]] || return 0
-    [[ -f "$inst" ]] || { info "Codex skill installer not there yet — Codex skills skipped"; return 0; }
+    [[ -f "$inst" ]] || { note "Codex skill installer not there yet — Codex skills skipped"; return 0; }
     while read -r repo path _ <&3; do
         [[ -n "$path" ]] || continue
         [[ ! -d "$HOME/.codex/skills/${path##*/}" ]] || continue
@@ -4279,7 +4285,7 @@ check_modified_configs() {
 # The running kernel is one this machine lists: /usr/lib/modules/<release>/pkgbase names its package. Was the Surface's check only (2026-12-15).
 check_kernel() {
     local mods=${SYSUP_MODULES:-/usr/lib/modules} plan="$SYSUP_PLAN_DIR/paru-install.list" run f k ours=()
-    run=$(cat "$mods/$(uname -r)/pkgbase" 2>/dev/null) || { info "package of kernel $(uname -r) unknown — kernel check skipped"; return 0; }
+    run=$(cat "$mods/$(uname -r)/pkgbase" 2>/dev/null) || { note "package of kernel $(uname -r) unknown — kernel check skipped"; return 0; }
     for f in "$mods"/*/pkgbase; do   # installed kernels the lists name
         k=$(<"$f") && grep -qxF -- "$k" "$plan" 2>/dev/null && ours+=("$k")
     done
@@ -4353,7 +4359,7 @@ _offer_app_review() {
         h) rows=$kept ;;
         *) return 0 ;;
     esac
-    [[ -n "$rows" ]] || { info "app review: no apps in that list"; return 0; }
+    [[ -n "$rows" ]] || { note "app review: no apps in that list"; return 0; }
     f=$(mktemp) || return 0
     printf '%s\n' "$rows" > "$f"
     if ! ( export -f _review_show _review_mark
@@ -4361,7 +4367,7 @@ _offer_app_review() {
                  --header='r: to remove   k: to keep   (again: clear)   Enter: save   q: cancel' \
                  --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f')+down" \
                  --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f')+down" >/dev/null ); then
-        info "app review: nothing changed"
+        note "app review: nothing changed"
     else
         while IFS=$'\t' read -r app mark label; do
             [[ "$mark" == remove ]] && _is_protected "$app" || continue
@@ -4442,7 +4448,7 @@ report_lynis() {
 check_lynis_age() {
     command -v lynis &>/dev/null || return 0
     _needs_run lynis-report.dat 90d || return 0
-    info "Lynis: no audit in 90 days — sysup --actions lynis"
+    note "Lynis: no audit in 90 days — sysup --actions lynis"
 }
 
 # ─── Maintenance: foreign packages + orphan removal ──────
@@ -4474,7 +4480,7 @@ check_foreign_orphans() {
         # Not a warning (2026-12-08, user: it showed in every report): --update removes
         # orphans before upgrading anyway (_remove_orphans).
         local -a ol; read -ra ol <<< "${orphans//$'\n'/ }"
-        info "${#ol[@]} orphan(s) left — the next --update removes them"; return
+        note "${#ol[@]} orphan(s) left — the next --update removes them"; return
     fi
     _remove_orphans "$(echo $orphans)"
 }
@@ -4886,7 +4892,7 @@ check_disk_health() {
             elif grep -qE 'PASSED|result: OK' <<< "$out"; then
                 ok "disk /dev/$name: SMART health PASSED"
             else
-                info "disk /dev/$name: no SMART health status"
+                note "disk /dev/$name: no SMART health status"
             fi
         done 3< <(lsblk -dno NAME,TYPE 2>/dev/null || true)
     fi
@@ -4954,7 +4960,7 @@ check_malware_scan() {
     elif (( rc == 0 )); then
         ok "ClamAV: nothing found"
     elif grep -q 'No supported database files' "$out"; then
-        info "ClamAV: no signatures yet (clamav-freshclam-once.timer downloads them) — scan waits"
+        note "ClamAV: no signatures yet (clamav-freshclam-once.timer downloads them) — scan waits"
         return 0
     elif (( rc == 2 )) && ! grep -qiE 'error|malformed' < <(grep -Ev "Permission denied|Access denied|Can't open" "$out" || true); then
         # Exit 2 = some file couldn't be read (a root-only file in ~/Shared): the rest was
@@ -5025,7 +5031,7 @@ check_arch_audit() {
     else
         ok "arch-audit: no pending security fixes"
     fi
-    (( open <= 0 )) || info "arch-audit: $open package(s) with advisories not fixed upstream yet (arch-audit lists them)"
+    (( open <= 0 )) || note "arch-audit: $open package(s) with advisories not fixed upstream yet (arch-audit lists them)"
 }
 
 # An upgrade deletes the running kernel's modules: USB devices plugged in later are not detected.
@@ -5125,7 +5131,7 @@ dotfiles_save() {
     dms_export
     deploy_dotfiles
     check_local_changes
-    if [[ -z "$_LOCAL_DIFF" ]]; then info "nothing new to report"
+    if [[ -z "$_LOCAL_DIFF" ]]; then note "nothing new to report"
     elif [[ -z "${SYSUP_REPORT_URL:-}" ]]; then warn "reports are off on this PC: the changes are only in the repo folder"
     else _REPORT_STOW=true; fi
 }
@@ -5247,7 +5253,7 @@ dotfiles_upload() {
     fi
     changes=$(git -C "$DOTS_DIR" status --porcelain) \
         || { _record "dotfiles-upload" fail "cannot read repository status"; return 0; }
-    info "Upload destination: $remote/${merge_ref#refs/heads/} (local branch: $branch)"
+    note "Upload destination: $remote/${merge_ref#refs/heads/} (local branch: $branch)"
     _backup_dotset head export
     if [[ -n "$changes" ]]; then
         printf '%s\n' "$changes"
@@ -5271,7 +5277,7 @@ dotfiles_upload() {
         git -C "$DOTS_DIR" commit -m "$message" \
             || { _record "dotfiles-upload" fail "commit failed; nothing pushed"; return 0; }
     else
-        info "No file changes; upload any existing local commits"
+        note "No file changes; upload any existing local commits"
         git -C "$DOTS_DIR" --no-pager log -5 --oneline
         if ! _confirm "Push $branch to $remote/${merge_ref#refs/heads/}? [y/N]"; then
             _record "dotfiles-upload" skip "push declined"
@@ -5494,7 +5500,7 @@ bootstrap() {
         _package_preflight
     fi
     _stow_first
-    info "phases active: $({ for _p in sources install dotfiles configure audit; do _skipped "$_p" || printf '%s ' "$_p"; done; })"
+    note "phases active: $({ for _p in sources install dotfiles configure audit; do _skipped "$_p" || printf '%s ' "$_p"; done; })"
     _run_phase "sources"   phase_sources
     _run_phase "install"   phase_install
     _run_phase "dotfiles"  phase_dotfiles
@@ -5543,10 +5549,10 @@ _pkg_cmd() {
         if _py add "$where" "$src" "$n" "$to"; then ok "$n ($src) → $where"; else rc=1; fi
     done
     case "$where" in
-        shared)  info "now commit packages.toml" ;;
-        machine) info "now commit profiles/$to.toml" ;;
-        apps)    info "now commit apps/$to.toml" ;;
-        all-apps) info "now commit apps/" ;;
+        shared)  note "now commit packages.toml" ;;
+        machine) note "now commit profiles/$to.toml" ;;
+        apps)    note "now commit apps/$to.toml" ;;
+        all-apps) note "now commit apps/" ;;
     esac
     return $rc
 }
@@ -5672,7 +5678,7 @@ _steam_no_bigpicture() {
     local reg="$HOME/.steam/registry.vdf" f
     [[ -f "$reg" ]] || return 0
     if pgrep -x steam >/dev/null; then
-        info "Steam running — Big Picture settings not checked (quit Steam and rerun)"
+        note "Steam running — Big Picture settings not checked (quit Steam and rerun)"
         return 0
     fi
     _vdf_set "$reg" Registry/HKCU/Software/Valve/Steam StartupMode 7 \
@@ -6100,7 +6106,7 @@ _menu_run() {
     else
         bash "$@" || rc=$?
     fi
-    (( rc == 0 )) && ok "done" || echo -e "${YEL}[!] sysup exited with status $rc${NC}"
+    (( rc == 0 )) && ok "done" || echo -e "${RED}[✗] sysup exited with status $rc${NC}"
     return "$rc"
 }
 
