@@ -36,7 +36,7 @@ class FixtureCase(unittest.TestCase):
             self.mock(name, 'printf "%s\\n" "$0 $*" >> "$CALLS"; exit 97')
         self.mock("codex", "exit 0")
         self.mock("getent", "exit 0")  # DNS up unless a test says otherwise
-        self.env = {**os.environ, "HOME": str(self.home), "PATH": str(self.bin),
+        self.env = {**os.environ, "HOME": str(self.home), "PATH": str(self.bin), "NO_COLOR": "1",
                     "SYSUP_DOTS": str(self.home / "Projects/dots"),
                     "HOSTNAME": "desktop", "XDG_STATE_HOME": str(self.home / ".state"),
                     "CALLS": str(self.root / "calls"), "SCRIPT": str(SCRIPT)}
@@ -246,6 +246,7 @@ update
 
     def test_a_failure_is_red_and_shown_once(self):
         # 2026-12-18, user: colours. A failure was a yellow warning too, so the recap listed it twice.
+        self.env.pop("NO_COLOR")
         r = self.shell('_failw npm "failed to install: x"; note "a note"; print_recap')
         self.assertIn("\033[0;31m[✗] failed to install: x", r.stdout)
         self.assertEqual(r.stdout.count("failed to install: x"), 2, r.stdout)   # live + recap row
@@ -254,7 +255,11 @@ update
 
     def test_long_lists_become_columns(self):
         # 2026-12-18, user: one line when it fits, else label + columns.
+        self.env.pop("NO_COLOR")
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
+        # 2026-12-18, user: the task green, the items in the normal colour
+        self.assertIn("\033[0;32m    stowed:\033[0m a, b", r.stdout)
+        self.assertIn("\n        alpha    beta", r.stdout)
         out = r.stdout.replace("\033[0;32m", "").replace("\033[0m", "")
         self.assertIn("    stowed: a, b\n", out)
         self.assertIn("    stowed (6):\n        alpha    beta     gamma\n        delta    epsilon  zeta\n", out)

@@ -198,7 +198,7 @@ class AuditTests(EtcCase):
         r = self.shell('check_disk_health </dev/null; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertIn("SMART health check FAILED", r.stdout)
         self.assertIn("btrfs error counter on /: [/dev/sda2].write_io_errs   3", r.stdout)
-        self.assertEqual(sum("write_io_errs   3" in l and not l.startswith("\x1b") for l in r.stdout.splitlines()), 1, "same counter on two mounts is one warning")
+        self.assertEqual(sum("write_io_errs   3" in l and not l.startswith("[!]") for l in r.stdout.splitlines()), 1, "same counter on two mounts is one warning")
         self.assertNotIn("flush_io_errs", r.stdout)
 
     def test_disk_health_waits_without_terminal_or_sudo_ticket(self):

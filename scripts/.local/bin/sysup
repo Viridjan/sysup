@@ -20,9 +20,12 @@ set -euo pipefail
 # fatal, cyan = sections and questions.
 RED='\033[0;31m'; YEL='\033[0;33m'; GRN='\033[0;32m'; BLU='\033[0;34m'; CYN='\033[0;36m'; NC='\033[0m'
 BBLU='\033[1;34m'
+# NO_COLOR (no-color.org) set: plain text (the tests set it).
+[[ -z "${NO_COLOR:-}" ]] || { RED=''; YEL=''; GRN=''; BLU=''; CYN=''; NC=''; BBLU=''; }
 info()    { echo -e "${BBLU}==> $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BBLU}==> $*${NC}" >&"$_LIVE_FD"; }
 note()    { echo -e "${BLU}  ->${NC} $*"; }
-ok()      { echo -e "${GRN}    $*${NC}"; }
+# "task: items": the task green, what it acted on in the normal colour (2026-12-18, user).
+ok()      { local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
 warn()    { echo -e "${YEL}[!] $*${NC}"; WARNINGS+=("$*"); }
 die()     { echo -e "${RED}[✗] $*${NC}" >&2; exit 1; }
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
@@ -49,7 +52,7 @@ _ok_items() {
     for (( n = 0; n < $#; n += cols )); do
         row=""
         for i in "${@:n+1:cols}"; do row+="$i$(printf '%*s' $(( w - ${#i} + 2 )) '')"; done   # printf pads bytes, not → chars
-        echo -e "${GRN}        ${row%"${row##*[! ]}"}${NC}"
+        echo "        ${row%"${row##*[! ]}"}"
     done
 }
 section() { _ok_flush; echo -e "\n${CYN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"; \
