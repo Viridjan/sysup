@@ -1870,7 +1870,9 @@ _review_aur_updates() {
             base=${base%/.SRCINFO}; base=${base##*/}
         fi
         if [[ -z "$base" || ! -d "$clones/$base/.git" ]]; then
-            warn "AUR review: no earlier copy of $pkg on this PC, so its update could not be compared"
+            # paru keeps the build files (PKGBUILD) of what it built in ~/.cache/paru/clone; no copy = no diff (2026-12-18, user).
+            old=${line#"$pkg "}; old=${old%% -> *}; new=${line##* -> }
+            warn "AUR review: $pkg $old → $new not checked: no saved build files of $old in ~/.cache/paru/clone to compare with (installed before sysup kept them). It upgrades anyway; the next update is checked. Changes: https://aur.archlinux.org/cgit/aur.git/log/?h=$pkg"
             continue
         fi
         if ! timeout 120 git -C "$clones/$base" fetch -q origin 2>/dev/null; then

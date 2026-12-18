@@ -1040,7 +1040,8 @@ _syuu''')
     def test_update_without_an_earlier_copy_is_named(self):
         for copies in ("rm -rf ~/.cache/paru/clone/evil", "rm -rf ~/.cache/paru/clone"):
             r = self.shell(copies + '; INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
-            self.assertIn("no earlier copy of evil", r.stdout, r.stderr)
+            self.assertIn("evil 1-1 → 2-1 not checked: no saved build files of 1-1", r.stdout, r.stderr)
+            self.assertIn("aur.git/log/?h=evil", r.stdout)
             self.assertIn("FLAGGED=[]", r.stdout)
 
     def test_stalled_fetch_times_out_and_leaves_the_update_out(self):
