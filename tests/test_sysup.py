@@ -1417,6 +1417,22 @@ class ReviewFollowupTests(FixtureCase):
         # "py setup" = the Setup rows every menu start reads
         return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py setup"]
 
+    def test_a_ticks_everything_and_lists_cycle(self):
+        # 2026-12-18, user: a = select all in every menu; Up/Down wrap around.
+        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; in=$(cat)\n'
+                         'n=$(cat "$CALLS.n" 2>/dev/null || echo 0); echo $((n+1)) > "$CALLS.n"\n'
+                         'if [ "$n" = 0 ]; then echo ALL; grep "^check\t" <<< "$in"; else grep "^run\t" <<< "$in"; fi')
+        r = self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu; echo RC=$?")
+        log = Path(self.env["CALLS"]).read_text()
+        self.assertIn("run --check --deep", log, r.stdout + r.stderr)
+        self.assertIn("run --update --clean --rebuild --launchers", log)
+        first = [l for l in log.splitlines() if l.startswith("fzf ")][0]
+        self.assertIn("--cycle", first)
+        self.assertIn("a:print(ALL)+accept", first)
+        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
+        self.shell('_menu_pick Save true <<< "" || true')
+        self.assertIn("echo deselect-all || echo select-all", Path(self.env["CALLS"]).read_text().splitlines()[-1])
+
     def test_space_ticks_in_every_picker(self):
         # 2026-12-18, user: Space ticks like Enter; in the main menu it never runs or opens a screen.
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')

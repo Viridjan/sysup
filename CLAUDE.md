@@ -859,7 +859,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_setup` (`fzf --multi` over
   `sysup.py menu IDS` = `setup_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
   `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
-  are marked; Enter or Space marks, the top `▶ Run` row, Ctrl-R or r runs; Space also ticks main-menu options and desktops, never runs or opens a screen; r also runs the main menu, 2026-12-18, but not in the uninstall/save pickers). Every other ID must be covered by a main-menu row, a test checks.
+  are marked; Enter or Space marks, the top `▶ Run` row, Ctrl-R or r runs; Space also ticks main-menu options and desktops, never runs or opens a screen; a = all (multi pickers: select-all, again deselect-all; main menu: every activity + option, Dotfiles kept; desktops: all, again niri alone), every list wraps (`--cycle`), 2026-12-18; r also runs the main menu, 2026-12-18, but not in the uninstall/save pickers). Every other ID must be covered by a main-menu row, a test checks.
   Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and

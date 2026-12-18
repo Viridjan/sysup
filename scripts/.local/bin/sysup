@@ -5859,12 +5859,15 @@ _status() {
 # Bare sysup in a terminal: a menu loop. Each choice runs as a child sysup
 # (same lock, recap and self-update as the command line), then the menu comes
 # back. No search line; q (or Esc) quits on the main screen and goes back on the others.
-_MENU_FZF=(--no-input --bind=q:abort --reverse --delimiter='\t' --with-nth=2)
+# --cycle: Up on the first row goes to the last, Down on the last to the first (2026-12-18, user).
+_MENU_FZF=(--no-input --bind=q:abort --reverse --cycle --delimiter='\t' --with-nth=2)
+# a on a single-choice screen: fzf prints ALL above the row, the screen ticks everything (again: unticks).
+_MENU_ALL_KEY='a:print(ALL)+accept'
 # Single-choice screens: rows are ID, label, description; the description of the selected
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0 tick_all every
     setup=$(_py setup) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
@@ -5898,10 +5901,20 @@ _menu() {
         # r runs, like Enter on ▶ Run (2026-12-18, user).
         # Space ticks options too, but never runs or opens a screen (2026-12-18, user).
         mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" --bind='r:pos(1)+accept' --with-shell='bash -c' \
-                  --bind='space:transform(case {1} in run|profile|setup|repos) ;; *) echo accept ;; esac)' \
-                  --header='Enter: tick, open or run   Space: tick   r: run   q: quit' <<< "$rows") || return 0
+                  --bind='space:transform(case {1} in run|profile|setup|repos) ;; *) echo accept ;; esac)' --bind="$_MENU_ALL_KEY" \
+                  --header='Enter: tick, open or run   Space: tick   a: all   r: run   q: quit' <<< "$rows") || return 0
+        tick_all=false; [[ $mode != ALL$'\n'* ]] || { tick_all=true; mode=${mode#ALL$'\n'}; }
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
+        # a: every activity and option ticked, or all unticked when they already are (Dotfiles keeps its pull/push choice).
+        if $tick_all; then
+            every=true
+            for o in check --deep update --clean --rebuild --launchers; do [[ "$on" == *" $o "* ]] || every=false; done
+            for o in check --deep update --clean --rebuild --launchers; do
+                on=${on/ $o / }; $every || on+="$o "
+            done
+            continue
+        fi
         # For a first run.
         opts=(); [[ "$on" != *" --clean "* ]] || opts=(--clean)
         case "$mode" in
@@ -6041,10 +6054,12 @@ _first_run_ids() {
 # Prints the marked IDs one per line; fails on Esc.
 _menu_pick() {
     local dn='transform([ -z {1} ] && echo down)' up='transform([ -z {1} ] && echo up)' rk=() rh=""
+    # a: mark every row, or unmark all when all are marked (2026-12-18, user)
+    local ak='a:transform([ "$FZF_SELECT_COUNT" -ge "$FZF_TOTAL_COUNT" ] && echo deselect-all || echo select-all)'
     # r runs only where ▶ is Run (Setup): elsewhere it would uninstall or save (2026-12-18, user).
     [[ $1 != Run ]] || { rk=(--bind='r:pos(1)+accept'); rh=", r"; }
-    fzf "${_MENU_FZF[@]}" --multi --height=80% "${rk[@]}" \
-        --header="Enter/Space/Tab: mark   ▶ $1 or Ctrl-R$rh   q: back" \
+    fzf "${_MENU_FZF[@]}" --multi --height=80% "${rk[@]}" --bind="$ak" \
+        --header="Enter/Space/Tab: mark   a: all   ▶ $1 or Ctrl-R$rh   q: back" \
         --bind="enter:transform([ {1} = RUN ] && echo accept || echo toggle+down)+$dn" \
         --bind="down:down+$dn,ctrl-j:down+$dn,ctrl-n:down+$dn,tab:toggle+down+$dn,space:toggle+down+$dn" \
         --bind="up:up+$up,ctrl-k:up+$up,ctrl-p:up+$up,btab:toggle+up+$up" \
@@ -6173,10 +6188,17 @@ _menu_desktops() {
     while :; do
         rows=$(_py choices desktops) || { _menu_pause; return 0; }
         pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | niri always stays: KDE only comes next to it" }' <<< "$rows" \
-            | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --bind=space:accept --header='Enter/Space: tick   q: back') || return 0
+            | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --bind=space:accept --bind="$_MENU_ALL_KEY" \
+                  --header='Enter/Space: tick   a: all   q: back') || return 0
+        if [[ $pick == ALL$'\n'* ]]; then
+            pick=${pick#ALL$'\n'}
+            # every desktop, or back to niri alone (it always stays) when all are ticked
+            names=$(awk -F'\t' '$3 != "*" { n++ } { print $1 } END { exit n == 0 }' <<< "$rows") || names=niri
+        else
+            names=$(awk -F'\t' -v id="${pick%%$'\t'*}" '($3 == "*") != ($1 == id) { print $1 }' <<< "$rows")
+        fi
         pick=${pick%%$'\t'*}
         pos=$(awk -F'\t' -v id="$pick" '$1 == id { print NR }' <<< "$rows")
-        names=$(awk -F'\t' -v id="$pick" '($3 == "*") != ($1 == id) { print $1 }' <<< "$rows")
         [[ -n "$names" ]] || continue
         # shellcheck disable=SC2086
         _py choose-desktops $names >/dev/null || { warn "could not save the desktop choice"; _menu_pause; }
