@@ -25,7 +25,34 @@ note()    { echo -e "${BLU}  ->${NC} $*"; }
 ok()      { echo -e "${GRN}    $*${NC}"; }
 warn()    { echo -e "${YEL}[!] $*${NC}"; WARNINGS+=("$*"); }
 die()     { echo -e "${RED}[✗] $*${NC}" >&2; exit 1; }
-section() { echo -e "\n${CYN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"; \
+# Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
+# section, the recap or the exit (2026-12-18, user: fewer lines).
+_OKL_KEYS=(); declare -A _OKL=()
+_ok_list() { [[ -n ${_OKL[$1]+x} ]] || _OKL_KEYS+=("$1"); _OKL[$1]+="${_OKL[$1]:+$'\x1f'}$2"; }
+_ok_flush() {
+    local k items=()
+    for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"; _ok_items "$k" "${items[@]}"; done
+    _OKL_KEYS=(); _OKL=()
+}
+# _ok_items LABEL ITEM...: one green line when it fits, else the label and the items in columns
+# (2026-12-18, user: 25 stowed packages made one long wrapped line).
+_ok_items() {
+    local label=$1 line w=0 i n cols row tw; shift
+    # The terminal's width (stdout goes to the log tee, so ask the tty); 100 without one.
+    tw=${COLUMNS:-$( { stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true )}; [[ $tw =~ ^[0-9]+$ ]] || tw=100
+    (( $# )) || return 0
+    line="$label: $(printf '%s, ' "$@")"; line=${line%, }
+    if (( ${#line} + 4 <= tw )); then ok "$line"; return 0; fi
+    for i in "$@"; do (( ${#i} > w )) && w=${#i}; done
+    cols=$(( (tw - 8) / (w + 2) )); (( cols >= 1 )) || cols=1
+    ok "$label ($#):"
+    for (( n = 0; n < $#; n += cols )); do
+        row=""
+        for i in "${@:n+1:cols}"; do row+="$i$(printf '%*s' $(( w - ${#i} + 2 )) '')"; done   # printf pads bytes, not → chars
+        echo -e "${GRN}        ${row%"${row##*[! ]}"}${NC}"
+    done
+}
+section() { _ok_flush; echo -e "\n${CYN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"; \
             echo -e "${CYN}  ▶  ${1^^}${NC}"; \
             echo -e "${CYN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"; }
 
@@ -184,8 +211,29 @@ _fix_tty() { [[ -t 0 ]]; }
 # Every prompt gate: an interactive run (not --yes/timer) on a terminal. Gates that are TTY-only on
 # purpose (menu, --check's sudo prompt, first-run pickers, prune-unlisted) keep _fix_tty / [[ -t 0 ]].
 _can_ask() { $INTERACTIVE && _fix_tty; }
-# Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip).
-_ask() { local r=""; read -rp "    $1 " r || true; FIX_REPLY=${r,,}; }
+# Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip). A countdown runs until the first
+# key: no answer in _ASK_SECS = empty answer, and the questions after it are skipped too (nobody there,
+# 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
+_ASK_SECS=30; _ASK_GONE=false
+_ask() {
+    local r="" c="" rc left=$_ASK_SECS
+    FIX_REPLY=""
+    $_ASK_GONE && return 0
+    printf '    %s \0337' "$1"
+    while :; do
+        printf '\0338\033[K(%ds) ' "$left"
+        rc=0; IFS= read -rsn1 -t 1 c || rc=$?
+        (( rc > 128 )) || break
+        if (( --left <= 0 )); then
+            printf '\0338\033[K\n'; note "no answer in $_ASK_SECS s: skipped, and the questions after it"
+            _ASK_GONE=true; return 0
+        fi
+    done
+    printf '\0338\033[K'
+    if (( rc != 0 )) || [[ -z $c ]]; then echo; return 0; fi   # EOF or Enter
+    printf '%s' "$c"; read -r r || true
+    FIX_REPLY=${c,,}${r,,}
+}
 # The Python helper (plan, unused report, config edits). Found next to this
 # script's real path, so it works from the repo and through the stow link.
 SYSUP_LIB="$(dirname -- "$_SYSUP_SCRIPT")/../lib/sysup"
@@ -618,22 +666,45 @@ _send_report() {
     # Header values go through _redact too (name, host, user) like the body.
     title=$(_redact <<< "$title")
     msg=$(_redact <<< "${#fails[@]} failed, ${#WARNINGS[@]} warnings (profile ${SYSUP_PROFILE:-?})${_TO_REMOVE:+. Apps to remove on $tagline: $_TO_REMOVE}")
-    if curl -fsS --max-time 20 -T "$body" \
-        -H "Title: $title" -H "Tags: $tag" \
-        -H "Filename: sysup-${SYSUP_PROFILE:-unknown}-$(date +%F-%H%M).txt" \
-        -H "Message: $msg" \
-        "$url" >/dev/null 2>&1; then
-        { printf 'sysup: report sent (%s)\n' "$url" >/dev/tty; } 2>/dev/null || true
-    elif ${_REPORT_STOW:-false}; then
-        { echo "sysup: the settings report could not be sent; the next System check sends the changes too" >/dev/tty; } 2>/dev/null || true
+    local fname; fname="sysup-${SYSUP_PROFILE:-unknown}-$(date +%F-%H%M).txt"
+    # A menu run of several steps sends every report after the last one (2026-12-18, user: the
+    # notification came while the update still ran).
+    if [[ -d "${SYSUP_REPORT_QUEUE:-}" ]]; then
+        local q; q=$(mktemp "$SYSUP_REPORT_QUEUE/r.XXXX") || { rm -f "$body"; return 0; }
+        mv -f -- "$body" "$q.txt"
+        printf '%s\n' "$url" "$title" "$tag" "$fname" "$msg" "${_REPORT_STOW:-false}" > "$q"
+        return 0
     fi
+    _post_report "$body" "$url" "$title" "$tag" "$fname" "$msg" "${_REPORT_STOW:-false}"
     rm -f "$body"
     return 0
+}
+
+# _post_report BODY URL TITLE TAG FILENAME MESSAGE STOW: one PUT to the ntfy topic.
+_post_report() {
+    if curl -fsS --max-time 20 -T "$1" -H "Title: $3" -H "Tags: $4" -H "Filename: $5" -H "Message: $6" "$2" >/dev/null 2>&1; then
+        { printf 'sysup: report sent (%s)\n' "$2" >/dev/tty; } 2>/dev/null || true
+    elif $7; then
+        { echo "sysup: the settings report could not be sent; the next System check sends the changes too" >/dev/tty; } 2>/dev/null || true
+    fi
+}
+
+# The reports a menu run's steps queued, in order (one per step), then the queue is gone.
+_send_queued_reports() {
+    local q h=()
+    [[ -d "${1:-}" ]] || return 0
+    for q in "$1"/r.????; do
+        [[ -f "$q" && -f "$q.txt" ]] || continue
+        mapfile -t h < "$q"
+        _post_report "$q.txt" "${h[@]:0:7}"
+    done
+    rm -rf -- "$1"
 }
 
 _PACNEW_SNAP=""
 _cleanup() {
     local _rc=$?
+    _ok_flush
     # A merge cut short (Ctrl-C in pacdiff) may have dropped repos or every Server line.
     if [[ -n "$_PACNEW_SNAP" && -d "$_PACNEW_SNAP" ]]; then
         _restore_lost_repos "$_PACNEW_SNAP" || true
@@ -876,7 +947,7 @@ detect_machine() {
 # ─── Phase 2: Paru ───────────────────────────────────────
 install_paru() {
     if command -v paru &>/dev/null; then
-        ok "already installed: paru"
+        _ok_list "already installed" "paru"
         return
     fi
     info "Installing paru..."
@@ -915,7 +986,7 @@ _active_repo_keys() {
 # ─── Phase 2b: Keyrings ──────────────────────────────────
 reset_keyrings() {
     if ! _needs_run keyrings; then
-        ok "skipped: keyrings (< 48h)"
+        _ok_list "skipped" "keyrings (< 48h)"
         return
     fi
     if _keyrings_ok; then ok "pacman keyrings: fine"; _mark_done keyrings; return; fi
@@ -1481,7 +1552,7 @@ _check_packages_against_malware() {
 
 refresh_mirrors() {
     if ! _needs_run mirrors 30d; then
-        ok "skipped: mirrors (< 30 days)"
+        _ok_list "skipped" "mirrors (< 30 days)"
         return
     fi
 
@@ -1739,7 +1810,7 @@ install_all() {
         while IFS= read -r app; do
             [[ -n "$app" ]] || continue
             if flatpak info "$app" &>/dev/null </dev/null; then
-                ok "already installed: $app"
+                _ok_list "already installed" "$app"
             else
                 local _t0=$SECONDS _sec
                 if _out=$(_to 600 flatpak install -y flathub "$app" 2>&1 </dev/null); then
@@ -2045,7 +2116,7 @@ _user_tools() {
         # Listings print bare names: compare without extras (lightrag-hku[api]).
         # -i: VSCodium extension IDs are case-insensitive (James-Yu.x = james-yu.x).
         if grep -qixF -- "${args[0]%%\[*}" <<< "$have"; then
-            ok "already installed: $pkg ($tool)"
+            _ok_list "already installed" "$pkg ($tool)"
         elif out=$(_to 600 "$@" "${args[@]}" 2>&1 </dev/null); then
             ok "installed: $pkg ($tool)"
         else
@@ -2150,7 +2221,7 @@ _ini_settings() {
         fi
     done 3< <(_plan_list ini.list 2>/dev/null || true)
     for f in "${order[@]}"; do summary+=("$f (${changed[$f]})"); done
-    (( ${#summary[@]} == 0 )) || ok "app settings changed: $(IFS=,; echo "${summary[*]}" | sed 's/,/, /g')"
+    _ok_items "app settings changed" "${summary[@]}"
 }
 
 # Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
@@ -2523,7 +2594,7 @@ deploy_dotfiles() {
     _ini_settings
     _mime_defaults
 
-    (( ${#_stowed[@]} == 0 )) || ok "stowed: $(IFS=,; echo "${_stowed[*]}" | sed 's/,/, /g')"
+    _ok_items stowed "${_stowed[@]}"
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
         warn "stow conflicts left untouched: ${_conflicts[*]}"
     fi
@@ -3602,7 +3673,7 @@ install_dms_plugins() {
     while IFS= read -r plugin || [[ -n "$plugin" ]]; do
         [[ -z "$plugin" || "$plugin" == \#* ]] && continue
         if grep -qE "ID: ${plugin}([[:space:]]|\$)" <<< "$installed"; then
-            ok "already installed: $plugin"
+            _ok_list "already installed" "$plugin"
         else
             if dms plugins install "$plugin" </dev/null 2>/dev/null; then
                 ok "installed: $plugin"; added=true
@@ -3667,7 +3738,7 @@ install_codex() {
     cli=$(command -v codex 2>/dev/null || true)
     [[ -n "$cli" ]] || cli="$HOME/.local/bin/codex"
     if [[ -x "$cli" ]] && "$cli" --version >/dev/null 2>&1; then
-        ok "already installed: Codex"
+        _ok_list "already installed" "Codex"
         return 0
     fi
     if _run_pinned_sh https://chatgpt.com/codex/install.sh \
@@ -3749,7 +3820,7 @@ update_claude_plugins() {
     command -v claude &>/dev/null || return 0
     command -v jq &>/dev/null || { warn "jq missing — Claude plugins not updated"; return 0; }
     # The marketplace refresh alone takes ~15 s; once a day is enough.
-    _needs_run claude-plugins 1d || { ok "skipped: Claude plugins (updated < 24h ago)"; return 0; }
+    _needs_run claude-plugins 1d || { _ok_list "skipped" "Claude plugins (updated < 24h ago)"; return 0; }
     info "Updating Claude Code plugins..."
     local out rc=0
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
@@ -3813,7 +3884,7 @@ update_ollama() {
     for mf in "$DOTS_DIR"/scripts/.local/share/ollama/*.Modelfile; do
         [[ ! "$mf" -nt "$STAMP_DIR/ollama-models" ]] || changed=true
     done
-    if ! $changed && ! _needs_run ollama-models 1d; then ok "skipped: ollama models (updated < 24h ago)"; return 0; fi
+    if ! $changed && ! _needs_run ollama-models 1d; then _ok_list "skipped" "ollama models (updated < 24h ago)"; return 0; fi
     systemctl is-active -q ollama || { warn "ollama not running — model update skipped"; return 0; }
     setup_ollama
     [[ " ${_RESULT_STATES[*]:$start} " == *" fail "* ]] || _mark_done ollama-models
@@ -3848,7 +3919,7 @@ update_projects() {
         head=$(git -C "$dir" rev-parse HEAD) || continue
         stamp="$STAMP_DIR/builds/$name"
         if [[ "$(cat "$stamp" 2>/dev/null || true)" == "$head" ]]; then
-            ok "up to date: $name"
+            _ok_list "up to date" "$name"
             _project_obsolete "$name"
             continue
         fi
@@ -3948,7 +4019,7 @@ setup_fish() {
 
     # Installed tide needs no network: a GitHub API outage used to warn every run.
     if fish -c 'functions -q tide' 2>/dev/null; then
-        ok "already installed: tide"
+        _ok_list "already installed" "tide"
     else
         info "Installing fish plugins (tide)..."
         fish -c 'fisher install IlanCosman/tide@v6' >/dev/null 2>&1 \
@@ -4021,7 +4092,7 @@ setup_claude() {
         full_id="$plugin"
         [[ "$plugin" == *@* ]] || full_id="$plugin@${market##*/}"
         if grep -qxF "$full_id" <<< "$installed"; then
-            ok "already installed: ${plugin%@*}"
+            _ok_list "already installed" "${plugin%@*}"
             continue
         fi
         hint="claude plugin install $plugin --scope user"
@@ -4040,7 +4111,7 @@ setup_claude() {
     # Graphify is distributed as a CLI plus an assistant skill, not a
     # marketplace plugin. The CLI itself is managed by [uv].install.
     if [[ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md" ]]; then
-        ok "already installed: graphify (Claude skill)"
+        _ok_list "already installed" "graphify (Claude skill)"
     elif command -v graphify &>/dev/null; then
         graphify install --platform claude \
             && ok "installed: graphify (Claude skill)" \
@@ -4085,7 +4156,7 @@ _setup_mcps() {
         env=(); [[ -z "$rest" ]] || IFS=$'\t' read -ra env <<< "$rest"
         bin=$(command -v "$cmd") || { warn "$cmd not installed — $name MCP skipped (install phase)"; continue; }
         if out=$(claude mcp get "$name" 2>/dev/null) && grep -qxF "  Command: $bin" <<< "$out"; then
-            ok "already registered: $name (MCP)"
+            _ok_list "already registered" "$name (MCP)"
         # Registered with another command (an old `npx …@latest` line: a download at every start, too slow
         # for Claude's startup timeout, 2026-12-16): replaced.
         elif { [[ -z "$out" ]] || claude mcp remove "$name" -s user &>/dev/null || true; } \
@@ -4096,7 +4167,7 @@ _setup_mcps() {
         fi
         [[ "$codex" == 1 ]] && command -v codex &>/dev/null || continue
         if codex mcp get "$name" &>/dev/null; then
-            ok "already registered: $name (Codex MCP)"
+            _ok_list "already registered" "$name (Codex MCP)"
         elif out=$(_to 60 codex mcp add "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (Codex MCP)"
             [[ "$ms" == - ]] || sed -i "/^\[mcp_servers\.$name\]\$/a startup_timeout_ms = $ms" "$HOME/.codex/config.toml" \
@@ -4207,7 +4278,7 @@ clean_caches() {
     # which may not be installed yet if a fresh bootstrap failed mid-install.
     # Unguarded, it would abort the run before print_recap.
     if _unchanged_since paccache "$_PKG_CACHE"; then
-        ok "skipped: paccache (package cache unchanged since the last clean)"
+        _ok_list "skipped" "paccache (package cache unchanged since the last clean)"
     elif command -v paccache &>/dev/null; then
         sudo paccache -rk2  || { _cache_ok=false; warn "paccache -rk2 failed$(_sudo_cause)"; }
         sudo paccache -ruk0 || { _cache_ok=false; warn "paccache -ruk0 failed$(_sudo_cause)"; }
@@ -4497,7 +4568,7 @@ _rebuild_or_warn() {
 
 check_python_rebuilds() {
     if ! $AUDIT_REBUILD && _unchanged_since python-rebuilds "$_PACMAN_LOCAL"; then
-        ok "skipped: python rebuild check (no package changes since the last clean check)"; return
+        _ok_list "skipped" "python rebuild check (no package changes since the last clean check)"; return
     fi
     info "Checking Python packages needing rebuild..."
     local current_version
@@ -4542,7 +4613,7 @@ check_rebuilds() {
         return
     fi
     if ! $AUDIT_REBUILD && _unchanged_since rebuilds "$_PACMAN_LOCAL"; then
-        ok "skipped: rebuild check (no package changes since the last clean check)"; return
+        _ok_list "skipped" "rebuild check (no package changes since the last clean check)"; return
     fi
     info "Checking for packages needing rebuild..."
     local out
@@ -5044,6 +5115,7 @@ _warn_reboot() {
 
 # ─── Warnings recap ──────────────────────────────────────
 print_recap() {
+    _ok_flush
     # Questions first, so the results stay the last thing on screen (2026-12-14, user).
     _offer_fixes
     _offer_app_review
@@ -5165,7 +5237,13 @@ declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
 # Save live settings to the repo: DMS overrides (not colors).
 export_live_settings() { dms_export; }
 # Steam game launchers out (Big Picture off), then stale app launchers.
-maintain_launchers() { setup_steam_launchers; check_app_launchers; _niri_launcher_hide; }
+# One line for both kinds of removed launchers (2026-12-18, user).
+maintain_launchers() {
+    _GAMES_REMOVED=0; _STALE_REMOVED=0
+    setup_steam_launchers; check_app_launchers
+    ok "launchers removed: $_GAMES_REMOVED game(s), $_STALE_REMOVED stale app(s)"
+    _niri_launcher_hide
+}
 
 # Writes dms.service.d/NAME with the given lines: 0 written (daemon reloaded), 1 unchanged, 2 failed.
 _dms_dropin() {
@@ -5704,7 +5782,7 @@ setup_steam_launchers() {
         grep -qE '^Exec=.*(steam -applaunch |steam://rungameid/)' "$f" || continue
         rm -f "$f" && (( ++removed ))
     done
-    ok "game launchers removed: $removed"
+    _GAMES_REMOVED=$removed
 }
 
 # ─── Maintenance: non-Steam app launcher hygiene ─────────
@@ -5753,14 +5831,7 @@ check_app_launchers() {
         rm -f "$f"
         (( removed++ )) || true
     done < <(find "$apps_dir" -name '*.desktop' -type f -print0 2>/dev/null || true)   # -type f: links point into the repo (or a package), never ours to delete
-    ok "removed: $removed stale (non-Steam) app launcher(s)"
-
-    local missing=0
-    for f in /usr/share/applications/*.desktop; do
-        [[ -f "$f" ]] || continue
-        [[ -e "$apps_dir/$(basename "$f")" ]] || (( missing++ )) || true
-    done
-    ok "$missing installed app(s) not mirrored in ~/.local/share/applications (already visible via /usr/share/applications, informational only)"
+    _STALE_REMOVED=$removed
 }
 
 # Profile, features, one-time actions, last check, dotset backups.
@@ -5839,9 +5910,10 @@ _menu() {
             run)
                 rc=-1
                 SYSUP_RECAP_FILE=$(mktemp) || return; export SYSUP_RECAP_FILE
+                SYSUP_REPORT_QUEUE=$(mktemp -d) || return; export SYSUP_REPORT_QUEUE
                 # Push runs first: an update would replace what it saves. A failed save stops everything.
                 if [[ "$on" == *" push "* ]]; then
-                    _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; return "$r"; }
+                    _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }
                     rc=0
                 fi
                 for id in push check update pull; do
@@ -5860,11 +5932,11 @@ _menu() {
                     for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
                     [[ "$id" != update ]] || urc=$r
-                    (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; return "$r"; }    # Ctrl-C: the rest too
+                    (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }    # Ctrl-C: the rest too
                     (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
                 done
-                if (( rc >= 0 )); then _menu_recap "$SYSUP_RECAP_FILE"; return "$rc"; fi
-                rm -f -- "$SYSUP_RECAP_FILE"; unset SYSUP_RECAP_FILE ;;   # nothing ticked: back to the menu
+                if (( rc >= 0 )); then _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$rc"; fi
+                rm -f -- "$SYSUP_RECAP_FILE"; rm -rf -- "$SYSUP_REPORT_QUEUE"; unset SYSUP_RECAP_FILE SYSUP_REPORT_QUEUE ;;   # nothing ticked: back to the menu
             # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
             setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
                      [[ -n "$setup" ]] || continue

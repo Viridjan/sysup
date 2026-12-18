@@ -252,6 +252,22 @@ update
         self.assertIn("1 failed · 0 warnings", r.stdout)
         self.assertIn("  ->\033[0m a note", r.stdout)
 
+    def test_long_lists_become_columns(self):
+        # 2026-12-18, user: one line when it fits, else label + columns.
+        r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
+        out = r.stdout.replace("\033[0;32m", "").replace("\033[0m", "")
+        self.assertIn("    stowed: a, b\n", out)
+        self.assertIn("    stowed (6):\n        alpha    beta     gamma\n        delta    epsilon  zeta\n", out)
+
+    def test_question_times_out_and_skips_the_rest(self):
+        # 2026-12-18, user: end-of-run questions get a countdown; silence = skip.
+        r = self.shell('_ask "Q? [y/N]" <<< "Yes"; echo "A=[$FIX_REPLY]"; _ASK_SECS=1; /usr/bin/sleep 3 | { _ask "Q?"; echo "B=[$FIX_REPLY]"; _ask "Q2?" <<< y; echo "C=[$FIX_REPLY]"; }')
+        self.assertIn("A=[yes]", r.stdout)
+        self.assertIn("B=[]", r.stdout)
+        self.assertIn("C=[]", r.stdout)
+        self.assertIn("no answer in 1 s", r.stdout)
+        self.assertIn("(1s)", r.stdout)
+
     def test_recap_layout_is_the_same_for_every_command(self):
         # Unselected phases and the phase:/action: prefixes never show; every
         # command ends with the same totals line, even with nothing recorded.
@@ -2281,10 +2297,11 @@ class GameLauncherRemovalTests(FixtureCase):
             (apps / n).write_text(f"[Desktop Entry]\n{ex}\n")
         (self.home / "tracked.desktop").write_text("[Desktop Entry]\nExec=steam -applaunch 1\n")
         (apps / "tracked.desktop").symlink_to(self.home / "tracked.desktop")
-        r = self.shell("_steam_no_bigpicture() { :; }; setup_steam_launchers")
+        r = self.shell("_steam_no_bigpicture() { :; }; check_app_launchers() { _STALE_REMOVED=1; }; _niri_launcher_hide() { :; }; maintain_launchers")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(sorted(p.name for p in apps.iterdir()), ["app.desktop", "tracked.desktop"])
-        self.assertIn("removed: 3", r.stdout)
+        # 2026-12-18, user: games and stale apps on one line
+        self.assertIn("launchers removed: 3 game(s), 1 stale app(s)", r.stdout)
 
 
 class SteamBigPictureTests(FixtureCase):
@@ -3395,6 +3412,18 @@ class FailureReportTests(FixtureCase):
         return self.shell(f'SYSUP_REPORT_URL={url}; LOG_FILE={self.log}; SYSUP_PROFILE=desktop; USER=tester\n'
                           '_record pkg-x fail "build of tester-thing failed"; WARNINGS=("warn one")\n'
                           '_send_report 1')
+
+    def test_menu_steps_send_their_reports_after_the_last_step(self):
+        # 2026-12-18, user: a check's notification came while the update of the same menu run still ran.
+        q = self.root / "queue"; q.mkdir()
+        r = self.shell(f'SYSUP_REPORT_QUEUE={q}; SYSUP_REPORT_URL=https://ntfy.sh/topic; LOG_FILE={self.log}; SYSUP_PROFILE=desktop\n'
+                       '_record pkg-x fail "boom"; _send_report 1; _send_report 1')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(Path(self.env["CALLS"] + ".args").exists())   # nothing sent yet
+        self.assertEqual(len(list(q.glob("r.????"))), 2)
+        self.shell(f"_send_queued_reports {q}")
+        self.assertIn("Title: sysup failed on desktop: pkg-x", Path(self.env["CALLS"] + ".args").read_text())
+        self.assertFalse(q.exists())
 
     def test_report_is_redacted_and_names_the_failure(self):
         r = self.send()

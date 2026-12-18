@@ -1121,6 +1121,7 @@ Gotchas when linting these scripts:
 - The scripts are `set -euo pipefail`, so `var=$(cmd)` **exits before** any `rc=$?` or
   error branch below it. Where the failure is the signal (`pacman -Dk`, `aur_check`),
   guard with `|| true` or `|| rc=$?` — otherwise the handling code is unreachable.
+- Output (2026-12-18, user): repeated `already installed / already registered / skipped / up to date` lines go through `_ok_list LABEL ITEM` and print as one line at the next section, the recap or the exit (`_ok_flush`); `_ok_items LABEL ITEM…` prints one line when it fits the terminal, else the label and the items in columns. End-of-run questions (`_ask`) count down 30 s (`_ASK_SECS`): no answer = skip, and the questions after it are skipped too. A menu run queues each step's ntfy report (`SYSUP_REPORT_QUEUE`) and sends them after the last step.
 - Colours (2026-12-18, user): bold blue `==>` = a step starts (`info`, the only output live during a check), blue `  ->` = note, no action (`note`), green = done (`ok`), yellow `[!]` = warning (`warn`, recap), red `[✗]` = failed (`_failw`: recap row only, not also a warning) or fatal (`die`), cyan = sections and questions.
 - `warn()` only captures its own `$*` into the `WARNINGS[]` recap array — anything
   `echo`'d on a separate line after it is printed live but silently dropped from the

@@ -77,9 +77,7 @@ open it); it only edits Steam's config while Steam is closed.
 ### App launcher cleanup
 
 Removes non-Steam `.desktop` launchers whose target no longer exists (uninstalled
-app, deleted script), and reports installed apps not mirrored into
-`~/.local/share/applications/` (informational — they're already visible via
-`/usr/share/applications/`):
+app, deleted script). One line counts them with the removed Steam game launchers:
 
 ```bash
 sysup --actions launchers   # same action as the Steam cleanup above

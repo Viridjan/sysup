@@ -1186,7 +1186,8 @@ else exit 1; fi
         self.assertNotIn('plugin install', Path(self.env['CALLS']).read_text())
         self.assertNotIn('marketplace add', Path(self.env['CALLS']).read_text())
         self.assertNotIn('BAD_REINSTALL', r.stdout)
-        self.assertIn('already installed: graphify', r.stdout)
+        self.assertIn('graphify (Claude skill)', r.stdout)
+        self.assertEqual(r.stdout.count('already installed:'), 1)   # one line (2026-12-18)
 
     def test_missing_graphify_uses_cli_skill_installer(self):
         self.mock('claude', '[[ "$*" == "plugin list --json" ]] && echo "[]"; exit 0')
