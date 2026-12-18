@@ -1478,7 +1478,8 @@ class SessionPathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             d = Path(home, ".config/environment.d")
             d.mkdir(parents=True)
-            shutil.copy(Path(__file__).resolve().parent.parent / "scripts/.config/environment.d/10-local-bin.conf", d)
+            # Read last: Ubuntu's 99-environment.conf (/etc/environment) sets PATH outright.
+            shutil.copy(Path(__file__).resolve().parent.parent / "scripts/.config/environment.d/10-local-bin.conf", d / "zz-local-bin.conf")
             (d / "99-mark.conf").write_text("SYSUP_TEST_MARK=1\n")
             out = subprocess.run([str(self.GEN)], env={"HOME": home, "XDG_CONFIG_HOME": f"{home}/.config"},
                                  capture_output=True, text=True).stdout
