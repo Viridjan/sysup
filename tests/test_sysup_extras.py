@@ -1481,7 +1481,7 @@ class SessionPathTests(unittest.TestCase):
             shutil.copy(Path(__file__).resolve().parent.parent / "scripts/.config/environment.d/10-local-bin.conf", d)
             out = subprocess.run([str(self.GEN)], env={"HOME": home}, capture_output=True, text=True).stdout
             path = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)["PATH"].split(":")
-            self.assertEqual(path[0], f"{home}/.local/bin")
+            self.assertIn(f"{home}/.local/bin", path)   # other environment.d files (Ubuntu: /snap/bin) may come first
             self.assertIn("/usr/bin", path)
 
 
@@ -1491,6 +1491,7 @@ class KeyboardLayoutTests(FixtureCase):
         self.mock("localectl", f'[[ $1 == status ]] && printf "{current}"; exit 0')
         self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
         feats = "kde" if kde else ""
+        self.env["XDG_CONFIG_HOME"] = str(self.home / ".config")   # CI runners set their own
         return self.shell(f'SYSUP_KEYBOARD="{want}" SYSUP_FEATURES="{feats}"; _keyboard_layout; print_recap')
 
     def calls(self):
