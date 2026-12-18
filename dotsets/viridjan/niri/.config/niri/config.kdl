@@ -383,6 +383,8 @@ recent-windows {
 
 // niri IPC helpers, both machines (packages.toml).
 spawn-at-startup "nirinit"
+// Before the first widgets deploy only. Afterwards cfg/autostart.kdl owns startup.
+spawn-sh-at-startup r#"test -e ~/.config/niri/widgets.qml || case $(uname -n) in vj-desktop|*surface*) exec qs -n -p "$(dirname "$(realpath ~/.config/niri/config.kdl)")/widgets.qml" ;; esac"#
 spawn-at-startup "niri-ws-order"  // workspaces on the monitor in the order declared above
 spawn-at-startup "launcher-ws" "watch"  // launcher apps open where Mod+Space was pressed
 // Nautilus warm in the background: the GNOME portal hands folder/file pickers to it, and a

@@ -306,6 +306,16 @@ class ResolveTests(Tmp):
             self.assertEqual(S.effective(repo)["profile"], "vj_desktop")
         self.assertEqual(S.load_local(self.cfg_path)["profile"], "vj_desktop")
 
+    def test_widget_startup_by_machine(self):
+        repo = S.load_repo(Path(__file__).resolve().parents[1])
+        for name in ("vj_desktop", "vj_surface", "plancia"):
+            cfg = dict(self.cfg, profile=name, apps=repo.profiles[name]["apps"],
+                       desktops=["niri"], dotset="viridjan")
+            plan = S.resolve(repo, cfg)
+            self.assertEqual(plan["autostart"].count("qs -n -p ~/.config/niri/widgets.qml"),
+                             int(name != "plancia"), name)
+            self.assertTrue({"quickshell", "curl"} <= set(plan["paru_install"]))
+
     def test_the_real_lists_fit_together(self):
         repo = S.load_repo(Path(__file__).resolve().parents[1])
         self.assertLessEqual({"niri", "kde"}, set(repo.desktops))

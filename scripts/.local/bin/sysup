@@ -2265,6 +2265,9 @@ _stow_niri_cfg() {
     mkdir -p "$dst/cfg"
     _apply_display
     _niri_keep_live "$dst/config.kdl" "$src/config.kdl" || return 1
+    if [[ -f "$src/widgets.qml" ]]; then
+        _niri_keep_live "$dst/widgets.qml" "$src/widgets.qml" || return 1
+    fi
     for f in "${files[@]}"; do
         [[ ! -f "$mach_src/cfg/$f.kdl" ]] || _niri_keep_live "$dst/cfg/$f.kdl" "$mach_src/cfg/$f.kdl" || return 1
     done
@@ -2313,6 +2316,9 @@ _stow_niri_cfg() {
         cp "$dms_file" "$dst/dms/${dms_file##*/}"
     done
     ln -sf "$src/config.kdl" "$dst/config.kdl"
+    if [[ -f "$src/widgets.qml" ]]; then
+        ln -sfnT "$src/widgets.qml" "$dst/widgets.qml" || return 1
+    fi
 
     for f in "${files[@]}"; do
         [[ -f "$mach_src/cfg/${f}.kdl" ]] && ln -sf "$mach_src/cfg/${f}.kdl" "$dst/cfg/${f}.kdl"

@@ -20,7 +20,7 @@ install = [
     "dux-shell-plugins-git",  # first-party plugins in /usr/share/quickshell/dux-shell/plugins; link the ones to enable into ~/.config/dms/plugins
     "playerctl",
     "udiskie",
-    "quickshell",
+    "quickshell", "curl",  # desktop widgets and Open-Meteo forecasts
     "dux-gop",  # dgop renamed by CachyOS 2026-10-30
     "dux-search-bin",  # dsearch-bin renamed (2026-11-10)
     "xdotool",

@@ -2005,12 +2005,14 @@ class DotsetTests(FixtureCase):
         dotset = self.root / "set"
         (dotset / "niri/.config/niri").mkdir(parents=True)
         (dotset / "niri/.config/niri/config.kdl").write_text("main")
+        (dotset / "niri/.config/niri/widgets.qml").write_text("widgets")
         (dotset / "surface/.config/niri/cfg").mkdir(parents=True)
         (dotset / "surface/.config/niri/cfg/display.kdl").write_text("disp")
         r = self.shell(f'SYSUP_DOTSET_DIR={shlex.quote(str(dotset))}\nMACHINE=surface\n_stow_niri_cfg')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         live = self.home / ".config/niri"
         self.assertEqual(Path(os.readlink(live / "config.kdl")), dotset / "niri/.config/niri/config.kdl")
+        self.assertEqual(Path(os.readlink(live / "widgets.qml")), dotset / "niri/.config/niri/widgets.qml")
         self.assertEqual(Path(os.readlink(live / "cfg/display.kdl")), dotset / "surface/.config/niri/cfg/display.kdl")
 
     def test_dms_sync_without_dotset_warns_and_copies_nothing(self):
@@ -2023,6 +2025,7 @@ class DotsetTests(FixtureCase):
         self.assertEqual((live / "binds.kdl").read_text(), "live")
 
     UPDATE = """
+_greetd_config_owner() { :; }  # Dotfile tests must not inspect the host greeter.
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { echo INSTALL; }
 check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_after_update() { :; }
 deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }

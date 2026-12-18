@@ -53,4 +53,4 @@ enable = ["iio-sensor-proxy", "thermald"]
 
 [autostart]
 # Login commands on niri (see desktops/niri.toml).
-apps = ["iio-niri listen --monitor eDP-1"]
+apps = ["iio-niri listen --monitor eDP-1", "qs -n -p ~/.config/niri/widgets.qml"]

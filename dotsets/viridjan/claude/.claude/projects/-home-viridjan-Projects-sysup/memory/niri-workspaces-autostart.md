@@ -10,3 +10,5 @@ User 2026-12-06: workspace names are shared by every machine unless the user say
 **Why:** one shared layout, machine differences only where needed (see [[feedback-shared-vs-per-device]]).
 
 **How to apply:** new login app → the right `[autostart]` list, never a hand-written kdl; new or renamed workspace → config.kdl `workspace` lines (order matters), then rename live with `set-workspace-name` + `niri-ws-order` (a reload after a rename shuffles them). See [[niri-gaming]].
+
+Desktop widgets (2026-12-18). Keep the Dux-themed clock, calendar and weather at top right on vj_desktop and vj_surface. The panel runs separately via qs from the machine autostart lists. Battery interest is for the Surface internal battery only, never the desktop mouse.

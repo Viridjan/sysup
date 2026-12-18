@@ -41,6 +41,18 @@ only if missing (with a full upgrade, never a partial one). Safe to re-run.
   `git -C ~/Projects/sysup remote set-url origin git@github.com:Viridjan/sysup.git`.
 - First-run details, personal steps, optional extras: [docs/setup.md](docs/setup.md).
 
+### Niri desktop widgets
+
+The `vj_desktop` and `vj_surface` profiles start a clock, calendar and weather panel
+in the top-right corner at login. On an existing installation, run
+`sysup --actions stow-symlinks` after pulling, then log back in or run
+`qs -n -p ~/.config/niri/widgets.qml` to start it immediately.
+
+The panel follows Dux colors and sends the coordinates from Dux weather settings
+to Open-Meteo every 15 minutes. The five-day outlook shortens on smaller screens.
+To disable the panel at login, add `qs -n -p ~/.config/niri/widgets.qml` to the
+local `[autostart]` remove list and redeploy the links.
+
 ### By hand (same result)
 
 ```bash
