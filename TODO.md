@@ -6,7 +6,9 @@
       (root port `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8,
       test the card straight in the slot (16 there = riser fault). Check:
       `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`. x8 costs ~1-2%, fine to leave.
-- [ ] Add an update counter to the terminal screen (2026-12-17, user).
+- [ ] Whatsie: chat list shows no names (not width: 1355 px; not config/cache: reset 2026-12-18, backup in
+      `~/.local/state/dots/whatsie-reset-2026-12-18-0224/`). Compare `brave-origin --app=https://web.whatsapp.com`:
+      broken there too = WhatsApp's layout; fine = replace Whatsie with that Brave app window (autostart + social workspace).
 - [ ] After the Surface ran `sysup --update`: delete the compatibility link `dotsets/viridjan/surface` (renamed `vj_surface`, 2026-12-14).
 
 ## Plancia, once each
