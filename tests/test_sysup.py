@@ -1276,6 +1276,15 @@ fi
                 if query not in (0, 2):
                     self.assertNotIn("no firmware updates", r.stdout)
 
+    def test_firmware_refresh_progress_is_one_line(self):
+        # 2026-12-18, user: dozens of "Downloading…: N%" lines without a terminal.
+        self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then printf "Idle…\\nUpdating lvfs\\nDownloading…: 5%%\\nDownloading…: 100%%\\n"; exit 0; fi; exit 2')
+        r = self.shell("check_firmware")
+        self.assertIn("firmware metadata refreshed: lvfs", r.stdout, r.stderr)
+        self.assertNotIn("Downloading", r.stdout)
+        self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then printf "Downloading…: 5%%\\nfailed to download: 404\\n"; exit 1; fi; exit 2')
+        self.assertIn("refresh failed (exit 1): failed to download: 404", self.shell("check_firmware").stdout)
+
     def test_available_firmware_update_is_warned_and_offered(self):
         self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then exit 0; fi\n'
                   'echo \'{"Devices":[{"Name":"System Firmware","Version":"1.0","Releases":[{"Version":"1.2"}]}]}\'; exit 0')

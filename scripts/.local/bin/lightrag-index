@@ -29,6 +29,7 @@ from datetime import datetime
 
 SETS = os.path.expanduser("~/.local/share/lightrag")
 INDEX_DEADLINE = 2 * 3600  # seconds wait_indexed may take overall
+DELETE_DEADLINE = 600  # seconds the background delete of edited/removed docs may take
 UNFINISHED_GRACE = 30  # seconds the pipeline may look idle right after uploads before the counts are trusted
 
 
@@ -120,6 +121,15 @@ def wait_idle(server):
         time.sleep(3)
 
 
+def wait_deleted(server, ids):
+    """The delete runs in the background: an upload before it ends gets HTTP 409 'already contains' (2026-12-18)."""
+    deadline, ids = time.monotonic() + DELETE_DEADLINE, set(ids)
+    while ids & {d["id"] for d in indexed_docs(server).values()}:
+        if time.monotonic() >= deadline:
+            sys.exit(f"LightRAG still lists deleted docs after {DELETE_DEADLINE} s; rerun later.")
+        time.sleep(3)
+
+
 def upload(server, root, path, name):
     boundary = uuid.uuid4().hex
     with open(os.path.join(root, path), "rb") as f:
@@ -170,6 +180,7 @@ def sync(server, root, files, dry):
         wait_idle(server)
         call(server, "DELETE", "/documents/delete_document", {"doc_ids": stale, "delete_file": True})
         wait_idle(server)
+        wait_deleted(server, stale)
     for n in new + edited + failed:
         upload(server, root, names[n], n)
     print(f"Queued {len(new) + len(edited) + len(failed)} upload(s), removed {len(removed)}.")

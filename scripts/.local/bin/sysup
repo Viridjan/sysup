@@ -4752,13 +4752,18 @@ check_firmware() {
         return
     fi
     info "Checking firmware updates..."
-    local rc=0 failed=false
-    _to 600 fwupdmgr refresh || rc=$?   # no --force: fwupd's cache spares LVFS a download every audit
+    local rc=0 failed=false out remotes
+    # no --force: fwupd's cache spares LVFS a download every audit. Its "Downloading…: N%" lines (one per
+    # step without a terminal) are kept out: one line says what was refreshed (2026-12-18, user).
+    out=$(_to 600 fwupdmgr refresh 2>&1 | tr '\r' '\n') || rc=$?
+    remotes=$(awk 'sub(/^Updating /, "") { r = r (r ? ", " : "") $0 } END { print r }' <<< "$out")
     # fwupdmgr documents exit 2 as success with nothing to do.
-    if (( rc != 0 && rc != 2 )); then
-        failed=true
-        warn "firmware metadata refresh failed (exit $rc)"
-    fi
+    case "$rc" in
+        0) ok "firmware metadata refreshed${remotes:+: $remotes}" ;;
+        2) ok "firmware metadata already current" ;;
+        *) failed=true
+           warn "firmware metadata refresh failed (exit $rc): $(grep -v '^Downloading' <<< "$out" | grep . | tail -n 1)" ;;
+    esac
     rc=0
     # Exit 0 = updates available. It used to pass silently (only fwupd's own listing
     # in the log), so Plancia's pending updates never reached the report (2026-12-08).
