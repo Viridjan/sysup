@@ -66,7 +66,7 @@ sysup/
                         used POSIX syntax that fish rejected, closing the session with [exited])
       fastfetch/      → ~/.config/fastfetch/  (config.jsonc: boxed Hardware / Software / Uptime-Age layout (+ title, host, every disk; Software = OS, kernel, WM, pacman/AUR/flatpak counts, terminal + shell
                         from the process tree, local IP; no theme/icons/cursor/font/locale rows, user; pacman/AUR counts cached in
-                        ~/.cache/fastfetch-pkgs until /var/lib/pacman/local changes: -Qqn/-Qqm took 0.5 s and split the greeting) + the vj-logo.txt logo; since 2026-12-18 Hardware + Software share one box and fish_greeting draws the Uptime / Age box under the logo (logo two rows down, level with the Hardware header), the box level with the Software header (it counts the hardware rows with a quick `fastfetch -s … --pipe`, writes logo + box to a temp file, `fastfetch --logo-type file --logo`))
+                        ~/.cache/fastfetch-pkgs until /var/lib/pacman/local changes: -Qqn/-Qqm took 0.5 s and split the greeting) + the vj-logo.txt logo; since 2026-12-18 Hardware + Software share one box and fish_greeting draws the Uptime / Age box under the logo (logo two rows down, level with the Hardware header), the box level with the Software header; no icons, a colon only after a name (separator " "), no closing lines under Software and Uptime / Age (it counts the hardware rows with a quick `fastfetch -s … --pipe`, writes logo + box to a temp file, `fastfetch --logo-type file --logo`))
       fonts/          → ~/.local/share/fonts/  (user fonts)
       gtk-3.0/ gtk-4.0/ micro/ paru/ qt5ct/ qt6ct/ VSCodium/ → ~/.config/<same>/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
@@ -665,7 +665,8 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
     the package in `_AUR_FLAGGED`, which `_syuu` adds to `--ignore` unless an
     interactive run confirms. Upgrading it by hand moves HEAD and clears it.
     A failed fetch leaves that update out of the run; a package without a local clone is upgraded
-    with a warning that it could not be compared (2026-12-14).
+    with a warning that it could not be compared (2026-12-14; since 2026-12-18 it names both versions and links the AUR
+    change log). Missing clones are not refilled (user, 2026-12-18: pre-2026-12-14 cleaning left 13 gaps; each warns once).
   - *AUR source keys* (`_import_aur_keys`): `validpgpkeys` from the updated
     `.SRCINFO` are imported into the USER keyring (`gpg --recv-keys`), which
     is what makepkg checks — `pacman-key` never covered it.
