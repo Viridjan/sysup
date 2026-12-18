@@ -94,10 +94,6 @@
       "type": "localip",
       "key": "└─",
       "keyColor": "yellow"
-    },
-    {
-      "type": "custom",
-      "format": "{#yellow}└────────────────────────────────────────────"
     }
   ]
 }

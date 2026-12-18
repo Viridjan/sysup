@@ -16,8 +16,7 @@ function fish_greeting
         set -a logo ''
     end
     set -l age (math --scale 0 "("(date +%s)" - "(stat -c %W /)") / 86400")
-    set -a logo '$2┌─────── Uptime / Age ──────' "  OS Age: $age days" "  "(fastfetch --pipe true -l none -s uptime) \
-        '└──────────────────────────'
+    set -a logo '$2┌─────── Uptime / Age ──────' "  OS Age: $age days" "  "(fastfetch --pipe true -l none -s uptime)
     set -l f (mktemp)
     printf '%s\n' $logo >$f
     fastfetch --logo-type file --logo $f
