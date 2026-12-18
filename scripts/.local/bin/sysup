@@ -5638,6 +5638,9 @@ _pkg_cmd() {
     return $rc
 }
 
+# The terminal greeting's Updates box counts again now, not at the next hourly run (2026-12-18).
+_refresh_update_count() { systemctl --user start --no-block sysup-updates.service 2>/dev/null || true; }
+
 update() {
     _banner "$BLU" "sysup — update" box
     echo ""
@@ -5667,8 +5670,7 @@ update() {
     _dms_niri_only
     _stale_app_locks
     check_held_updates
-    # The terminal greeting's Updates box counts again now, not at the next hourly run (2026-12-18).
-    systemctl --user start --no-block sysup-updates.service 2>/dev/null || true
+    _refresh_update_count
     _apply_kde_theme
     _prune_after_update
     print_recap
