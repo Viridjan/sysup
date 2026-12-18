@@ -7,5 +7,19 @@ source /usr/share/cachyos-fish-config/cachyos-config.fish
 # module list, not "use built-in defaults" (silently dropped all info lines
 # on 2026-08-25). A CLI flag has no such trap.
 function fish_greeting
-    fastfetch  # layout + logo: ~/.config/fastfetch/config.jsonc (fastfetch package)
+    # Layout: ~/.config/fastfetch/config.jsonc. The Uptime / Age box goes under the logo, level with the Software
+    # header (2026-12-18, user): title, blank and Hardware header come first, then one row per hardware line,
+    # which differs per PC (disks, GPUs, screens), so they are counted.
+    set -l row (math 3 + (fastfetch --pipe true -l none -s host:cpu:gpu:display:disk:memory:swap | count))
+    set -l logo (cat ~/.config/fish/vj-logo.txt)
+    while test (count $logo) -lt $row
+        set -a logo ''
+    end
+    set -l age (math --scale 0 "("(date +%s)" - "(stat -c %W /)") / 86400")
+    set -a logo '$2┌─────── Uptime / Age ──────' "  OS Age: $age days" "  "(fastfetch --pipe true -l none -s uptime) \
+        '└──────────────────────────'
+    set -l f (mktemp)
+    printf '%s\n' $logo >$f
+    fastfetch --logo-type file --logo $f
+    rm -f $f
 end

@@ -1,11 +1,13 @@
-// Boxed layout (2026-12-13, user screenshot). Logo: fish/vj-logo.txt.
+// Boxed layout (2026-12-13, user screenshot). Logo: fish/vj-logo.txt. Hardware and Software joined in one box;
+// the Uptime / Age box is drawn under the logo by fish_greeting (2026-12-18, user).
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "source": "~/.config/fish/vj-logo.txt",
     "type": "file",
     "color": {
-      "1": "cyan"
+      "1": "cyan",
+      "2": "magenta"
     }
   },
   "display": {
@@ -54,17 +56,12 @@
     },
     {
       "type": "swap",
-      "key": "└─",
+      "key": "├─",
       "keyColor": "green"
     },
     {
       "type": "custom",
-      "format": "{#green}└────────────────────────────────────────────"
-    },
-    "break",
-    {
-      "type": "custom",
-      "format": "{#yellow}┌───────────────── Software ─────────────────"
+      "format": "{#yellow}├───────────────── Software ─────────────────"
     },
     {
       "type": "os",
@@ -101,26 +98,6 @@
     {
       "type": "custom",
       "format": "{#yellow}└────────────────────────────────────────────"
-    },
-    "break",
-    {
-      "type": "custom",
-      "format": "{#magenta}┌─────────────── Uptime / Age ───────────────"
-    },
-    {
-      "type": "command",
-      "key": "  OS Age",
-      "keyColor": "magenta",
-      "text": "echo $(( ($(date +%s) - $(stat -c %W /)) / 86400 )) days"
-    },
-    {
-      "type": "uptime",
-      "key": "  Uptime",
-      "keyColor": "magenta"
-    },
-    {
-      "type": "custom",
-      "format": "{#magenta}└────────────────────────────────────────────"
     }
   ]
 }
