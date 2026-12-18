@@ -7,11 +7,12 @@ aur:deckcraft-bin	6
 aur:designcraft	286
 aur:designcraft-bin	11
 aur:dsearch-bin	5
-aur:dux-calendar-bin	8
+aur:dux-calendar-bin	9
+aur:dux-edit-bin	8
 aur:dux-greeter-bin	8
 aur:dux-greeter-git	14
-aur:dux-qt-runtime-bin	3
-aur:dux-search-bin	7
+aur:dux-qt-runtime-bin	13
+aur:dux-search-bin	8
 aur:figcraft	317
 aur:figcraft-bin	11
 aur:graphify-bin	16
