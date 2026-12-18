@@ -209,7 +209,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `all`: that adds root plugins, lock screen, fonts and mimeapps changes. `_apply_kde_theme` (end of `--update`, only in
   a Plasma session with a terminal) asks once, stamp `kde-theme-applied`. `desktops/kde.toml` `[[ini]]`: kdeglobals
   `TerminalApplication`/`TerminalService` = Alacritty (no Konsole). `scripts/.config/environment.d/10-local-bin.conf` puts
-  `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it). Shortcuts (2026-12-17, user): KDE gets niri's keys through `[[ini]]` in `kglobalshortcutsrc` (⌘Space KRunner, ⌘⏎ Alacritty,
+  `~/.local/bin` on the session PATH (2026-12-17: KDE's launcher could not find `dplayer`; only fish had it); `${PATH:-…}` fallback since 2026-12-18: a user manager without PATH left Plancia's KDE session with `~/.local/bin:` alone (no journalctl, no panel). Shortcuts (2026-12-17, user): KDE gets niri's keys through `[[ini]]` in `kglobalshortcutsrc` (⌘Space KRunner, ⌘⏎ Alacritty,
   close ⌘Q + Alt+F4 and power menu ⌘X + Ctrl+Alt+Del on both, ⌘⇧F fullscreen, Print/Ctrl+Print/Alt+Print screenshots); workspace
   and activity keys unbound in KDE, maximize only in KDE, KDE overview on ⌘D, no taskbar-entry keys; ⌘⇧←/→ moves a niri column
   to the other monitor at the edge. Plasma rewrites the GTK settings at every KDE login (kde-gtk-config's kded module loads on

@@ -4,6 +4,8 @@ unticked packages, dead-link pruning, staged niri validation, AUR update
 review + source keys, npm/uv tools, pinned installers, config drift, DMS
 owner, login checklist, disk space."""
 import json
+import shutil
+import tempfile
 import os
 from pathlib import Path
 import subprocess
@@ -1465,3 +1467,19 @@ class NicotineFilterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SessionPathTests(unittest.TestCase):
+    GEN = Path("/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator")
+
+    @unittest.skipUnless(GEN.exists(), "needs systemd's environment.d generator")
+    def test_session_path_keeps_usr_bin_without_incoming_path(self):
+        # 2026-12-18, Plancia: a user manager without PATH turned the KDE session's PATH into "~/.local/bin:".
+        with tempfile.TemporaryDirectory() as home:
+            d = Path(home, ".config/environment.d")
+            d.mkdir(parents=True)
+            shutil.copy(Path(__file__).resolve().parent.parent / "scripts/.config/environment.d/10-local-bin.conf", d)
+            out = subprocess.run([str(self.GEN)], env={"HOME": home}, capture_output=True, text=True).stdout
+            path = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)["PATH"].split(":")
+            self.assertEqual(path[0], f"{home}/.local/bin")
+            self.assertIn("/usr/bin", path)
