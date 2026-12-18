@@ -824,7 +824,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
 - **Pinned repo packages (2026-11-13).** `[paru].pin` entries are `repo/name` →
   plan `paru-pin.list`. The name joins the holds (`--ignore` on `-Syuu`, rebuilds),
   then `_sync_pinned` (end of `_upgrade_system`) runs `sudo pacman -S --needed
-  --noconfirm repo/name`, replacing a build from another repo. Pinned now: `extra/dux-shell` + `extra/dux-gop` (2026-12-18: extra had 2.2.0, cachyos-extra-v3 2.1.2; drop when CachyOS catches up). `extra/go` was
+  --noconfirm repo/name`, replacing a build from another repo. Nothing pinned now (dux-shell/dux-gop pinned to extra 2026-12-18, dropped the same day once cachyos-extra-v3 had 2.2.0). `extra/go` was
   (2026-11-13 → 11-24): cachyos-v3 `go 1.27.4-2` shipped an x86-64-v4 binary ("can only
   be run on AMD64 processors with v4 microarchitecture support"); `1.27.4-3` runs on v3.
 - **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
