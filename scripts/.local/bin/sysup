@@ -2123,7 +2123,9 @@ _replace_from() {
 # with `app` waits while that process runs: apps like qBittorrent rewrite their config on exit.
 # Was one function per app (qBittorrent save path, 2026-12-15).
 _ini_settings() {
-    local file sec key val app
+    local file sec key val app before f summary=()
+    local -A changed=()
+    local order=()
     while IFS=$'\t' read -r file sec key val app <&3; do
         [[ -n "$file" && -n "$key" ]] || continue
         # plan lists write "-" for an empty field (tab is whitespace to read, empty fields would collapse)
@@ -2131,12 +2133,18 @@ _ini_settings() {
         file=${file/#\~/$HOME}
         if [[ -n "$app" ]] && pgrep -x "$app" >/dev/null; then
             info "$app running — $key not checked (quit it and rerun)"
-        elif mkdir -p "${file%/*}" && : >>"$file" && _ini_set "$file" "$sec" "$key" "$val"; then
-            ok "${file##*/}: $key=$val"
+        elif mkdir -p "${file%/*}" && : >>"$file" && before=$(<"$file") && _ini_set "$file" "$sec" "$key" "$val"; then
+            # One summary line, changed keys only: 40 KDE shortcut lines filled the deploy output (2026-12-18, user).
+            [[ "$(<"$file")" != "$before" ]] || continue
+            f=${file##*/}
+            [[ -n ${changed[$f]:-} ]] || order+=("$f")
+            changed[$f]=$(( ${changed[$f]:-0} + 1 ))
         else
             warn "could not set $key in $file"
         fi
     done 3< <(_plan_list ini.list 2>/dev/null || true)
+    for f in "${order[@]}"; do summary+=("$f (${changed[$f]})"); done
+    (( ${#summary[@]} == 0 )) || ok "app settings changed: $(IFS=,; echo "${summary[*]}" | sed 's/,/, /g')"
 }
 
 # Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
@@ -2509,7 +2517,7 @@ deploy_dotfiles() {
     _ini_settings
     _mime_defaults
 
-    for _pkg in "${_stowed[@]}"; do ok "stowed: $_pkg"; done
+    (( ${#_stowed[@]} == 0 )) || ok "stowed: $(IFS=,; echo "${_stowed[*]}" | sed 's/,/, /g')"
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
         warn "stow conflicts left untouched: ${_conflicts[*]}"
     fi
@@ -5744,7 +5752,7 @@ _menu() {
                 "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, KDE or both | GitHub account | Fingerprint: enroll, reset or delete" \
+                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, or niri + KDE | GitHub account | Fingerprint: enroll, reset or delete" \
                 check    "[ ] System check" \
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
@@ -5764,8 +5772,9 @@ _menu() {
                 repos    "Repos >" \
                     "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
-        mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" \
-                  --header='Enter: tick, open or run   q: quit' <<< "$rows") || return 0
+        # r runs, like Enter on ▶ Run (2026-12-18, user).
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" --bind='r:pos(1)+accept' \
+                  --header='Enter: tick, open or run   r: run   q: quit' <<< "$rows") || return 0
         mode=${mode%%$'\t'*}
         pos=$(awk -F'\t' -v id="$mode" '$1 == id { print NR }' <<< "$rows"); pos=${pos:-1}
         # For a first run.
@@ -5903,9 +5912,11 @@ _first_run_ids() {
 # another, RUN is first). $1 = RUN label, $2 = preview command, rest = fzf args.
 # Prints the marked IDs one per line; fails on Esc.
 _menu_pick() {
-    local dn='transform([ -z {1} ] && echo down)' up='transform([ -z {1} ] && echo up)'
-    fzf "${_MENU_FZF[@]}" --multi --height=80% \
-        --header="Enter/Tab: mark   ▶ $1 or Ctrl-R   q: back" \
+    local dn='transform([ -z {1} ] && echo down)' up='transform([ -z {1} ] && echo up)' rk=() rh=""
+    # r runs only where ▶ is Run (Setup): elsewhere it would uninstall or save (2026-12-18, user).
+    [[ $1 != Run ]] || { rk=(--bind='r:pos(1)+accept'); rh=", r"; }
+    fzf "${_MENU_FZF[@]}" --multi --height=80% "${rk[@]}" \
+        --header="Enter/Tab: mark   ▶ $1 or Ctrl-R$rh   q: back" \
         --bind="enter:transform([ {1} = RUN ] && echo accept || echo toggle+down)+$dn" \
         --bind="down:down+$dn,ctrl-j:down+$dn,ctrl-n:down+$dn,tab:toggle+down+$dn" \
         --bind="up:up+$up,ctrl-k:up+$up,ctrl-p:up+$up,btab:toggle+up+$up" \

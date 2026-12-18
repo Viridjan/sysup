@@ -164,7 +164,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   not prove that a system feature is unconfigured.
 - **App settings (2026-12-15).** `[[ini]]` entries (`file`, `section`, `key`, `value`, optional `app` = process to wait
   for) → plan `ini.list` → `_ini_settings` (dotfiles deploy, `_ini_set`). vj_desktop: qBittorrent's
-  `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`.
+  `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`. Output: one `app settings changed: file (N), …` line, changed keys only; stow: one `stowed: a, b, …` line (2026-12-18, user).
 - **Claude plugins (2026-12-15).** `packages.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`.
 - **Codex skills (2026-12-15).** `packages.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
@@ -857,7 +857,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_setup` (`fzf --multi` over
   `sysup.py menu IDS` = `setup_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
   `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
-  are marked; Enter marks, the top `▶ Run` row or Ctrl-R runs). Every other ID must be covered by a main-menu row, a test checks.
+  are marked; Enter marks, the top `▶ Run` row, Ctrl-R or r runs; r also runs the main menu, 2026-12-18, but not in the uninstall/save pickers). Every other ID must be covered by a main-menu row, a test checks.
   Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
   (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and

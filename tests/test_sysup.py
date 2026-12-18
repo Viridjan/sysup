@@ -1363,6 +1363,15 @@ class ReviewFollowupTests(FixtureCase):
         # "py setup" = the Setup rows every menu start reads
         return [l for l in Path(self.env["CALLS"]).read_text().splitlines() if not l.startswith("fzf ") and l != "py setup"]
 
+    def test_r_runs_in_the_main_menu_and_setup_only(self):
+        # 2026-12-18, user: r = run; in the uninstall and save pickers r must not act.
+        self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
+        self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu || true")
+        self.shell('_menu_pick Run true <<< "" || true; _menu_pick Save true <<< "" || true; _menu_pick "Uninstall marked" true <<< "" || true')
+        calls = [l for l in Path(self.env["CALLS"]).read_text().splitlines() if l.startswith("fzf ")]
+        with_r = ["--bind=r:pos(1)+accept" in c for c in calls]
+        self.assertEqual(with_r, [True, True, False, False], calls)
+
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
         for screen, rows in (("_menu", 11), ("_menu_profile", 8)):
@@ -2075,6 +2084,14 @@ class IniSettingsTests(FixtureCase):
     def run_it(self):
         r = self.shell("_ini_settings")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_one_summary_line_for_changed_keys_only(self):
+        # 2026-12-18, user: 40 KDE shortcut lines per deploy; now one line, and none when nothing changed.
+        self.conf.write_text(self.CONF)
+        r = self.shell("_ini_settings")
+        self.assertEqual(r.stdout.count("app settings changed: qBittorrent.conf (1)"), 1, r.stdout)
+        self.assertNotIn("DefaultSavePath=", r.stdout)
+        self.assertNotIn("app settings", self.shell("_ini_settings").stdout)
 
     def test_sets_key_in_its_section_idempotently(self):
         self.conf.write_text(self.CONF)
