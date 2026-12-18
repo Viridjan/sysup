@@ -3351,8 +3351,8 @@ esac''')
 case "$*" in
   *"rev-parse"*) echo origin/main ;;
   *"rev-list"*) echo 3 ;;
-  *"--ff-only"*) exit 1 ;;
-  *"--diff-filter=U"*) echo build-times.tsv ;;
+  *"--ff-only"*) : > "$CALLS.pulled"; exit 1 ;;
+  *"--diff-filter=U"*) [[ -e "$CALLS.pulled" ]] && echo build-times.tsv ;;
 esac''')
         self.mock("timeout", 'shift; "$@"')
         r = self.run_check_raw("")
@@ -3364,7 +3364,7 @@ esac''')
     def real_git(self):
         """Bare upstream, this machine's clone (dots) and another machine's (other), both at commit a."""
         (self.bin / "git").unlink()
-        for n in ("git", "timeout", "env", "id", "uname", "ls", "wc", "touch", "chmod", "cmp", "dirname", "mkdir", "mv", "rm", "date", "sed", "awk", "grep"):
+        for n in ("git", "timeout", "env", "id", "uname", "ls", "wc", "touch", "chmod", "cmp", "cp", "dirname", "mkdir", "mktemp", "mv", "rm", "date", "sed", "awk", "grep"):
             if shutil.which(n) and not (self.bin / n).exists():
                 (self.bin / n).symlink_to(shutil.which(n))
         g = lambda *a, cwd=None: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True,
@@ -3415,6 +3415,40 @@ esac''')
         self.assertNotIn("EXEC", r.stdout)
         self.assertIn("pull failed (CONFLICT", r.stdout + r.stderr)
         self.assertEqual((dots / "a").read_text(), "local\n")   # rebase aborted, local commit kept
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_failed_pull_can_be_forced(self):
+        # 2026-12-18, user: a failed pull asks to force it; local work is backed up first.
+        g, dots, other, commit = self.real_git()
+        commit(other, "a", "upstream\n"); g("push", "-q", cwd=other)
+        commit(dots, "a", "local\n")
+        (dots / "new").write_text("untracked\n")
+        r = self.run_check_raw("y\n")
+        self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
+        self.assertEqual((dots / "a").read_text(), "upstream\n")
+        self.assertEqual((dots / "new").read_text(), "untracked\n")   # untracked files stay
+        backup = list((self.home / ".state/dots").glob("force-pull-*"))
+        self.assertEqual([(b / "new").read_text() for b in backup], ["untracked\n"])
+        branch = subprocess.run(["git", "-C", str(dots), "branch", "--list", "sysup-backup-*", "--format=%(refname:short)"],
+                                capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(branch), 1)
+        self.assertEqual(subprocess.run(["git", "-C", str(dots), "show", f"{branch[0]}:a"], capture_output=True, text=True).stdout, "local\n")
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_unmerged_files_offer_force_pull_even_when_current(self):
+        # "Pulling is not possible because you have unmerged files": every later pull failed.
+        g, dots, other, commit = self.real_git()
+        g("checkout", "-qb", "side", cwd=dots); commit(dots, "a", "side\n")
+        g("checkout", "-q", "main", cwd=dots); commit(dots, "a", "main\n")
+        subprocess.run(["git", "-C", str(dots), "merge", "-q", "side"], capture_output=True,
+                       env={**self.env, "PATH": os.environ["PATH"], "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        r = self.run_check_raw("y\n")
+        self.assertIn("unmerged files in the sysup repo: a", r.stdout + r.stderr)
+        self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
+        self.assertEqual((dots / "a").read_text(), "1\n")   # upstream (origin/main) version
+        self.assertEqual(subprocess.run(["git", "-C", str(dots), "diff", "--name-only", "--diff-filter=U"],
+                                        capture_output=True, text=True).stdout, "")
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_diverged_clone_rebases_local_commits(self):

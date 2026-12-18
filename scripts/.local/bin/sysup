@@ -575,8 +575,16 @@ _check_repo_current() {
     if ! timeout 15 git -C "$DOTS_DIR" fetch --quiet 2>/dev/null; then
         warn "could not reach the sysup remote — update check skipped"; return 0
     fi
-    local behind
+    local behind unmerged
     behind=$(git -C "$DOTS_DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
+    # Files left unmerged by an earlier pull ("Pulling is not possible because you have unmerged files"):
+    # every later pull fails, and the tree holds conflict markers.
+    unmerged=$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null || true)
+    if [[ -n "$unmerged" ]]; then
+        warn "unmerged files in the sysup repo: ${unmerged//$'\n'/, }"
+        _offer_force_pull && _relaunch_pulled "$@"
+        return 0
+    fi
     (( behind > 0 )) || return 0
     # -n, not `| head`: head closing the pipe early SIGPIPEs git → pipefail exit 141.
     info "sysup is $behind commit(s) behind — pulling"
@@ -601,16 +609,53 @@ _check_repo_current() {
         if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
             # Continuing is no better: sysup.py, packages.toml and stowed configs on disk
             # may now hold conflict markers.
-            die "pulled, but local changes conflict with upstream (conflict markers in the repo) — resolve: git -C ~/Projects/sysup status (the rest of your changes: git stash list), then rerun"
+            warn "pulled, but local changes conflict with upstream (conflict markers in the repo)"
+            _offer_force_pull && _relaunch_pulled "$@"
+            die "resolve: git -C ~/Projects/sysup status (the rest of your changes: git stash list), then rerun"
         fi
         ok "local commits rebased onto upstream — relaunching"
     else
         git -C "$DOTS_DIR" rebase --abort 2>/dev/null || true
-        warn "pull failed${_PULL_ERR:+ ($_PULL_ERR)} — continuing with this version; fix with: git -C ~/Projects/sysup status"
+        warn "pull failed${_PULL_ERR:+ ($_PULL_ERR)}"
+        _offer_force_pull && _relaunch_pulled "$@"
+        warn "continuing with this version; fix with: git -C ~/Projects/sysup status"
         return 0
     fi
+    _relaunch_pulled "$@"
+}
+
+_relaunch_pulled() {
     export SYSUP_SELF_UPDATED=1
     exec "$DOTS_DIR/scripts/.local/bin/sysup" "$@"
+}
+
+# A pull that failed (2026-12-18, user): ask to make the repo match upstream. Kept first: local
+# commits on branch sysup-backup-<time>, changed and untracked files in $STAMP_DIR/force-pull-<time>/.
+# Ignored files (credentials, app state behind folded links) are never touched, so the repo is never
+# deleted: a .git that can't be reset is swapped for a fresh clone's, the working tree stays.
+_offer_force_pull() {
+    _confirm "Force the pull? Local commits and changed files are backed up, then the repo matches GitHub [y/N]" || return 1
+    local ts dir f url tmp
+    ts=$(date +%Y%m%d-%H%M%S); dir="$STAMP_DIR/force-pull-$ts"
+    git -C "$DOTS_DIR" rebase --abort &>/dev/null || true
+    git -C "$DOTS_DIR" merge --abort &>/dev/null || true
+    mkdir -p "$dir" || return 1
+    while IFS= read -r -d '' f; do
+        [[ -e "$DOTS_DIR/$f" || -L "$DOTS_DIR/$f" ]] || continue
+        mkdir -p "$(dirname -- "$dir/$f")" && cp -a -- "$DOTS_DIR/$f" "$dir/$f" \
+            || { warn "force pull cancelled: could not back up $f"; return 1; }
+    done < <({ git -C "$DOTS_DIR" diff -z --name-only HEAD; git -C "$DOTS_DIR" ls-files -z -o --exclude-standard; } 2>/dev/null || true)
+    git -C "$DOTS_DIR" branch -f "sysup-backup-$ts" HEAD &>/dev/null || true
+    if ! git -C "$DOTS_DIR" reset -q --hard '@{u}'; then
+        url=$(git -C "$DOTS_DIR" remote get-url origin 2>/dev/null) && tmp=$(mktemp -d) \
+            && git clone -q --no-checkout "$url" "$tmp/r" \
+            && mv -- "$DOTS_DIR/.git" "$dir/git-broken" && mv -- "$tmp/r/.git" "$DOTS_DIR/.git" \
+            && git -C "$DOTS_DIR" reset -q --hard '@{u}' \
+            || { [[ -e "$DOTS_DIR/.git" ]] || mv -- "$dir/git-broken" "$DOTS_DIR/.git"
+                 warn "force pull failed: repo left as it is (backup: ${dir/#$HOME/\~})"; return 1; }
+        rm -rf -- "$tmp"
+    fi
+    ok "repo matches GitHub — relaunching (local files: ${dir/#$HOME/\~}, local commits: branch sysup-backup-$ts)"
 }
 
 # Untracked files a pull would overwrite (2026-12-18: --autostash keeps only tracked edits, so a file
