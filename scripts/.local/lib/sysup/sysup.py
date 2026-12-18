@@ -80,7 +80,7 @@ ACTIONS = {
     "snapper": ("system", "Configure filesystem snapshots", "Create the root Snapper configuration if absent."),
     "automount": ("system", "Configure disk automounting", "Choose partitions and confirm /etc/fstab changes; a backup is kept."),
     "optimize": ("system", "Apply system tuning", "Tune CPU/GPU performance, system services and the mirror timer."),
-    "keyboard": ("system", "Configure keyboard layout", "Set the X11/XWayland keyboard to US international."),
+    "keyboard": ("system", "Configure keyboard layout", "Set the X11/XWayland keyboard to the machine's layout (profile keyboard, default US international); KDE too."),
     "greeter": ("system", "Configure login screen", "Install and synchronize the DMS greeter configuration."),
     "keyring-pam": ("system", "Configure login keyring", "Add gnome-keyring integration to the greetd PAM configuration."),
     "nvidia-niri": ("system", "Apply niri NVIDIA VRAM fix", "Install the GLVidHeapReuseRatio=0 NVIDIA application profile for niri."),
@@ -631,7 +631,9 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
            "SYSUP_REPORT_URL": report_url(repo, cfg),
            "SYSUP_REPORT_NAME": str(cfg["report"].get("name", "")),  # reports are anonymous unless set
            # profile set_hostname: the services action makes it this machine's hostname
-           "SYSUP_SET_HOSTNAME": str(repo.profiles.get(cfg.get("profile"), {}).get("set_hostname", ""))}
+           "SYSUP_SET_HOSTNAME": str(repo.profiles.get(cfg.get("profile"), {}).get("set_hostname", "")),
+           # profile keyboard = "layout [variant]": system keymap + KDE (_keyboard_layout)
+           "SYSUP_KEYBOARD": str(repo.profiles.get(cfg.get("profile"), {}).get("keyboard", "us intl"))}
     (outdir / "env").write_text("".join(f"{k}={shlex.quote(v)}\n" for k, v in env.items()))
 
 

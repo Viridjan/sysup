@@ -228,6 +228,8 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   `/etc/default/limine` `BOOT_ORDER` (`SYSUP_LIMINE_DEFAULT`) + `limine-update`; both kernels listed in
   the profile, mainline = fallback entry. Surface: `vjsurface` picks `linux-surface-lts` when
   `pacman -Si` finds it, else `linux-surface`),
+  keyboard layout: profile `keyboard = "layout [variant]"` (default `us intl`; plancia `it`, 2026-12-18) → plan env `SYSUP_KEYBOARD` →
+  `_keyboard_layout` (keyboard action + every `--update`, only on a change): `localectl set-x11-keymap` (niri's empty xkb follows it) and, with KDE, `kxkbrc`,
   `no-dev-logins` (plancia, 2026-12-08: `check_logins` skips GitHub, SSH key and Claude),
   `no-secure-boot` (plancia, 2026-12-08: Secure Boot stays off — `check_firmware` drops dbx/KEK/db/UEFI CA
   updates, `check_secureboot_certs` skips),

@@ -3206,13 +3206,27 @@ _AUTOMOUNT_LIB="$SYSUP_LIB/automount.sh"  # resolved like SYSUP_LIB: `bash sysup
 automount_disks() { source "$_AUTOMOUNT_LIB" && automount_disks "$@"; }
 
 # ─── Phase 7a: Greeter ───────────────────────────────────
-setup_keyboard() {
-    info "Setting X11/XWayland keyboard layout (us intl)..."
-    if sudo localectl set-x11-keymap us pc105 intl; then
-        ok "configured: keyboard (us intl)"
-    else
-        _failw keyboard "keyboard: localectl failed"
+setup_keyboard() { _keyboard_layout; }
+
+# Keyboard layout per machine (2026-12-18, user: Plancia is Italian; the step set "us intl" everywhere).
+# Profile `keyboard = "layout [variant]"` (default "us intl") → plan env SYSUP_KEYBOARD → the system X11
+# keymap (niri's empty xkb, XWayland and the greeter follow it) and, with KDE, kxkbrc. Every --update;
+# nothing changes when it is already set.
+_keyboard_layout() {
+    local layout variant now args f
+    read -r layout variant <<< "${SYSUP_KEYBOARD:-us intl}"
+    [[ -n "$layout" ]] || return 0
+    now=$(localectl status 2>/dev/null | awk -F': *' '/X11 Layout/ { l = $2 } /X11 Variant/ { v = $2 } END { print l " " v }' || true)
+    if [[ "$now" != "$layout $variant" ]]; then
+        args=("$layout" pc105); [[ -z "$variant" ]] || args+=("$variant")
+        if sudo localectl set-x11-keymap "${args[@]}"; then ok "keyboard: $layout${variant:+ $variant}"
+        else _failw keyboard "localectl set-x11-keymap ${args[*]} failed"; fi
     fi
+    _has_feature kde || return 0
+    f="${XDG_CONFIG_HOME:-$HOME/.config}/kxkbrc"
+    mkdir -p "${f%/*}" && { [[ -e "$f" ]] || : > "$f"; } || return 0
+    _ini_set "$f" Layout LayoutList "$layout" && _ini_set "$f" Layout VariantList "$variant" \
+        && _ini_set "$f" Layout Use true || _failw keyboard "could not write $f"
 }
 
 setup_greeter() {
@@ -5805,6 +5819,7 @@ update() {
     _etc_files
     _mask_disable_units
     _add_groups
+    _keyboard_layout
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     ! $LAUNCHERS || maintain_launchers
     _apply_choices

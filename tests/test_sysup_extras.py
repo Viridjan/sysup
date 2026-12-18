@@ -673,7 +673,7 @@ class StaleAppLockTests(ExtrasCase):
                 self.lock(".config/odd", "no_pid_here")]               # not a Chromium lock
         r = self.shell("""
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { :; }; deploy_dotfiles() { :; }
-dms_import() { :; }; check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }
+dms_import() { :; }; check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }; _keyboard_layout() { :; }
 update""")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual([p.name for p in stale.iterdir()], ["Preferences"], r.stdout + r.stderr)
@@ -1483,3 +1483,28 @@ class SessionPathTests(unittest.TestCase):
             path = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)["PATH"].split(":")
             self.assertEqual(path[0], f"{home}/.local/bin")
             self.assertIn("/usr/bin", path)
+
+
+class KeyboardLayoutTests(FixtureCase):
+    """Per-machine layout (2026-12-18, user: Plancia is Italian)."""
+    def run_layout(self, current, want, kde=False):
+        self.mock("localectl", f'[[ $1 == status ]] && printf "{current}"; exit 0')
+        self.mock("sudo", 'printf "%s\\n" "sudo $*" >> "$CALLS"')
+        feats = "kde" if kde else ""
+        return self.shell(f'SYSUP_KEYBOARD="{want}" SYSUP_FEATURES="{feats}"; _keyboard_layout; print_recap')
+
+    def calls(self):
+        p = Path(self.env["CALLS"])
+        return p.read_text() if p.exists() else ""
+
+    def test_italian_machine_gets_it_and_kde_follows(self):
+        r = self.run_layout("    X11 Layout: us\\n   X11 Variant: intl\\n", "it", kde=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.calls(), "sudo localectl set-x11-keymap it pc105\n")
+        kx = (self.home / ".config/kxkbrc").read_text()
+        self.assertIn("[Layout]\nLayoutList=it\nVariantList=\nUse=true", kx)
+
+    def test_already_set_changes_nothing(self):
+        self.run_layout("    X11 Layout: us\\n   X11 Variant: intl\\n", "us intl")
+        self.assertEqual(self.calls(), "")
+        self.assertFalse((self.home / ".config/kxkbrc").exists())

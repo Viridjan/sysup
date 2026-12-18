@@ -7,6 +7,8 @@ apps = "plancia"
 # nvidia: enables the one-time "nvidia-niri" action (niri VRAM fix), unticked by default.
 # no-secure-boot: Secure Boot stays off (user, 2026-12-08); its key-database firmware updates and
 # certificate checks are skipped.
+# Keyboard layout, "layout [variant]" (default "us intl"): system keymap + KDE, every --update (2026-12-18, user).
+keyboard = "it"
 features = ["desktop-services", "cpu-performance", "nvidia", "lts-kernel", "no-secure-boot"]
 
 [paru]
