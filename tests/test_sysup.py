@@ -3119,7 +3119,7 @@ class NiriFreshDeploymentTests(FixtureCase):
             self.skipTest("niri is required for real configuration validation")
         (self.bin / "niri").symlink_to(niri)
         dotset = SCRIPT.parents[3] / "dotsets/viridjan"
-        r = self.shell(f'SYSUP_DOTSET_DIR={shlex.quote(str(dotset))}; MACHINE=surface; _stow_niri_cfg')
+        r = self.shell(f'SYSUP_DOTSET_DIR={shlex.quote(str(dotset))}; MACHINE=vj_surface; _stow_niri_cfg')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         live = self.home / ".config/niri"
         self.assertTrue((live / "config.kdl").exists(), r.stdout + r.stderr)
