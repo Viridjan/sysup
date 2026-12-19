@@ -823,8 +823,8 @@ fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && r
         rows = [line.split("\t")[:2] for line in (self.home / "rows").read_text().splitlines()]
         self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "--deep", "update", "--clean", "--rebuild", "--prune",
                                                 "dotfiles", "--launchers", "setup", "repos"], r.stderr)
-        self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--clean", "--rebuild", "--prune", "--launchers"])
-        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--deep", "dotfiles"])
+        self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--clean", "--rebuild", "--launchers"])
+        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--deep", "--prune", "dotfiles"])
         self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 6)
 
 

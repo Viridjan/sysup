@@ -6061,7 +6061,7 @@ _MENU_ALL_KEY='a:print(ALL)+accept'
 # row shows in a box below the list, one bullet per " | "-separated point (at most 6).
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --prune --launchers " rc r p dl urc=0 tick_all every
+    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0 tick_all every
     setup=$(_py setup) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
@@ -6083,7 +6083,7 @@ _menu() {
                     "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
                 --rebuild "      [ ] Rebuild packages" \
                     "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
-                --prune  "      [ ] Remove unlisted apps" \
+                --prune  "      [ ] Remove unlisted" \
                     "Before installing, lists the apps installed here that no list names | Nothing is ticked: only the ticked ones are uninstalled | Skipped when nothing is unlisted" \
                 dotfiles "$dl" \
                     "Enter switches: off, pull, push, off | Pull: gets the latest repository from GitHub, links the configuration files and applies the DMS settings; the repository's version wins, this PC's one is backed up | Push: saves this PC's settings into the repository and sends them as an online report (anyone can read it, passwords are masked), then pushes to GitHub, asking before each step | Push runs before everything else; if saving fails, nothing else starts | Upgrade + install pulls too | Push needs a GitHub login on this PC" \
