@@ -78,3 +78,4 @@
 - [generic tables](feedback-generic-tables.md) — special cases → TOML tables + one loop ([mcp], [restart], [[ini]], [mime], [input], _REPO_KEYS); no per-app functions
 - [Whatsie zoom](whatsie-zoom.md) — hand-set by the user 2026-12-16; sysup never manages it; config + cache reset 2026-12-18 (backup in state dir), result unconfirmed
 - [sysup output style](feedback-sysup-output-style.md) — 2026-12-18 colour meanings, grouped/column lists, one recap + reports after all menu steps, question countdown, Space/r keys
+- [once stamps after finish](feedback-once-stamp-after-finish.md) — one-time steps stamped only after success; interrupted runs retry; setup steps live in --update
