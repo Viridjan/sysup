@@ -62,6 +62,10 @@ install = [
     # Applications
     "fprintd",
 
+    # Spell-check dictionaries, every PC (2026-12-19) (wordcraft, enchant/GTK apps read /usr/share/hunspell)
+    "hunspell-it",
+    "hunspell-en_gb",
+    "hunspell-en_us",
     # Development
     "nodejs-lts-jod",  # Node 22 LTS
     "npm",

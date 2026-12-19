@@ -11,11 +11,6 @@
 ## Plancia, once each
 
 - [ ] `pacman -Q python-textual` — no longer listed; remove with `sudo pacman -Rns python-textual` if nothing else needs it.
-- [ ] Italian spell check: `sysup --actions install` (hunspell-it/en_gb/en_us); Joplin: add `"it"` to
-      `spellChecker.languages` in `~/.config/joplin-desktop/settings.json` (Joplin closed; create the file if missing);
-      Whatsie: append `[spellcheck]` / `enabled=true` / `languages=en_GB, it_IT` to
-      `~/.config/org.keshavnrj.ubuntu/WhatSie.conf` (Whatsie closed); Telegram: Settings → Advanced →
-      Spell checker → Manage dictionaries → Italiano.
 - [ ] `sysup --actions install`: swaps `dsearch-bin` for `dux-search-bin`; next `--update` generates `it_IT.UTF-8` if missing.
 - [ ] `sysup --actions stow-symlinks,dms-import`, then log out/in: `launcher-ws` binds + watcher.
       Ctrl+N in Brave opens a focused window; PiP opens floating.
