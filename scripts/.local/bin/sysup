@@ -3043,7 +3043,12 @@ enable_services() {
         [[ "$u" != greetd ]] || ! _other_login_screen greetd || now_flag=-f
         # The DMS bar belongs to niri: never start it inside a running Plasma.
         [[ "$u" != dms.service || "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]] || now_flag=""
-        if _sc "$kind" enable $now_flag "$u"; then
+        local q=(systemctl); [[ "$kind" == system ]] || q+=(--user)   # queries need no sudo
+        if [[ $now_flag != -f ]] && "${q[@]}" is-enabled --quiet "$u" 2>/dev/null \
+            && { [[ $now_flag != --now ]] || "${q[@]}" is-active --quiet "$u" 2>/dev/null; }; then
+            _ok_list "already enabled" "$tag"
+            now+="$kind $u"$'\n'
+        elif _sc "$kind" enable $now_flag "$u"; then
             ok "enabled: $tag"
             now+="$kind $u"$'\n'
         else
@@ -3089,13 +3094,6 @@ _other_login_screen() {
 
 # End of --update: services and login screen follow the machine, app set and desktop once after
 # each change of them (Profile menu, --profile/--apps/--desktop). A failure is retried next time.
-_apply_choices() {
-    local want="${SYSUP_PROFILE:-} ${SYSUP_APPS:-} ${SYSUP_DESKTOPS:-}" i=${#_RESULT_STATES[@]}
-    [[ "$(cat "$STAMP_DIR/choices-applied" 2>/dev/null)" != "$want" ]] || return 0
-    enable_services
-    for (( ; i < ${#_RESULT_STATES[@]}; i++ )); do [[ "${_RESULT_STATES[$i]}" != fail ]] || return 0; done
-    printf '%s\n' "$want" > "$STAMP_DIR/choices-applied" || true
-}
 
 # Profile set_hostname (plan env SYSUP_SET_HOSTNAME): the desktop is vj-desktop
 # since 2026-12-08. Only the static hostname; a running session keeps the old
@@ -3195,13 +3193,13 @@ print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read i
 # `ufw allow` skips existing rules itself, so this is safe to rerun.
 # ponytail: add-only; a rule dropped from the list stays until `ufw delete allow <rule>`.
 ufw_allow() {
-    local list="$SYSUP_PLAN_DIR/ufw-allow.list" line rule=()
+    local list="$SYSUP_PLAN_DIR/ufw-allow.list" line rule=() out
     [[ -s "$list" ]] && command -v ufw &>/dev/null || return 0
     while IFS= read -r line; do
         read -ra rule <<< "$line"
         (( ${#rule[@]} )) || continue
-        if sudo ufw allow "${rule[@]}" >/dev/null; then
-            ok "firewall allows: $line"
+        if out=$(sudo ufw allow "${rule[@]}" 2>&1); then
+            [[ $out == *"Skipping"* ]] && _ok_list "firewall already allows" "$line" || ok "firewall allows: $line"
         else
             _failw "ufw:$line" "ufw allow failed: $line"
         fi
@@ -3501,13 +3499,38 @@ _nvidia_setup() {
     command -v chwd &>/dev/null || return 0
     [[ -e "$dropin" ]] && return 0
     grep -qE '^HOOKS=.*\bkms\b' "$conf" 2>/dev/null || return 0
-    info "NVIDIA: applying CachyOS's driver setup (chwd -a -f; early KMS → drm-awaiter)..."
+    rm -f "$STAMP_DIR/chwd-applied"   # kms still there: chwd has not done its job yet
+    _chwd_once
+}
+
+# CachyOS 2026-11 release: `chwd -a -f` once per machine (drm-awaiter replaces early KMS; NVIDIA
+# profiles drop the kms hook). The stamp is written only after chwd returned 0, so an interrupted
+# run applies it again next time.
+_chwd_once() {
+    command -v chwd &>/dev/null || return 0
+    [[ ! -e "$STAMP_DIR/chwd-applied" ]] || return 0
+    info "applying CachyOS's driver setup (chwd -a -f)..."
     if sudo chwd -a -f; then
-        ok "chwd applied — reboot to load the driver this way"
-        warn "reboot needed: chwd changed the NVIDIA driver setup"
+        mkdir -p "$STAMP_DIR"; : > "$STAMP_DIR/chwd-applied"
+        ok "chwd applied — reboot to load the drivers this way"
+        warn "reboot needed: chwd changed the driver setup"
     else
         _failw chwd "chwd -a -f failed — run it by hand to see why"
     fi
+}
+
+# Files earlier setups left under /etc (packages.toml [obsolete] paths): removed when present and
+# owned by no package. Only absolute /etc paths without "..".
+_remove_obsolete() {
+    local list="$SYSUP_PLAN_DIR/obsolete-paths.list" p etc=${SYSUP_ETC:-/etc}
+    [[ -s "$list" ]] || return 0
+    while IFS= read -r p; do
+        [[ $p == /etc/?* && $p != *..* ]] || { warn "obsolete path ignored (not under /etc): $p"; continue; }
+        p=$etc/${p#/etc/}
+        [[ -e $p || -L $p ]] || continue
+        if pacman -Qqo "$p" &>/dev/null; then note "kept $p: a package owns it"; continue; fi
+        if sudo rm -rf -- "$p"; then ok "removed old file: $p"; else _failw obsolete "could not remove $p"; fi
+    done < <(_pkg_list "$list")
 }
 
 # ─── Phase 7e: System optimisations ──────────────────────
@@ -3572,7 +3595,7 @@ optimize_system() {
             sudo cpupower frequency-set -g performance &>/dev/null || true
             command -v powerprofilesctl &>/dev/null && powerprofilesctl set performance 2>/dev/null || true
         else
-            ok "CPU governor: already performance (or no cpupower conf)"
+            _ok_list "already set" "CPU governor"
         fi
     fi
 
@@ -3584,7 +3607,7 @@ optimize_system() {
             _sc system mask lvm2-monitor.service &>/dev/null \
                 && ok "masked: lvm2-monitor (no LVM)" || warn "could not mask lvm2-monitor"
         else
-            ok "lvm2-monitor: already masked"
+            _ok_list "already set" "lvm2-monitor masked"
         fi
     fi
 
@@ -3659,7 +3682,7 @@ _no_boot_splash() {
             re='^GRUB_CMDLINE_LINUX'; regen=(sudo grub-mkconfig -o /boot/grub/grub.cfg)
         fi
         if ! grep -qE '(["[:space:]])splash([[:space:]"])' <<< "$(grep -E "$re" "$f" || true)"; then
-            [[ -e "$STAMP_DIR/no-splash" ]] && { ok "boot splash: off"; continue; }
+            [[ -e "$STAMP_DIR/no-splash" ]] && { _ok_list "already set" "boot splash off"; continue; }
         else
             _sudo_edit "$f" -E "/$re/{s/([\"[:space:]])splash([[:space:]\"])/\1\2/g; s/  +/ /g; s/\" /\"/; s/ \"/\"/}" \
                 || { _failw boot-splash "could not edit $f"; continue; }
@@ -3687,7 +3710,7 @@ _limine_lts_default() {
         [[ -n "$p" && "$p" != "*lts" ]] && want+=", $p"
     done
     if [[ "$cur" == "$want" && -e "$STAMP_DIR/limine-lts" ]]; then
-        ok "limine: LTS kernel boots first"
+        _ok_list "already set" "LTS kernel first"
         return 0
     fi
     if [[ "$cur" == "$want" ]]; then
@@ -5835,14 +5858,15 @@ update() {
     # The pull brought new dotfiles too: link them and apply the niri binds (2026-12-14:
     # machines had the packages of a new shortcut, but neither its script nor the bind).
     deploy_dotfiles
-    _etc_files
-    _mask_disable_units
-    _add_groups
+    # Every --update applies what the services and optimize actions set up (2026-12-19, user):
+    # a newly listed unit or tuning step reached a machine only through those actions before.
+    enable_services
+    optimize_system
+    _chwd_once
+    _remove_obsolete
     _keyboard_layout
     if [[ -n "${SYSUP_DOTSET_DIR:-}" && -d "$DMS_LIVE" ]]; then dms_import; fi
     ! $LAUNCHERS || maintain_launchers
-    _apply_choices
-    _dms_niri_only
     _stale_app_locks
     check_held_updates
     _refresh_update_count

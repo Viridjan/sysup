@@ -1,6 +1,6 @@
 # TODO
 
-- [ ] Plancia: Dux Calendar is the calendar (2026-11-10). After `sysup --actions install,stow-symlinks,services`:
+- [ ] Plancia: Dux Calendar is the calendar (2026-11-10). After a `sysup --update`:
       `dcal account add google` (browser sign-in), confirm `dcal account list` shows `ok`. Confirm `xdg-mime query default text/calendar` = `dev.duxlabs.calendar.desktop`.
 - [ ] Desktop: GPU (RX 6700 XT, behind riser) links at PCIe 4.0 x8, not x16 (2026-11-29). BIOS PCIE1 back to x16
       (root port `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8,
@@ -10,18 +10,7 @@
 
 ## Plancia, once each
 
-- [ ] `sysup --actions install`: swaps `dsearch-bin` for `dux-search-bin`; next `--update` generates `it_IT.UTF-8` if missing.
-- [ ] `sysup --actions stow-symlinks,dms-import`, then log out/in: `launcher-ws` binds + watcher.
+- [ ] After a `sysup --update`, log out/in (`launcher-ws` binds + watcher):
       Ctrl+N in Brave opens a focused window; PiP opens floating.
-- [ ] Security (2026-11-24): `sysup --actions install,services,optimize,stow-symlinks` (arch-audit,
-      lynis, ClamAV + freshclam timer, /etc hardening), then `sysup --actions lynis` once.
-      OpenSnitch removed 2026-12-02; if present: `sudo rm -rf /etc/opensnitchd`.
 
 No Flatpak: `alacritty` (terminal sandboxing issues), `shelly`.
-
-## CachyOS 2026-11 release (2026-11-27) — desktop and Plancia
-
-- [ ] `sysup --update`, then `sudo chwd -a -f` (cachyos-drm-awaiter replaces early KMS; NVIDIA profiles drop the
-      `kms` mkinitcpio hook, Intel/AMD keep it), reboot. Plancia: sysup does it (`_nvidia_setup`), reboot when it says so. Desktop: check the new cachyos-recovery entry in the boot menu.
-- [ ] One sudo password per run: after an `--update`, `bash -c 'sudo ls /etc/sudoers.d/'` lists no `zz-sysup-run`.
-      Plancia if present: `sudo rm -f /etc/sudoers.d/sysup-askpass /etc/pam.d/sudo-nofinger`.

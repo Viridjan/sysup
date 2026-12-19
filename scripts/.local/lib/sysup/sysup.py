@@ -385,7 +385,8 @@ def resolve(repo: Repo, cfg: dict) -> dict:
                             "codex_skills": ("codex", "skills"), "ollama_models": ("ollama", "models"),
                             "compose": ("docker", "compose"), "systemd_mask": ("systemd", "mask"),
                             "systemd_disable": ("systemd", "disable"), "audit_ignore_units": ("audit", "ignore_units"),
-                            "groups": ("groups", "add"), "launcher_hide": ("launcher", "hide_in_niri")}.items():
+                            "groups": ("groups", "add"), "launcher_hide": ("launcher", "hide_in_niri"),
+                            "obsolete_paths": ("obsolete", "paths")}.items():
         out[key] = layered(repo, cfg, src, fld)
     # App settings: [[ini]] entries (file, section, key, value, app) and [mime] "<app>.desktop" = [types].
     ini = [e for layer in layers(repo, cfg) for e in layer.get("ini", [])]
@@ -600,7 +601,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"],
+        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"], "obsolete-paths.list": r["obsolete_paths"],
         "codex-skills.list": r["codex_skills"], "ollama-models.list": r["ollama_models"], "compose.list": r["compose"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
         "systemd-mask.list": r["systemd_mask"], "systemd-disable.list": r["systemd_disable"],
         "audit-ignore-units.list": r["audit_ignore_units"], "groups.list": r["groups"],

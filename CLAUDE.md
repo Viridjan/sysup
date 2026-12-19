@@ -115,8 +115,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
   its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
   `ONCE_FEATURE` values may also name a desktop. niri is always a desktop (2026-12-17, user: KDE tested, KDE alone dropped):
   `with_niri()` (sysup.py) puts it first in `load_local`, `effective` and `choose-desktops`, so a saved `["kde"]` becomes `["niri", "kde"]`.
-  `_apply_choices` (`--update`, after the links) runs `enable_services` once per change (stamp `choices-applied`, retried when
-  it failed). `_machine_ok` asks when the hostname matches another machine. No `drop` lists any more.
+  Every `--update` runs `enable_services` (2026-12-19; `_apply_choices` and its `choices-applied` stamp are gone). `_machine_ok` asks when the hostname matches another machine. No `drop` lists any more.
 - **Run plan.** `sysup.py plan DIR` resolves the layers +
   local config into `paru-install.list paru-hold.list
   paru-skip.list flatpak-install.list projects.list stow.list env`. sysup
@@ -917,7 +916,7 @@ Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
   bootstrap's malware gate (it dies without fresh definitions). Offline → one `network` failure
   (`offline (DNS): skipped …`), only `clean_caches` runs (with `--clean`). Tests mock `getent` (fixture default: online).
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
-  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `dms_import`, `_apply_choices`, `check_held_updates`. Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
+  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `enable_services` (units already enabled and running: one `already enabled:` line), `optimize_system`, `_chwd_once` (`sudo chwd -a -f` once per machine, CachyOS 2026-11 release; stamp `chwd-applied` written only after chwd returned 0, so an interrupted run retries; `_nvidia_setup` clears it while mkinitcpio still has `kms`), `_remove_obsolete` (`packages.toml` `[obsolete] paths` → plan `obsolete-paths.list`: /etc paths only, removed when present and owned by no package), `dms_import`, `check_held_updates` (2026-12-19, user: what the services and optimize actions set up reaches every PC through `--update`; one-time steps are stamped only once finished). Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
   run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
   backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
   `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.

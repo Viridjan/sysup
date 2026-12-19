@@ -300,6 +300,7 @@ printf "%s\\n" "systemctl $*" >> "$CALLS"
 case "$*" in
   *"enable --now"*) exit 1 ;;
   *is-enabled*) exit 0 ;;
+  *is-active*) exit 1 ;;
 esac
 exit 0''')
         self.plan("systemd-enable.list", "cups\n")
@@ -316,8 +317,18 @@ exit 0''')
         self.assertIn("systemctl --user disable mpd", self.calls())
         self.assertEqual(managed.read_text(), "")
 
-    def test_enables_lists_and_disables_dropped_units_after_first_run(self):
+    def test_enabled_and_running_units_are_one_line(self):
+        # 2026-12-19: every --update runs enable_services; units already on are not enabled again.
         self.recorder("systemctl")
+        self.recorder("sudo", '"$@"')
+        self.plan("systemd-enable.list", "cups\n")
+        self.plan("systemd-user.list", "mpd\n")
+        r = self.shell("enable_services; _ok_flush")
+        self.assertNotIn("enable --now", self.calls())
+        self.assertIn("already enabled: cups, mpd (user)", r.stdout)
+
+    def test_enables_lists_and_disables_dropped_units_after_first_run(self):
+        self.recorder("systemctl", 'case "$*" in *is-enabled*) exit 1;; esac')
         self.recorder("sudo", '"$@"')
         self.plan("systemd-enable.list", "cups\nbluetooth\n")
         self.plan("systemd-user.list", "mpd\n")
@@ -673,7 +684,7 @@ class StaleAppLockTests(ExtrasCase):
                 self.lock(".config/odd", "no_pid_here")]               # not a Chromium lock
         r = self.shell("""
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { :; }; deploy_dotfiles() { :; }
-dms_import() { :; }; check_held_updates() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }; _keyboard_layout() { :; }
+dms_import() { :; }; check_held_updates() { :; }; enable_services() { :; }; optimize_system() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }; _keyboard_layout() { :; }
 update""")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual([p.name for p in stale.iterdir()], ["Preferences"], r.stdout + r.stderr)

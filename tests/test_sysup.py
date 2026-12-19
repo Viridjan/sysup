@@ -427,7 +427,7 @@ _run_phase fixture broken_step
 
     UPDATE_ALL = """
 detect_machine() { :; }; refresh_mirrors() { :; }; _package_preflight() { :; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }; _stale_app_locks() { :; }; _prune_before_update() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }; _stale_app_locks() { :; }; _prune_before_update() { :; }
 deploy_dotfiles() { echo LINK; }; maintain_launchers() { echo LAUNCH; }
 """
 
@@ -2053,7 +2053,7 @@ class DotsetTests(FixtureCase):
     UPDATE = """
 _greetd_config_owner() { :; }  # Dotfile tests must not inspect the host greeter.
 detect_machine() { :; }; _wait_online() { return 1; }; install_all() { echo INSTALL; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }; _keyboard_layout() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; check_flatpak_orphans() { :; }; _prune_before_update() { :; }; _keyboard_layout() { :; }
 deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }
 """
 
@@ -2240,7 +2240,7 @@ class NoBootSplashTests(FixtureCase):
                          'TIMEOUT=5\nKERNEL_CMDLINE[default]+="quiet nowatchdog rw root=UUID=x"\n')
         self.assertIn("sudo limine-update", self.calls())
         (self.root / "calls").unlink()
-        self.assertIn("boot splash: off", self.run_it())
+        self.assertIn("already set: boot splash off", self.run_it())
         self.assertEqual(self.calls(), "")                     # done: no second rebuild
 
     def test_conflicting_limine_config_moved_aside_and_output_readable(self):
@@ -2294,7 +2294,7 @@ class LimineLtsDefaultTests(FixtureCase):
         self.assertEqual(self.conf.read_text(), 'ESP_PATH="/boot"\nBOOT_ORDER="*lts, *, *fallback, Snapshots"\n')
         self.assertIn("sudo limine-update", self.calls())
         (self.root / "calls").unlink()
-        self.assertIn("LTS kernel boots first", self.run_it())
+        self.assertIn("already set: LTS kernel first", self.run_it())
         self.assertEqual(self.calls(), "")
 
     def test_missing_boot_order_appended(self):
@@ -2560,7 +2560,7 @@ clean_caches() { echo CLEANED; }; CLEAN=true
         self.mock("getent", 'echo x >> "$CALLS.getent"; exit 2')
         r = self.shell(self.STUBS + '''
 detect_machine() { :; }; check_aur_malware() { echo MALWARE; }; refresh_mirrors() { echo MIRRORS; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; check_flatpak_orphans() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; check_flatpak_orphans() { :; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update''')
         self.assertNotIn("MALWARE", r.stdout)
@@ -2733,7 +2733,7 @@ class PruneUnlistedTests(FixtureCase):
         return self.shell(
             f"INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
             "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { echo INSTALL >> \"$CALLS\"; }\n"
-            "check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }\ncheck_flatpak_orphans() { :; }\n"
+            "check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }\ncheck_flatpak_orphans() { :; }\n"
             f"_py() {{ [[ $1 == unlisted ]] && printf '{unlisted}'; return 0; }}\n"
             "prune_unlisted() { echo PRUNE >> \"$CALLS\"; }\n"
             "deploy_dotfiles() { :; }; dms_import() { :; }\nupdate")
@@ -2749,7 +2749,7 @@ class PruneUnlistedTests(FixtureCase):
 detect_machine() { :; }
 _wait_online() { return 1; }
 install_all() { :; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }
 check_flatpak_orphans() { :; }
 _prune_before_update() { _failw prune-unlisted "could not uninstall app"; }
 deploy_dotfiles() { :; }; dms_import() { :; }
@@ -2775,7 +2775,7 @@ _check_packages_against_malware() { echo REQUESTED; }
 check_aur_malware() { echo INSTALLED; }
 refresh_mirrors() { :; }
 install_all() { echo INSTALL; }
-check_held_updates() { :; }; _refresh_update_count() { :; }; _apply_choices() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }
+check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }
 check_flatpak_orphans() { :; }
 deploy_dotfiles() { :; }; dms_import() { :; }
 update
@@ -2957,14 +2957,38 @@ class GraphicalLoginTests(FixtureCase):
         self.assertIn("systemctl enable -f greetd", calls, r.stdout + r.stderr)
         self.assertNotIn("--now greetd", calls)
 
-    def test_update_applies_a_changed_choice_once(self):
-        body = 'mkdir -p "$STAMP_DIR"; enable_services() { echo SERVICES; ${BAD:-:}; }; SYSUP_PROFILE=a SYSUP_APPS=b SYSUP_DESKTOPS=%s; _apply_choices\n'
-        self.env["BAD"] = "_failw x y"
-        self.assertIn("SERVICES", self.shell(body % "niri").stdout)      # failed: again next time
-        self.env["BAD"] = ""
-        self.assertIn("SERVICES", self.shell(body % "niri").stdout)
-        self.assertNotIn("SERVICES", self.shell(body % "niri").stdout)
-        self.assertIn("SERVICES", self.shell(body % "kde").stdout)
+    def test_update_runs_services_optimize_chwd_and_cleanup(self):
+        # 2026-12-19, user: what the services and optimize actions set up reaches every PC through --update.
+        import re
+        src = Path(self.env.get("SYSUP_SCRIPT", SCRIPT)).read_text()
+        body = re.search(r"^update\(\) \{\n(.*?)^\}", src, re.S | re.M).group(1)
+        for step in ("enable_services", "optimize_system", "_chwd_once", "_remove_obsolete"):
+            self.assertRegex(body, rf"(?m)^\s+{step}$")
+
+    def test_chwd_is_stamped_only_after_it_finished(self):
+        self.mock("chwd", 'exit 0')
+        self.mock("sudo", 'echo "sudo $*" >> "$CALLS"; [ "$1" = chwd ] && exit ${CHWD_RC:-0}; exit 0')
+        self.env["CHWD_RC"] = "1"
+        r = self.shell('mkdir -p "$STAMP_DIR"; _chwd_once; [ -e "$STAMP_DIR/chwd-applied" ] && echo STAMPED')
+        self.assertNotIn("STAMPED", r.stdout)
+        self.env["CHWD_RC"] = "0"
+        r = self.shell('_chwd_once; [ -e "$STAMP_DIR/chwd-applied" ] && echo STAMPED')
+        self.assertIn("STAMPED", r.stdout, r.stderr)
+        (self.root / "calls").unlink(missing_ok=True)
+        self.shell("_chwd_once")
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_obsolete_etc_files_go_unless_a_package_owns_them(self):
+        (self.etc / "opensnitchd").mkdir()
+        (self.etc / "opensnitchd/rules").write_text("x")
+        (self.etc / "owned.conf").write_text("x")
+        self.plan("obsolete-paths.list", "/etc/opensnitchd\n/etc/owned.conf\n/home/x\n/etc/missing\n")
+        self.mock("pacman", '[ "$1" = -Qqo ] && case "$2" in *owned.conf) exit 0;; esac; exit 1')
+        self.mock("sudo", '"$@"')
+        r = self.shell("_remove_obsolete")
+        self.assertFalse((self.etc / "opensnitchd").exists(), r.stdout + r.stderr)
+        self.assertTrue((self.etc / "owned.conf").exists())
+        self.assertIn("(not under /etc): /home/x", r.stdout + r.stderr)
 
     def test_configured_machine_changes_nothing(self):
         mem = self.cache / ".local/state/memory.json"
