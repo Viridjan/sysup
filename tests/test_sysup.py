@@ -1435,7 +1435,7 @@ class ReviewFollowupTests(FixtureCase):
         r = self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu; echo RC=$?")
         log = Path(self.env["CALLS"]).read_text()
         self.assertIn("run --check --deep", log, r.stdout + r.stderr)
-        self.assertIn("run --update --clean --rebuild --launchers", log)
+        self.assertIn("run --update --clean --rebuild --prune --launchers", log)
         first = [l for l in log.splitlines() if l.startswith("fzf ")][0]
         self.assertIn("--cycle", first)
         self.assertIn("a:print(ALL)+accept", first)
@@ -1463,7 +1463,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 11), ("_menu_profile", 8)):
+        for screen, rows in (("_menu", 12), ("_menu_profile", 8)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1550,8 +1550,8 @@ class ReviewFollowupTests(FixtureCase):
         self.assertNotIn("dotfiles-pull", r.stdout)
 
     def test_menu_runs_ticked_activities_in_order(self):
-        for keys, want in (("run", ["--update --rebuild --launchers"]),             # what starts ticked
-                           ("dotfiles check run", ["--check", "--update --rebuild --launchers"]),  # the update pulled already
+        for keys, want in (("run", ["--update --rebuild --prune --launchers"]),             # what starts ticked
+                           ("dotfiles check run", ["--check", "--update --rebuild --prune --launchers"]),  # the update pulled already
                            ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -1582,9 +1582,9 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_options_toggle_and_pass_through(self):
         # on the main screen: dotfiles to pull, clean on, push, off again, update
         calls = self.menu("dotfiles --clean dotfiles dotfiles run")
-        self.assertEqual(calls, ["run --update --clean --rebuild --launchers"])
+        self.assertEqual(calls, ["run --update --clean --rebuild --prune --launchers"])
         # An option ticks its activity; unticking the activity drops its options.
-        for keys, want in (("--launchers --deep run", ["--check --deep", "--update --rebuild"]),
+        for keys, want in (("--launchers --deep run", ["--check --deep", "--update --rebuild --prune"]),
                            ("--rebuild update run check run", ["--check"])):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
@@ -1601,14 +1601,14 @@ class ReviewFollowupTests(FixtureCase):
                            ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"]),
                            ("update dotfiles dotfiles dotfiles run check run", ["--check"]),
                            ("check dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
-                                                            "--update --rebuild --launchers"])):
+                                                            "--update --rebuild --prune --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
     def test_menu_saves_settings_before_anything_else(self):
         # Push runs first, then the upload; alone it runs alone.
         for keys, want in (("dotfiles dotfiles check run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
-                                                            "--update --rebuild --launchers"]),
+                                                            "--update --rebuild --prune --launchers"]),
                            ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
@@ -2728,10 +2728,10 @@ class PruneUnlistedTests(FixtureCase):
         self.assertNotIn("linux", calls)                               # protected: never offered
 
 
-    def run_update_with_unlisted(self, unlisted, tty=True, interactive="true"):
+    def run_update_with_unlisted(self, unlisted, tty=True, interactive="true", prune="true"):
         self.mock("fzf", "exit 0")
         return self.shell(
-            f"INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
+            f"PRUNE={prune}; INTERACTIVE={interactive}\n_fix_tty() {{ {'return 0' if tty else 'return 1'}; }}\n"
             "detect_machine() { :; }\n_wait_online() { return 1; }\ninstall_all() { echo INSTALL >> \"$CALLS\"; }\n"
             "check_held_updates() { :; }; _refresh_update_count() { :; }; enable_services() { :; }; optimize_system() { :; }; _dms_niri_only() { :; }; _keyboard_layout() { :; }\ncheck_flatpak_orphans() { :; }\n"
             f"_py() {{ [[ $1 == unlisted ]] && printf '{unlisted}'; return 0; }}\n"
@@ -2744,8 +2744,15 @@ class PruneUnlistedTests(FixtureCase):
         # Before the upgrade (2026-12-18, user): nothing is downloaded for apps about to go.
         self.assertEqual((self.root / "calls").read_text(), "PRUNE\nINSTALL\n")
 
+    def test_update_without_prune_option_offers_nothing(self):
+        # 2026-12-19, user: removing unlisted apps is a checkable option of the update (--prune).
+        r = self.run_update_with_unlisted("paru\\tgimp\\n", prune="false")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.root / "calls").read_text(), "INSTALL\n")
+
     def test_update_reports_picker_failure(self):
         r = self.shell("""
+PRUNE=true
 detect_machine() { :; }
 _wait_online() { return 1; }
 install_all() { :; }

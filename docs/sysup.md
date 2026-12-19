@@ -84,7 +84,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   (working tree only; the replaced state becomes backup 1, so it can be undone; if that backup
   fails, the restore is cancelled).
 - **Removing software**: there are no removal lists. Anything installed but in no
-  list is offered by the unlisted-apps picker at the start of an interactive `--update`, before the upgrade
+  list is offered by the unlisted-apps picker at the start of an interactive `--update --prune` (menu: "Remove unlisted apps" under Upgrade + install, ticked by default), before the upgrade
   (`sysup --actions prune-unlisted`); nothing is pre-marked. Listed packages pacman
   calls orphans are kept and shown as warnings.
 - **Conflicting packages**: a listed package that conflicts with an installed
