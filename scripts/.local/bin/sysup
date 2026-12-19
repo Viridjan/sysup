@@ -6079,12 +6079,12 @@ _menu() {
                     "Adds a Lynis security audit and the list of files no package owns | Report only, takes a few minutes | Asks for the sudo password" \
                 update   "[ ] Upgrade + install" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts" \
-                --clean  "      [ ] Clean caches" \
-                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
-                --rebuild "      [ ] Rebuild packages" \
-                    "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
                 --prune  "      [ ] Remove unlisted" \
                     "Before installing, lists the apps installed here that no list names | Nothing is ticked: only the ticked ones are uninstalled | Skipped when nothing is unlisted" \
+                --rebuild "      [ ] Rebuild packages" \
+                    "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
+                --clean  "      [ ] Clean caches" \
+                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
                 dotfiles "$dl" \
                     "Enter switches: off, pull, push, off | Pull: gets the latest repository from GitHub, links the configuration files and applies the DMS settings; the repository's version wins, this PC's one is backed up | Push: saves this PC's settings into the repository and sends them as an online report (anyone can read it, passwords are masked), then pushes to GitHub, asking before each step | Push runs before everything else; if saving fails, nothing else starts | Upgrade + install pulls too | Push needs a GitHub login on this PC" \
                 --launchers "      [ ] Clean launchers" \
