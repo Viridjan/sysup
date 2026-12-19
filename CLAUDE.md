@@ -72,7 +72,7 @@ sysup/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
                         `[mime]` `"vlc.desktop" = ["video/*"]` in the app sets → `_mime_defaults` (dotfiles deploy) adds every video type vlc.desktop declares)
       niri/           → ~/.config/niri/  (file-level links, see below)
-      vj_surface/     → same files, for machine vj_surface (renamed from surface 2026-12-14; `surface` = compatibility link, TODO)
+      vj_surface/     → same files, for machine vj_surface (renamed from surface 2026-12-14; compatibility link deleted 2026-12-19)
       plancia/        → same files, for profile plancia (Plancia-PC: 7900X + RTX 4070 SUPER; no output
                         block, empty xkb = system keymap, infra-only autostart; 2026-10-31)
       systemd-user/   → ~/.config/systemd/user/  (sysup-check.timer: weekly report-only --check)
@@ -577,7 +577,7 @@ needs its PKGBUILD makedepends (cmake, ninja, cli11, vulkan-headers, …; Surfac
 
 `TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
 
-Package install priority: **pacman > flatpak > paru**. If a package is available in official Arch/CachyOS repos, prefer pacman. Flatpak over AUR when both exist. AUR only as last resort. Within AUR, `-bin` is fine (it updates through paru like
+Package install priority: **pacman > flatpak > paru**. Never Flatpak for `alacritty` (terminal sandboxing issues). If a package is available in official Arch/CachyOS repos, prefer pacman. Flatpak over AUR when both exist. AUR only as last resort. Within AUR, `-bin` is fine (it updates through paru like
 any AUR package; source builds only cost build time). Swapping an installed
 package for its `-bin`/source twin usually needs no entry: `--ask=4` accepts
 the conflict in the same transaction. Never install a name on the malware blocklist: install aborts if any listed package
