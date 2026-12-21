@@ -40,3 +40,7 @@ design-2026-11, TODO. Extended: machines, apps, niri, dms, packages, audit, ai-t
 
 Corrected: qwen's GPU layers (24, not 26), where ollama models are listed, Steam games open fullscreen, the unlisted-apps picker runs only with `--prune`,
 the Surface's window width (80%), `SYSUP_SCRIPT`, where `mirror-screen --watch` starts, `dms/` files are tracked copies.
+
+## [2026-12-21] ingest | history replaced by one commit
+
+history, TODO.

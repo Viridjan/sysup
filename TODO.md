@@ -9,3 +9,5 @@
 - [ ] After the Surface and Plancia have both run `sysup --update` (2026-12-21 or later): delete `build-times.tsv` from
       the repo, its `.gitattributes` line and `_move_build_times`. Not before: the older sysup stops at a pull that
       deletes a file with local edits.
+- [ ] Surface and Plancia: the git history was replaced (2026-12-21). Run `sysup --update` in a terminal and accept the forced
+      pull. Don't push from there before. Then on both: `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.

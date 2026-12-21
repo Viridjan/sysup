@@ -64,6 +64,10 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 Done on 2026-08-15 for VSCodium's caches: `.git` went from 104 to 19 MB, every SHA changed. Rare and destructive; only
 when the user asks.
 
+On 2026-12-21 (user) the whole history, the wiki's too, was replaced by one commit, so older commit ids on these pages no longer exist on GitHub.
+Commits here use the GitHub noreply address (`git config user.email` in the repo). The other PCs' next `sysup --update` offers to force the pull: accept.
+Never push from a clone that still has the old history.
+
 1. `git bundle create <file> --all` as a backup, outside the repo.
 2. `git rm -r --cached <paths>` and ignore entries, commit.
 3. `git filter-repo --force --path <each> --invert-paths`. It asks about a "continuation" when it ran before
