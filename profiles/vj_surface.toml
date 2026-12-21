@@ -1,0 +1,56 @@
+description = "Surface Pro 9 \u2014 touch, stylus"
+# Substring of the hostname; preselected on first run and used by `sysup` without a config.
+hostname = "surface"
+# App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
+apps = "viridjan_light"
+# Hardware switches read by sysup (_has_feature).
+features = ["linux-surface"]
+
+[paru]
+install = [
+    # Surface Pro 9 packages — Intel 12th gen + Iris Xe
+    #
+    # NOTE: sysup adds the linux-surface pacman repo to pacman.conf automatically.
+    # Secure Boot key enrollment needed for linux-surface kernel — see INSTALL.md.
+
+    # Surface kernel (linux-surface repo — includes all surface patches: WiFi, touchscreen, pen, camera)
+    "linux-surface",
+    "linux-surface-headers",
+
+    # Touchscreen daemon (requires linux-surface kernel)
+    "iptsd",
+
+    # Surface hardware control (Fn keys, performance mode, battery limit)
+    "surface-control",
+
+    # Accelerometer / auto-rotate support
+    "iio-sensor-proxy",
+    "iio-niri",          # applies the sensor's rotation to niri ([autostart] below)
+
+    # Surface Pen (Wacom protocol)
+    "libwacom",
+
+    # Power management (power-profiles-daemon, shared list, conflicts with tlp)
+    "thermald",
+    "intel-lpmd",  # Intel hybrid CPUs only
+
+    # Backlight control (niri keybinds)
+    "brightnessctl",
+
+    # NVMe management
+    "nvme-cli",
+
+    # Intel Iris Xe GPU drivers
+    "vulkan-intel",
+    "lib32-vulkan-intel",
+    "intel-media-driver",
+    "intel-compute-runtime",
+]
+
+[systemd]
+# iptsd is a template (iptsd@<dev>) started by udev; nothing to enable.
+enable = ["iio-sensor-proxy", "thermald"]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml).
+apps = ["iio-niri listen --monitor eDP-1"]

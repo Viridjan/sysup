@@ -1,0 +1,11 @@
+# TODO
+
+- [ ] Plancia: Dux Calendar is the calendar (2026-11-10). Sign in once:
+      `dcal account add google` (browser sign-in), confirm `dcal account list` shows `ok`.
+- [ ] Desktop: GPU (RX 6700 XT, behind riser) links at PCIe 4.0 x8, not x16 (2026-11-29). BIOS PCIE1 back to x16
+      (root port `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8,
+      test the card straight in the slot (16 there = riser fault). Check:
+      `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`. x8 costs ~1-2%, fine to leave.
+- [ ] After the Surface and Plancia have both run `sysup --update` (2026-12-21 or later): delete `build-times.tsv` from
+      the repo, its `.gitattributes` line and `_move_build_times`. Not before: the older sysup stops at a pull that
+      deletes a file with local edits.

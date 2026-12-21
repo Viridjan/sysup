@@ -1,0 +1,42 @@
+# Log
+
+One entry per change to this wiki, newest last: `## [DATE] ingest|query|lint | title`, then the pages touched.
+`grep '^## \[' docs/log.md | tail -5` shows the latest.
+
+## [2026-12-21] ingest | CLAUDE.md split into topic pages
+
+Its text moved word for word into layout, config, packages, stow, audit, reports, menu, engine, niri, dms, kde,
+machines, apps and ai-tools; CLAUDE.md keeps commands, rules and traps. Contradictions between the old human
+pages and the moved text were not checked yet.
+
+## [2026-12-21] lint | function names against the code
+
+Every function named in the pages exists in the code or is described as removed; rag-tools still named the old
+`setup_rag` action, now `_compose_up`.
+
+## [2026-12-21] ingest | clock and date tiles removed from the desktop widgets
+
+niri.
+
+## [2026-12-21] ingest | Dux's desktop widgets replace the Quickshell panel
+
+dms (new section: widgets, bar's monitor), niri, README. Weather copy in the repo, keymap's layers on one keyboard.
+
+## [2026-12-21] ingest | build times leave the repo
+
+packages, layout, menu, sysup. The old file stays, unused, until every PC has run the new sysup.
+
+## [2026-12-21] lint | rag-tools as it is now
+
+Dropped the `rag-stack` feature flag, the old script name and the to-do wording. Scan for unused scripts, functions,
+broken links and stray branches: none.
+
+## [2026-12-21] ingest | the wiki is the whole knowledge base
+
+Claude's 80 notes (now two pointers), the rules in CLAUDE.md, TODO.md and the 2026-11 plan moved in. New: working-rules, scripting, troubleshooting, history,
+design-2026-11, TODO. Extended: machines, apps, niri, dms, packages, audit, ai-tools, claude-code, layout. Left out: private data.
+
+## [2026-12-21] lint | contradictions between the older pages and the code
+
+Corrected: qwen's GPU layers (24, not 26), where ollama models are listed, Steam games open fullscreen, the unlisted-apps picker runs only with `--prune`,
+the Surface's window width (80%), `SYSUP_SCRIPT`, where `mirror-screen --watch` starts, `dms/` files are tracked copies.

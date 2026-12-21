@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=VSCodium - Wayland
+Exec=/usr/bin/codium %F
+# Hidden: Electron 43 runs VSCodium on Wayland already; the plain VSCodium launcher is the one.
+NoDisplay=true

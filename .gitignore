@@ -1,0 +1,146 @@
+# ─────────────────────────────────────────────────────────
+# Secrets only. Everything else is tracked on purpose so a
+# (dotsets/*/ prefix: applies to every dotfile set, incl. friends' sets.)
+# fresh clone carries maximum config/state. Audited 2026-07-28
+# after an OpenVSX token leaked via workspaceStorage/state.vscdb.
+# ─────────────────────────────────────────────────────────
+
+# Credentials / API keys
+dotsets/*/claude/.claude/.credentials.json
+dotsets/*/cave/.cave/agent/auth.json
+
+# Session / auth tokens
+dotsets/*/cave/.cave/agent/sessions/
+dotsets/*/vesktop/.config/vesktop/sessionData/
+
+# VSCodium — state it rewrites every session (layout, recent folders, HSTS cache; 2026-12-15)
+dotsets/*/VSCodium/.config/VSCodium/TransportSecurity
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/state.vscdb
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/state.vscdb.backup
+dotsets/*/VSCodium/.config/VSCodium/User/globalStorage/storage.json
+# VSCodium — cookie / token / web-storage stores (hold auth for logged-in webviews)
+dotsets/*/VSCodium/.config/VSCodium/Cookies
+dotsets/*/VSCodium/.config/VSCodium/Cookies-journal
+dotsets/*/VSCodium/.config/VSCodium/Local Storage/
+dotsets/*/VSCodium/.config/VSCodium/Session Storage/
+dotsets/*/VSCodium/.config/VSCodium/Trust Tokens
+dotsets/*/VSCodium/.config/VSCodium/Trust Tokens-journal
+
+# VSCodium web storage written since 2026-12: same class, plus runtime lock/WAL files
+dotsets/*/VSCodium/.config/VSCodium/WebStorage/
+dotsets/*/VSCodium/.config/VSCodium/Service Worker/
+dotsets/*/VSCodium/.config/VSCodium/*-wal
+dotsets/*/VSCodium/.config/VSCodium/code.lock
+
+# VSCodium local history — full copies of every file edited, from any project
+# (paper drafts were about to be published, 2026-12-13)
+dotsets/*/VSCodium/.config/VSCodium/User/History/
+
+# VSCodium — per-workspace SQLite state; extensions (e.g. OpenVSX marketplace)
+# store access tokens in here (caused a leaked-secret incident 2026-07-28)
+dotsets/*/VSCodium/.config/VSCodium/User/workspaceStorage/
+
+# Shell history — may contain secrets typed at the prompt
+dotsets/*/fish/.config/fish/fish_history
+
+# Crash dumps — can contain credentials lifted from process memory
+dotsets/*/vesktop/.config/vesktop/Crashpad/
+dotsets/*/VSCodium/.config/VSCodium/Crashpad/
+
+# Single-instance runtime lock (socket/symlink) — a stale copy breaks vesktop launch on clone
+dotsets/*/vesktop/.config/vesktop/Singleton*
+
+# Window bounds — churns every session, no clone value
+dotsets/*/vesktop/.config/vesktop/state.json
+
+# VSCodium Chromium/Electron caches — regenerated on every launch, so they
+# rewrote 24 files per commit and grew history forever (41.5MB of ~60MB, 68%).
+# Not config: User/ keeps settings, keybindings, snippets and globalStorage.
+dotsets/*/VSCodium/.config/VSCodium/Cache/
+dotsets/*/VSCodium/.config/VSCodium/CachedData/
+dotsets/*/VSCodium/.config/VSCodium/CachedProfilesData/
+dotsets/*/VSCodium/.config/VSCodium/CachedExtensionVSIXs/
+dotsets/*/VSCodium/.config/VSCodium/GPUCache/
+dotsets/*/VSCodium/.config/VSCodium/DawnGraphiteCache/
+dotsets/*/VSCodium/.config/VSCodium/DawnWebGPUCache/
+dotsets/*/VSCodium/.config/VSCodium/Code Cache/
+
+# vesktop — same Electron/Chromium V8 code cache, rewritten every launch
+dotsets/*/vesktop/.config/vesktop/Code Cache/
+
+# Claude Code account-skill sync — re-downloaded per account (UUID-keyed path)
+dotsets/*/claude/.claude/skills/synced/
+
+# Machine-local link to the VM disk on /mnt/data — setup_vms recreates it
+windows/storage
+
+# Python bytecode (rewritten by every run)
+__pycache__/
+
+# fontconfig cache id, recreated by fc-cache in the linked fonts dir
+dotsets/*/fonts/.local/share/fonts/.uuid
+
+# Claude Code runtime state, rewritten every session (transcripts and prompt
+# history also hold pasted content). Config, skills, CLAUDE.md, plans and
+# projects/*/memory/ stay tracked. plugins/ is re-downloaded by setup_claude.
+dotsets/*/claude/.claude/.caveman-active
+dotsets/*/claude/.claude/.caveman-mode-log.jsonl
+dotsets/*/claude/.claude/.caveman-history.jsonl
+dotsets/*/claude/.claude/.caveman-sessions/
+dotsets/*/claude/.claude/.ponytail-active
+dotsets/*/claude/.claude/.ponytail-statusline-nudged
+dotsets/*/claude/.claude/.last-cleanup
+dotsets/*/claude/.claude/backups/
+dotsets/*/claude/.claude/cache/
+dotsets/*/claude/.claude/file-history/
+dotsets/*/claude/.claude/history.jsonl
+dotsets/*/claude/.claude/paste-cache/
+dotsets/*/claude/.claude/plugins/
+dotsets/*/claude/.claude/ponytail-modes/
+dotsets/*/claude/.claude/sessions/
+dotsets/*/claude/.claude/shell-snapshots/
+dotsets/*/claude/.claude/projects/*/*.jsonl
+dotsets/*/claude/.claude/projects/*/*-*-*-*-*/
+dotsets/*/claude/.claude/daemon/
+dotsets/*/claude/.claude/daemon*.json
+dotsets/*/claude/.claude/daemon.log
+dotsets/*/claude/.claude/daemon.lock
+dotsets/*/claude/.claude/daemon-auth-cooldown
+dotsets/*/claude/.claude/jobs/
+dotsets/*/claude/.claude/session-env/
+dotsets/*/claude/.claude/state/
+dotsets/*/claude/.claude/tasks/
+
+# fish: files installed by fisher (tide prompt; setup_fish reinstalls them)
+# and fish_variables (universal vars incl. tide's prompt cache, churns).
+dotsets/*/fish/.config/fish/fish_variables*
+dotsets/*/fish/.config/fish/conf.d/_tide_init.fish
+dotsets/*/fish/.config/fish/completions/tide.fish
+dotsets/*/fish/.config/fish/functions/_tide_*
+dotsets/*/fish/.config/fish/functions/tide/
+dotsets/*/fish/.config/fish/functions/tide.fish
+dotsets/*/fish/.config/fish/functions/fish_prompt.fish
+dotsets/*/fish/.config/fish/functions/fish_mode_prompt.fish
+dotsets/*/fish/.config/fish/themes/
+# micro: per-file cursor positions and autosave backups
+dotsets/*/micro/.config/micro/backups/
+dotsets/*/micro/.config/micro/buffers/
+
+# nicotine+ — config.old is a full backup copy incl. the password
+dotsets/*/nicotine/.config/nicotine/config.old
+# Rewritten by the ponytail plugin every session (stow conflict when tracked)
+dotsets/*/claude/.claude/ponytail-statusline.sh
+
+# /graphify output: generated on demand, not tracked (2026-12-06)
+graphify-out/
+# Claude Code telemetry retries: rewritten by every session
+dotsets/*/claude/.claude/telemetry/
+# Syntax files a CachyOS install puts in ~/.config/micro (cachyos-micro-settings); refolding copied them into the repo on Plancia
+dotsets/*/micro/.config/micro/syntax/
+
+# REA skill: written by `rea setup`, desktop only. Tracked, it reached every machine.
+dotsets/*/claude/.claude/skills/reverse-engineer-anything/
+
+# Plasma writes colors.css from the KDE colour scheme at every KDE login (follows the wallpaper).
+dotsets/*/gtk-3.0/.config/gtk-3.0/colors.css
+dotsets/*/gtk-4.0/.config/gtk-4.0/colors.css

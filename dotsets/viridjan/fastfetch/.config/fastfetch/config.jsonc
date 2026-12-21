@@ -1,0 +1,99 @@
+// Boxed layout (2026-12-13, user screenshot). Logo: fish/vj-logo.txt. Hardware and Software joined in one box;
+// the Uptime / Age box is drawn under the logo by fish_greeting (2026-12-18, user).
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "source": "~/.config/fish/vj-logo.txt",
+    "type": "file",
+    "color": {
+      "1": "cyan",
+      "2": "magenta"
+    }
+  },
+  "display": {
+    "separator": " ",  // a colon only after a name (2026-12-18, user)
+    "key": {
+      "type": "string"
+    }
+  },
+  "modules": [
+    "title",
+    "break",
+    {
+      "type": "custom",
+      "format": "{#green}┌───────────────── Hardware ─────────────────"
+    },
+    {
+      "type": "host",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "cpu",
+      "key": "├─",
+      "keyColor": "green",
+      "showPeCoreCount": true
+    },
+    {
+      "type": "gpu",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "display",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "disk",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "memory",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "swap",
+      "key": "├─",
+      "keyColor": "green"
+    },
+    {
+      "type": "custom",
+      "format": "{#yellow}├───────────────── Software ─────────────────"
+    },
+    {
+      "type": "os",
+      "key": " OS:",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "kernel",
+      "key": "├─",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "wm",
+      "key": "├─",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "command",
+      "key": "├─",
+      "keyColor": "yellow",
+      "text": "f=${XDG_CACHE_HOME:-$HOME/.cache}/fastfetch-pkgs; [ \"$f\" -nt /var/lib/pacman/local ] || echo \"$(pacman -Qqn | wc -l) (pacman), $(pacman -Qqm | wc -l) (aur)\" > \"$f\"; echo \"$(cat \"$f\"), $(flatpak list --app 2>/dev/null | wc -l) (flatpak)\""
+    },
+    {
+      "type": "command",
+      "key": "├─",
+      "keyColor": "yellow",
+      "text": "c(){ ps -o comm= -p \"$1\"; }; u(){ ps -o ppid= -p \"$1\" | tr -d \" \"; }; s=$(u $PPID); t=$s; while [ \"${t:-1}\" -gt 1 ]; do case $(c $t) in fish|bash|zsh|sh|dash|tmux*|script|sudo) t=$(u $t);; *) break;; esac; done; echo \"$(c $t) + $(c $s)\""
+    },
+    {
+      "type": "localip",
+      "key": "└─",
+      "keyColor": "yellow"
+    }
+  ]
+}

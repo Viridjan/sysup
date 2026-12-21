@@ -1,0 +1,29 @@
+# Rebuilds the GitHub wiki from README.md, TODO.md and docs/ (.github/build-wiki.py).
+# GitHub creates the wiki repository only when its first page is saved in the browser.
+name: wiki
+on:
+  push:
+    branches: [main]
+    paths: [README.md, TODO.md, "docs/*.md", .github/build-wiki.py, .github/workflows/wiki.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: wiki
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone -q "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.wiki.git" "$RUNNER_TEMP/wiki" \
+            || { echo "::warning::no wiki yet: save its first page at https://github.com/${{ github.repository }}/wiki"; exit 0; }
+          cd "$RUNNER_TEMP/wiki"
+          git rm -rq --ignore-unmatch .
+          python3 "$GITHUB_WORKSPACE/.github/build-wiki.py" .
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "docs: ${GITHUB_SHA::7}"
+          git push -q

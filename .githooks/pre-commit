@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Pre-commit: 1) block staged secrets, 2) shellcheck errors in shell scripts.
+# Neither scans the whole tree, only what this commit adds.
+status=0
+
+# ─── 1. Secrets ──────────────────────────────────────────
+# The repo tracks app state (vesktop, VSCodium, claude, cave), so .gitignore is
+# the first line of defence and this is the second. Scans the STAGED blob, not
+# the worktree. False positive? Reword it, or commit with --no-verify.
+SECRET_PATH_RE='(^|/)(\.env(\..*)?|\.credentials\.json|auth\.json|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.pem|[^/]*\.key)$'
+# shellcheck source=../scripts/.local/lib/sysup/secrets.sh
+# Next to this hook in the repo; missing = fail closed, never a silent pass.
+source "${BASH_SOURCE[0]%/*}/../scripts/.local/lib/sysup/secrets.sh" \
+    || { echo "pre-commit: scripts/.local/lib/sysup/secrets.sh missing" >&2; exit 1; }
+
+while IFS= read -r -d '' f; do
+    if [[ "$f" =~ $SECRET_PATH_RE ]]; then
+        echo "pre-commit: refusing secret-looking path: $f" >&2
+        status=1
+        continue
+    fi
+    # -I skips binaries; -o + sed print only the line and a 6-char prefix, so
+    # the secret never lands in the terminal or a log.
+    hits=$(git show ":$f" 2>/dev/null | grep -nIoE -e "$SECRET_RE" | sed -E 's/^([0-9]+):(.{6}).*/  line \1: \2…/')
+    if [[ -n "$hits" ]]; then
+        printf 'pre-commit: possible secret in %s:\n%s\n' "$f" "$hits" >&2
+        status=1
+    fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+(( status == 0 )) || { echo "pre-commit: commit blocked (unstage it, extend .gitignore, rotate the credential)" >&2; exit 1; }
+
+# ─── 2. Shellcheck ───────────────────────────────────────
+# ponytail: block commits on shellcheck ERRORS only; style noise stays advisory.
+# No-op when shellcheck is absent so a fresh clone can still commit.
+command -v shellcheck >/dev/null || exit 0
+
+files=()
+while IFS= read -r f; do
+    [[ -f "$f" ]] || continue
+    # Match by shebang, not path, so non-shell files (Python, KDL, binaries)
+    # are never fed to shellcheck.
+    # head -c bounds the read so a multi-MB binary is never slurped; tr strips
+    # NULs so command substitution doesn't warn on every binary file staged.
+    case "$(head -c 64 "$f" 2>/dev/null | tr -d '\0' | head -1)" in
+        '#!'*bash*|'#!'*sh) files+=("$f") ;;
+    esac
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+[[ ${#files[@]} -eq 0 ]] && exit 0
+shellcheck -S error "${files[@]}"

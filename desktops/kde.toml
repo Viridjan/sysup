@@ -1,0 +1,74 @@
+description = "KDE Plasma with a Windows 11 look"
+# Turns on sysup's Plasma steps (_has_feature kde): theme, session check.
+features = ["kde"]
+
+ini = [
+    # Terminal apps (micro, …) opened from KDE: Konsole is not installed (2026-12-17).
+    { file = "~/.config/kdeglobals", section = "General", key = "TerminalApplication", value = 'kitty' },
+    { file = "~/.config/kdeglobals", section = "General", key = "TerminalService", value = 'kitty.desktop' },
+    # GTK settings Plasma writes at login = niri's (2026-12-17, user): Dux colours (sysup-kde-colors, Plasma env script),
+    # Adwaita cursor as niri, KDE's default Breeze icons.
+    { file = "~/.config/kcminputrc", section = "Mouse", key = "cursorTheme", value = 'Adwaita' },
+    { file = "~/.config/kcminputrc", section = "Mouse", key = "cursorSize", value = '24' },
+    { file = "~/.config/kdeglobals", section = "Icons", key = "Theme", value = 'breeze' },
+    # No middle-click paste (2026-12-20, user: everywhere; niri: clipboard disable-primary). KWin applies it at the next login.
+    { file = "~/.config/kwinrc", section = "Wayland", key = "EnablePrimarySelection", value = 'false' },
+    # Shortcuts like niri (2026-12-17, user). kglobalshortcutsrc lines are "current,default,label"; \t (two characters)
+    # separates keys, none = unbound. ⌘Space = KRunner (was Alt+Space), ⌘⏎ = terminal.
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.krunner.desktop", key = "_launch", value = 'Meta+Space' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][kitty.desktop", key = "_launch", value = 'Meta+Return' },
+    # The terminal before 2026-12-21 must let go of ⌘⏎.
+    { file = "~/.config/kglobalshortcutsrc", section = "services][Alacritty.desktop", key = "_launch", value = 'none' },
+    # Same keys on both desktops: close ⌘Q + Alt+F4, fullscreen ⌘⇧F, power menu ⌘X + Ctrl+Alt+Del.
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window Close", value = 'Meta+Q\tAlt+F4,Alt+F4,Close Window' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window Fullscreen", value = 'Meta+Shift+F,none,Make Window Fullscreen' },
+    { file = "~/.config/kglobalshortcutsrc", section = "ksmserver", key = "Log Out", value = 'Ctrl+Alt+Del\tMeta+X,Ctrl+Alt+Del,Show Logout Screen' },
+    # No lock shortcut (user).
+    { file = "~/.config/kglobalshortcutsrc", section = "ksmserver", key = "Lock Session", value = 'none,Screensaver\tMeta+L,Lock Session' },
+    # Screenshots as in niri: Print = region, Ctrl+Print = screen, Alt+Print = window.
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "_launch", value = 'Meta+Shift+S' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "RectangularRegionScreenShot", value = 'Print' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "FullScreenScreenShot", value = 'Ctrl+Print' },
+    { file = "~/.config/kglobalshortcutsrc", section = "services][org.kde.spectacle.desktop", key = "ActiveWindowScreenShot", value = 'Alt+Print' },
+    # ⌘D = overview, as in niri (show desktop unbound); no taskbar entry keys (⌘1–9).
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Overview", value = 'Meta+D,Meta+W,Toggle Overview' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Show Desktop", value = 'none,Meta+D,Peek at Desktop' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 1", value = 'none,Meta+1,Activate Task Manager Entry 1' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 2", value = 'none,Meta+2,Activate Task Manager Entry 2' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 3", value = 'none,Meta+3,Activate Task Manager Entry 3' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 4", value = 'none,Meta+4,Activate Task Manager Entry 4' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 5", value = 'none,Meta+5,Activate Task Manager Entry 5' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 6", value = 'none,Meta+6,Activate Task Manager Entry 6' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 7", value = 'none,Meta+7,Activate Task Manager Entry 7' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 8", value = 'none,Meta+8,Activate Task Manager Entry 8' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "activate task manager entry 9", value = 'none,Meta+9,Activate Task Manager Entry 9' },
+    # Workspaces (desktops, activities) have no shortcuts in KDE (user).
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Grid View", value = 'none,Meta+G,Toggle Grid View' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop Down", value = 'none,Meta+Ctrl+Down,Switch One Desktop Down' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop Down", value = 'none,Meta+Ctrl+Shift+Down,Window One Desktop Down' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop Up", value = 'none,Meta+Ctrl+Up,Switch One Desktop Up' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop Up", value = 'none,Meta+Ctrl+Shift+Up,Window One Desktop Up' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop to the Left", value = 'none,Meta+Ctrl+Left,Switch One Desktop to the Left' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop to the Left", value = 'none,Meta+Ctrl+Shift+Left,Window One Desktop to the Left' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch One Desktop to the Right", value = 'none,Meta+Ctrl+Right,Switch One Desktop to the Right' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Window One Desktop to the Right", value = 'none,Meta+Ctrl+Shift+Right,Window One Desktop to the Right' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 1", value = 'none,Ctrl+F1\tMeta+F1,Switch to Desktop 1' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 2", value = 'none,Ctrl+F2\tMeta+F2,Switch to Desktop 2' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 3", value = 'none,Ctrl+F3\tMeta+F3,Switch to Desktop 3' },
+    { file = "~/.config/kglobalshortcutsrc", section = "kwin", key = "Switch to Desktop 4", value = 'none,Ctrl+F4\tMeta+F4,Switch to Desktop 4' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "manage activities", value = 'none,Meta+Q,Show Activity Switcher' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "next activity", value = 'none,none,Walk through activities' },
+    { file = "~/.config/kglobalshortcutsrc", section = "plasmashell", key = "previous activity", value = 'none,none,Walk through activities (Reverse)' },
+]
+
+
+[paru]
+install = [
+    # KDE Plasma
+    "plasma-meta",  # Plasma; its own login screen (plasma-login-manager) stays unused: the DMS greeter lists both sessions
+    "kvantum",      # draws the Windows 11 look (_setup_kde_theme)
+    "plasma-foreground-booster",  # raises the focused app's priority; needs Plasma (in packages.toml until 2026-12-16)
+]
+
+[evaluator]
+keep = ["kvantum"]

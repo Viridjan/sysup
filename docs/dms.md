@@ -1,0 +1,63 @@
+# DankMaterialShell (DMS / Dux Shell)
+
+Which DMS files are generated, how overrides travel, and its IPC.
+
+Related: [niri](niri.md), [stow](stow.md), [kde](kde.md).
+
+## Overrides and generated files
+
+- **DMS overrides** — direction depends on whether DMS regenerates the file:
+  - `DMS_MANUAL` (`alttab` `binds` `cursor` `layout` `windowrules` `wpblur`): edit **live** under `~/.config/niri/dms/`, then `sysup --actions export` to copy into the repo and commit. Note the array name overstates things — only `binds`, `cursor` and `windowrules` are truly hand-editable; `layout`, `alttab` and `wpblur` get regenerated from `settings.json` at every DMS start, so hand edits there are lost (change the DMS setting instead). They stay in this list because regeneration is deterministic, so exporting them is a harmless no-op.
+  - `DMS_AUTO` (`colors.kdl`): edit the **repo** copy, then `sysup --actions dms-import` to push it live. Export skips it on purpose — see "Why that matters".
+  - Either way, reload with `niri msg action load-config-file`.
+- **Do not** hand-edit `dms/colors.kdl` *live* — DMS regenerates it and your edit is lost. To change colors, edit the **repo** copy and run `sysup --actions dms-import` (pushes repo→live) + `niri msg action load-config-file`. The export action deliberately skips `colors.kdl` so DMS's regenerated version can't overwrite your curated one.
+
+  **Why that matters (2026-08-25 audit):** `dms_export` used to blanket-`cp` every live `*.kdl` into the repo, including auto-generated ones. That silently reverted the repo's green focus-ring (`#4caf50`) and forest shadow (`#0d3320CC`) to DMS defaults in commit `ff2cd4e` (2026-06-17) — a commit whose message was about unrelated sysup changes — and it went unnoticed for two months while this file kept documenting green as current. `dms_export` is now restricted to `DMS_MANUAL`, and `dms_import` additionally pushes `DMS_AUTO` (`colors.kdl`) back live. Current colors are DMS-default purple; that's the deliberate choice as of 2026-08-25, not drift.
+
+  **⚠ The one-click trap (verified 2026-08-25):** with `include "dms/outputs.kdl"` removed, `dms config resolve-include niri outputs.kdl` reports `included:false`, so DMS's **Settings → Display** shows a *"First Time Setup"* box: *"Click 'Setup' to create the outputs config and add include to your compositor config."* That button calls `fixOutputsInclude()`, which backs up `config.kdl`, **re-adds the include**, and regenerates a full `output` block. Since keyed nodes take the FIRST occurrence, the re-added include lands before `cfg/display.kdl` and silently makes it inert — **one click restores the flicker bug**. Don't press it; if pressed, delete the include line again. It is only ever triggered by that button, never automatically.
+
+  **Which files DMS actually regenerates (measured by restarting `dms.service`, not assumed):**
+
+  | Regenerated every start | Only on settings change | Never (truly hand-edited) |
+  |---|---|---|
+  | `layout.kdl`, `alttab.kdl`, `wpblur.kdl` (journal logs "Generated … config at …"), plus `outputs.kdl` as a 0-byte stub | `colors.kdl` (theme change), `outputs.kdl` content (Display panel) | `binds.kdl`, `cursor.kdl`, `windowrules.kdl` |
+
+  The three regenerated files are rebuilt **deterministically from `DankMaterialShell/settings.json`** — after a restart they came back byte-identical to the repo copies, so the export action round-trips them harmlessly. But editing them by hand is pointless: the next DMS start overwrites your edit. The older blanket claim that DMS rewrites its files "within seconds of every session start regardless of content" was too broad — `binds.kdl` and `cursor.kdl` are genuinely untouched.
+
+## IPC and settings
+
+DMS actions from keybinds spawn `dms ipc call <target> <fn>` — the `call` subcommand is required (e.g. `dms ipc call powermenu toggle`, `dms ipc call lock lock`). Omitting `call` silently no-ops.
+
+DMS bar and settings-panel state live in `~/.config/DankMaterialShell/settings.json` (stow-symlinked, `DankMaterialShell` package) — e.g. `barConfigs[0].enabled` toggles the top bar (bound to Mod+Shift+Space, so this shouldn't need hand-editing again — see below). `dms ipc call settings set <key> <value>` only supports scalar top-level keys (`SETTINGS_SET_FAILURE`/`Setting Objects and Arrays not supported` for anything nested); array/object fields like `barConfigs` must be hand-edited in `settings.json` directly. Stop `systemctl --user stop dms.service` before editing, then start it again — editing live risks the running shell overwriting your edit on its own next write.
+
+The `bar` IPC target's `selector` arg is a type keyword, not the target itself: it must be literally `"id"`, `"name"`, or `"index"`, with the actual match value as the next arg (e.g. `dms ipc call bar toggle "id" "default"` — passing an output name like `"DP-1"` as the selector gives `BAR_INVALID_SELECTOR`).
+
+## Desktop widgets and the bar's monitor (2026-12-21, user)
+
+- `settings.json` `desktopWidgetInstances` (shared): `dw_weather` on every PC, `dw_keymap` on `DP-1` (the desktop's
+  monitor). Positions are per PC and monitor, in `session.json` `desktopWidgetInstancePositions`. Dux centres a widget it
+  has no position for, so every `--update` runs `_place_desktop_widgets`: weather top right where it was never moved.
+  The offset 42 is the 38 px bar + niri's 4 px gap: widgets ignore the bar's reserved space.
+- **Weather** is `plugins/terminalWeather`, our recoloured copy of Dux's DankDesktopWeather (MIT) and the one plugin
+  folder in git (`.gitignore` there). The colours are fixed values (kitty's Nord) and it does not follow upstream: when a
+  Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`.
+- **Keymap** is the `mediaFrame` plugin (`.dms-plugins.list`) showing the picture from `keymap-widget` ([niri](niri.md)).
+- **City:** `useAutoLocation` is off (shared); the city is per PC (`session.json`, never in git). A PC where none was
+  picked shows Dux's default, New York.
+- **The bar is only on the main monitor:** `barConfigs[0].screenPreferences` = `GF340C` (the desktop's monitor by
+  model), `eDP-1`, `eDP-2` (built-in screens), plus `showOnLastDisplay`: a PC with a single monitor always has the bar.
+  A PC with several monitors and none of these names has no bar: add its monitor. Picking monitors in Dux's settings
+  replaces the list.
+
+## Known bugs
+
+- **The Wi-Fi password box opened from the bar or island takes no typing** (dux-shell 2.1.2, 2026-11-27): island and box are both exclusive
+  layers and niri gives the keyboard to the island. Use Dux Settings → Network, or `nmcli --ask device wifi connect SSID`. Try again after Dux updates.
+- Dux's QML is embedded in `/usr/bin/dms` and unpacked to `/run/user/1000/dms-shell/<hash>/` at each start: good for reading widget code
+  (also with `strings`), but a local patch doesn't last.
+
+## Bar and island
+
+- The bar's widgets have no per-PC filter, and its `battery` widget shows even without a battery. Use a setting that hides itself by hardware, not a second
+  bar (user, 2026-12-08). The battery of interest is the Surface's own, never the desktop's mouse.
+- The island shows clock and status (`islandHomeLayout`); status is `connectivity` (it was `battery` from 2026-12-08). Its media group is off (user): with nothing playing it was a search icon.

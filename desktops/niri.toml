@@ -1,0 +1,70 @@
+description = "niri with the DankMaterialShell bar and launcher"
+
+[paru]
+install = [
+    # Wayland / niri desktop stack
+    "niri",  # the session; CachyOS niri installs ship it, other bases may not (2026-12-08)
+    "xwayland-satellite",
+    "wl-mirror",  # mirror-screen (Mod+P): duplicate a screen on a projector; niri can't mirror outputs
+    "xdg-desktop-portal-gtk",
+    "xdg-desktop-portal-gnome",
+    "gnome-keyring",
+    "polkit-kde-agent",
+    "cliphist",
+    "wl-clipboard",
+    "matugen",
+    "qt6-multimedia-ffmpeg",
+    "cava",
+    "dux-shell",  # DMS renamed by CachyOS 2026-10-30; still ships dms + dms.service
+    "dux-greeter-bin",  # Dux greeter (-git until 2026-11-10); still ships dms-greeter (install/sync/--command)
+    "dux-shell-plugins-git",  # first-party plugins in /usr/share/quickshell/dux-shell/plugins; link the ones to enable into ~/.config/dms/plugins
+    "playerctl",
+    "udiskie",
+    "quickshell",  # shortcut-overlay and pdf-overlay (qs)
+    "dux-gop",  # dgop renamed by CachyOS 2026-10-30
+    "dux-search-bin",  # dsearch-bin renamed (2026-11-10)
+    "xdotool",
+    "xorg-xwininfo",
+    "kvantum",  # Qt theme engine: the style qt5ct.conf names; also draws the KDE option's Windows 11 look
+
+    # niri helpers (from awesome-niri; started in config.kdl)
+    "nirinit",  # save/restore window layout (skip list: dotset nirinit)
+]
+
+[systemd]
+# The login screen; sysup switches to Plasma's own on a PC with KDE alone (_ensure_graphical_login).
+enable = ["greetd"]
+# dms.service: the DMS shell (bar, launcher, wallpaper); WantedBy=graphical-session.target (a sysup drop-in
+# keeps it out of Plasma: _dms_niri_only). Not enabled on a
+# fresh install, so niri came up empty on Plancia (2026-12-08). dsearch: DMS file search.
+user = ["dms.service", "dsearch"]
+
+[launcher]
+# Hidden from niri's launcher (DMS) by "clean launchers" (2026-12-16, user): DMS ignores OnlyShowIn,
+# so KDE's entries showed in niri. Entries whose OnlyShowIn lacks niri are hidden without being
+# listed (System Settings, Welcome Centre, Menu Editor, Info Centre, Emoji picker); these have none.
+# KDE's own launcher still shows them. System Monitor stays (user likes it under niri).
+hide_in_niri = [
+    "kdesystemsettings",            # System Settings for non-KDE desktops (NotShowIn=KDE)
+    "org.kde.discover",
+    "org.kde.drkonqi.coredump.gui", # Crashed Processes Viewer
+    "org.kde.foreground-booster",
+    "org.kde.spectacle",            # screenshots: niri/DMS take them
+]
+
+[restart.user]
+# Restarted after an upgrade that changed one of these packages (only while running).
+"dms.service" = ["dux-shell", "dux-gop", "quickshell", "dux-shell-plugins-git", "dux-shell-plugin-hass-git"]
+
+[autostart]
+# Login commands (niri spawn-sh-at-startup, generated into ~/.config/niri/cfg/autostart.kdl).
+# App sets and machines add theirs, local config [autostart] add/remove per PC.
+apps = [
+    "mirror-screen --watch",   # second screen plugged in → mirror the built-in one (projector)
+    "/usr/lib/polkit-kde-authentication-agent-1",
+    "wl-paste --watch cliphist store",
+    "udiskie",
+]
+
+[evaluator]
+keep = ["kvantum"]

@@ -1,0 +1,20 @@
+{
+    "LoopbackNetworkAllowedForUrls": [
+        "https://discord.com"
+    ],
+    "SpellcheckEnabled": true,
+    "SpellcheckLanguage": [
+        "en-GB",
+        "it"
+    ],
+    "EnableMediaRouter": false,
+    "RestoreOnStartup": 1,
+    "ExtensionInstallBlocklist": [
+        "fcfhplploccackoneaefokcmbjfbkenj"
+    ],
+    "DefaultSearchProviderEnabled": true,
+    "DefaultSearchProviderName": "DuckDuckGo",
+    "DefaultSearchProviderKeyword": "ddg",
+    "DefaultSearchProviderSearchURL": "https://duckduckgo.com/?q={searchTerms}",
+    "DefaultSearchProviderSuggestURL": "https://duckduckgo.com/ac/?q={searchTerms}&type=list"
+}

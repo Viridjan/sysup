@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Orders the social workspace columns once the autostarted social apps have
+# opened: Whatsie, Telegram, Vesktop, MailCraft. They open in whatever order
+# they finish loading, and niri window rules can't set a column position.
+# Started at login from profiles/vj_desktop.toml [autostart].
+set -u
+
+order=(com.ktechpit.whatsie org.telegram.desktop vesktop io.github.billsecond.mailcraft)
+apps=$(printf '%s\n' "${order[@]}" | jq -R . | jq -sc .)
+for _ in $(seq 120); do
+    # All mapped (or 2 minutes passed): later windows can't shift the order.
+    niri msg -j windows | jq -e --argjson a "$apps" '[.[].app_id] as $w | all($a[]; IN($w[]))' >/dev/null && break
+    sleep 1
+done
+sleep 2
+
+prev=$(niri msg -j focused-window | jq -r '.id // empty')
+idx=1
+for app in "${order[@]}"; do
+    id=$(niri msg -j windows | jq -r --arg a "$app" 'first(.[] | select(.app_id == $a)) | .id // empty')
+    [[ -n "$id" ]] || continue  # missing app: the rest close the gap
+    niri msg action focus-window --id "$id"
+    niri msg action move-column-to-index "$idx"
+    idx=$((idx + 1))
+done
+[[ -n "$prev" ]] && niri msg action focus-window --id "$prev"
+exit 0

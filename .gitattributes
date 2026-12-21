@@ -1,0 +1,5 @@
+# nicotine+ config: password + stats stripped on commit (.githooks/nicotine-clean,
+# registered by sysup deploy_dotfiles)
+dotsets/*/nicotine/.config/nicotine/config filter=nicotine
+# committed timing history: two machines append, keep both sides
+build-times.tsv merge=union

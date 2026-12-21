@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Receives sysup failure and audit reports from every machine (ntfy topic: packages.toml [report]),
+# saves each to ~/.local/state/dots/reports/<time>-<id>.txt and shows a notification.
+# Runs as the user unit sysup-reports.service (app set viridjan). Catches up on reports
+# ntfy.sh still holds (about 12 h) after the PC was off; the last seen id is kept.
+set -u
+url=${SYSUP_REPORT_URL:-$(python3 -B "$HOME/.local/lib/sysup/sysup.py" report-url 2>/dev/null)}
+[ -n "$url" ] || { echo "sysup-reports: no report URL (packages.toml [report] ntfy)" >&2; exit 0; }
+dir=${SYSUP_REPORTS_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports}
+mkdir -p "$dir" || exit 1
+
+save() {   # one ntfy JSON event on stdin
+    local stamp event='' id='' t='' title='' msg='' att='' tags='' file ntitle nmsg urg=critical
+    # one jq call; @sh output is safely quoted for eval
+    eval "$(jq -r '@sh "event=\(.event) id=\(.id) t=\(.time) title=\(.title // "sysup report") msg=\(.message // "") att=\(.attachment.url // "") tags=\((.tags // []) | join(","))"' 2>/dev/null)" || return 0
+    [ "$event" = message ] || return 0
+    # the topic is public: never trust id/time for paths
+    id=${id//[^A-Za-z0-9_-]/_}; [[ -n $id && $t =~ ^[0-9]+$ ]] || return 0
+    stamp=$(date -d "@$t" +%F-%H%M%S) || return 0
+    file="$dir/$stamp-${id}.txt"
+    printf '%s\n%s\n\n' "$title" "$msg" > "$file" || return 1
+    # only fetch attachments hosted by ntfy.sh itself
+    if [[ $att == https://ntfy.sh/file/* ]]; then
+        curl -gfsS --proto =https --max-filesize 1000000 --max-time 30 "$att" >> "$file" \
+            || echo "(attachment download failed: $att)" >> "$file" || return 1
+    fi
+    printf '%s\n' "$id" > "$dir/.last.tmp" && mv -fT "$dir/.last.tmp" "$dir/.last" || return 1
+    # notify-send renders Pango markup: escape it
+    ntitle=${title//&/\&amp;}; ntitle=${ntitle//</\&lt;}; ntitle=${ntitle//>/\&gt;}
+    nmsg=${msg//&/\&amp;}; nmsg=${nmsg//</\&lt;}; nmsg=${nmsg//>/\&gt;}
+    # Click (default action) or "Open report" opens the file; waits in the background.
+    # A clean audit report (tag white_check_mark) is news, not an alarm.
+    [[ ",$tags," == *,white_check_mark,* ]] && urg=normal
+    ( [ -n "$(notify-send -a sysup -u "$urg" -w -A default=Open -A open="Open report" \
+          -- "$ntitle" "$nmsg" 2>/dev/null)" ] && xdg-open "$file" ) >/dev/null 2>&1 &
+    echo "saved $file"
+}
+
+while :; do
+    since=$(cat "$dir/.last" 2>/dev/null || echo 12h)
+    # Streams one JSON object per line until the connection drops; then reconnect.
+    curl -fsSN "$url/json?since=$since" 2>/dev/null | while IFS= read -r line; do
+        save <<<"$line" || break
+    done
+    sleep 30
+done

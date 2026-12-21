@@ -1,0 +1,419 @@
+// This config is in the KDL format: https://kdl.dev
+// "/-" comments out the following node.
+// Check the wiki for a full description of the configuration:
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Introduction
+config-notification {
+    disable-failed
+}
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+// Input device configuration.
+// Find the full list of options on the wiki:
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Input
+input {
+    keyboard {
+        xkb {
+            // You can set rules, model, layout, variant and options.
+            // For more information, see xkeyboard-config(7).
+
+            // For example:
+            // layout "us,ru"
+            // options "grp:win_space_toggle,compose:ralt,ctrl:nocaps"
+
+            // If this section is empty, niri will fetch xkb settings
+            // from org.freedesktop.locale1. You can control these using
+            // localectl set-x11-keymap.
+        }
+
+        // Enable numlock on startup, omitting this setting disables it.
+        numlock
+    }
+
+    // Next sections include libinput settings.
+    // Omitting settings disables them, or leaves them at their default values.
+    // All commented-out settings here are examples, not defaults.
+    touchpad {
+        // off
+        tap
+        // dwt
+        // dwtp
+        // drag false
+        // drag-lock
+        natural-scroll
+        // accel-speed 0.2
+        // accel-profile "flat"
+        // scroll-method "two-finger"
+        // disabled-on-external-mouse
+    }
+
+    mouse {
+        // off
+        // natural-scroll
+        // accel-speed 0.2
+        // accel-profile "flat"
+        // scroll-method "no-scroll"
+    }
+
+    trackpoint {
+        // off
+        // natural-scroll
+        // accel-speed 0.2
+        // accel-profile "flat"
+        // scroll-method "on-button-down"
+        // scroll-button 273
+        // scroll-button-lock
+        // middle-emulation
+    }
+
+    // Uncomment this to make the mouse warp to the center of newly focused windows.
+    // warp-mouse-to-focus
+
+    // Focus windows and outputs automatically when moving the mouse into them.
+    // Setting max-scroll-amount="0%" makes it work only on windows already fully on screen.
+    // focus-follows-mouse max-scroll-amount="0%"
+}
+// You can configure outputs by their name, which you can find
+// by running `niri msg outputs` while inside a niri instance.
+// The built-in laptop monitor is usually called "eDP-1".
+// Find more information on the wiki:
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Outputs
+// Remember to uncomment the node by removing "/-"!
+/-output "eDP-2" {
+    mode "2560x1600@239.998993"
+    position x=2560 y=0
+    variable-refresh-rate
+}
+// Settings that influence how windows are positioned and sized.
+// Find more information on the wiki:
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Layout
+layout {
+    // Set gaps around windows in logical pixels.
+    background-color "transparent"
+    // When to center a column when changing focus, options are:
+    // - "never", default behavior, focusing an off-screen column will keep at the left
+    //   or right edge of the screen.
+    // - "always", the focused column will always be centered.
+    // - "on-overflow", focusing a column will center it if it doesn't fit
+    //   together with the previously focused column.
+    center-focused-column "never"
+    // You can customize the widths that "switch-preset-column-width" (Mod+R) toggles between.
+    preset-column-widths {
+        // Proportion sets the width as a fraction of the output width, taking gaps into account.
+        // For example, you can perfectly fit four windows sized "proportion 0.25" on an output.
+        // The default preset widths are 1/3, 1/2 and 2/3 of the output.
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        // Fixed sets the width in logical pixels exactly.
+        // fixed 1920
+    }
+    // You can also customize the heights that "switch-preset-window-height" (Mod+Shift+R) toggles between.
+    // preset-window-heights { }
+    // Per-app widths set via window rules below; everything else uses app-preferred width.
+    default-column-width {}
+    // By default focus ring and border are rendered as a solid background rectangle
+    // behind windows. That is, they will show up through semitransparent windows.
+    // This is because windows using client-side decorations can have an arbitrary shape.
+    //
+    // If you don't like that, you should uncomment `prefer-no-csd` below.
+    // Niri will draw focus ring and border *around* windows that agree to omit their
+    // client-side decorations.
+    //
+    // Alternatively, you can override it with a window rule called
+    // `draw-border-with-background`.
+    border {
+        off
+        width 4
+        active-color   "#707070"      // Neutral gray
+        inactive-color "#d0d0d0"      // Light gray
+        urgent-color   "#cc4444"      // Softer red
+    }
+    shadow {
+        softness 30
+        spread 5
+        offset x=0 y=5
+        color "#0007"
+    }
+    struts {
+    }
+}
+layer-rule {
+    match namespace="^quickshell$"
+    place-within-backdrop true
+}
+overview {
+    workspace-shadow {
+        off
+    }
+}
+
+workspace "social"
+workspace "media"
+// main (index 3, named "games" until 2026-12-06): games open here (rules below + gamescope-media);
+// their launchers and Spotify stay on media.
+workspace "main"
+workspace "extra"
+
+environment {
+    XDG_CURRENT_DESKTOP "niri"
+    XDG_SESSION_TYPE "wayland"
+    // Dead keys in terminal emulators that use libxkbcommon directly (kitty, etc.)
+    XCOMPOSEFILE "/usr/share/X11/locale/en_US.UTF-8/Compose"
+    // Force Electron apps to use Wayland backend
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+    // Force Qt apps to Wayland
+    QT_QPA_PLATFORM "wayland"
+    QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
+    QT_QPA_PLATFORMTHEME "qt5ct"
+}
+hotkey-overlay {
+    skip-at-startup
+}
+prefer-no-csd
+// No middle-click paste in any app (2026-12-20, user): no primary selection at all. KDE: kwinrc, desktops/kde.toml.
+clipboard {
+    disable-primary
+}
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+animations {
+    workspace-switch {
+        spring damping-ratio=0.80 stiffness=523 epsilon=0.0001
+    }
+    window-open {
+        duration-ms 150
+        curve "ease-out-expo"
+    }
+    window-close {
+        duration-ms 150
+        curve "ease-out-quad"
+    }
+    horizontal-view-movement {
+        spring damping-ratio=0.85 stiffness=423 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=0.75 stiffness=323 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=0.85 stiffness=423 epsilon=0.0001
+    }
+    config-notification-open-close {
+        spring damping-ratio=0.65 stiffness=923 epsilon=0.001
+    }
+    screenshot-ui-open {
+        duration-ms 200
+        curve "ease-out-quad"
+    }
+    overview-open-close {
+        spring damping-ratio=0.85 stiffness=800 epsilon=0.0001
+    }
+}
+// Window rules let you adjust behavior for individual windows.
+// Find more information on the wiki:
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Window-Rules
+// New windows never take focus (2026-11-08, user request). First, so later rules can override.
+window-rule {
+    open-focused false
+}
+// Password prompts take focus (2026-11-28, user request): polkit, keyring/gpg (gcr), pinentry.
+window-rule {
+    match app-id=r#"polkit-kde-authentication-agent"#
+    match app-id=r#"^gcr-prompter$"#
+    match app-id=r#"pinentry"#
+    open-focused true
+}
+// Terminals/browsers opened from the launcher or a shortcut get focus from launcher-ws.
+window-rule {
+    match app-id=r#"^org\.gnome\."#
+    draw-border-with-background false
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+window-rule {
+    match app-id=r#"^gnome-control-center$"#
+    match app-id=r#"^pavucontrol$"#
+    match app-id=r#"^nm-connection-editor$"#
+    default-column-width { proportion 0.5; }
+    open-floating false
+}
+window-rule {
+    match app-id=r#"^org\.gnome\.Calculator$"#
+    match app-id=r#"^gnome-calculator$"#
+    match app-id=r#"^galculator$"#
+    match app-id=r#"^blueman-manager$"#
+    match app-id=r#"^xdg-desktop-portal$"#
+    open-floating true
+}
+window-rule {
+    match app-id=r#"^dev\.duxlabs\.files$"#
+    open-floating false
+}
+window-rule {
+    match app-id=r#"^steam$"# title=r#"^notificationtoasts_\d+_desktop$"#
+    default-floating-position x=10 y=10 relative-to="bottom-right"
+    open-focused false
+}
+window-rule {
+    match app-id="kitty"
+    draw-border-with-background false
+}
+window-rule {
+    // Brave's app-id is brave-origin; PiP title depends on UI language: en-GB "Picture-in-picture",
+    // en-US/it "Picture in picture" (read from /opt/brave-origin-bin/locales/*.pak).
+    match app-id=r#"^brave-"# title=r#"(?i)^picture[- ]in[- ]picture$"#
+    open-floating true
+}
+// Per-app column widths
+window-rule {
+    match app-id="kitty"
+    default-column-width { proportion 0.33; }
+}
+window-rule {
+    match app-id="org.telegram.desktop"
+    default-column-width { proportion 0.3; }
+}
+// Whatsie: below ~1130 CSS px (0.3 at zoom 0.9) WhatsApp Web shows the chat list as pictures only, no names (2026-12-17).
+window-rule {
+    match app-id="com.ktechpit.whatsie"
+    default-column-width { proportion 0.4; }
+}
+window-rule {
+    match app-id="spotify"
+    match title="Spotify"
+    default-column-width { proportion 0.4; }
+}
+window-rule {
+    match app-id=r#"^brave-"#
+    default-column-width { proportion 0.5; }
+}
+// Brave autostarted at login (apps/viridjan.toml [autostart]) opens on main;
+// at-startup = only during niri's first 60 s, later Brave windows open as usual.
+window-rule {
+    match app-id=r#"^brave-"# at-startup=true
+    open-on-workspace "main"
+}
+window-rule {
+    match app-id="vesktop"
+    match title="Vesktop"
+    default-column-width { proportion 0.4; }
+}
+// Summit (Godot game in ~/Projects/bethe-knight): a landscape column, 60% of the monitor width
+window-rule {
+    match app-id="Summit"
+    default-column-width { proportion 0.6; }
+}
+
+// Workspace assignments
+// Telegram's media viewer asks for fullscreen on every image (2026-11-28); manual fullscreen still works.
+window-rule {
+    match app-id="org.telegram.desktop"
+    open-fullscreen false
+}
+window-rule {
+    match app-id="org.telegram.desktop" title="^Media viewer$"
+    open-floating true
+}
+window-rule {
+    match app-id=r#"^io\.github\.billsecond\.mailcraft$"#
+    match app-id="whatsie"
+    match app-id="TelegramDesktop"
+    open-on-workspace "social"
+    open-focused false
+}
+window-rule {
+    match title="Spotify"
+    open-on-workspace "media"
+    open-focused false
+}
+window-rule {
+    match app-id=r#"^steam$"#
+    // Quiver Launcher; apps it starts go to main via quiver-games ([autostart])
+    match app-id=r#"^(QuiverLauncher\.Desktop|quiver-launcher)$"#
+    open-on-workspace "media"
+    open-focused false
+}
+// Games.
+window-rule {
+    match app-id=r#"^steam_app_"#
+    match title="Dota 2"
+    open-on-workspace "main"
+    open-focused false
+}
+// dgop system monitor — media workspace, 75% width (restored from orphaned cfg/rules.kdl, 2026-08-24)
+window-rule {
+    match title="dgop-monitor"
+    open-on-workspace "media"
+    open-focused false
+    default-column-width { proportion 0.75; }
+}
+// Steam games (XWayland, WM_CLASS = steam_app_NNNN) open fullscreen (2026-12-15, user), except MTG Arena
+// (steam_app_2141910: played windowed; forced fullscreen ignored its setting, 2026-11-26). ⌘⇧F toggles it.
+// No VRR here: monitor flickers under VRR (even on-demand) — see cfg/display.kdl note, 2026-08-25.
+window-rule {
+    match app-id="^steam_app_"
+    match title="Dota 2"   // native Linux build: own app-id
+    exclude app-id="^steam_app_2141910$"
+    open-fullscreen true
+}
+window-rule {
+    match app-id="^steam_app_"
+    // Unity games in windowed mode set min==max size hints; niri floats those.
+    open-floating false
+    // The focus ring showed as a few-pixel lavender strip along the top of full-screen games (2026-12-15).
+    focus-ring { off; }
+    border { off; }
+}
+
+// Open dms windows as floating by default
+window-rule {
+    match app-id=r#"com.danklinux.dms$"#
+    open-floating true
+}
+debug {
+    honor-xdg-activation-with-invalid-serial
+}
+
+// Override to disable super+tab
+recent-windows {
+    binds {
+        Alt+Tab         { next-window scope="output"; }
+        Alt+Shift+Tab   { previous-window scope="output"; }
+    }
+}
+
+// niri IPC helpers, both machines (packages.toml).
+spawn-at-startup "nirinit"
+spawn-at-startup "niri-ws-order"  // workspaces on the monitor in the order declared above
+spawn-at-startup "launcher-ws" "watch"  // launcher apps open where Mod+Space was pressed
+// Nautilus warm in the background: the GNOME portal hands folder/file pickers to it, and a
+// cold D-Bus start for a picker crashes it (SEGV), leaving the plain GTK picker (2026-12-02).
+spawn-at-startup "nautilus" "--gapplication-service"
+
+// Machine-specific overrides (surface vs desktop)
+// Login apps: generated by sysup from [autostart] (packages.toml + profile + local).
+include optional=true "cfg/autostart.kdl"
+include "cfg/surface-layout.kdl"
+include "cfg/input.kdl"
+
+// Include dms files
+include "dms/colors.kdl"
+include "dms/layout.kdl"
+include "dms/alttab.kdl"
+include "dms/binds.kdl"
+include "dms/cursor.kdl"
+// Wallpaper-blur backdrop layer-rule. `layer-rule` is a repeatable node, so
+// this coexists with the inline quickshell layer-rule above (no duplicate-node
+// conflict). Was tracked + imported by sysup but never included until
+// 2026-08-25, so DMS's blurred wallpaper had no backdrop effect.
+include "dms/wpblur.kdl"
+// dms/outputs.kdl deliberately NOT included — niri takes the FIRST duplicate
+// output block, not the last, so including it here would make it win over
+// cfg/display.kdl below despite include order (see NOTE in cfg/display.kdl,
+// corrected 2026-08-25). cfg/display.kdl is the sole output source for DP-1.
+
+include "cfg/display.kdl"
+include "dms/windowrules.kdl"

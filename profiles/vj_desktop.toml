@@ -1,0 +1,63 @@
+description = "Tower — AMD RX 6700 XT, i5-13400F"
+# Substring of the hostname; preselected on first run and used by `sysup` without a config.
+hostname = "desktop"
+# Set as this machine's hostname by the services action (renamed from "desktop" 2026-12-08;
+# "_" is not allowed in hostnames). Still contains "desktop", so the match above keeps working.
+set_hostname = "vj-desktop"
+# App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
+apps = "viridjan"
+# Hardware switches read by sysup (_has_feature).
+features = ["desktop-services", "cpu-performance", "amd-gpu-tuning", "lts-kernel"]
+
+[paru]
+install = [
+    # Kernels (2026-12-05): LTS boots first (feature lts-kernel, optimize action),
+    # mainline stays as the fallback boot entry. Headers for any dkms module.
+    "linux-cachyos-lts",
+    "linux-cachyos-lts-headers",
+    "linux-cachyos",
+    "linux-cachyos-headers",
+
+    # AMD GPU drivers (Wayland — xf86-video-amdgpu not needed)
+    "vulkan-radeon",
+    "lib32-vulkan-radeon",
+    "opencl-mesa",
+    "lib32-opencl-mesa",
+    "linux-firmware-amdgpu",
+
+    # Power management
+    "intel-lpmd",  # Intel hybrid CPUs only
+
+    # Recovery UKI on the ESP (boot any Btrfs snapshot, roll back without a live USB).
+    # Desktop only: UEFI + Limine. Surface boots GRUB with a MOK-signed chain.
+    "cachyos-recovery",
+]
+
+[systemd]
+# limine-snapper-sync: limine machines only (the Surface boots via GRUB)
+enable = ["limine-snapper-sync.service"]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml).
+apps = [
+    # Keyboard map in the bottom-right corner (2026-12-20, user: this desktop only): crosses-zmk's checked-out branch (HEAD,
+    # committed only; was main until the user asked), the three everyday layers.
+    "keymap-widget ~/Projects/crosses-zmk HEAD config/crosses.keymap qwerty -1 +1",
+    # DMS can push its own VRR IPC; this monitor flickers under VRR (cfg/display.kdl, 2026-08-25).
+    "sleep 2 && niri msg output DP-1 vrr off",
+]
+
+[uv]
+install = ["keymap-drawer"]  # keymap-widget draws the keyboard's layers with it
+
+[input]
+# USB devices that register as joysticks but aren't (_fake_joysticks_off: udev rule, every upgrade).
+not_joysticks = ["26ce:01a2"]  # ASRock LED Controller (motherboard RGB): Unity games took it as the gamepad
+
+# App settings written by every dotfiles deploy (_ini_settings); `app` = process to wait for.
+[[ini]]
+file = "~/.config/qBittorrent/qBittorrent.conf"
+section = "BitTorrent"
+key = 'Session\DefaultSavePath'
+value = "/mnt/data/Downloads"   # data partition: the root disk fills up
+app = "qbittorrent"             # rewrites its config on exit

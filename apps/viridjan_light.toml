@@ -1,0 +1,173 @@
+description = "Office, graphics, LaTeX, development; no local AI, VR or Windows VM"
+# Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
+dotset = "viridjan"
+# Switches read by sysup (_has_feature): all-repos = clone every projects.toml repo.
+features = ["all-repos"]
+
+# A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
+[paru]
+install = [
+    # System tools
+    "fish",
+    "fisher",
+    "micro",  # the editor
+    "zsh",  # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
+    "tree",
+    "bitwarden",
+    "ffmpegthumbnailer",
+
+    # Applications
+    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "dux-edit-bin",  # Dux Edit (dedit): text editor, default for every type it opens (2026-12-17, user)
+    "vlc",
+    "vlc-plugins-all",
+    "qbittorrent",
+    "joplin-desktop",
+    "poppler-glib",
+    "pavucontrol",
+    "vscodium",
+    "proton-vpn-gtk-app",
+
+    # Music
+    "beets",  # music library organizer and tagger (beet)
+    "dux-music-git",  # Dux Music (dmusic); AUR since 2026-12-21, user (was built from its repo); dux-music-bin was not in the AUR yet
+    "dux-qt-runtime",  # its runtime from the repos; replaces the AUR -bin the source build used
+    "mpv",  # Dux Music playback backend; launcher entry hidden (VLC plays video)
+    "nicotine+",  # Soulseek client (re-added 2026-11-03)
+
+    # Chat
+    "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
+    "whatsie",
+    "telegram-desktop",
+
+    # Development
+    "claude-code",
+    "tmux",
+    "git-filter-repo",
+    "godot",
+    "rust",
+
+    # CLI tools
+    "rofi-ykman-git",
+    "duf",
+    "glances",
+    "fastfetch",
+    "libdvdcss",
+
+    # Containers (Windows VM, Milvus)
+    "docker",
+    "docker-compose",
+
+
+    # Theme extras
+    "satty",
+    "chafa",
+
+    # Terminal & fonts
+    "kitty",
+    "ttf-meslo-nerd",
+    "ttf-space-mono-nerd",
+    "awesome-terminal-fonts",
+
+    # Office and graphics apps
+    "vectorcraft-bin",
+    "gridcraft-bin",
+    "pdfcraft-bin",
+    "wordcraft-bin",
+    "photocraft-bin",
+    "designcraft-bin",
+    "figcraft-bin",
+    "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
+    "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
+
+    # Games
+    "quiver-launcher-bin",  # launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
+
+    # Browsers
+    "brave-origin-bin",
+    "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
+
+    # OCR
+    "tesseract",
+    "tesseract-data-ita",
+
+    # LaTeX
+    "texlive-basic",
+    "texlive-latex",
+    "texlive-latexrecommended",
+    "texlive-binextra",
+    "perl-yaml-tiny",
+    "perl-file-homedir",
+    "texlive-latexextra",
+    "texlive-fontsrecommended",
+    "texlive-mathscience",
+    "texlive-pictures",
+    "texlive-bibtexextra",
+    "biber",
+    "texlive-langitalian",
+    "gnuplot",
+
+    # Supernote tablet
+    "imagemagick",  # montage: page sheets for second_brain's /supernote skill
+]
+
+[flatpak]
+install = [
+    # Applications
+    "com.spotify.Client",
+    "com.bambulab.BambuStudio",
+]
+
+[systemd]
+enable = ["docker"]
+user = ["dcal"]  # Dux Calendar sync + reminders
+
+[npm]
+install = ["supernote-mcp"]  # Supernote tablet MCP, [mcp.supernote] below
+
+[uv]
+install = [
+    "graphifyy",  # /graphify knowledge-graph skill
+    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
+]
+
+[codium]
+# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
+install = ["James-Yu.latex-workshop"]  # LaTeX build/preview
+
+[ufw]
+# Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
+# one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
+allow = [
+    "2234/tcp",  # nicotine+ (Soulseek) listen port: lets peers browse/download your shares
+]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml); placement: window rules in config.kdl.
+apps = [
+    "quiver-games",                    # moves windows Quiver Launcher starts to main
+]
+
+[evaluator]
+# Never scored or reported unused by the System check.
+keep = [
+    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar-bin", "nicotine+",
+    "photocraft-bin", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
+    "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
+]
+
+# MCP servers (_setup_mcps, see apps/viridjan.toml)
+[mcp.supernote]
+command = "supernote-mcp"
+
+# Default apps (_mime_defaults): "video/*" = every video type the app declares.
+[mime]
+"vlc.desktop" = ["video/*"]
+"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too
+
+[groups]
+# Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
+# which no list installs: Plancia reported the missing group).
+add = ["docker"]

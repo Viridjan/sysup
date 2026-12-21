@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""keymap-widget REPO REF KEYMAP LAYER...
+
+Draws LAYERs of a ZMK keymap (KEYMAP path inside the git REPO, as committed on REF) with keymap-drawer,
+in the terminal's colours, into ~/.cache/keymap-widget/keymap.png; Dux's Media Frame plugin shows it.
+Redraws when REF's keymap, kitty.conf or the Dux font changes; one instance per user.
+Started by the vj_desktop profile's [autostart] (2026-12-20).
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HOME = Path.home()
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+OUT = CACHE / "keymap-widget" / "keymap.png"
+DMS = CACHE / "DankMaterialShell"
+KITTY = HOME / ".config/kitty/kitty.conf"
+# Key names drawn as symbols (2026-12-20, user): Material Design Icons, fetched once by keymap-drawer
+# (~/.cache/keymap-drawer) and drawn in the text colour.
+SYMBOLS = {
+    **dict.fromkeys(("LCTRL", "RCTRL", "LCTL", "RCTL"), "apple-keyboard-control"),
+    **dict.fromkeys(("LGUI", "RGUI", "LCMD", "RCMD"), "apple-keyboard-command"),
+    **dict.fromkeys(("LALT", "RALT"), "apple-keyboard-option"),
+    **dict.fromkeys(("LSHIFT", "RSHIFT", "LSHFT", "RSHFT", "shift"), "apple-keyboard-shift"),
+    "SPACE": "keyboard-space", "RET": "keyboard-return", "ENTER": "keyboard-return", "TAB": "keyboard-tab",
+    "BSPC": "backspace-outline", "DEL": "backspace-reverse-outline", "ESC": "keyboard-esc",
+    "LEFT": "arrow-left", "RIGHT": "arrow-right", "UP": "arrow-up", "DOWN": "arrow-down",
+    "PP": "play-pause", "NEXT": "skip-next", "PREV": "skip-previous",
+    "VOL UP": "volume-plus", "VOL DN": "volume-minus", "MUTE": "volume-mute",
+    "PSCRN": "monitor-screenshot", "LCLK": "mouse-left-click-outline", "RCLK": "mouse-right-click-outline",
+    "MCLK": "mouse-scroll-wheel",
+}
+SYMBOL_RE = re.compile(r"(?<=[-:] )(['\"]?)(" + "|".join(map(re.escape, sorted(SYMBOLS, key=len, reverse=True))) + r")\1(?=[,}\n])")
+
+
+def symbols(parsed):
+    """keymap-drawer YAML with the key names in SYMBOLS replaced by their glyphs (whole labels only)."""
+    return SYMBOL_RE.sub(lambda m: f"'$$mdi:{SYMBOLS[m[2]]}$$'", parsed)
+
+
+def layer_holds(parsed):
+    """Keys that only switch layer (&mo LOWER, &td_game) labelled in the hold slot, like &lt RAISE SPACE
+    (2026-12-20, user: layer names in the lower part of the key)."""
+    names = {n.strip("'") for n in re.findall(r"^  (\S.*):\s*$", parsed, re.M)}
+    return re.sub(r"^  - ('?)([^'{\n]+)\1$", lambda m: f"  - {{t: '', h: '{m[2]}'}}" if m[2] in names else m[0],
+                  parsed, flags=re.M)
+
+
+def overlay(parsed, layers):
+    """All layers on one keyboard (2026-12-21, user): the first in the middle of each key, the second in the
+    top left corner, the third top right. Line-based: keymap-drawer writes one key per line."""
+    lines = parsed.split("\n")
+    rows, name = {}, None   # layer -> line numbers of its keys
+    for i, line in enumerate(lines):
+        if m := re.match(r"  (\S.*):$", line):
+            name = m[1].strip("'")
+        elif line.startswith("  - ") and name:
+            rows.setdefault(name, []).append(i)
+        elif not line.startswith(" "):
+            name = None
+    for i, line in enumerate(rows.get(layers[0], [])):
+        key = lines[line][4:]
+        body = key[1:-1] if key.startswith("{") else f"t: {key}"
+        for corner, layer in zip(("tl", "tr"), layers[1:]):
+            other = lines[rows[layer][i]][4:] if i < len(rows.get(layer, [])) else "''"
+            if other.startswith("{"):   # transparent and held keys say nothing new
+                m = None if "type:" in other else re.match(r"\{t: ('(?:[^']|'')*'|[^,}]+)", other)
+                other = m[1] if m else "''"
+            if other != "''":
+                body += f", {corner}: {other}"
+            if re.search(rf"\bh: '?{re.escape(layer)}'?(,|$)", body):
+                body += f", type: to-{corner}"   # the key that switches to it, in the layer's colour
+        lines[line] = f"  - {{{body}}}"
+    # Combos above their keys: between them they would cover the corners.
+    return re.sub(r"^(- p: .*)$", r"\1\n  a: top\n  o: 0.3", "\n".join(lines), flags=re.M)
+
+
+GLYPH_RE = re.compile(r'<svg id="([^"]+)">\s*<svg [^>]*?viewBox="([^"]+)"[^>]*>(.*?)</svg>\s*</svg>', re.S)
+
+
+def rsvg_glyphs(svg):
+    """keymap-drawer's glyphs (an <svg> in an <svg>) as <symbol>s: rsvg-convert draws nothing for the nested form."""
+    return GLYPH_RE.sub(r'<symbol id="\1" viewBox="\2">\3</symbol>', svg)
+
+
+def close_split(info):
+    """A split keyboard's QMK info.json with the halves 0.5 key apart (2026-12-20, user: more compact
+    horizontally): keys right of the widest gap between key columns move left."""
+    for layout in info.get("layouts", {}).values():
+        keys = layout.get("layout", [])
+        xs = sorted({k["x"] for k in keys})
+        if len(xs) < 2:
+            continue
+        gap, cut = max((b - a, b) for a, b in zip(xs, xs[1:]))
+        shift = gap - 1.5   # gap from one key's left edge to the next: 1 key wide + 0.5 apart
+        if shift > 0:
+            for k in keys:
+                if k["x"] >= cut:
+                    k["x"] -= shift
+    return info
+
+
+WIDTH = 1200  # px; the desktop widget scales it to 578
+
+
+def run(*cmd, **kw):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+def state(repo, ref, kdir):
+    """What the picture depends on: the keymap dir's tree on REF, the font and the terminal's colours."""
+    tree = run("git", "-C", repo, "rev-parse", f"{ref}:{kdir}").strip()
+    themes = [str(p.stat().st_mtime_ns) if p.exists() else "-" for p in (DMS / "dms-typography.json", KITTY)]
+    return " ".join([tree, *themes])
+
+
+def helpers_include(cfg):
+    """zmk-helpers headers at the revision west.yml pins (the keymap's macros need them), cloned once."""
+    west = (cfg / "west.yml").read_text() if (cfg / "west.yml").exists() else ""
+    m = re.search(r"name:\s*zmk-helpers\s*\n\s*remote:\s*(\S+)\s*\n\s*revision:\s*(\S+)", west)
+    if not m:
+        return []
+    base = re.search(rf"name:\s*{re.escape(m[1])}\s*\n\s*url-base:\s*(\S+)", west)
+    dest = CACHE / "keymap-widget" / f"zmk-helpers-{m[2]}"
+    if not dest.exists() and base:
+        run("git", "clone", "-q", "--depth", "1", "--branch", m[2], f"{base[1]}/zmk-helpers.git", str(dest))
+    return [str(dest / "include")] if dest.exists() else []
+
+
+def terminal():
+    """kitty.conf's settings by name: the picture has the terminal's colours (2026-12-21, user)."""
+    try:
+        return dict(l.split(None, 1) for l in KITTY.read_text().splitlines() if len(l.split(None, 1)) == 2)
+    except OSError:
+        return {}
+
+
+def card(svg):
+    """The picture's own background, rounded, not see-through (user): Dux's Media Frame can't be coloured."""
+    c = terminal()
+    rect = (f'<rect width="100%" height="100%" rx="15" fill="{c.get("background", "#2E3440")}"/>')
+    return re.sub(r"(<svg\b[^>]*>)", lambda m: m[1] + rect, svg, count=1)
+
+
+def css():
+    """keymap-drawer's style in the terminal's colours and the Dux font."""
+    c = terminal()
+    try:
+        font = json.loads((DMS / "dms-typography.json").read_text()).get("fontFamily", "")
+    except (OSError, ValueError):
+        font = ""
+    key, text = c.get("color0", "#3B4252"), c.get("foreground", "#D8DEE9")
+    muted, accent = c.get("color4", "#81A1C1"), c.get("color6", "#88C0D0")
+    return f"""
+svg.keymap {{ font-family: '{font}', 'Adwaita Sans', sans-serif; font-size: 18px; fill: {text}; }}
+rect.key, rect.combo, rect.combo-separate {{ fill: {key}; stroke: {accent}; stroke-opacity: 0.3; stroke-width: 1; }}
+rect.held, rect.combo.held {{ fill: {accent}; fill-opacity: 0.3; }}
+text.label {{ display: none; }}
+text.footer {{ stroke: none; }}
+text.hold, text.shifted, text.combo, text.left, text.right, text.tl, text.tr, text.bl, text.br {{
+    font-size: 14px; fill: {muted}; }}
+text.tl, use.tl, text.to-tl.hold {{ fill: {c.get("color2", "#A3BE8C")}; }}
+text.tr, use.tr, text.to-tr.hold {{ fill: {c.get("color3", "#EBCB8B")}; }}
+"""
+
+
+def render(repo, ref, keymap, layers):
+    kdir = str(Path(keymap).parent)
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        archive = subprocess.run(["git", "-C", repo, "archive", ref, kdir], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
+        cfg = t / kdir
+        conf = t / "config.json"   # JSON is YAML: keymap-drawer reads it as its config
+        conf.write_text(json.dumps({"parse_config": {"zmk_additional_includes": helpers_include(cfg)},
+                                    # No layer names (2026-12-20, user): less room between the layers.
+                                    "draw_config": {"svg_extra_style": css(), "outer_pad_h": 24, "outer_pad_w": 20,
+                                                    "glyph_tap_size": 20, "glyph_hold_size": 15, "glyph_shifted_size": 13}}))
+        parsed = run("keymap", "-c", str(conf), "parse", "-z", str(t / keymap))
+        # Bindings keymap-drawer doesn't know stay raw: "&td_shift" -> "shift", "&mkp LCLK" -> "LCLK".
+        parsed = overlay(symbols(layer_holds(re.sub(r"&(?:td_|mkp |kp_)(\w+)", r"\1", parsed))), layers)
+        (t / "km.yaml").write_text(parsed)
+        info = []
+        if (cfg / "info.json").exists():
+            (t / "info.json").write_text(json.dumps(close_split(json.loads((cfg / "info.json").read_text()))))
+            info = ["-j", str(t / "info.json")]
+        (t / "km.svg").write_text(card(rsvg_glyphs(run("keymap", "-c", str(conf), "draw", str(t / "km.yaml"), *info, "-s", layers[0]))))
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        new = OUT.with_suffix(".new.png")
+        run("rsvg-convert", "-w", str(WIDTH), "-o", str(new), str(t / "km.svg"))
+        new.replace(OUT)   # atomic: the widget never reads half a file
+    # Dux's Media Frame doesn't watch its file.
+    subprocess.run(["sh", "-c", "dms ipc call mediaFrame_keymap reload"], capture_output=True)
+
+
+def main(argv):
+    if len(argv) < 4:
+        sys.exit(__doc__)
+    repo, ref, keymap, layers = os.path.expanduser(argv[0]), argv[1], argv[2], argv[3:]
+    kdir = str(Path(keymap).parent)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(OUT.parent / "lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0   # already running (a second login)
+    last = None
+    while True:
+        try:
+            now = state(repo, ref, kdir)
+            if now != last:
+                last = now   # a failed render is retried at the next change, not every minute
+                render(repo, ref, keymap, layers)
+        except (subprocess.CalledProcessError, OSError) as e:
+            err = getattr(e, "stderr", "") or str(e)
+            err = err.decode(errors="replace") if isinstance(err, bytes) else err
+            print(f"keymap-widget: {err.strip().splitlines()[-1] if err.strip() else e}", file=sys.stderr)
+        time.sleep(60)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

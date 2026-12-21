@@ -1,0 +1,82 @@
+# App policies
+
+Settings sysup forces on single apps: Steam, Brave, spell check, the Windows VM.
+
+Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
+
+## Steam
+
+- **Steam Big Picture off (2026-11-13).** `launchers` first runs
+  `_steam_no_bigpicture`: `_vdf_set` writes `StartupMode "7"` (desktop UI) in
+  `~/.steam/registry.vdf` HKCU (plus `GPUAccelWebViewsV3 "0"`: GPU web views made
+  the Shift+Tab overlay lag, 2026-11-21) and `Controller_CheckGuideButton "0"` in each
+  `localconfig.vdf`. Skipped while Steam runs (it rewrites both on exit).
+
+## Brave
+
+- **Brave policy package (`brave/`, added 2026-10-11).** Stowed to `/` by the
+  root-target path in `deploy_dotfiles` (any package with an `etc/` dir: `_root_pkg`, 2026-12-15). It sets
+  `LoopbackNetworkAllowedForUrls: ["https://discord.com"]` so Discord invite
+  pages opened in Brave can hand the invite to Vesktop's arRPC on
+  `127.0.0.1:6463` without a permission prompt. Brave's `Preferences` file is
+  not tracked (rewritten every session), so policy is the only declarative
+  route. Side effect: Brave shows "Managed by your organisation". Policy name
+  and `/etc/brave/policies` path were read from the `brave-origin-bin` binary.
+  Confirmed on the desktop 2026-10-11: `brave://policy` shows the policy with
+  status OK, and invite links now open the join dialog in Vesktop.
+  The same file (`discord-loopback.json`) also forces spell check on with
+  `SpellcheckLanguage: ["en-GB", "it"]` (2026-11-10), and `EnableMediaRouter: false` (2026-11-24: no
+  Cast; stops its SSDP discovery to 239.255.255.250:1900, which OpenSnitch flagged).
+  Default search engine DuckDuckGo (`DefaultSearchProvider*`, 2026-12-15, user; a policy, so Brave's setting is locked).
+  `ExtensionInstallBlocklist`: 1clickVPN (`fcfhplploccackoneaefokcmbjfbkenj`, free VPN extension with
+  proxy + all-site webRequest, found via OpenSnitch 2026-11-24); a blocklisted installed extension is disabled.
+
+## Spell check
+
+- **Italian spell check (2026-11-10).** `hunspell-it/en_gb/en_us` in `[paru].install`
+  (wordcraft, enchant/GTK apps read `/usr/share/hunspell`; qt6-webengine's pacman
+  hook converts them to `.bdic` in `/usr/share/qt6/qtwebengine_dictionaries` for Whatsie).
+  Per-app language lists: Brave policy and Vesktop `spellCheckLanguages` (tracked); Joplin
+  `spellChecker.languages`, Whatsie `[spellcheck] languages=en_GB, it_IT` in
+  `~/.config/org.keshavnrj.ubuntu/WhatSie.conf` and Telegram (Settings → Advanced → Manage
+  dictionaries; encrypted `tdata`, not scriptable) are per machine.
+
+## Windows VM
+
+`windows/` is a standalone Docker Compose project, not a stow package. Launch via script:
+
+```bash
+start-windows   # starts Windows 11 VM, opens noVNC at http://localhost:8006
+```
+
+Opens Brave (`brave-origin --app`, own profile in `$XDG_RUNTIME_DIR`) at 75% of screen size (100% on Surface). Window size is machine-aware via `hostname` (start-windows, not the sysup profile).
+
+**Windows storage**: VM disk lives at `/mnt/data/windows-vm-storage` (symlinked to `windows/storage`) — kept on the data partition to avoid filling root.
+
+**Windows shared folder**: `~/Shared` on host is mounted into the VM via Samba. Inside Windows, map `\\host.lan\Data` as a network drive (This PC → Map network drive).
+
+Stop Windows VM: `cd ~/Projects/sysup/windows && docker compose down`
+
+## Vesktop
+
+A transparent, then black window (2026-11-08): Vencord's override of webpack's `d()` did not handle Discord's new form with three arguments. Clearing caches
+and turning hardware acceleration off changed nothing. Fixed with a local patch in `~/.config/vesktop/sessionData/vencordDesktopRenderer.js`
+(`this.d` also defines the plain values; the file is not in git, its folder holds the Discord token). A Vencord update overwrites the patch: when the window is
+blank again, look first whether upstream fixed it. Debug with `--remote-debugging-port`.
+
+## WhatSie
+
+- **Zoom is the user's (2026-12-16):** set by hand per screen, never by sysup. It is saved in `~/.config/org.keshavnrj.ubuntu/WhatSie.conf` when the app closes.
+- **Names missing in the chat list:** first the column width (0.3 → 0.4 in niri, 2026-12-17). They were missing in a wide window too, so config and cache were
+  reset on 2026-12-18 (old copy deleted 2026-12-21); whether that helped was not confirmed. Next step: reset the WebEngine profile
+  too, which logs WhatsApp out. The reset also dropped the spell-check languages.
+
+## kitty
+
+The terminal on every PC since 2026-12-21 (user), for `cursor_trail`: the cursor glides, as a full blinking block. Alacritty can't. `shell_integration no-cursor`
+keeps the block at the prompt.
+
+## Dux Music
+
+AUR `dux-music-git` since 2026-12-21 (user: a package beats an own build), app sets `viridjan` and `viridjan_light`. It needs mpv for its audio: removing mpv costs formats. When
+`dux-music-bin` reaches the AUR, change the lists and the `[obsolete.replaced]` key.

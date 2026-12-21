@@ -1,0 +1,7 @@
+// Plancia-PC: empty xkb = niri takes the system keymap: profile keyboard = "it" (_keyboard_layout).
+input {
+	keyboard {
+		xkb {}
+		numlock
+	}
+}

@@ -1,0 +1,252 @@
+description = "Everything: office, graphics, LaTeX, development, local AI, VR, Windows VM"
+# Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
+dotset = "viridjan"
+# Switches read by sysup (_has_feature): ollama-model = local AI, windows-vm = Windows 11 VM,
+# all-repos = clone every projects.toml repo.
+features = ["ollama-model", "windows-vm", "all-repos"]
+
+# A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
+[paru]
+install = [
+    # System tools
+    "fish",
+    "fisher",
+    "micro",  # the editor
+    "zsh",  # explicit: removing cachyos-zsh-config would orphan it (Claude Code's shell)
+    "tree",
+    "bitwarden",
+    "ffmpegthumbnailer",
+
+    # Applications
+    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "dux-edit-bin",  # Dux Edit (dedit): text editor, default for every type it opens (2026-12-17, user)
+    "vlc",
+    "vlc-plugins-all",
+    "qbittorrent",
+    "joplin-desktop",
+    "poppler-glib",
+    "pavucontrol",
+    "vscodium",
+    "proton-vpn-gtk-app",
+
+    # Music
+    "beets",  # music library organizer and tagger (beet)
+    "dux-music-git",  # Dux Music (dmusic); AUR since 2026-12-21, user (was built from its repo); dux-music-bin was not in the AUR yet
+    "dux-qt-runtime",  # its runtime from the repos; replaces the AUR -bin the source build used
+    "mpv",  # Dux Music playback backend; launcher entry hidden (VLC plays video)
+    "nicotine+",  # Soulseek client (re-added 2026-11-03)
+
+    # Chat
+    "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
+    "whatsie",
+    "telegram-desktop",
+
+    # Development
+    "claude-code",
+    "tmux",
+    "git-filter-repo",
+    "godot",
+    "rust",
+
+    # CLI tools
+    "rofi-ykman-git",
+    "duf",
+    "glances",
+    "fastfetch",
+    "libdvdcss",
+
+    # Containers (Windows VM, Milvus)
+    "docker",
+    "docker-compose",
+
+
+    # Theme extras
+    "satty",
+    "chafa",
+
+    # Terminal & fonts
+    "kitty",
+    "ttf-meslo-nerd",
+    "ttf-space-mono-nerd",
+    "awesome-terminal-fonts",
+
+    # Office and graphics apps
+    "vectorcraft-bin",
+    "gridcraft-bin",
+    "pdfcraft-bin",
+    "wordcraft-bin",
+    "photocraft-bin",
+    "designcraft-bin",
+    "figcraft-bin",
+    "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
+    "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
+
+    # Games
+    "quiver-launcher-bin",  # launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
+
+    # Browsers
+    "brave-origin-bin",
+    "torbrowser-launcher",  # downloads + verifies Tor Browser (bundles its own tor; no tor.service)
+
+    # OCR
+    "tesseract",
+    "tesseract-data-ita",
+
+    # LaTeX
+    "texlive-basic",
+    "texlive-latex",
+    "texlive-latexrecommended",
+    "texlive-binextra",
+    "perl-yaml-tiny",
+    "perl-file-homedir",
+    "texlive-latexextra",
+    "texlive-fontsrecommended",
+    "texlive-mathscience",
+    "texlive-pictures",
+    "texlive-bibtexextra",
+    "biber",
+    "texlive-langitalian",
+    "gnuplot",
+
+    # AI / local LLM
+    "ollama-rocm",  # AMD build
+
+    # VR
+    # Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
+    # Headset client APK must match `pacman -Q alvr-bin`.
+    "alvr-bin",
+
+    # Home Assistant
+    "dux-shell-plugin-hass-git",
+
+    # Supernote tablet
+    "imagemagick",  # montage: page sheets for second_brain's /supernote skill
+]
+
+[flatpak]
+install = [
+    # Applications
+    "com.spotify.Client",
+    "com.bambulab.BambuStudio",
+]
+
+[systemd]
+enable = ["docker", "ollama"]
+# dcal: Dux Calendar sync + reminders.
+# LightRAG servers, one per document set (template unit lightrag@.service in the
+# systemd-user dotset, settings in ~/.local/share/lightrag/<set>/.env): summit :9621, dots :9622.
+# lightrag-index@<project>.timer: daily `lightrag-index ~/Projects/<project>` (changed docs only).
+# sysup-reports: failure reports from every machine → ~/.local/state/dots/reports + notification.
+user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@sysup.timer", "sysup-reports"]
+
+# RAG tools (docs/rag-tools.md): MCP servers, registered from [mcp.*] at the end of this file
+[npm]
+install = [
+    "@zilliz/claude-context-mcp",  # semantic code search, index in Milvus (rag/)
+    "@coding-solo/godot-mcp",      # run/inspect Godot projects
+    "supernote-mcp",               # Supernote tablet MCP, [mcp.supernote] below
+]
+
+[uv]
+install = [
+    "graphifyy",  # /graphify knowledge-graph skill
+    "lightrag-hku[api] --with ollama",  # graph + vector RAG over docs, lightrag.service (server crashes without ollama)
+    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
+]
+
+[codium]
+# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
+install = ["James-Yu.latex-workshop"]  # LaTeX build/preview
+
+[ufw]
+# Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
+# one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
+allow = [
+    "2234/tcp",  # nicotine+ (Soulseek) listen port: lets peers browse/download your shares
+]
+
+[autostart]
+# Login commands on niri (see desktops/niri.toml); placement: window rules in config.kdl.
+apps = [
+    "mailcraft", "whatsie", "Telegram",
+    "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
+    "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
+    "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
+    "steam", "flatpak run com.spotify.Client",
+    "quiver-games",                    # moves windows Quiver Launcher starts to main
+]
+
+[evaluator]
+# Never scored or reported unused by the System check.
+keep = [
+    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar-bin", "nicotine+",
+    "photocraft-bin", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
+    "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
+]
+
+# MCP servers (_setup_mcps): registered for Claude Code once `command` is installed (its [npm] entry above),
+# and for Codex too with codex = true. codex_timeout_ms: Codex's startup timeout (codex mcp add has no flag).
+[mcp.claude-context]
+command = "claude-context-mcp"  # semantic code search, index in Milvus (rag/)
+env = ["EMBEDDING_PROVIDER=Ollama", "EMBEDDING_MODEL=nomic-embed-text", "MILVUS_ADDRESS=127.0.0.1:19530", "CUSTOM_EXTENSIONS=.gd,.tscn"]
+codex = true
+codex_timeout_ms = 20000        # Milvus + Ollama make the first start slow
+
+[mcp.godot]
+command = "godot-mcp"
+env = ["GODOT_PATH=/usr/bin/godot"]
+codex = true
+
+[mcp.supernote]
+command = "supernote-mcp"       # finds the tablet on the local network; nothing is contacted until a tool is called
+
+# Default apps (_mime_defaults): "video/*" = every video type the app declares.
+[mime]
+"vlc.desktop" = ["video/*"]
+"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too
+
+[ollama]
+# Pulled by setup_ollama (feature ollama-model; daily in update_ollama); a <name>.Modelfile then rebuilds <name>.
+models = [
+    "qwen3.5",
+    "nomic-embed-text",  # embeddings for claude-context + LightRAG
+]
+
+# Limits and GPU settings of ollama.service. Copied, not linked: /home mounts after systemd reads its units
+# at boot, so the old link into the repo left ollama without them (2026-12-21).
+[[etc]]
+path = "/etc/systemd/system/ollama.service.d/sysup.conf"
+feature = "ollama-model"
+after = "systemctl daemon-reload && systemctl try-restart ollama"
+content = '''
+# sysup: owner's caps: GPU memory 5 GB, CPU 8 threads, RAM 60%, GPU compute 60%.
+[Service]
+# RX 6700 XT (gfx1031): ollama-rocm has kernels only for gfx1030 since 0.40.23.
+Environment=HSA_OVERRIDE_GFX_VERSION=10.3.0
+# CPU: 8 of 16 threads (100% = one thread).
+CPUQuota=800%
+# RAM: soft cap at 60% of physical memory (incl. CPU-offloaded layers).
+# MemoryHigh throttles and reclaims/swaps above the line; never OOM-kills.
+MemoryHigh=60%
+# VRAM: no cgroup control for GPUs, and ollama 0.40 ignores
+# OLLAMA_GPU_OVERHEAD and OLLAMA_MAX_LOADED_MODELS (2026-10-30: both models
+# loaded, 11.7 of 12 GB VRAM). VRAM caps are per model: num_gpu in
+# scripts/.local/share/ollama/*.Modelfile.
+# GPU compute: ROCm CU mask, GPU 0, compute units 0-23 = 24 of the RX 6700 XT's 40 (60%).
+# shortcut: CU mask unverified with ollama's bundled ROCm; check tokens/s drops after restart.
+Environment=HSA_CU_MASK=0:0-23
+# Unload idle models after 1 min so two rarely share VRAM.
+Environment=OLLAMA_KEEP_ALIVE=1m
+Environment=OLLAMA_NUM_PARALLEL=1
+'''
+
+[docker]
+# Repo folders whose docker-compose.yml is started (_compose_up, claude action): rag/ = Milvus for claude-context.
+compose = ["rag"]
+
+[groups]
+# Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
+# which no list installs: Plancia reported the missing group).
+add = ["docker"]

@@ -1,0 +1,71 @@
+# AI tools: Claude, Codex, MCP, ollama
+
+What sysup installs and registers for coding agents, and local models.
+
+Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](config.md).
+
+## Claude Code
+
+- **Setup checks:** Claude setup checks `plugin list --json` at user scope
+  before installing plugins; Graphify is a CLI-installed skill, checked via
+  `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
+  plugin. Keep installation error output visible. Empty `[once]` history does
+  not prove that a system feature is unconfigured.
+- **Claude plugins (2026-12-15).** `packages.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`.
+- **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
+  understand-anything (marketplace `Egonex-AI/Understand-Anything`);
+  `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
+  and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
+  `plugin update` answers "not found", 2026-11-27). A failed marketplace refresh names its cause in the warning
+  (last output line, or "timed out after 300 s"; 2026-12-15).
+
+## Codex and MCP servers
+
+- **Codex skills (2026-12-15).** `packages.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
+- **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
+  layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
+  command is installed (one registered with another command, e.g. an old `npx …@latest`, is replaced, 2026-12-16), `codex mcp add` too with `codex`.
+- **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
+  `imagemagick` in `viridjan` + `viridjan_light`; `[mcp.supernote]` registers the MCP (`_setup_mcps`; claude action and, after the npm tools, every `--update`). The `/supernote` skill
+  is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
+
+## Local AI
+
+- **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `cave`
+  package only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
+  removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
+  there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
+  REA removed everywhere (2026-12-15, user): `_no_rea` (every install/`--update`) unregisters it from Claude/Codex, deletes
+  its skills (`~/.claude/skills/` + `~/.agents/skills/reverse-engineer-anything`) and the npm tool; never `rea uninstall`.
+- **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls app set viridjan's `[ollama] models` (qwen3.5 + nomic-embed-text; a `models=` array until 2026-12-15; DeepSeek
+  and the `dsh` harness were removed the same day at user request). `ollama.service.d/sysup.conf` (`[[etc]]` in app set viridjan): `HSA_OVERRIDE_GFX_VERSION=10.3.0` (ollama-rocm lacks gfx1031 kernels since 0.40.23), `CPUQuota=800%` (8 of 16 threads), `MemoryHigh=60%` — user
+  rejected `MemoryMax` because it OOM-kills — `HSA_CU_MASK=0:0-23` (24 of 40 CUs = 60% GPU
+  compute, unverified with ollama's bundled ROCm), `OLLAMA_KEEP_ALIVE=1m`).
+  ollama 0.40 IGNORES `OLLAMA_GPU_OVERHEAD` and `OLLAMA_MAX_LOADED_MODELS`
+  (verified 2026-10-30: two runners, 11.7/12 GB VRAM, qwen warm-up hung), so
+  the only VRAM cap is per model: `scripts/.local/share/ollama/qwen3.5.Modelfile`
+  (`num_gpu 24`, ≤5 GB VRAM, ~14 vs 55 tok/s — the user chose the cap after
+  trying both; no SYSTEM prompt; if it feels slow again, ask before changing it). Every model must respect the cap: `ollama ps` shows a stray one. With one parallel request, a second one waits behind an open chat and looks hung. LightRAG uses this capped `qwen3.5` too (2026-11-08: the
+  uncapped `qwen3.5-full` it used before was dropped at user request; indexing is ~4× slower). `setup_ollama` rebuilds every `<name>.Modelfile`
+  as model `<name>` after the pulls. The drop-in was a stowed link until
+  2026-12-21: `/home` mounts after systemd reads units, so every boot ran without it. Never stow systemd units into `/etc`
+  (a test checks); `_etc_files` replaces a link into the repo by a real file.
+  `update_ollama` (install phase + `--update`, silent without the feature or a
+  running service) re-runs `setup_ollama` once a day or after a Modelfile edit (stamp `ollama-models`, 2026-12-14), so tags stay current.
+
+## Statusline
+
+`~/.claude/statusline.sh` aggregates the segment scripts (row 1: caveman, ponytail, model; row 2: dir+topic) and
+gives each its own copy of stdin — piping them in sequence lets the first consume the
+input and starve the rest.
+
+It **globs the plugin paths at runtime**, because the cache dirs carry version hashes
+(`caveman/25d22f864ad6`, `ponytail/4.7.0`). So `settings.json` stays a static committed
+one-liner and nothing needs regenerating after a plugin update. `setup_claude`
+deliberately contains no statusline wiring. Add a segment by adding one line to
+`statusline.sh`.
+
+`topic-statusline.sh` parses transcript JSONL with jq, keeping the latest
+nonempty manual title ahead of automatic titles regardless of record order.
+Malformed/incomplete lines are skipped. Directory abbreviation applies only to
+`$HOME` itself and paths below it, never a sibling sharing the same prefix.

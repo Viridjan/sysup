@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Counts pending updates (repo, AUR, flatpak) for the terminal greeting's Updates box (2026-12-18, user).
+# Run by sysup-updates.timer (hourly) and after every sysup --update; the greeting only reads the file,
+# so opening a terminal stays fast. checkupdates syncs a private database copy: no root, no partial upgrade.
+# File: "<repo> <aur> <flatpak> <unix time>"; a source that cannot be read counts as "?".
+set -u
+out=${XDG_CACHE_HOME:-$HOME/.cache}/sysup-updates
+count() { local n; n=$("$@" 2>/dev/null) && printf '%s' "$(grep -c . <<< "$n")" || printf '?'; }
+repo=$(timeout 300 checkupdates 2>/dev/null; rc=$?; (( rc == 0 || rc == 2 )) || echo '?ERR')   # 2 = none
+if [[ $repo == *'?ERR' ]]; then repo='?'; else repo=$(grep -c . <<< "$repo"); fi
+aur='?'; command -v paru &>/dev/null && { aur=$(timeout 300 paru -Qua 2>/dev/null; true); aur=$(grep -c . <<< "$aur"); }
+flat=0; command -v flatpak &>/dev/null && flat=$(count timeout 300 flatpak remote-ls --updates --columns=application)
+mkdir -p "${out%/*}" && printf '%s %s %s %s\n' "$repo" "$aur" "$flat" "$(date +%s)" > "$out.tmp" && mv -f "$out.tmp" "$out"

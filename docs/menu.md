@@ -1,0 +1,97 @@
+# Menu, recap, fixes and output
+
+The menu, the questions after a run, one-time actions, and how output looks.
+
+Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
+
+## Menu
+
+- **Menu (2026-11-08).** Bare `sysup` with stdin+stdout on a TTY and `fzf`
+  installed runs `_menu`; otherwise help (timer, pipes, tests). `_menu` loops:
+  main screen (2026-12-09: no "…"; ">" marks a submenu; unlisted apps only via the update) checklist in operational order (2026-12-14, user): ▶ Run / Profile > / `[ ]` System check (`--check`; `[ ]` `--deep` = Lynis + unowned files) / `[x]` Upgrade + install (`--update`; `[ ]` `--clean`, `[x]` `--rebuild` (on by default, 2026-12-15, user), `[ ]` `--prune` (Remove unlisted, off by default, 2026-12-19)) / Dotfiles, one row Enter cycles `[ ]` → `[pull]` (`--actions dotfiles`) → `[push]` (`--actions dotfiles-save`, own child, then `--actions dotfiles-upload`; runs first) → off (2026-12-15, user; `on` holds `pull`/`push`); `[x]` `--launchers` below it, also passed to the update / Setup (N to do) > (2026-12-15, user: no submenus; first run pending → `--first-run`, else `_menu_setup` over `sysup.py menu` (no IDs = every Setup step) = one list under category headers (`SETUP_CATEGORIES`; `setup_rows` sorts by category, open ones first), step + state; `_menu_setup_todo` counts its `never run` rows) / Repos >. Ticking an option ticks its activity (not Clean launchers), unticking the activity drops them. Run does push (dotfiles-save failure ends everything), check, update, pull (skipped after an update that succeeded: same links + import);
+  one recap for all children of ▶ Run (2026-12-18, user): each child's `print_recap` asks its questions, then appends rows + warnings to `SYSUP_RECAP_FILE` instead of printing; `_menu_recap` prints them once (shared warnings once);
+  the first `_menu_run` child of a choice runs with `SYSUP_SELF_UPDATED` cleared, so it fetches and pulls again (at most once a minute, 2026-12-15); a failed one does not stop the next, the worst status is returned (q or Esc quits;
+  no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
+  rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
+  first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
+  phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles row on pull)
+  + every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
+  starts with `_first_run_setup` (numbered pickers: machine and app set from `sysup.py choices`, desktop 1/2/3; `_pick_choice`). It stamps `first_run = "in-progress"` first and the date
+  (`sysup.py first-run done`) only when nothing failed (2026-12-09); an in-progress one is resumed from the
+  menu's Setup row without asking again. While `_first_run_pending` (`sysup.py first-run`: no stamp and no dated `[once]`
+  entry — dated entries = machine set up before the stamp existed), bare `sysup` in a terminal runs it
+  instead of the menu (checked before the menu/help branch); Setup resumes it only while
+  pending;
+  repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: projects.toml entries + the `github`
+  account's non-archived repos (`gh repo list`), current `[select] repos` pre-marked (fzf `load:pos(N)+toggle`;
+  no selection = all of projects.toml + already-cloned account repos); Save → `sysup.py select-repos`
+  (account repos stored as `owner/name`, `write_plan` turns them into `git@github.com:owner/name.git`)
+  then `--actions repos` (`clone_projects`). Save also stores every listed repo as `[select] repos_seen`:
+  a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
+  entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
+  never calls gh). Unmarking never deletes a clone. Profile screen
+  (`_menu_profile`): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
+  Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
+  each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
+  self-update); sysup then exits with that run's status (no return to the menu,
+  2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.
+  PC setup is gone (2026-12-14, user: nothing unique left). Setup opens `_menu_setup` (`fzf --multi` over
+  `sysup.py menu IDS` = `setup_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
+  `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
+  are marked; Enter or Space marks, the top `▶ Run` row, Ctrl-R or r runs; Space also ticks main-menu options and desktops, never runs or opens a screen; a = all (multi pickers: select-all, again deselect-all; main menu: every activity + option, Dotfiles kept; desktops: all, again niri alone), every list wraps (`--cycle`), 2026-12-18; r runs in every picker, uninstall and save too, 2026-12-21, headers say `r: run`). Every other ID must be covered by a main-menu row, a test checks.
+  Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
+  (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
+  `--actions` validates against it, fish completion reads it. Labels and
+  descriptions live in `ACTIONS` in `sysup.py`; a test fails when an ID lacks
+  an entry. `ONCE` is the list of one-time IDs.
+
+## Actions and one-time steps
+
+- **`--actions A,B`** runs exactly those action IDs (`MENU_ORDER`),
+  no menu; unknown IDs die. `_record` also appends `name\tstate` to
+  `SYSUP_RESULT_FILE` when set. Configure actions record `action:<id> ok` via
+  `_act`; `_stamp_once` (end of `bootstrap`) passes those IDs to
+  `sysup.py once-done`, which stamps the one-time ones in `[once]`.
+- **Post-install checklist removed (2026-11-01).** `print_manual_steps` /
+  `manual-steps` are gone; its steps 1–7 are one-time actions (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
+  `github-login` (2026-12-18, user: asks once, `gh auth login --web --git-protocol ssh --scopes admin:public_key` + `gh auth setup-git`; skipped with `no-dev-logins`), `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
+  `fingerprint`, `bitwarden` (logged in = `global_account_activeAccountId` in
+  `~/.config/Bitwarden/data.json`; else opens the app), `yubikey-pin`,
+  `surface-secureboot` (feature `linux-surface`; only with Secure Boot on:
+  installs `linux-surface-secureboot-mok`). Each is ok when already done, and
+  warns (so it is not stamped) when it needs a terminal or a device. The DMS
+  init step is covered by stow-symlinks + dms-import; gamescope and maintenance hints were dropped.
+
+## Recap, questions and fixes
+
+- **Results at the end (2026-12-14, user).** `check()` holds all output in a file (`_hold_reports`), only `info` lines show live;
+  then plan (terminal runs; `_send_report` cuts it from the public report), reports, questions (fixes, app review), `_show_status` (`--status`, also cut from the report), recap. A prompt inside a `--check` check would be invisible.
+- **Post-run fixes + update check (2026-11-07).** Problems with a known fix are
+  queued (`_queue_fix kind payload`) and offered one by one before the recap (2026-12-14, user: results last) by
+  `_offer_fixes` (terminal stdin only; never `--yes`, timer, or an
+  aborted run): stow conflict (identical → link; differs → diff, repo/live wins,
+  backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
+  apps|all-apps|machine|local|ignore), install conflict (`_conflict_names`
+  → `-Rdd` + retry), failed AUR build (log in `$STAMP_DIR/paru-fail.log`,
+  retry), pending pacnew. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Exit status is unchanged by fixes. New kind =
+  `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
+  read the loop from another fd. Before any run with a terminal,
+  `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); untracked files in the pull's way are removed when identical to upstream, else moved to `$STAMP_DIR/pull-moved-<time>/` (`_pull_clear_untracked`: `--autostash` skips untracked files), a `build-times.tsv`-only conflict takes upstream's copy or deletion (`_pull_rebase`), any other conflict aborts the rebase and warns with git's first error line (2026-12-18), then asks to force the pull (`_offer_force_pull`, also when files are left unmerged, even with nothing to pull: local commits → branch `sysup-backup-<time>`, changed + untracked files copied to `$STAMP_DIR/force-pull-<time>/`, `reset --hard @{u}`; a `.git` that can't reset is swapped for a fresh clone's, never the whole folder: ignored files hold credentials and app state), declined = continues; a conflicting autostash pop, which git reports as success, stops the run, 2026-12-12)
+  + `exec` relaunch (before the lock; `SYSUP_SELF_UPDATED` stops loops).
+- **Small guards (2026-12-14).** `_warn_reboot` (in `print_recap`): the running kernel's `/usr/lib/modules` dir is gone → "reboot needed".
+  `_warn_unused_options`: names modifiers that do nothing with the chosen action. `setup_git_identity` suggests the owner's name only
+  with app sets `viridjan*`; left empty = skipped, offered again.
+- **Exit status is meaningful.** Phases record ok/fail/skip; `print_recap`
+  prints the table and returns non-zero if anything failed. Same layout for every
+  command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
+  omitted, a phase row only when the phase recorded nothing itself, then the warnings and one
+  `N skipped · N failed · N warnings` line (no ok count, 2026-12-13, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). Unexpected phase
+  failures abort and print a recap through the runtime ERR trap. Never wrap
+  the phase invocation in `if` or `||`: that disables errexit for the whole
+  call tree, allowing failed keyring operations to be stamped successful.
+  Recoverable failures must be handled and recorded at their call sites.
+
+## Output style
+
+- Output (2026-12-18, user): repeated `already installed / already registered / skipped / up to date` lines go through `_ok_list LABEL ITEM` and print as one line at the next section, the recap or the exit (`_ok_flush`); `_ok_items LABEL ITEM…` prints one line when it fits the terminal, else the label and the items in columns. End-of-run questions (`_ask`) count down 30 s (`_ASK_SECS`): no answer = skip, and the questions after it are skipped too. A menu run queues each step's ntfy report (`SYSUP_REPORT_QUEUE`) and sends them after the last step.
+- Colours (2026-12-18, user; `NO_COLOR` set = none, the tests set it): an `ok "task: items"` line has the task green and the items in the normal colour; marks exactly as makepkg prints them (`/usr/share/makepkg/util/message.sh`; 2026-12-20, user: sysup like the builds it runs; sysup, vjsurface, sysup.py), text bold: green `==>` = a step starts (`info`, the only output live during a check), blue `  ->` = note, no action (`note`), blue `::` = a question (`_confirm`, `_ask`, read prompts), yellow `==> WARNING:` = warning (`warn`, recap), red `==> ERROR:` = failed (`_failw`: recap row only, not also a warning) or fatal (`die`), green task = done (`ok`). One heading style (`_banner`, 2026-12-20, user): one bold `▶ title` line, no rules above/below; a block that runs an action is titled with its command (`▶ sysup --update`, `▶ sysup --actions optimize`, phases `▶ sysup --actions install`; configure = `▶ Configure`); colour = meaning (cyan section/question, blue run title, green/yellow/red recap).

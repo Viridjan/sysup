@@ -1,0 +1,23 @@
+{
+  "niriDS": {
+    "enabled": false
+  },
+  "claudeCodeUsage": {
+    "enabled": false
+  },
+  "systemMonitorPlus": {
+    "enabled": false
+  },
+  "amdGpuMonitor": {
+    "enabled": false
+  },
+  "dankTranslate": {
+    "enabled": false
+  },
+  "mediaFrame": {
+    "enabled": true
+  },
+  "terminalWeather": {
+    "enabled": true
+  }
+}

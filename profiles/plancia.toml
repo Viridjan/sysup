@@ -1,0 +1,34 @@
+description = "Tower — Ryzen 9 7900X, RTX 4070 SUPER (+ Raphael iGPU)"
+# Substring of the hostname (case-sensitive); preselected on first run and used by `sysup` without a config.
+hostname = "Plancia"
+# App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
+apps = "plancia"
+# Hardware switches read by sysup (_has_feature). No amd-gpu-tuning (AMD is only the iGPU).
+# nvidia: enables the one-time "nvidia-niri" action (niri VRAM fix), unticked by default.
+# no-secure-boot: Secure Boot stays off (user, 2026-12-08); its key-database firmware updates and
+# certificate checks are skipped.
+# Keyboard layout, "layout [variant]" (default "us intl"): system keymap + KDE, every --update (2026-12-18, user).
+keyboard = "it"
+features = ["desktop-services", "cpu-performance", "nvidia", "lts-kernel", "no-secure-boot"]
+
+[paru]
+install = [
+    # Kernels (2026-12-05): LTS boots first (feature lts-kernel, optimize action),
+    # mainline stays as the fallback boot entry. Headers for any dkms module.
+    "linux-cachyos-lts",
+    "linux-cachyos-lts-headers",
+    "linux-cachyos",
+    "linux-cachyos-headers",
+    # NVIDIA kernel modules, one per kernel (chwd installed them; listed 2026-12-08 so the
+    # audit knows them and an LTS-only boot keeps its driver).
+    "linux-cachyos-lts-nvidia-open",
+    "linux-cachyos-nvidia-open",
+    # NVIDIA userspace (the kernel modules are listed with the kernels above).
+    "nvidia-utils",
+    "lib32-nvidia-utils",  # Steam / 32-bit games
+    "egl-wayland",         # Wayland EGL on NVIDIA (niri)
+]
+
+[systemd]
+# limine-snapper-sync: limine machines only (the Surface boots via GRUB)
+enable = ["limine-snapper-sync.service"]

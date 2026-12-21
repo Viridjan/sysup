@@ -1,0 +1,361 @@
+# What every PC needs, whatever its machine, app set or desktop. The rest is split three ways:
+#   profiles/<machine>.toml  what the hardware needs (kernels, drivers, hardware services)
+#   apps/<set>.toml          what the user likes; every set is a complete list of its own
+#   desktops/<name>.toml     niri and/or KDE
+# Per-PC changes go in ~/.config/sysup/config.toml, not here.
+# Install priority: pacman > flatpak > paru (AUR). Check new AUR names against
+# the malware blocklist first (see docs/packages.md).
+
+[paru]
+install = [
+    # Gaming
+    "cachyos-gaming-meta",
+    "gamemode",
+    "gamescope",
+    "lib32-mangohud",
+    "mangohud",
+    "steam",
+    "wqy-zenhei",
+    "wine-cachyos",
+    "fuse2",
+    "unzip",
+    "zenity",
+
+    # Graphics (CachyOS repo mesa is already optimized)
+    "mesa",
+    "lib32-mesa",
+
+    # Flatpak runtime
+    "flatpak",
+
+    # System tools
+    # cachyos-drm-awaiter: waits for GPU drivers before the greeter; replaces early KMS +
+    # nvidia-module-loader (CachyOS 2026-11 release; then `sudo chwd -a -f` once)
+    "cachyos-drm-awaiter",
+    "fwupd",
+    "kimageformats",
+    "cups",
+    "cups-pk-helper",
+    "stow",
+    "i2c-tools",
+    "profile-sync-daemon",
+    "bpftune-git",
+    "dmemcg-booster",
+    "openssh",
+    "pacman-contrib",
+    "rebuild-detector",
+    "shellcheck",
+    "git",
+    # gperf: makedepend for lib32-libid3tag (AUR), pulled in when rebuilding lib32-imlib2
+    "gperf",
+    "rsync",
+    "smartmontools",
+    "unrar",
+
+    # Btrfs snapshots
+    "snapper",
+    "snap-pac",
+    "btrfs-assistant",
+    # inotify-tools: required by limine-snapper-watcher (limine-snapper-sync.service)
+    "inotify-tools",
+
+    # Applications
+    "fprintd",
+
+    # Spell-check dictionaries, every PC (2026-12-19) (wordcraft, enchant/GTK apps read /usr/share/hunspell)
+    "hunspell-it",
+    "hunspell-en_gb",
+    "hunspell-en_us",
+    # Development
+    "nodejs-lts-jod",  # Node 22 LTS
+    "npm",
+    "uv",  # runs the [uv] tools (graphifyy)
+    "github-cli",
+
+    # CLI tools
+    # jq: used by the Claude Code statusline segments (model, topic, dir)
+    "jq",
+    # fzf: the bare `sysup` menu
+    "fzf",
+    "ripgrep",
+    "plocate",
+    "pv",
+
+    # Network / firewall
+    "ufw",
+    "ufw-extras",
+
+    # Security audits: arch-audit runs in sysup --check; lynis by hand (sudo lynis audit system)
+    "arch-audit",
+    "lynis",
+    "fail2ban",  # bans repeated failed logins via ufw (jail: sshd); config from sysup _system_hardening
+    "clamav",  # weekly scan of Downloads/Shared in sysup --check; no clamd daemon
+    "networkmanager-openvpn",
+    "samba",
+]
+
+hold = [
+    # Installed normally, but excluded from automatic upgrades and rebuilds.
+    # Upgrade by hand after reviewing the PKGBUILD and upstream release.
+]
+
+# "repo/name": always installed and upgraded from that repo (held from -Syu,
+# then pacman -S --needed repo/name, which also swaps a build from another repo).
+pin = []
+
+# Skipped by install and audit even if listed above.
+skip = [
+    # Packages to skip during sysup install phases.
+    # One package per line. Lines starting with # are ignored.
+    # Edit by hand; read by the install and audit phases of sysup.
+]
+
+# Base system the OS installer puts in (2026-12-08, Plancia's audit): never installed or
+# removed by sysup, only known, so the audit doesn't call them unlisted and prune-unlisted
+# never offers them. Names a machine doesn't have are harmless.
+keep = [
+    "base", "base-devel", "sudo", "paru", "mkinitcpio", "networkmanager",
+    "linux-firmware", "amd-ucode", "intel-ucode", "alsa-firmware", "sof-firmware",
+    "cachyos-keyring", "cachyos-mirrorlist", "cachyos-v3-mirrorlist", "cachyos-v4-mirrorlist",
+    "limine", "limine-mkinitcpio-hook", "limine-snapper-sync", "grub", "efibootmgr", "chwd",
+    # The rest of a CachyOS install (moved from the Surface's local [ignored], 2026-12-08)
+    "linux-cachyos", "linux-cachyos-headers", "linux-cachyos-lts", "linux-cachyos-lts-headers",
+    "linux-firmware-marvell", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-nvidia",
+    "linux-firmware-realtek", "linux-firmware-atheros", "linux-firmware-mediatek", "accountsservice", "alsa-plugins", "alsa-utils", "pipewire-alsa",
+    "pipewire-pulse", "wireplumber", "bluez", "bluez-hid2hci", "bluez-libs", "bluez-obex", "bluez-utils",
+    "btrfs-progs", "cryptsetup", "device-mapper", "dmraid", "dosfstools", "e2fsprogs", "exfatprogs",
+    "f2fs-tools", "fsarchiver", "jfsutils", "lvm2", "mdadm", "mtools", "nfs-utils", "nilfs-utils",
+    "xfsprogs", "efitools", "os-prober", "grub-btrfs-support", "grub-hook", "plymouth",
+    "cachyos-fish-config", "cachyos-grub-theme", "cachyos-hooks", "cachyos-micro-settings",
+    "cachyos-plymouth-bootanimation", "cachyos-plymouth-theme", "cachyos-rate-mirrors",
+    "cachyos-settings", "cachyos-wallpapers", "cpupower", "power-profiles-daemon", "hwdetect", "hwinfo",
+    "dmidecode", "hdparm", "lsscsi", "sg3_utils", "sysfsutils", "usb_modeswitch", "usbutils",
+    "ethtool", "bind", "dnsmasq", "inetutils", "iwd", "modemmanager", "netctl", "nss-mdns",
+    "wpa_supplicant", "xl2tpd", "gst-libav", "gst-plugin-pipewire", "gst-plugin-va", "gst-plugins-bad",
+    "gst-plugins-ugly", "mesa-utils", "opencl-mesa", "lib32-opencl-mesa", "vpl-gpu-rt", "libgsf",
+    "libopenraw", "cantarell-fonts", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji",
+    "ttf-bitstream-vera", "ttf-dejavu", "ttf-liberation", "ttf-opensans", "bash-completion", "diffutils",
+    "less", "logrotate", "lsb-release", "man-db", "man-pages", "nano", "nano-syntax-highlighting",
+    "perl", "pkgfile", "python", "python-defusedxml", "python-packaging", "reflector", "s-nail",
+    "texinfo", "wget", "which", "xdg-user-dirs",
+]
+
+
+[claude]
+# Claude Code plugins (setup_claude): "marketplace-repo plugin-id"; "-" = the official marketplace.
+plugins = [
+    "JuliusBrussee/caveman caveman",
+    "- superpowers@claude-plugins-official",
+    "DietrichGebert/ponytail ponytail",
+    "Egonex-AI/Understand-Anything understand-anything@understand-anything",
+]
+
+[codex]
+# Codex skills (_codex_skills): "owner/repo path/in/repo", installed into ~/.codex/skills/<last path part>.
+skills = [
+    "obra/superpowers skills/systematic-debugging",
+    "obra/superpowers skills/test-driven-development",
+    "obra/superpowers skills/verification-before-completion",
+    "jwynia/agent-skills skills/tech/game-development/godot/godot-best-practices",
+    "gaoyuan-taka/godot-action-adventure-skills godot-state-machine",
+]
+
+[systemd]
+# Enabled (systemctl enable --now). Dropping a unit from these lists disables
+# it on the next "Enable system services" run (sysup tracks what it enabled).
+enable = [
+    "NetworkManager", "bluetooth", "cups", "bpftune", "ananicy-cpp",
+    "dmemcg-booster-system", "systemd-oomd", "power-profiles-daemon",
+    "snapper-timeline.timer", "snapper-cleanup.timer",
+    "btrfs-scrub@-.timer",  # monthly scrub of / (btrfs on every PC)
+    "clamav-freshclam-once.timer",  # daily ClamAV signature update
+    "fail2ban",
+]
+# User units (systemctl --user). sysup-updates.timer: hourly update count for the terminal greeting. sysup-check.timer: weekly report-only
+# health check, unit files in dotset package systemd-user.
+user = ["psd", "sysup-check.timer", "sysup-updates.timer"]
+# Boot waits for the network for nothing (NetworkManager-wait-online).
+disable = ["NetworkManager-wait-online.service"]
+
+[pacnew]
+# .pacnew files settled without pacdiff (never mirrorlists or pacman.conf: ours differ on purpose,
+# and pacman.conf.pacnew would drop the cachyos/sublime-text repos).
+# Ours stays, the .pacnew is deleted:
+keep = ["/etc/locale.gen", "/etc/limine-snapper-sync.conf", "/etc/resolv.conf"]
+
+[evaluator]
+# Never scored or reported unused by the System check; app sets and desktops have their own
+# list, each PC adds more with k in the app review. This list installs nothing.
+keep = [
+    "limine-snapper-sync", "cups", "btrfs-assistant", "steam",
+]
+
+[report]
+# Failure reports: a failed sysup run PUTs a redacted summary + log tail here (no account).
+# Receive: the desktop's sysup-reports listener, the ntfy app or https://ntfy.sh/app (subscribe
+# to the topic). Public topic: reports mask home path, user name, secret-looking strings.
+# One machine off: local config [report] url = "".
+ntfy = "https://ntfy.sh/sysup-83be2bc7db5a4c9b4071bcb2"
+
+# [[etc]]: root-owned files, written by sysup only when content or mode differ (services action and
+# every --update); `after` runs once as root after a change; dropping an entry removes the file.
+
+# Lynis-suggested hardening (2026-11-24). Copied, not linked: /home mounts after systemd-sysctl
+# runs at boot, so a link into the repo would be dangling then.
+[[etc]]
+path = "/etc/sysctl.d/99-dots-hardening.conf"
+after = "sysctl -q -p /etc/sysctl.d/99-dots-hardening.conf"
+content = '''
+# sysup (_system_hardening): Lynis KRNL-6000 suggestions
+fs.protected_fifos = 2
+fs.protected_regular = 2
+dev.tty.ldisc_autoload = 0
+fs.suid_dumpable = 0
+net.ipv4.conf.all.log_martians = 1
+net.ipv4.conf.default.log_martians = 1
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+'''
+
+[[etc]]
+path = "/etc/modprobe.d/dots-hardening.conf"
+content = '''
+# sysup (_system_hardening): unused network protocols (Lynis NETW-3200)
+install dccp /bin/false
+install sctp /bin/false
+install rds /bin/false
+install tipc /bin/false
+'''
+
+[[etc]]
+path = "/etc/systemd/coredump.conf.d/dots-hardening.conf"
+content = '''
+# sysup (_system_hardening): no core dumps (Lynis KRNL-5820)
+[Coredump]
+Storage=none
+ProcessSizeMax=0
+'''
+
+# CachyOS ships SystemMaxUse=50M (/usr/lib/systemd/journald.conf.d/00-journal-size.conf):
+# about one day of logs, too little to see when a problem started (2026-11-28).
+[[etc]]
+path = "/etc/systemd/journald.conf.d/99-dots.conf"
+after = "systemctl restart systemd-journald"
+content = '''
+# sysup (_system_hardening): keep weeks of logs, not one day
+[Journal]
+SystemMaxUse=1G
+'''
+
+# fail2ban (Lynis "intrusion software", 2026-11-24): bans via ufw, reads the journal.
+# Only sshd is jailed: nothing else listens through ufw.
+[[etc]]
+path = "/etc/fail2ban/jail.d/dots.local"
+after = "systemctl try-reload-or-restart fail2ban || true"
+content = '''
+# sysup (_system_hardening): fail2ban defaults
+[DEFAULT]
+backend = systemd
+banaction = ufw
+bantime = 1h
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+'''
+
+# Lynis: suggestions decided against (2026-11-24) - the rest stays actionable.
+# Reasons: sysrq kept, umask 027 breaks AUR builds, compilers needed by paru, USB drives in use,
+# single-user desktop, greeter home is /. forwarding: Docker needs it; arch-audit = the package audit
+# tool; deleted files = PipeWire memfd/flatpak caches; paccheck instead of AIDE; sshd_config 644 with
+# no sshd; BOOT-5264 generic. FILE-6344 /proc hidepid: single user; breaks polkit/logind without gid exceptions.
+[[etc]]
+path = "/etc/lynis/custom.prf"
+content = '''
+# sysup (_system_hardening): Lynis tests skipped on purpose
+skip-test=KRNL-6000:kernel.modules_disabled
+skip-test=KRNL-6000:kernel.sysrq
+skip-test=KRNL-6000:kernel.unprivileged_bpf_disabled
+skip-test=KRNL-6000:net.core.bpf_jit_harden
+skip-test=AUTH-9230
+skip-test=AUTH-9262
+skip-test=AUTH-9282
+skip-test=AUTH-9286
+skip-test=AUTH-9328
+skip-test=FILE-6310
+skip-test=LOGG-2154
+skip-test=ACCT-9622
+skip-test=ACCT-9626
+skip-test=ACCT-9628
+skip-test=USB-1000
+skip-test=STRG-1846
+skip-test=BANN-7126
+skip-test=HRDN-7222
+skip-test=TOOL-5002
+skip-test=NAME-4028
+skip-test=NAME-4404
+skip-test=PKGS-7308
+skip-test=HOME-9304
+skip-test=HOME-9306
+skip-test=KRNL-6000:net.ipv4.conf.all.forwarding
+skip-test=PKGS-7398
+skip-test=LOGG-2190
+skip-test=FINT-4350
+skip-test=FILE-7524
+skip-test=BOOT-5264
+skip-test=FILE-6344
+'''
+
+[[etc]]
+path = "/etc/security/limits.d/dots-hardening.conf"
+content = '''
+# sysup (_system_hardening): no core dumps (Lynis KRNL-5820; coredump.conf.d does the rest)
+* hard core 0
+'''
+
+# CachyOS delays the post-boot mirror ranking 10 min; 2 h here. Timer assignments accumulate, so the
+# original OnBootSec is cleared first.
+[[etc]]
+path = "/etc/systemd/system/cachyos-rate-mirrors.timer.d/override.conf"
+after = "systemctl daemon-reload"
+content = '''
+[Timer]
+OnBootSec=
+OnBootSec=2h
+'''
+
+# AMD GPU performance level (persistent udev rule).
+[[etc]]
+path = "/etc/udev/rules.d/99-amdgpu-performance.rules"
+feature = "amd-gpu-tuning"
+after = "udevadm control --reload-rules && udevadm trigger"
+content = '''
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x1002", ATTR{class}=="0x030000", ATTR{power_dpm_force_performance_level}="high"
+'''
+
+# Files earlier setups left under /etc; every --update removes them when present and owned by no package.
+[obsolete]
+paths = [
+    "/etc/opensnitchd",                # OpenSnitch removed 2026-12-02
+    "/etc/sudoers.d/sysup-askpass",    # replaced by zz-sysup-run (one password per run)
+    "/etc/pam.d/sudo-nofinger",        # fingerprint handling removed 2026-12-02
+]
+
+# Files under ~/.local an own build installed before the app came as a package: removed once that package is
+# installed (~/.local/bin comes first in PATH, so the old program would keep starting).
+[obsolete.replaced]
+"dux-music-git" = [
+    "~/.local/bin/dmusic",
+    "~/.local/share/applications/io.github.conava.DuxMusic.desktop",
+    "~/.local/share/metainfo/io.github.conava.DuxMusic.metainfo.xml",
+    "~/.local/share/icons/hicolor/scalable/apps/dev.duxlabs.music.svg",
+    "~/.local/share/icons/hicolor/scalable/apps/io.github.conava.DuxMusic.svg",
+    "~/.local/share/licenses/dux-music",
+    # Before its 2026-12-17 rename (Dux Player).
+    "~/.local/bin/dplayer",
+    "~/.local/share/applications/io.github.conava.DuxPlayer.desktop",
+    "~/.local/share/metainfo/io.github.conava.DuxPlayer.metainfo.xml",
+    "~/.local/share/icons/hicolor/scalable/apps/io.github.conava.DuxPlayer.svg",
+    "~/.local/share/licenses/dux-player",
+]
