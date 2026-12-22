@@ -39,6 +39,13 @@ missing ones and every `--update` updates them (`_update_dms_plugins`, changes r
 its ID (`dms plugins list`) to the list. `terminalWeather` is not in it: it is our copy, tracked in the settings folder.
 Enabled or not is in `plugin_settings.json`, the versions in `plugins.lock.json`.
 
+dankChat (checked 2026-12-22, v0.6.3): Telegram and WhatsApp in the bar. Installing the plugin is not enough: its own
+`python3 scripts/setup` (not run on any PC yet) pip-installs Telethon and friends (pinned hashes), downloads `wacli`
+0.19.0 into `~/.local/bin` (checksum checked) and adds the `dankchat-whatsapp(@).service` user units; accounts link by
+QR. Both are unofficial clients: WhatsApp through wacli as a linked device, Telegram through Telethon with Telegram
+Desktop's API id unless `~/.config/dankchat/telegram/config.json` sets your own `api_id`/`api_hash`. Sessions and the
+WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
+
 ## Desktop widgets and the bar's monitor (2026-12-21, user)
 
 - `settings.json` `desktopWidgetInstances` (shared): `dw_weather` on every PC, `dw_keymap` on `DP-1` (the desktop's

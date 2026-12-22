@@ -132,3 +132,7 @@ engine: `check_old_repos` in `--check`; paru local-repo cleanup ruled out (no `L
 ## [2026-12-22] query | NixOS move (user)
 
 history: what exists for NixOS (Dux flakes, chaotic-nyx CachyOS kernel, *craft Flatpaks) and what it would cost.
+
+## [2026-12-22] query | dankChat, NixOS packages (user)
+
+dms: how dankChat works (setup script, wacli, Telethon, user units, data path). history: which AUR apps have NixOS packages.
