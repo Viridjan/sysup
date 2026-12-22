@@ -79,3 +79,8 @@ qt5ct/qt6ct packages, niri's `QT_QPA_PLATFORMTHEME` and Kvantum on niri removed 
 
 Dux reads `~/.config/dms`; the package is `dms` now and `_move_dms_config` moves each PC once (plugin clones and their
 links included). dms, layout, sysup, niri, desktop, audit, system, packages, index; stow lists the always-stowed packages.
+
+## [2026-12-22] ingest | app settings: every install route; systemd-user always (user)
+
+stow: `STOW_APP` covers every app package (dms, caveman, fish, paru added) and counts npm, uv, Claude plugins and
+VSCodium extensions as installed; `STOW_ALWAYS` keeps `systemd-user` past `[select] dotfiles`.

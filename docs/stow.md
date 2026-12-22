@@ -8,12 +8,13 @@ Related: [layout](layout.md), [dms](dms.md), [config](config.md).
 
 - **Stow** deploys `stow.list` (local `[select] dotfiles`, default every package in
   the set) from `SYSUP_DOTSET_DIR`; `scripts` always from the repo root. **An app's settings go only where its app is
-  listed (2026-12-22, user):** `STOW_APP` in `sysup.py` names the app of each app package (vesktop → `vesktop-bin`…);
-  the plan leaves the package out when this PC's lists don't install that app, and `_unstow_unticked` unlinks it.
-  A new app package gets a line there. `STOW_FEATURE` does the same by feature (`cave` → `ollama-model`). Always
-  stowed (user): `dms`, `fonts`, `mimeapps`, `gtk-*`, `fish`, `paru`, `caveman` (the caveman plugin's mode, every PC) and
-  `systemd-user` (sysup's own user units: the `sysup-check`/`sysup-updates` timers, `sysup-reports`, the LightRAG
-  templates; a unit runs only where `[systemd].user` enables it).
+  listed (2026-12-22, user):** `STOW_APP` in `sysup.py` names the app of each app package (vesktop → `vesktop-bin`,
+  dms → `dux-shell`, caveman → the caveman Claude plugin…). The app counts however it is installed: pacman/AUR, flatpak,
+  npm, uv, Claude plugin, VSCodium extension, or by the OS installer (`[paru] keep`; `installed_apps`). The plan leaves the package out when this PC's lists
+  don't install that app, and `_unstow_unticked` unlinks it. A new app package gets a line there. `STOW_FEATURE` does
+  the same by feature (`cave` → `ollama-model`). Every PC (user): `fonts`, `mimeapps`, `gtk-*`, and `systemd-user`
+  (sysup's own user units: the `sysup-check`/`sysup-updates` timers, `sysup-reports`, the LightRAG templates; a unit
+  runs only where `[systemd].user` enables it), which `STOW_ALWAYS` keeps even when `[select] dotfiles` leaves it out.
   **Profile variants:** a package dir `<pkg>@<profile>` (e.g. `kitty@vj_surface/`) is
   stowed INSTEAD of `<pkg>/` on that profile (`stow_pkgs`); with no `<pkg>/` it is a
   profile-only package. Whole-package copy, not an overlay: stow can't put one file over

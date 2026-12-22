@@ -435,6 +435,20 @@ class ResolveTests(Tmp):
             self.assertEqual("vesktop" in stow, want)
             self.assertIn("alacritty", stow)
 
+    def test_app_settings_count_every_install_route(self):
+        (self.repo.root / "dotsets/mine/caveman").mkdir()
+        for plugins, want in (([], False), (["Someone/caveman caveman"], True)):
+            self.repo.packages["claude"] = {"plugins": plugins}
+            with tempfile.TemporaryDirectory() as out:
+                S.write_plan(self.repo, {**self.cfg, "dotset": "mine"}, Path(out))
+                self.assertEqual("caveman" in (Path(out) / "stow.list").read_text().split(), want)
+
+    def test_systemd_user_is_stowed_even_when_not_selected(self):
+        (self.repo.root / "dotsets/mine/systemd-user").mkdir()
+        with tempfile.TemporaryDirectory() as out:
+            S.write_plan(self.repo, {**self.cfg, "dotset": "mine"}, Path(out), stow_selected=["fish"])
+            self.assertEqual((Path(out) / "stow.list").read_text().split(), ["fish", "systemd-user"])
+
     def test_profile_variant_replaces_package(self):
         mine = self.dots / "dotsets/mine"
         for d in ("alacritty@surface", "fish@desktop", "mpd@surface"):
