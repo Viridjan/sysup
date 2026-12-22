@@ -58,6 +58,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 | ZMK on the P40S keyboard | no Bluetooth chip, too little memory; it stays on QMK (2026-11-25) |
 | niri tilemod, oniri, nirius, auto-select portal | automatic stacking and maximizing unwanted; shortcuts cut ([niri](niri.md)) |
 | Stricter hardening (umask 027 and others) | breaks builds or tools ([audit](audit.md#security)) |
+| The old niri `cfg/` files (animation, autostart, keybinds, layout, misc, rules) | never included, so niri never read them; deleted 2026-08-24, the missing binds and rules moved to `dms/binds.kdl` and `config.kdl`; their gaps, focus ring and springs not restored (user) |
 
 ## Purging history
 

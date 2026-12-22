@@ -48,4 +48,9 @@ history, TODO.
 ## [2026-12-22] ingest | DMS plugins
 
 `.dms-plugins.list` gains the plugins installed on the desktop but missing from it: systemMonitorPlus, claudeCodeUsage,
-dankGithub, dankObsidian, niriDS.
+dankGithub, dankObsidian, niriDS, dankChat.
+
+## [2026-12-22] lint | old notes
+
+CLAUDE.md pointed to the design plan's old path. niri's story of the unused `cfg/` files moved to history as one row
+(its current rules were already in desktop); the include-order note is one sentence.

@@ -7,8 +7,8 @@ symlinked into `$HOME` via stow. `sysup` (bash, `scripts/.local/bin/sysup`)
 does everything; its TOML side is one stdlib helper,
 `scripts/.local/lib/sysup/sysup.py`. No TUI (vj was removed 2026-11-08). A PC = machine (`profiles/*.toml`) + app set (`apps/*.toml`) + desktop(s) (`desktops/*.toml`), configs are
 **dotfile sets** (`dotsets/<name>/`), per-machine choices live in
-`~/.config/sysup/config.toml` (not in git). Design:
-`docs/superpowers/specs/2026-11-07-sysup-design.md`.
+`~/.config/sysup/config.toml` (not in git). Original plan:
+`docs/design-2026-11.md`.
 
 ## Commands
 
