@@ -106,3 +106,8 @@ engine: the replaced-library report is a table; niri, dms and Plasma units say "
 ## [2026-12-22] ingest | MIT licence; hosts ruled out (user)
 
 LICENSE (MIT). working-rules: Codeberg and sourcehut forbid mostly AI-written projects, GitLab.com runs on Google Cloud.
+
+## [2026-12-22] ingest | TODO format (user)
+
+TODO.md grouped by machine and topic with sub-rows; the format is a rule in the global `claude/.claude/CLAUDE.md`, so it
+holds for every project.
