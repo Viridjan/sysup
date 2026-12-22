@@ -88,8 +88,7 @@ bash scripts/.local/bin/sysup
 # Same, non-interactive (no prompts)
 sysup --yes
 
-# Update = the install action (upgrade + install every missing listed package/flatpak/tool),
-# then stow-symlinks + dms-import (2026-12-14)
+# Update: upgrade, install every missing listed package/flatpak/tool, then stow-symlinks + dms-import
 sysup --update
 
 # Audit installed software: orphans, rebuilds, pacnew, firmware
@@ -98,41 +97,23 @@ sysup --check
 # Detect internal partitions and add to /etc/fstab interactively
 sysup --actions automount
 
-# Apply CachyOS tuning (idempotent): CPU governor, mask lvm2-monitor (no LVM; NM-wait-online is
-# [systemd] disable, the rate-mirrors 2h drop-in and AMD GPU udev rule are [[etc]], 2026-12-16),
-# VerbosePkgLists on in pacman.conf (one package per row; was turned OFF until 2026-11-14;
-# since 2026-11-24 also re-checked before every upgrade by _pacman_verbose_lists;
-# _pacman_download_timeout there too (2026-11-27): comments out CachyOS's DisableDownloadTimeout,
-# which let a stalled download (dead hotspot) hang paru -Syuu forever;
-# _ensure_locales there too: generates locales /etc/locale.conf names but locale -a lacks;
-# Lynis hardening (2026-11-24; [[etc]] in packages.toml since 2026-12-16, written by _etc_files: sysctl.d,
-# modprobe.d, coredump.conf.d, journald, security/limits.d, fail2ban/jail.d, lynis/custom.prf). COPIED, not stowed:
-# /home mounts after systemd-sysctl at boot. Skipped: umask 027 (AUR builds would ship
-# files others can't read), modules_disabled, sysrq=0, bpf_jit_harden (OpenSnitch eBPF));
-# _no_boot_splash (2026-12-07, user): drops `splash` from limine KERNEL_CMDLINE / GRUB_CMDLINE_LINUX*
-# + limine-update / grub-mkconfig (stamp no-splash only after the rebuild): text boot, no Plymouth dots screen;
-# every limine-update goes through _limine_update: output de-ANSI'd/one line (its WARNINGs → warn), and a config
-# it reports as conflicting (/boot/EFI/limine/limine.conf, read when firmware starts \EFI\limine\limine_x64.efi)
-# is moved to <file>.sysup-old, then it reruns
-# _fake_joysticks_off (2026-12-12, also before every upgrade): /etc/udev/rules.d/71-dots-not-joysticks.rules drops
-# ID_INPUT_JOYSTICK from the USB ids in the layers' [input] not_joysticks (vj_desktop: ASRock LED Controller 26ce:01a2,
-# RGB = js0: Unity games (Silksong) took it as the gamepad); none listed = the file is removed
+# CachyOS tuning (idempotent; details in system.md): CPU governor, lvm2-monitor masked, VerbosePkgLists,
+# no pacman download timeout, missing locales, the [[etc]] hardening files (copied, not stowed: /home mounts
+# after systemd-sysctl), no boot splash (limine/GRUB rebuilt through _limine_update), [input] not_joysticks udev rule
 sysup --actions optimize
 
 # Add pam_gnome_keyring.so to /etc/pam.d/greetd (idempotent; fixes keyring unlock prompt)
 sysup --actions keyring-pam
 
-# Save live settings → repo (then commit): DMS overrides ~/.config/niri/dms/*.kdl (not colors)
-# Merged 2026-11-24 from dms-export + snitch-export (OpenSnitch removed 2026-12-02);
-# old IDs (also steam-launchers/app-launchers → launchers, python-rebuild → rebuild)
-# still work as ACTION_ALIASES in sysup.
+# Save live settings → repo (then commit): DMS overrides ~/.config/niri/dms/*.kdl (not colors);
+# old IDs (dms-export, snitch-export, steam-launchers, app-launchers, python-rebuild) still work as ACTION_ALIASES
 sysup --actions export
 
 # Sync DMS overrides: repo → live (skips auto-generated files)
 sysup --actions dms-import
 
 # Remove Steam game .desktop launchers (games start from Steam) + keep Big Picture off,
-# then stale non-Steam app launchers (subfolders too, e.g. wine/; an entry without [Desktop Entry] = broken, 2026-12-17)
+# then stale non-Steam app launchers (subfolders too, e.g. wine/; an entry without [Desktop Entry] = broken)
 sysup --actions launchers
 
 # Rebuild packages flagged by rebuild-detector or built for an old Python
@@ -145,14 +126,11 @@ sysup --actions pacnew-merge
 # Always before install/links/import; `--adopt` with --update or --actions does it first
 sysup --actions dotfiles-save
 
-# Cleaning is opt-in since 2026-12-14 (user): old package downloads, stale AUR clones, unused flatpak runtimes
+# Cleaning only on request (user): old package downloads, stale AUR clones, unused flatpak runtimes
 sysup --update --clean
 
-# Skip specific bootstrap phases (space-separated).
-# ONLY these five names work — they are matched against the phase names passed
-# to _run_phase. `SKIP_PHASES="mirrors keyrings"` (documented here until
-# 2026-09-15) matched nothing and silently skipped no phases: mirrors/keyrings
-# are stamp names, throttled by _needs_run, not phases.
+# Skip bootstrap phases (space-separated). Only these five names are phases; mirrors/keyrings are
+# stamps (_needs_run) and skip nothing
 SKIP_PHASES="sources install dotfiles configure audit" sysup
 
 # Re-apply all packages at once (scripts, the chosen set incl. niri links + /etc packages)
@@ -185,7 +163,11 @@ rm -rf ~/.config/<pkg>
 cd ~/Projects/sysup/dotsets/viridjan && stow -t ~ <pkg>
 ```
 
-Result: `~/.config/<pkg>` becomes a directory symlink into the repo. App writes go directly into the repo from then on. sysup deploys every dir in the set unless local `[select] dotfiles` lists a subset.
+Result: `~/.config/<pkg>` becomes a directory symlink into the repo. App writes go directly into the repo from then on
+(commit them; nothing to sync). sysup deploys every dir in the set unless local `[select] dotfiles` lists a subset.
+
+New files in a package that is already stowed: copy them into the package, delete the live copy, then
+`stow --restow -t ~ <pkg>` from `dotsets/viridjan`. `ls -la ~/.config/ | grep '^l'` shows which dirs are links.
 
 ## Repo and folder migrations
 

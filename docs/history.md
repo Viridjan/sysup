@@ -58,6 +58,10 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 | ZMK on the P40S keyboard | no Bluetooth chip, too little memory; it stays on QMK (2026-11-25) |
 | niri tilemod, oniri, nirius, auto-select portal | automatic stacking and maximizing unwanted; shortcuts cut ([niri](niri.md)) |
 | Stricter hardening (umask 027 and others) | breaks builds or tools ([audit](audit.md#security)) |
+| `stow --adopt` on every package | a drifted live file overwrote the repo copy, seen only as an unexplained `git diff`; the repo wins since 2026-12-08 ([stow](stow.md#rules)) |
+| `--dry-run` | a static preview that missed `--actions` and upgrades; removed 2026-11-14, `--plan` shows the lists |
+| A post-install checklist (`print_manual_steps`) | its steps became one-time actions (2026-11-01, [menu](menu.md#actions-and-one-time-steps)) |
+| `SKIP_PHASES="mirrors keyrings"` | those are stamp names, not phases: it skipped nothing (fixed 2026-09-15) |
 | The old niri `cfg/` files (animation, autostart, keybinds, layout, misc, rules) | never included, so niri never read them; deleted 2026-08-24, the missing binds and rules moved to `dms/binds.kdl` and `config.kdl`; their gaps, focus ring and springs not restored (user) |
 
 ## Purging history

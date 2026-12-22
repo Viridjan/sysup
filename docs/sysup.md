@@ -100,35 +100,9 @@ After pulling new changes from this repo:
 sysup --actions stow-symlinks
 ```
 
-By hand (packages live in the dotfile set, `scripts` at the repo root):
-
-```bash
-cd ~/Projects/sysup && stow --no-folding --restow -t ~ scripts   # keeps ~/.local/bin a real dir
-cd ~/Projects/sysup/dotsets/viridjan
-stow --restow -t ~ DankMaterialShell fish fonts gtk-3.0 gtk-4.0 kitty \
-     micro mimeapps paru qt5ct qt6ct vesktop VSCodium claude \
-     cave caveman
-# niri is NOT stowed — it uses file-level symlinks (DMS owns ~/.config/niri/),
-# including the machine files from dotsets/viridjan/<profile>/. Re-run sysup.
-```
-
-`-t ~` is required: the repo lives at `~/Projects/sysup`, so stow's default target
-(the parent dir) would be `~/Projects`, not `~`. Always pass `-t ~`.
-
-Or just re-run `bash scripts/.local/bin/sysup` — it's idempotent.
-
-### Stow conflicts are no longer adopted automatically
-
-**Behaviour change.** `sysup` used to deploy every package with
-`stow --adopt`. When a real file already sat at a target path, `--adopt` moved
-that file *into the repo* — overwriting the tracked copy with whatever was live
-— and then symlinked to it. On a machine whose config had drifted this silently
-replaced repo content, and the only evidence was an unexplained `git diff`.
-
-Now the repo wins (2026-12-08): a live file in the way is moved to
-`~/.local/state/dots/stow-replaced-<time>/<package>/` and the repo copy is linked in its place.
-Anything stow still refuses is reported and offered as a fix at the end. To keep this PC's version
-instead, use a **Dotfiles** push (or `sysup --actions dotfiles-save`).
+By hand, and what happens when a live file is in the way (the repo copy wins, the live one goes to
+`~/.local/state/dots/stow-replaced-<time>/<package>/`): [stow](stow.md). To keep this PC's version instead, use a
+**Dotfiles** push (or `sysup --actions dotfiles-save`).
 
 ### Dotfiles save
 
@@ -190,14 +164,9 @@ The figure is each package's last build time, recorded automatically in
 `~/.local/state/dots/build-times.tsv` (each PC has its own). Nothing shows when no unheld AUR updates are pending. Held packages are excluded; packages
 never built under this feature show as "no history" until their first upgrade.
 
-### Only one run at a time
+### Exit status and failures
 
-`sysup` takes an flock on `~/.local/state/dots/sysup.lock` before it
-rotates the log or touches anything. A second invocation exits immediately with
-a clear message. The lock is held on an open file descriptor, so the kernel
-releases it however the process ends. `--help` never takes it.
-
-Exit status is nonzero if any requested action failed; the end-of-run summary
+Only one run at a time ([engine](engine.md#input-locks-and-installers)). Exit status is nonzero if any requested action failed; the end-of-run summary
 lists each action as succeeded, failed, or skipped (with the reason, so an
 intentional skip is distinguishable from one caused by an earlier failure).
 Unexpected command failures stop the run and print the failure recap. They do
@@ -256,65 +225,7 @@ Borrowed from aconfmgr, decman, metapac, dotbot and other dotfile repos (2026-10
 
 ## Stow operations
 
-### Add a new config package (app not yet tracked)
-
-```bash
-# 1. Create the package structure
-mkdir -p ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>
-
-# 2. Copy the live config into the package
-cp -r ~/.config/<pkg>/. ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>/
-
-# 3. Remove the real directory so stow can create a clean symlink
-rm -rf ~/.config/<pkg>
-
-# 4. Stow it
-cd ~/Projects/sysup/dotsets/viridjan && stow -t ~ <pkg>
-```
-
-Result: `~/.config/<pkg>` becomes a directory-level symlink to `~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>`.
-sysup picks up every folder in the set automatically (leave it out of `[select] dotfiles` to skip).
-Any file the app writes inside it will land directly in the repo.
-
-### Add files to an existing package (e.g. a new subdir)
-
-```bash
-# 1. Copy the new files/dir into the existing package
-cp -r ~/.config/<pkg>/<subdir> ~/Projects/sysup/dotsets/viridjan/<pkg>/.config/<pkg>/<subdir>
-
-# 2. Remove the real copy
-rm -rf ~/.config/<pkg>/<subdir>
-
-# 3. Restow the package to pick up the new entries
-cd ~/Projects/sysup/dotsets/viridjan && stow --restow -t ~ <pkg>
-```
-
-(`niri` is the exception — its `dms/` dir is owned by DMS and is not stowed.)
-
-### Sync changes back to the repo (after an app auto-updates its config)
-
-Nothing to do — because the configs are symlinks into `~/Projects/sysup`, any write
-by an app goes directly into the repo. Just `git add` and commit.
-
-### Remove a package from stow (stop tracking it)
-
-```bash
-cd ~/Projects/sysup/dotsets/viridjan && stow -D -t ~ <pkg>   # removes symlinks, leaves real files in ~/Projects/sysup
-rm -rf ~/Projects/sysup/dotsets/viridjan/<pkg>          # optionally delete from repo too
-```
-
-### Verify symlinks are healthy
-
-```bash
-# Check that all managed dirs are symlinks, not real directories
-ls -la ~/.config/ | grep '^l'
-
-# Re-apply all packages (safe to run repeatedly; won't overwrite existing symlinks).
-# Use sysup, not `stow */` — the latter would fold ~/.config/niri into a
-# symlink and break DMS, and would target ~/Projects instead of ~.
-bash scripts/.local/bin/sysup
-```
-
+Adding, removing and re-applying packages by hand: [stow](stow.md#adding-a-new-config-package).
 
 ## Packages
 

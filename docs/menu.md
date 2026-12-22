@@ -39,8 +39,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   `sysup.py menu IDS` = `setup_rows`: by category, every step pre-marked (2026-12-15, user); header rows `@CATEGORY` carry
   `LINE:ID …` in field 4, Enter/Tab there = `_MENU_GROUP_KEY` (fzf `--with-shell 'bash -c'`): select all, or deselect all when all
   are marked; Enter or Space marks, the top `▶ Run` row, Ctrl-R or r runs; Space also ticks main-menu options and desktops, never runs or opens a screen; a = all (multi pickers: select-all, again deselect-all; main menu: every activity + option, Dotfiles kept; desktops: all, again niri alone), every list wraps (`--cycle`), 2026-12-18; r runs in every picker, uninstall and save too, 2026-12-21, headers say `r: run`). Every other ID must be covered by a main-menu row, a test checks.
-  Rows toggle in place (cursor stays, `start:pos`). `--dry-run` was removed 2026-11-14
-  (static preview, didn't cover `--actions` or list upgrades). `MENU_ORDER` (top-level array) is the only action ID list:
+  Rows toggle in place (cursor stays, `start:pos`). `MENU_ORDER` (top-level array) is the only action ID list:
   `--actions` validates against it, fish completion reads it. Labels and
   descriptions live in `ACTIONS` in `sysup.py`; a test fails when an ID lacks
   an entry. `ONCE` is the list of one-time IDs.
@@ -52,8 +51,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   `SYSUP_RESULT_FILE` when set. Configure actions record `action:<id> ok` via
   `_act`; `_stamp_once` (end of `bootstrap`) passes those IDs to
   `sysup.py once-done`, which stamps the one-time ones in `[once]`.
-- **Post-install checklist removed (2026-11-01).** `print_manual_steps` /
-  `manual-steps` are gone; its steps 1–7 are one-time actions (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
+- **One-time actions** (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
   `github-login` (2026-12-18, user: asks once, `gh auth login --web --git-protocol ssh --scopes admin:public_key` + `gh auth setup-git`; skipped with `no-dev-logins`), `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
   `fingerprint`, `bitwarden` (logged in = `global_account_activeAccountId` in
   `~/.config/Bitwarden/data.json`; else opens the app), `yubikey-pin`,

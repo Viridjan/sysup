@@ -60,8 +60,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   `~/Shared`, `/mnt/data/Downloads` (`SYSUP_SCAN_DIRS`) at most every 6 days (stamp
   `clamscan`, report `$STAMP_DIR/clamscan.txt`); FOUND → warn; exit 2 without FOUND (an unreadable file) warns and still stamps. No clamd; signatures from
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
-- **OpenSnitch removed (2026-12-02).** Its pop-ups were too noisy (user). UI spawn, `_opensnitch_defaults`, `_SNITCH_ALLOW` rules, rule export,
-  `snitch-report` and the settings package are gone. `lynis` runs via `sysup --actions lynis`.
+- **Lynis** runs only on request: `sysup --actions lynis`. No application firewall ([history](history.md#tried-or-proposed-and-turned-down)).
 
 - **What is on (2026-11-24, user):** ufw, arch-audit, ClamAV without a daemon, fail2ban for SSH only, Lynis on request, hardening files copied to
   `/etc` (copied, because `/home` mounts after systemd-sysctl). Lynis' `custom.prf` skips every test decided against, so a new

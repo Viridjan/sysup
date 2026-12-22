@@ -56,7 +56,7 @@ remove (the app review had marked cmake), which `review-pending` then skips.
   `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `enable_services` (units already enabled and running: one `already enabled:` line), `optimize_system`, `_chwd_once` (`sudo chwd -a -f` once per machine, CachyOS 2026-11 release; stamp `chwd-applied` written only after chwd returned 0, so an interrupted run retries; `_nvidia_setup` clears it while mkinitcpio still has `kms`), `_remove_obsolete` (`packages.toml` `[obsolete] paths` → plan `obsolete-paths.list`: /etc paths only, removed when present and owned by no package), `dms_import`, `check_held_updates` (2026-12-19, user: what the services and optimize actions set up reaches every PC through `--update`; one-time steps are stamped only once finished). Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
   run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
   backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
-  `--update`; `system_update`/`flatpak_update`/`phase_update` were deleted.
+  `--update`.
   `_remove_orphans` (2026-12-06: orphans broke upgrades on stale machines; never protected or
   `known-packages.list` names; shared with the audit and the post-run fix) runs inside
   `_upgrade_system`, before `_syuu`.

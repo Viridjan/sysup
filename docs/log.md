@@ -54,3 +54,10 @@ dankGithub, dankObsidian, niriDS, dankChat.
 
 CLAUDE.md pointed to the design plan's old path. niri's story of the unused `cfg/` files moved to history as one row
 (its current rules were already in desktop); the include-order note is one sentence.
+
+## [2026-12-22] lint | duplicates and old notes
+
+sysup.md now points to stow (re-applying and adding packages by hand, stow conflicts) and engine (the lock) instead of
+repeating them. stow.md's command comments describe what each command does, without change history. The removed
+`--adopt` default, `--dry-run`, post-install checklist and `SKIP_PHASES` mistake are rows in history; the OpenSnitch
+and `system_update` notes left audit and packages.
