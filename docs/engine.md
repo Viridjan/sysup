@@ -58,8 +58,10 @@ Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the a
     and the installs after it. The stamp moves only past posts that were shown.
   - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
     process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
-    `/usr/bin`. Services are offered a restart (fix `restart`), apps only named. Never restarted: `_STALE_KEEP_RE` (login
-    manager, logind, dbus, polkit, `user@`, journald, sysup's own units). A replaced kernel is `_warn_reboot`.
+    `/usr/bin`. One table (program, kind, what applies the update): services get a restart offer (fix `restart`),
+    apps "restart the app". Never restarted: `_STALE_KEEP_RE` (login manager, logind, dbus, polkit, `user@`, journald:
+    "reboot"), `_STALE_SESSION_RE` user units (niri, dms, Plasma: "log out and in"; 2026-12-22, user: restarting niri ends
+    the session) and sysup's own units ("its next start"). A replaced kernel is `_warn_reboot`.
   - *Journal errors* (`check_journal_errors`, `--check`): `journalctl -b -p 3`, the count and the 5 most frequent
     messages (numbers masked). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
     lines can hold network and device names.

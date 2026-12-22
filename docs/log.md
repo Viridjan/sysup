@@ -98,3 +98,7 @@ sysup, stow, README.
 ## [2026-12-22] ingest | leaving big-tech platforms (user)
 
 working-rules: prefer services not owned or hosted by Microsoft, Google, Apple or Amazon; GitHub to be left.
+
+## [2026-12-22] ingest | replaced libraries as a table (user)
+
+engine: the replaced-library report is a table; niri, dms and Plasma units say "log out and in" instead of a restart.

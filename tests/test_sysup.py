@@ -4299,7 +4299,9 @@ class MaintenanceCheckTests(FixtureCase):
                 ("12", "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-x.scope", "telegram",
                  "/usr/lib/libQt6Core.so.6 (deleted)"),
                 ("13", "0::/system.slice/fine.service", "fine", "/usr/lib/libc.so.6"),
-                ("14", "0::/system.slice/memfd.service", "m", "/memfd:x (deleted)")):
+                ("14", "0::/system.slice/memfd.service", "m", "/memfd:x (deleted)"),
+                ("15", "0::/user.slice/user-1000.slice/user@1000.service/session.slice/niri.service", "niri",
+                 "/usr/lib/libinput.so.10 (deleted)")):
             (proc / pid).mkdir(parents=True)
             (proc / pid / "maps").write_text(f"7f00-7f01 r-xp 00000000 00:1f 123 {path}\n")
             (proc / pid / "cgroup").write_text(cgroup + "\n")
@@ -4307,10 +4309,14 @@ class MaintenanceCheckTests(FixtureCase):
         self.mock("sudo", "exit 1")
         self.env["SYSUP_PROC"] = str(proc)
         r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"')
-        self.assertIn("services still running replaced libraries: cups.service", r.stdout, r.stdout + r.stderr)
-        self.assertIn("restart them when convenient: telegram", r.stdout)
-        self.assertIn("FIX:restart\tsystem:cups.service", r.stdout)
-        for name in ("greetd", "fine", "memfd"):
+        rows = {l.split()[0]: l.split(None, 2)[1:] for l in r.stdout.splitlines() if l.startswith("    ") and len(l.split()) > 2}
+        self.assertIn("4 program(s) still run replaced libraries (table below)", r.stdout, r.stdout + r.stderr)
+        self.assertEqual(rows["cups.service"], ["system", "restart (offered at the end)"])
+        self.assertEqual(rows["greetd.service"], ["system", "reboot"])
+        self.assertEqual(rows["niri.service"], ["user", "log out and in"])   # restarting it ends the session
+        self.assertEqual(rows["telegram"], ["app", "restart the app"])
+        self.assertIn("FIX:restart\tsystem:cups.service\n", r.stdout)       # the only one offered
+        for name in ("fine", "memfd"):
             self.assertNotIn(name, r.stdout)
 
     def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):

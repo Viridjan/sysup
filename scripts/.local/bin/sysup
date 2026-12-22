@@ -1918,9 +1918,11 @@ _arch_news() {
 # Programs still running replaced libraries after an upgrade (Arch wiki: restart after upgrades;
 # 2026-12-22, user). Services are offered a restart, apps only named. Root reads every process (the
 # run's sudo grant); without it only this user's. Never restarted: the login and session services.
-_STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald|sysup-.*)\.service$'
+_STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald)\.service$'
+# User units that carry the session (2026-12-22, user: niri was offered a restart, which ends the session).
+_STALE_SESSION_RE='^(niri|dms|plasma-.*|kwin.*|gnome-shell.*|graphical-session.*)\.service$'
 check_stale_libs() {
-    local rows kind unit comm svc=() stale_apps=()
+    local rows kind unit comm how n=0 restart=() table=""
     if ${_SUDO_RUN_GRANTED:-false} || { [[ -t 0 ]] && sudo -n true 2>/dev/null; }; then
         rows=$(sudo -n SYSUP_PROC="${SYSUP_PROC:-/proc}" python3 -B -I "$SYSUP_LIB/sysup.py" stale-libs 2>/dev/null) || rows=""
     else
@@ -1928,16 +1930,26 @@ check_stale_libs() {
     fi
     while IFS=$'\t' read -r kind unit comm; do
         case "$kind" in
-            app) [[ " ${stale_apps[*]} " == *" $comm "* ]] || stale_apps+=("$comm") ;;
-            system|user) [[ "$unit" =~ $_STALE_KEEP_RE ]] || svc+=("$kind:$unit") ;;
+            app) [[ "$table" != *$'\n'"$comm"$'\t'* ]] || continue
+                 unit=$comm; how="restart the app" ;;
+            system|user)
+                if [[ "$unit" == sysup-* ]]; then how="its next start"   # restarting may stop this very run
+                elif [[ "$unit" =~ $_STALE_KEEP_RE ]]; then how="reboot"
+                elif [[ "$kind" == user && "$unit" =~ $_STALE_SESSION_RE ]]; then how="log out and in"
+                else how="restart (offered at the end)"; restart+=("$kind:$unit"); fi ;;
+            *) continue ;;
         esac
+        table+=$'\n'"$unit"$'\t'"$kind"$'\t'"$how"; n=$((n + 1))
     done <<< "$rows"
-    if (( ${#svc[@]} + ${#stale_apps[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
-    (( ${#stale_apps[@]} == 0 )) || note "apps still running replaced libraries, restart them when convenient: ${stale_apps[*]}"
-    if (( ${#svc[@]} )); then
-        warn "services still running replaced libraries: ${svc[*]#*:}"
-        _queue_fix restart "${svc[*]}"
+    if (( n == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
+    if (( ${#restart[@]} )); then
+        warn "$n program(s) still run replaced libraries (table below)"
+        _queue_fix restart "${restart[*]}"
+    else
+        note "$n program(s) still run replaced libraries (table below)"
     fi
+    printf '    %-36s %-7s %s\n' "PROGRAM" "KIND" "TO APPLY THE UPDATE"
+    sort -t$'\t' -k3,3 -k1,1 <<< "${table#$'\n'}" | awk -F'\t' '{ printf "    %-36s %-7s %s\n", $1, $2, $3 }'
     return 0
 }
 _fix_restart() {
