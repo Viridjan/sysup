@@ -136,3 +136,7 @@ history: what exists for NixOS (Dux flakes, chaotic-nyx CachyOS kernel, *craft F
 ## [2026-12-22] query | dankChat, NixOS packages (user)
 
 dms: how dankChat works (setup script, wacli, Telethon, user units, data path). history: which AUR apps have NixOS packages.
+
+## [2026-12-22] ingest | the three PCs explained (user)
+
+README: each machine with processor, graphics and purpose; each app set and desktop explained. machines: CPUs added.

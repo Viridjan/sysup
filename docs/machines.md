@@ -8,9 +8,9 @@ Related: [setup](setup.md), [config](config.md), [engine](engine.md), [troublesh
 
 | Machine | Hardware | App set | Special |
 |---|---|---|---|
-| `vj_desktop` | tower, Radeon RX 6700 XT, 3440x1440 at 165 Hz | `viridjan` | niri + KDE, the only one with local AI and the Windows VM; receives the reports |
-| `vj_surface` | Surface Pro 9 (Intel) | `viridjan_light` | linux-surface kernel, GRUB, touch and pen, screen rotation |
-| `plancia` | Ryzen 7900X, GeForce RTX 4070 SUPER | `plancia` | Italian keyboard, NVIDIA setup; can't push to GitHub |
+| `vj_desktop` | tower: Core i5-13400F, Radeon RX 6700 XT 12 GB, 31 GiB RAM, 3440x1440 at 165 Hz | `viridjan` | the main PC: niri + KDE, the only one with local AI, VR and the Windows VM; receives the reports |
+| `vj_surface` | Surface Pro 9: Intel Core 12th gen, Iris Xe | `viridjan_light` | the portable one: linux-surface kernel, GRUB, touch and pen, screen rotation |
+| `plancia` | tower: Ryzen 9 7900X (+ its iGPU), GeForce RTX 4070 SUPER | `plancia` | office and design (documents, graphics, CAD): Italian keyboard, NVIDIA setup; can't push to GitHub |
 
 - **Desktop.** ROCm doesn't list its GPU (gfx1031): tools need `HSA_OVERRIDE_GFX_VERSION=10.3.0`; ollama's drop-in sets it ([ai-tools](ai-tools.md)). VRR stays off,
   it makes this monitor flicker ([niri](niri.md)). Webcam: Elgato Facecam (`uvcvideo`). Keyboard: the Crosses split (ZMK, repo `crosses-zmk`), drawn on the

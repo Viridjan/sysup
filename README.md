@@ -1,13 +1,25 @@
 # sysup
 
 GNU Stow dotfiles for CachyOS + niri, managed by one script, `sysup`.
-Each PC has three choices:
+Each PC is set up from three choices, made once with `sysup --first-run` and kept in `~/.config/sysup/config.toml`.
 
-- **Machine** (what its hardware needs): **vj_desktop** (tower, RX 6700 XT), **vj_surface** (Surface Pro 9), **plancia** (7900X + RTX 4070 SUPER).
-- **App set** (what you want on it): **viridjan**, **viridjan_light**, **plancia**.
-- **Desktop**: **niri**, **KDE Plasma** or both.
+**1. Machine** (`profiles/`): the hardware, and what it needs to work (kernel, drivers, firmware, tuning).
 
-Gaming tools (Steam…) and the system basics are on every PC.
+| Machine | Processor | Graphics | What it is for |
+|---|---|---|---|
+| **vj_desktop** | Intel Core i5-13400F | AMD Radeon RX 6700 XT (12 GB) | The main PC: everything, including local AI, VR and a Windows VM, on a 3440x1440 165 Hz screen. It also receives the reports the other PCs send. |
+| **vj_surface** | Intel Core 12th gen (Surface Pro 9) | Intel Iris Xe | The portable one: a tablet with touch and pen, for the same work away from the desk, without the heavy tools. Runs the linux-surface kernel. |
+| **plancia** | AMD Ryzen 9 7900X | NVIDIA GeForce RTX 4070 SUPER | An office and design PC: documents, graphics, presentations and CAD. Italian keyboard, no developer logins (its changes come back through its reports). |
+
+**2. App set** (`apps/`): the programs wanted on it, independent of the hardware.
+
+- **viridjan** (vj_desktop): everything: office, graphics, LaTeX, development, local AI, VR, Windows VM.
+- **viridjan_light** (vj_surface): the same without local AI, VR and the Windows VM.
+- **plancia** (plancia): office, graphics, presentations and CAD; no LaTeX, no code editor.
+
+**3. Desktop** (`desktops/`): **niri** (tiling, with the DMS bar and launcher), **KDE Plasma**, or both, chosen at the login screen.
+
+Every PC also gets the system basics and the gaming tools (Steam…).
 
 ## Install
 
