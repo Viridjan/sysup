@@ -89,3 +89,8 @@ VSCodium extensions as installed; `STOW_ALWAYS` keeps `systemd-user` past `[sele
 
 engine: Arch news before upgrading, services and apps running replaced libraries, journal errors, `~/.cache` size with
 the safe caches offered. Checked against the Arch wiki page, a cleanup script and a gist: nothing else was missing.
+
+## [2026-12-22] ingest | "Cleanup space" (user)
+
+The menu row "Clean caches" is "Cleanup space" and also runs `docker image prune -f` (dangling images only): packages,
+sysup, stow, README.

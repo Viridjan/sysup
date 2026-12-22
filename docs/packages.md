@@ -146,7 +146,9 @@ remove (the app review had marked cmake), which `review-pending` then skips.
   skills; on a folded ~/.claude it showed up untracked in the repo, 2026-12-04).
   `_prune_aur_clones` (every `clean_caches`) deletes clone dirs none of whose
   `.SRCINFO` pkgnames (dir name if none) is installed — e.g. unsloth's 823 MB,
-  2026-11-14. `clean_caches` (incl. `check_flatpak_orphans`) runs only with `--clean`, which no longer wipes the paru/yay caches (2026-12-14: one cleaning option).
+  2026-11-14. `clean_caches` (menu row "Cleanup space", 2026-12-22, user; incl. `check_flatpak_orphans` and `_docker_prune`:
+  `docker image prune -f`, dangling images only, never `-a`, which would delete named images no container runs now, like
+  the Windows VM's) runs only with `--clean`, which no longer wipes the paru/yay caches (2026-12-14: one cleaning option).
   Failed cleanup commands record `cache-cleanup` as failed and suppress the
   success message. Independent work can continue; the final recap returns
   nonzero. Both paccache operations are attempted even if the first fails.

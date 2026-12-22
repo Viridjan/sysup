@@ -4693,14 +4693,29 @@ clean_caches() {
     rm -rf "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/.trash" \
         || { _cache_ok=false; warn "could not remove Claude skills trash"; }
     check_flatpak_orphans
+    _docker_prune || _cache_ok=false
     if $_cache_ok; then
         _record "cache-cleanup" ok
-        ok "caches cleaned (AUR sources of installed packages kept)"
+        ok "space cleaned up (AUR sources of installed packages kept)"
     else
         _record "cache-cleanup" fail "one or more cleanup operations failed"
     fi
     # Failure is retained for the final recap, while independent work continues.
     return 0
+}
+
+# Dangling Docker images (2026-12-22, user, "Cleanup space"): the unnamed layers an image update leaves
+# behind; no container can use them. Never -a: that would delete named images no container runs right
+# now, like the Windows VM's, which then downloads again.
+_docker_prune() {
+    command -v docker &>/dev/null || return 0
+    _to 20 docker info &>/dev/null || { _ok_list "skipped" "docker images (Docker not running)"; return 0; }
+    local out
+    if out=$(_to 300 docker image prune -f 2>&1); then
+        ok "docker: dangling images removed ($(sed -n 's/^Total reclaimed space: //p' <<< "$out"))"
+    else
+        warn "docker image prune failed: $(tail -n1 <<< "$out")"; return 1
+    fi
 }
 
 # ─── Audit: unlisted / unused apps (report only) ────────
@@ -6340,8 +6355,8 @@ _menu() {
                     "Before installing, lists the apps installed here that no list names | Nothing is ticked: only the ticked ones are uninstalled | Skipped when nothing is unlisted" \
                 --rebuild "      [ ] Rebuild packages" \
                     "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
-                --clean  "      [ ] Clean caches" \
-                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes" \
+                --clean  "      [ ] Cleanup space" \
+                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes | Deletes unnamed Docker images left behind by image updates (named images, containers and their data are kept)" \
                 dotfiles "$dl" \
                     "Enter switches: off, pull, push, off | Pull: gets the latest repository from GitHub, links the configuration files and applies the DMS settings; the repository's version wins, this PC's one is backed up | Push: saves this PC's settings into the repository and sends them as an online report (anyone can read it, passwords are masked), then pushes to GitHub, asking before each step | Push runs before everything else; if saving fails, nothing else starts | Upgrade + install pulls too | Push needs a GitHub login on this PC" \
                 --launchers "      [ ] Clean launchers" \
@@ -6713,9 +6728,9 @@ usage() {
     echo "  --rebuild           With --update: also rebuild the packages the check reports"
     echo "  --prune             With --update: first offer the unlisted apps to uninstall"
     echo "  --launchers         With --update or the dotfiles action: also clean app launchers"
-    echo "  --clean             With an install or --update: also clean caches (old package"
+    echo "  --clean             With an install or --update: also clean up space (old package"
     echo "                      downloads, AUR clones of uninstalled packages, unused"
-    echo "                      flatpak runtimes). Nothing is cleaned without it."
+    echo "                      flatpak runtimes, dangling Docker images). Nothing is cleaned without it."
     echo ""
     echo "Environment:"
     echo "  SKIP_PHASES=\"...\"   Space-separated phases to skip. Valid names:"

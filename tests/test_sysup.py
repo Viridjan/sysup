@@ -484,7 +484,7 @@ print_recap
         self.assertIn('attempt paccache -rk2', r.stdout)
         self.assertIn('attempt paccache -ruk0', r.stdout)
         self.assertIn('CLEANUP_RETURNED', r.stdout)
-        self.assertNotIn('caches cleaned', r.stdout)
+        self.assertNotIn('space cleaned up', r.stdout)
 
 
 class UploadTests(FixtureCase):
@@ -680,7 +680,7 @@ print_recap
 ''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('done: true | true', r.stdout)
-        self.assertIn('caches cleaned', r.stdout)
+        self.assertIn('space cleaned up', r.stdout)
 
     def test_cleanup_empties_claude_skills_trash_only(self):
         skills = self.home / ".claude/skills"
@@ -4326,6 +4326,19 @@ class MaintenanceCheckTests(FixtureCase):
         self.assertNotIn("secret-ssid", cut)     # the same sed _send_report applies
         self.assertIn("after", cut)
         self.assertIn("/^── Journal errors/,/^── End of journal errors/d", SCRIPT.read_text())
+
+    def test_cleanup_space_prunes_only_dangling_docker_images(self):
+        self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1 $2" = "image prune" ] && echo "Total reclaimed space: 1.2GB"; exit 0')
+        r = self.shell("_docker_prune")
+        self.assertIn("dangling images removed (1.2GB)", r.stdout, r.stdout + r.stderr)
+        calls = (self.root / "calls").read_text().splitlines()
+        self.assertIn("docker image prune -f", calls)
+        self.assertFalse([c for c in calls if " -a" in c or "system prune" in c])   # never named images
+        self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1" = info ] && exit 1; exit 0')
+        (self.root / "calls").write_text("")
+        r = self.shell("_docker_prune; echo rc=$?")
+        self.assertIn("rc=0", r.stdout)
+        self.assertNotIn("prune", (self.root / "calls").read_text())             # daemon down: nothing
 
     def test_home_cache_offers_only_the_safe_caches(self):
         for d in ("winetricks", "go-build", "BraveSoftware"):
