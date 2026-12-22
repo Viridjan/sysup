@@ -26,7 +26,7 @@ ones are uninstalled (pacman ones only if nothing needs them), the rest show up 
 **Setup** (its label counts the open steps) resumes the first run while it isn't finished; after that it opens one
 list of every one-time step, under System, Apps and Accounts + keys headers, with its state. Every step starts marked. Enter or Space marks or unmarks a step; on a category header it
 marks the whole category, or unmarks it when all of it is marked. r or the Run row starts the selection, as in every list.
-Questions at the end of a run count down 30 seconds: no answer skips that question and the ones after it.
+Questions at the end of a run count down 15 seconds: no answer skips that question and the ones after it. The app review list counts down too: no key in 15 seconds closes it, nothing saved.
 **Repos** lists
 `projects.toml` plus your GitHub account's non-archived repos; your last choice is
 pre-marked and repos added since then start marked. Without a choice, the app sets

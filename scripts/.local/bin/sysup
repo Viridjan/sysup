@@ -212,7 +212,7 @@ _can_ask() { $INTERACTIVE && _fix_tty; }
 # Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip). A countdown runs until the first
 # key: no answer in _ASK_SECS = empty answer, and the questions after it are skipped too (nobody there,
 # 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
-_ASK_SECS=30; _ASK_GONE=false
+_ASK_SECS=15; _ASK_GONE=false   # 15 s (2026-12-22, user; was 30)
 _ask() {
     local r="" c="" rc left=$_ASK_SECS
     FIX_REPLY=""
@@ -4900,6 +4900,24 @@ _review_mark() {   # FILE APP MARK: the same mark twice clears it
     APP="$2" MARK="$3" awk -F'\t' -v OFS='\t' '$1 == ENVIRON["APP"] { $2 = ($2 == ENVIRON["MARK"] ? "" : ENVIRON["MARK"]) } 1' \
         "$1" > "$1.new" && mv -f "$1.new" "$1"
 }
+# The review list's countdown: the header counts down until the first key; at 0 the list is closed
+# through fzf's socket (--listen FILE.sock). A key = one of the list's keys, which append a line to FILE.key
+# (fzf's focus event also fires on load, so it can't tell).
+_review_timer() {   # FILE HEADER
+    # A background job: sysup's exit handler (reports, sudo grant) and errexit belong to the main run.
+    trap - EXIT ERR; set +e
+    local secs=$_ASK_SECS base
+    _fzf_post() { curl -s --max-time 2 --unix-socket "$1.sock" -XPOST http://fzf -d "$2" &>/dev/null; }
+    _keys() { { wc -l < "$1.key"; } 2>/dev/null || echo 0; }
+    base=0
+    while (( secs > 0 )); do
+        if (( $(_keys "$1") > base )); then _fzf_post "$1" "change-header@$2@"; return 0; fi
+        _fzf_post "$1" "change-header@$2   ·   closes in ${secs}s without a key@"
+        sleep 1; secs=$((secs - 1))
+    done
+    (( $(_keys "$1") > base )) && return 0
+    : > "$1.timeout"; _fzf_post "$1" abort
+}
 _offer_app_review() {
     { ${_SCORES_SHOWN:-false} || (( ${#_UNLISTED_NEW[@]} )); } && _can_ask && command -v fzf &>/dev/null || return 0
     local f app mark label rows="" kept todo u src gone=() new=() p
@@ -4919,15 +4937,28 @@ _offer_app_review() {
     printf '%s\n' "$rows" > "$f"
     kept=$(awk -F'\t' '$2 == "keep" { print $1 }' "$f"); todo=$(awk -F'\t' '$2 != "keep"' "$f" | grep -c . || true)
     printf '%s\n' "$kept" | grep . > "$f.hidden" || true
+    local head timer nkept
+    nkept=$(grep -c . <<< "$kept" || true)
+    head="App review: $todo to review, $nkept kept and hidden
+r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   Enter: save   q: cancel"
+    # The same countdown as the questions (2026-12-22, user): no key in _ASK_SECS closes it, nothing saved.
+    _review_timer "$f" "$head" & timer=$!
     if ! ( export -f _review_show _review_mark _review_toggle
              _review_show "$f" "$f.hidden" | fzf "${_MENU_FZF[@]}" --no-multi --height=80% --with-shell='bash -c' \
-                 --header="App review: $todo to review, $(grep -c . <<< "$kept" || true) kept and hidden
-r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   Enter: save   q: cancel" \
-                 --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f' '$f.hidden')+down" \
-                 --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f' '$f.hidden')+down" \
-                 --bind="h:execute-silent(_review_toggle '$f.hidden')+reload-sync(_review_show '$f' '$f.hidden')" >/dev/null ); then
-        note "app review: nothing changed"
+                 --listen="$f.sock" --header="$head" \
+                 --bind="up:up+execute-silent(echo >> '$f.key'),down:down+execute-silent(echo >> '$f.key')" \
+                 --bind="page-up:page-up+execute-silent(echo >> '$f.key'),page-down:page-down+execute-silent(echo >> '$f.key')" \
+                 --bind="r:execute-silent(echo >> '$f.key'; _review_mark '$f' {1} remove)+reload-sync(_review_show '$f' '$f.hidden')+down" \
+                 --bind="k:execute-silent(echo >> '$f.key'; _review_mark '$f' {1} keep)+reload-sync(_review_show '$f' '$f.hidden')+down" \
+                 --bind="h:execute-silent(echo >> '$f.key'; _review_toggle '$f.hidden')+reload-sync(_review_show '$f' '$f.hidden')" >/dev/null ); then
+        kill "$timer" 2>/dev/null || true; wait "$timer" 2>/dev/null || true
+        if [[ -e "$f.timeout" ]]; then
+            _ASK_GONE=true; note "app review: no key in $_ASK_SECS s, nothing changed"
+        else
+            note "app review: nothing changed"
+        fi
     else
+        kill "$timer" 2>/dev/null || true; wait "$timer" 2>/dev/null || true
         while IFS=$'\t' read -r app mark label; do
             [[ "$mark" == remove ]] && _is_protected "$app" || continue
             warn "app review: $app is part of the system, kept"
@@ -4952,7 +4983,7 @@ r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   
         (( ${#new[@]} == 0 )) || note "marked to uninstall, done by the next Upgrade + install: ${new[*]}"
     fi
     _UNLISTED_NEW=()
-    rm -f "$f" "$f.new" "$f.hidden" "$f.hidden.off"
+    rm -f "$f" "$f.new" "$f.hidden" "$f.hidden.off" "$f.sock" "$f.key" "$f.timeout"
 }
 
 # Checks uninstall nothing (2026-12-14, user): name the apps marked to remove that are still

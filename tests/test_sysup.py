@@ -4421,3 +4421,27 @@ unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("fzf") and shutil.which("script") and shutil.which("curl"), "needs fzf, script, curl")
+class ReviewTimerTests(unittest.TestCase):
+    """The app review closes by itself when nobody presses a key (real fzf in a pseudo-terminal)."""
+
+    def test_no_key_closes_the_list_and_saves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            drv, out, saved = Path(d) / "drv.sh", Path(d) / "out", Path(d) / "saved"
+            drv.write_text(f"""source {shlex.quote(str(SCRIPT))}
+_can_ask() {{ return 0; }}; _ASK_SECS=1; _SCORES_SHOWN=true
+_py() {{ case "$1" in score-rows) printf 'gimp\\t\\t  -50  gimp\\n';; review-save) cat > {saved};; esac; }}
+TMPDIR={d} _offer_app_review > {out} 2>&1; echo "RC=$? GONE=$_ASK_GONE" >> {out}
+""")
+            start = time.time()
+            subprocess.run(["timeout", "10", "script", "-qec", f"bash {drv}", "/dev/null"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env={**os.environ, "TERM": "xterm", "NO_COLOR": "1"})
+            text = out.read_text()
+            self.assertLess(time.time() - start, 8, text)
+            self.assertIn("no key in 1 s, nothing changed", text)
+            self.assertIn("RC=0 GONE=true", text)
+            self.assertFalse(saved.exists())
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["drv.sh", "out"])   # nothing left behind

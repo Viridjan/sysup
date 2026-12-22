@@ -175,3 +175,7 @@ or pushing from it.
 
 audit, menu: unlisted apps join the app review; r uninstalls (a check defers it to the next update), k keeps and stops
 asking; Remove unlisted uninstalls already-marked apps without offering them again.
+
+## [2026-12-22] ingest | 15 s countdowns, also on the app review list (user)
+
+sysup, audit, menu: `_ASK_SECS` 30 → 15; the app review closes after 15 s without a key (`_review_timer`).

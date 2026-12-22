@@ -83,7 +83,9 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); the apps kept when it opens are hidden, h shows/hides them in the same list;
+  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); it has the questions' countdown (`_ASK_SECS`, 15 s, 2026-12-22,
+  user): the header counts down until the first key (arrows, page keys, r/k/h), at 0 `_review_timer` closes it through
+  fzf's socket (`--listen`), nothing saved, the later questions skipped; the apps kept when it opens are hidden, h shows/hides them in the same list;
   the unlisted apps of the run are in it too, first, "new" (2026-12-22, user: one list instead of two): k = keep and stop
   asking (also local `[ignored]`), r = uninstall now (`_uninstall_apps`, the code Remove unlisted uses), except in a check,
   where the next Upgrade + install's Remove unlisted uninstalls every app marked r without offering it again; keys r/k edit a rows file, `_review_mark`) → `review-save`:
