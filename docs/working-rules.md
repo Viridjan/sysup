@@ -87,7 +87,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 - **New windows never take focus (2026-11-24)** unless opened from ⌘Space or a shortcut, plus password prompts
   (2026-11-28). Not as niri app-id rules: those also catch windows opened by scripts ([niri](niri.md)).
 - **No window opens maximized by itself (2026-10-31):** oniri was dropped for that.
-- **sysup's output (2026-12-07 to 2026-12-20):** same layout for every command, one closing "Warnings / Errors" section and
+- **sysup's output (2026-12-07 to 2026-12-20):** same layout for every command, one closing "Report" section (2026-12-22) and
   nothing after it, one item per row or columns for long lists, no line per repeated item, notifications only after the
   whole run, makepkg's marks. Details in [menu](menu.md#output-style). pacman lists stay vertical (2026-11-14).
 - **kitty (2026-12-21)** on every PC for its gliding cursor: keep `cursor_trail`, the blinking block and

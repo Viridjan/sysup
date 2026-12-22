@@ -229,7 +229,7 @@ update
 ''')
         self.assertIn("CLEANUP_REACHED", r.stdout)
         self.assertNotEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(r.stdout.count("▶ Warnings / Errors"), 1, r.stdout)
+        self.assertEqual(r.stdout.count("▶ Report"), 1, r.stdout)
 
     def test_menu_runs_end_with_one_recap(self):
         # 2026-12-18, user: a check and an update from the menu printed a recap each.
@@ -238,12 +238,12 @@ update
         a = self.shell(child % (f, "firmware", "pam changed"))
         b = self.shell(child % (f, "full-upgrade", "kept pcre2"))
         for r in (a, b):
-            self.assertNotIn("Warnings / Errors", r.stdout)
+            self.assertNotIn("▶ Report", r.stdout)
             self.assertIn("RC=0", r.stdout)
         r = self.shell(f'_menu_recap {f}')
-        self.assertEqual(r.stdout.count("Warnings / Errors"), 1, r.stdout)
+        self.assertEqual(r.stdout.count("▶ Report"), 1, r.stdout)
         self.assertEqual(r.stdout.count("reboot needed"), 1)
-        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2", "3 warnings to read (above)"):
+        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2"):
             self.assertIn(want, r.stdout)
         self.assertFalse(f.exists())
 
@@ -253,7 +253,7 @@ update
         r = self.shell('_failw npm "failed to install: x"; note "a note"; print_recap')
         self.assertIn("\033[1;31m==> ERROR:\033[0m\033[1m failed to install: x", r.stdout)
         self.assertEqual(r.stdout.count("failed to install: x"), 2, r.stdout)   # live + recap row
-        self.assertIn("  1 failed (✗ above)\x1b", r.stdout)
+        self.assertNotIn("failed (✗ above)", r.stdout)                           # no totals line (2026-12-22)
         self.assertIn("\033[1;34m  ->\033[0m\033[1m a note", r.stdout)
 
     def test_long_lists_become_columns(self):
@@ -296,9 +296,10 @@ print_recap
         self.assertNotIn("phase:", r.stdout)
         self.assertNotIn("action:", r.stdout)
         self.assertIn("✓ optimize", r.stdout)
-        self.assertIn("1 warning to read (above)", r.stdout)
+        self.assertIn("one warning", r.stdout)
         self.assertIn("(nothing to do)", r.stdout)
-        self.assertIn("everything worked", r.stdout)
+        self.assertEqual(r.stdout.count("▶ Report"), 2)
+        self.assertNotIn("everything worked", r.stdout)                         # no totals line (2026-12-22, user)
 
     def test_backup_failure_prevents_adoption(self):
         self.fixture_repo()
@@ -1883,7 +1884,7 @@ class RunPlanTests(FixtureCase):
         self.mock("flatpak", '[ "$1" = info ] && exit 1\n[ "$1" = install ] && { echo "error: No remote refs found for broken.App"; exit 1; }\nexit 0')
         r = self.shell('_syuu() { return 0; }\n_estimate_aur_builds() { :; }\nclean_caches() { :; }\nupdate_ollama() { :; }\n'
                        'MACHINE=desktop; install_all; print_recap')
-        self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("Warnings / Errors")[-1], r.stdout + r.stderr)
+        self.assertIn("failed to install: broken.App — error: No remote refs found", r.stdout.split("▶ Report")[-1], r.stdout + r.stderr)
 
 
     def test_check_saves_results_for_vj(self):
@@ -2088,7 +2089,7 @@ deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }
             r = self.shell(self.UPDATE + setup + "\nupdate")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("LINK", r.stdout)
-            self.assertIn("everything worked", r.stdout)
+            self.assertNotIn("WARNING", r.stdout)
 
 
 class BuildPriorityTests(FixtureCase):
@@ -2464,7 +2465,7 @@ print_recap
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
         self.assertIn("CLEANED", r.stdout)
-        recap = r.stdout.split("Warnings / Errors")[-1]
+        recap = r.stdout.split("▶ Report")[-1]
         self.assertIn("conflicting dependencies", recap)
 
     def test_aur_build_failure_skips_mirror_retry(self):
@@ -2472,14 +2473,14 @@ print_recap
         r = self.run_install("error: packages failed to build: dux-shell-1.0-1")
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
-        self.assertIn("AUR build failed", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("AUR build failed", r.stdout.split("▶ Report")[-1])
 
     def test_paru_aur_conflict_skips_mirror_retry(self):
         # paru's own AUR conflict check, not pacman's wording (2026-11-01 log).
         r = self.run_install("error: can not install conflicting packages with --noconfirm")
         self.assertNotIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 1)
-        self.assertIn("conflicting packages", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("conflicting packages", r.stdout.split("▶ Report")[-1])
 
     def test_recorded_package_failure_does_not_abort_the_run(self):
         # A failure already recorded in the recap must not trip errexit/the ERR
@@ -2506,7 +2507,7 @@ print_recap
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("REFRESHED", r.stdout)
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("attempt"), 2)
-        self.assertIn("failed retrieving file", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("failed retrieving file", r.stdout.split("▶ Report")[-1])
 
 
     def test_download_failure_after_conflict_check_line_is_not_a_conflict(self):
@@ -2544,7 +2545,7 @@ clean_caches() { echo CLEANED; }; CLEAN=true
             self.assertNotIn(word, r.stdout)
         self.assertIn("CLEANED", r.stdout)
         self.assertNotIn("flatpak", Path(self.env["CALLS"]).read_text() if Path(self.env["CALLS"]).exists() else "")
-        self.assertIn("offline (DNS)", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("offline (DNS)", r.stdout.split("▶ Report")[-1])
         self.assertEqual(self.getent_calls(), 3)
 
     def test_dns_back_after_retry_runs_everything(self):
@@ -2763,7 +2764,7 @@ deploy_dotfiles() { :; }; dms_import() { :; }
 update
 """)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("could not uninstall app", r.stdout.split("Warnings / Errors")[-1])
+        self.assertIn("could not uninstall app", r.stdout.split("▶ Report")[-1])
 
     def test_offline_audit_runs_local_checks(self):
         r = self.shell("""
@@ -4024,7 +4025,7 @@ class SurfaceKeyTests(FixtureCase):
                        'reset_keyrings; echo DONE; [[ -f $STAMP_DIR/keyrings ]] && echo STAMPED; print_recap')
         self.assertIn("DONE", r.stdout, r.stdout + r.stderr)
         self.assertNotIn("STAMPED", r.stdout)
-        self.assertIn("could not trust repo key 56C464BAAC421453", r.stdout.split("Warnings / Errors")[-1], r.stdout)
+        self.assertIn("could not trust repo key 56C464BAAC421453", r.stdout.split("▶ Report")[-1], r.stdout)
         self.assertNotIn("--recv-keys 56C464BAAC421453", Path(self.env["CALLS"]).read_text())   # own URL, no keyserver
 
     def test_repo_key_needed_only_where_the_repo_or_its_feature_is(self):
@@ -4387,9 +4388,9 @@ _offer_app_review() {{ :; }}; _warn_to_remove() {{ :; }}; _show_status() {{ :; }
 SYSUP_RECAP_FILE="{f}"; _ARGS="--check --deep"; warn a >/dev/null; warn b >/dev/null; print_recap
 WARNINGS=(); _ARGS="--update"; warn b >/dev/null; warn c >/dev/null; print_recap
 unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
-        out = r.stdout[r.stdout.index("Warnings / Errors"):]
+        out = r.stdout[r.stdout.index("▶ Report"):]
         self.assertIn("  from sysup --check --deep:\n==> WARNING: a\n==> WARNING: b\n  from sysup --update:\n==> WARNING: c\n", out, r.stdout + r.stderr)
-        self.assertIn("3 warnings to read", out)                              # b once
+        self.assertEqual(out.count("==> WARNING: b"), 1)                       # b once
         r = self.shell(f'SYSUP_RECAP_FILE="{f}"; _ARGS="--check"; _offer_app_review() {{ :; }}; warn a >/dev/null; print_recap; unset SYSUP_RECAP_FILE; _menu_recap "{f}"')
         self.assertNotIn("from sysup", r.stdout)                              # one step: no heading
 

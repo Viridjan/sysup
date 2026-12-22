@@ -179,3 +179,7 @@ asking; Remove unlisted uninstalls already-marked apps without offering them aga
 ## [2026-12-22] ingest | 15 s countdowns, also on the app review list (user)
 
 sysup, audit, menu: `_ASK_SECS` 30 → 15; the app review closes after 15 s without a key (`_review_timer`).
+
+## [2026-12-22] ingest | the closing section is "Report", no totals line (user)
+
+menu, working-rules, desktop, sysup: `_recap_table` titled "Report"; the "N failed · N skipped · N warnings" line is gone.

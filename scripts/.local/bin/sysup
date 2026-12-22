@@ -5722,15 +5722,15 @@ print_recap() {
     return $_FAILED
 }
 
-# The Warnings / Errors section: steps, warnings, totals line. Same layout for every command, one
-# section (2026-12-14, user).
+# The Report section: steps, then warnings. Same layout for every command, one section (2026-12-14,
+# user); titled "Report", no totals line (2026-12-22, user).
 _recap_table() {
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
         case "$i" in ok) ;; fail) (( ++n_fail )) ;; *) (( ++n_skip )) ;; esac
     done
     col=$GRN; (( ${#WARNINGS[@]} + n_skip )) && col=$YEL; (( n_fail )) && col=$RED
-    _banner "$col" "Warnings / Errors"
+    _banner "$col" "Report"
     for i in "${!_RESULT_NAMES[@]}"; do
         case "${_RESULT_STATES[$i]}" in
             ok)   mark="$GRN  ✓" ;;
@@ -5751,15 +5751,6 @@ _recap_table() {
         if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo -e "${BOLD}  from ${last}:${NC}"; fi
         echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
     done
-    # Words, not bare counts (2026-12-22, user: "0 skipped · 0 failed · 1 warnings" was unclear).
-    local n_warn=${#WARNINGS[@]} sum=() line=""
-    (( n_fail )) && sum+=("$n_fail failed (✗ above)")
-    (( n_skip )) && sum+=("$n_skip skipped (– above)")
-    local plural=""; (( n_warn > 1 )) && plural=s
-    (( n_warn )) && sum+=("$n_warn warning$plural to read (above)")
-    (( ${#sum[@]} )) || sum=("everything worked")
-    printf -v line '%s · ' "${sum[@]}"
-    printf '\n%b  %s%b\n' "$col" "${line% · }" "$NC"
     echo ""
 }
 

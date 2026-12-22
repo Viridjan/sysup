@@ -771,10 +771,10 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "── Status: this PC\nprofile: x\nbackups\n── End of status", "Warnings / Errors", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3", "2 warnings")]
+            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "── Status: this PC\nprofile: x\nbackups\n── End of status", "▶ Report", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3")]
             self.assertEqual(order, sorted(order), rest)
             self.assertNotIn("  Results", r.stdout)
-            self.assertEqual(rest.count("Warnings / Errors"), 1, rest)
+            self.assertEqual(rest.count("▶ Report"), 1, rest)
             self.assertEqual(r.returncode != 0, bool(crash))
 
     def test_check_uninstalls_nothing_and_notifies_what_to_remove(self):

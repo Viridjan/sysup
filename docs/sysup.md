@@ -19,7 +19,7 @@ Activities have a tick box: **System check**, **Upgrade + install** (the only on
 this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks before each
 step; runs before everything else). Options sit below their activity: **Deep check** (Lynis and files
 no package owns), **Cleanup space** (old package downloads, AUR clones of uninstalled apps, unused Flatpak runtimes, dangling Docker images), **Rebuild packages** (ticked at the start), **Clean launchers** (ticked at the start; also runs with the
-upgrade). Enter or Space ticks or unticks (Space never opens a screen or runs), a ticks everything (again: unticks), and Up on the first row jumps to the last; the **Run** row at the top, or r, starts the ticked ones one after the other, and one Warnings / Errors section closes them all (their online reports are sent after the last one). The first one
+upgrade). Enter or Space ticks or unticks (Space never opens a screen or runs), a ticks everything (again: unticks), and Up on the first row jumps to the last; the **Run** row at the top, or r, starts the ticked ones one after the other, and one Report section closes them all (their online reports are sent after the last one). The first one
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.
 **Remove unlisted** (off at the start) opens the unlisted-apps picker before the upgrade: nothing is marked at the start, marked
 ones are uninstalled (pacman ones only if nothing needs them), the rest show up again next time.
