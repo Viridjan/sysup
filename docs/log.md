@@ -128,3 +128,7 @@ project builds, stow conflicts, sudo, Claude plugins, firewall, failed units, gr
 ## [2026-12-22] ingest | removed Arch repositories check (user)
 
 engine: `check_old_repos` in `--check`; paru local-repo cleanup ruled out (no `LocalRepo`).
+
+## [2026-12-22] query | NixOS move (user)
+
+history: what exists for NixOS (Dux flakes, chaotic-nyx CachyOS kernel, *craft Flatpaks) and what it would cost.
