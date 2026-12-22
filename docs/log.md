@@ -59,5 +59,9 @@ CLAUDE.md pointed to the design plan's old path. niri's story of the unused `cfg
 
 sysup.md now points to stow (re-applying and adding packages by hand, stow conflicts) and engine (the lock) instead of
 repeating them. stow.md's command comments describe what each command does, without change history. The removed
-`--adopt` default, `--dry-run`, post-install checklist and `SKIP_PHASES` mistake are rows in history; the OpenSnitch
+`--adopt` default, `--dry-run`, post-install checklist and `SKIP_PHASES` mistake are rows in history; the firewall
 and `system_update` notes left audit and packages.
+
+## [2026-12-22] ingest | no more OpenSnitch mentions (user)
+
+Every mention is gone from code, tests and pages; `/etc/opensnitchd` left the `[obsolete] paths`.

@@ -106,7 +106,7 @@ sysup --actions optimize
 sysup --actions keyring-pam
 
 # Save live settings → repo (then commit): DMS overrides ~/.config/niri/dms/*.kdl (not colors);
-# old IDs (dms-export, snitch-export, steam-launchers, app-launchers, python-rebuild) still work as ACTION_ALIASES
+# old IDs (dms-export, steam-launchers, app-launchers, python-rebuild) still work as ACTION_ALIASES
 sysup --actions export
 
 # Sync DMS overrides: repo → live (skips auto-generated files)

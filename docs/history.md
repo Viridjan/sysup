@@ -42,7 +42,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 
 | What | Why |
 |---|---|
-| OpenSnitch or another firewall with pop-ups | too many pop-ups (removed 2026-12-02) |
+| An application firewall with pop-ups | too many pop-ups (removed 2026-12-02) |
 | Wi-Fi passwords synced through Bitwarden | dropped 2026-11-29, code removed 2026-12-14; never rebuild |
 | Autologin, blank keyring password | prompts or plain-text, breaking keyring ([troubleshooting](troubleshooting.md#login-and-keyring)) |
 | Local AI outside the desktop; DeepSeek; uncapped qwen | user decisions ([ai-tools](ai-tools.md#local-ai)) |

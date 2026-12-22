@@ -5025,7 +5025,7 @@ check_pacnew() {
 
 # ─── Security: AUR malware check ─────────────────────────
 # aur_check flags any /etc/systemd unit with Restart=always + RestartSec=30 (a campaign's
-# persistence pattern). OpenSnitch's packaged unit has exactly that, and enabling it puts a
+# persistence pattern). Some repo packages ship such a unit, and enabling it puts a
 # link in /etc (false positive, 2026-11-24). A hit is benign only if it is a link to a unit
 # under /usr/lib/systemd owned by a repo (not AUR) package that pacman -Qkk says is unaltered.
 _benign_systemd_hit() {

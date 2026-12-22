@@ -26,10 +26,10 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
   status OK, and invite links now open the join dialog in Vesktop.
   The same file (`discord-loopback.json`) also forces spell check on with
   `SpellcheckLanguage: ["en-GB", "it"]` (2026-11-10), and `EnableMediaRouter: false` (2026-11-24: no
-  Cast; stops its SSDP discovery to 239.255.255.250:1900, which OpenSnitch flagged).
+  Cast; stops its SSDP discovery to 239.255.255.250:1900).
   Default search engine DuckDuckGo (`DefaultSearchProvider*`, 2026-12-15, user; a policy, so Brave's setting is locked).
   `ExtensionInstallBlocklist`: 1clickVPN (`fcfhplploccackoneaefokcmbjfbkenj`, free VPN extension with
-  proxy + all-site webRequest, found via OpenSnitch 2026-11-24); a blocklisted installed extension is disabled.
+  proxy + all-site webRequest, found 2026-11-24); a blocklisted installed extension is disabled.
 
 ## Spell check
 

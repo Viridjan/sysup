@@ -337,7 +337,6 @@ ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x1002", ATTR{class}=="0x030000"
 # Files earlier setups left under /etc; every --update removes them when present and owned by no package.
 [obsolete]
 paths = [
-    "/etc/opensnitchd",                # OpenSnitch removed 2026-12-02
     "/etc/sudoers.d/sysup-askpass",    # replaced by zz-sysup-run (one password per run)
     "/etc/pam.d/sudo-nofinger",        # fingerprint handling removed 2026-12-02
 ]

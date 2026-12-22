@@ -818,7 +818,7 @@ done
 
 
 class SystemdFalsePositiveTests(FixtureCase):
-    """aur_check's Restart=always+RestartSec=30 heuristic hits OpenSnitch's packaged unit."""
+    """aur_check's Restart=always+RestartSec=30 heuristic hits a repo package's unit."""
 
     def run_hit(self, *, link=True, foreign=False, altered=False, others=0):
         (self.home / ".local/share/aur-malware-check").mkdir(parents=True, exist_ok=True)
@@ -827,11 +827,11 @@ class SystemdFalsePositiveTests(FixtureCase):
                 (self.bin / name).symlink_to(Path("/usr/bin") / name)
         units = self.root / "usr/lib/systemd/system"
         units.mkdir(parents=True, exist_ok=True)
-        unit = units / "opensnitchd.service"
+        unit = units / "exampled.service"
         unit.write_text("[Service]\nRestart=always\nRestartSec=30\n")
         wants = self.root / "etc/systemd/system/multi-user.target.wants"
         wants.mkdir(parents=True, exist_ok=True)
-        hit = wants / "opensnitchd.service"
+        hit = wants / "exampled.service"
         hit.unlink(missing_ok=True)
         if link:
             hit.symlink_to(unit)
@@ -839,9 +839,9 @@ class SystemdFalsePositiveTests(FixtureCase):
             hit.write_text(unit.read_text())
         self.mock("pacman", "\n".join([
             'case "$1" in',
-            '  -Qoq) echo opensnitch ;;',
+            '  -Qoq) echo examplepkg ;;',
             f'  -Qmq) exit {0 if foreign else 1} ;;',
-            f'  -Qkk) {"echo \"warning: opensnitch: " + str(unit) + " (Modification time mismatch)\"" if altered else "echo \"opensnitch: 425 total files, 0 altered files\""} ;;',
+            f'  -Qkk) {"echo \"warning: examplepkg: " + str(unit) + " (Modification time mismatch)\"" if altered else "echo \"examplepkg: 425 total files, 0 altered files\""} ;;',
             'esac']))
         result = json.dumps({"exit_code": 2, "warnings": [], "infected_found": 1 + others,
                              "systemd_hits": [str(hit)], "current_packages": ["evil"] if others else []})
@@ -852,7 +852,7 @@ class SystemdFalsePositiveTests(FixtureCase):
     def test_packaged_unaltered_unit_link_is_clean(self):
         r = self.run_hit()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("clean (packaged unit(s) matching the restart pattern: opensnitchd.service)", r.stdout)
+        self.assertIn("clean (packaged unit(s) matching the restart pattern: exampled.service)", r.stdout)
 
     def test_anything_else_still_aborts(self):
         for kw in ({"link": False}, {"foreign": True}, {"altered": True}, {"others": 1}):
@@ -3002,14 +3002,14 @@ class GraphicalLoginTests(FixtureCase):
         self.assertFalse((self.root / "calls").exists())
 
     def test_obsolete_etc_files_go_unless_a_package_owns_them(self):
-        (self.etc / "opensnitchd").mkdir()
-        (self.etc / "opensnitchd/rules").write_text("x")
+        (self.etc / "exampled").mkdir()
+        (self.etc / "exampled/rules").write_text("x")
         (self.etc / "owned.conf").write_text("x")
-        self.plan("obsolete-paths.list", "/etc/opensnitchd\n/etc/owned.conf\n/home/x\n/etc/missing\n")
+        self.plan("obsolete-paths.list", "/etc/exampled\n/etc/owned.conf\n/home/x\n/etc/missing\n")
         self.mock("pacman", '[ "$1" = -Qqo ] && case "$2" in *owned.conf) exit 0;; esac; exit 1')
         self.mock("sudo", '"$@"')
         r = self.shell("_remove_obsolete")
-        self.assertFalse((self.etc / "opensnitchd").exists(), r.stdout + r.stderr)
+        self.assertFalse((self.etc / "exampled").exists(), r.stdout + r.stderr)
         self.assertTrue((self.etc / "owned.conf").exists())
         self.assertIn("(not under /etc): /home/x", r.stdout + r.stderr)
 
