@@ -76,6 +76,11 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 The terminal on every PC since 2026-12-21 (user), for `cursor_trail`: the cursor glides, as a full blinking block. Alacritty can't. `shell_integration no-cursor`
 keeps the block at the prompt.
 
+Links (2026-12-22, user: a click opened the tab but left Brave behind): `open_url_with open-url` (scripts): `xdg-open`, then
+`niri msg action focus-window` on the default browser's (`xdg-mime query default x-scheme-handler/https`, `.desktop` = app-id)
+most recently focused window. A running Brave gets the URL with no activation token, so niri doesn't focus it. Brave runs
+on Wayland (not XWayland), so niri's `disable-primary` leaves it no middle-click paste ([niri](niri.md)).
+
 ## Dux Music
 
 AUR `dux-music-git` since 2026-12-21 (user: a package beats an own build), app sets `viridjan` and `viridjan_light`. It needs mpv for its audio: removing mpv costs formats. When

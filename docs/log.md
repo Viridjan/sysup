@@ -192,3 +192,7 @@ the Report names the one-time steps never run.
 ## [2026-12-22] ingest | middle-click paste off in GTK and VSCodium too (user)
 
 niri: where middle-click paste is turned off (niri, KWin, kitty, GTK settings.ini, VSCodium).
+
+## [2026-12-22] ingest | kitty links focus the browser (user)
+
+apps: kitty's `open_url_with open-url` focuses the default browser after opening a link; Brave is Wayland, no middle-click paste.
