@@ -18,6 +18,10 @@ Related: [dms](dms.md), [kde](kde.md), [desktop](desktop.md).
   without a reload, then `niri-ws-order` (a reload after a rename shuffled them, 2026-12-06).
 - **Brave's app-id is `brave-origin`** (not `brave-browser`): match `^brave-`. Its PiP title follows the UI language (`Picture-in-picture` en-GB, `Picture in picture` en-US/it; strings in `/opt/brave-origin-bin/locales/*.pak`) — the PiP and width rules never matched until 2026-11-24.
 - **Games (2026-12-15, user)**: `steam_app_*` + title `Dota 2` open fullscreen except MTG Arena (`steam_app_2141910`, windowed); `steam_app_*` have `focus-ring`/`border` off (the ring was a lavender strip on top of fullscreen games).
+- **No middle-click paste anywhere (2026-12-20, user):** niri `clipboard { disable-primary }` (no primary selection
+  for any Wayland app), KDE `kwinrc [Wayland] EnablePrimarySelection=false` (`desktops/kde.toml`), and the apps that paste
+  on middle click by themselves: kitty `mouse_map middle release ungrabbed no_op`, GTK 3/4 `gtk-enable-primary-paste=false`
+  (`settings.ini`), VSCodium `editor.selectionClipboard: false` (2026-12-22).
 - **Whatsie column** 0.4 (2026-12-17): at 0.3 (1015 px, its zoom 0.9) WhatsApp Web showed the chat list without names.
 - **Window rules**: edit the inline `window-rule {}` blocks in `config.kdl` (per-app column widths, workspace assignments, gaming fullscreen/VRR rules are all there together, in file order — later rules override earlier ones for the same property on a matching window).
 - **Machine-specific niri overrides**: both `vj_desktop/` and `vj_surface/` packages provide identically-named `.kdl` files under `cfg/`. `sysup` symlinks the active machine's version into `~/.config/niri/cfg/`. `config.kdl` includes them unconditionally — the machine-specific content differs, or one side is empty. Current files:

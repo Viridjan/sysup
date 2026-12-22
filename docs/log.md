@@ -188,3 +188,7 @@ menu, working-rules, desktop, sysup: `_recap_table` titled "Report"; the "N fail
 
 menu, desktop: the check's status table moved into the end of the Report (a menu run prints it after every step);
 the Report names the one-time steps never run.
+
+## [2026-12-22] ingest | middle-click paste off in GTK and VSCodium too (user)
+
+niri: where middle-click paste is turned off (niri, KWin, kitty, GTK settings.ini, VSCodium).

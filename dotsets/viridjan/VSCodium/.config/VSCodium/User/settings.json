@@ -1,4 +1,5 @@
 {
     "security.workspace.trust.untrustedFiles": "open",
-    "python.languageServer": "Default"
+    "python.languageServer": "Default",
+    "editor.selectionClipboard": false
 }
