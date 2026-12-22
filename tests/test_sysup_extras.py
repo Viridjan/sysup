@@ -781,7 +781,7 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         self.mock("paru", 'echo old-orphan')
         self.plan("listed-packages.list", "")
         self.recorder("sudo")
-        r = self.shell('check_foreign_orphans; echo "FIXES ${_FIXES[*]}"; FIX_REPLY=u; _ask() { echo "$1"; }; _fix_unlisted foo || true')
+        r = self.shell('check_foreign_orphans; echo "FIXES ${_FIXES[*]}"')
         self.assertIn("1 orphan(s) left", r.stdout, r.stderr)
         self.assertIn("FIXES \n", r.stdout)
         self.assertNotIn("uninstall", r.stdout)

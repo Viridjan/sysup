@@ -71,9 +71,10 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
   apps|all-apps|machine|local|ignore), install conflict (`_conflict_names`
   → `-Rdd` + retry), failed AUR build (log in `$STAMP_DIR/paru-fail.log`,
-  retry), pending pacnew. With more than one unlisted package queued, the first prompt offers `[i]gnore all` (local `[ignored]`, 2026-12-08). Each unlisted package's choices print one per line with what each does
-  (a app set, e every app set, m machine, p only this PC, i ignore, Enter later; 2026-12-22, user: the one-line form was cut off
-  on the Surface and unclear). Exit status is unchanged by fixes. New kind =
+  retry), pending pacnew. Unlisted apps (2026-12-22, user: a question per app was unclear and cut off): one list, the
+  Remove unlisted picker (`prune_unlisted`), to mark the ones to uninstall; then one question for the rest, "Keep … on this
+  PC and stop asking?" (y = local `[ignored]`). Listing an app in an app set or machine file is `sysup --pkg`. To be asked
+  again about an ignored app, delete it from `[ignored]` in `~/.config/sysup/config.toml`. Exit status is unchanged by fixes. New kind =
   `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
   read the loop from another fd. Before any run with a terminal,
   `_check_repo_current` fetches — bare `sysup` (menu) does it before the menu opens (`_menu_main`), then exports `SYSUP_SELF_UPDATED` so menu runs skip it; if behind upstream it pulls without asking (`--ff-only`; diverged → `pull --rebase --autostash`, with a fallback git identity on a fresh machine (2026-12-08, Plancia's pull asked for a merge); untracked files in the pull's way are removed when identical to upstream, else moved to `$STAMP_DIR/pull-moved-<time>/` (`_pull_clear_untracked`: `--autostash` skips untracked files), a `build-times.tsv`-only conflict takes upstream's copy or deletion (`_pull_rebase`), any other conflict aborts the rebase and warns with git's first error line (2026-12-18), then asks to force the pull (`_offer_force_pull`, also when files are left unmerged, even with nothing to pull: local commits → branch `sysup-backup-<time>`, changed + untracked files copied to `$STAMP_DIR/force-pull-<time>/`, `reset --hard @{u}`; a `.git` that can't reset is swapped for a fresh clone's, never the whole folder: ignored files hold credentials and app state), declined = continues; a conflicting autostash pop, which git reports as success, stops the run, 2026-12-12)

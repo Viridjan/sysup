@@ -247,26 +247,36 @@ _offer_fixes() {
     _banner "$CYN" "Fixes (${#_FIXES[@]}) — Enter skips"
     local f fixed=0 left=0 p src
     local -A seen=()
-    # Many unlisted packages (a fresh install): ignore them all at once first
-    # (2026-12-08, user), the remaining fixes are then offered one by one.
-    local unl=()
+    # Unlisted apps: one list to mark what to uninstall, the rest can stay without being asked again
+    # (2026-12-22, user: a question per app was unclear; the list picker is the way). The picker is
+    # prune_unlisted itself, so uninstalling still goes only through it.
+    local unl=() rows="" keep=()
     for f in "${_FIXES[@]}"; do
-        [[ "$f" == unlisted$'\t'* && ! " ${unl[*]} " == *" ${f#*$'\t'} "* ]] && unl+=("${f#*$'\t'}")
+        [[ "$f" == unlisted$'\t'* ]] || continue
+        seen["$f"]=1
+        [[ " ${unl[*]} " == *" ${f#*$'\t'} "* ]] || unl+=("${f#*$'\t'}")
     done
-    if (( ${#unl[@]} > 1 )); then
-        # The choices explained once, one per line (2026-12-22, user: the one-line form was unclear and cut off).
-        printf '  %s\n' "${#unl[@]} apps are installed here but no list names them: ${unl[*]}" \
-            "Nothing is uninstalled here (that is \"Remove unlisted\" under Upgrade + install)."
-        _ask "Stop asking about all of them on this PC? [i] / Enter: decide one by one"
-        if [[ "$FIX_REPLY" == i ]]; then
-            for p in "${unl[@]}"; do
-                src=flatpak; _pkg_has "$p" && src=paru
-                # Only a saved ignore is done; a failed one is still offered below.
-                if _py add ignore "$src" "$p" >/dev/null; then
-                    fixed=$((fixed + 1)); seen["unlisted"$'\t'"$p"]=1
-                fi
-            done
-            ok "ignored on this machine: ${unl[*]}"
+    if (( ${#unl[@]} )); then
+        for p in "${unl[@]}"; do
+            src=flatpak; _pkg_has "$p" && src=paru
+            rows+="$src"$'\t'"$p"$'\n'
+        done
+        note "${#unl[@]} app(s) installed here that no list names: ${unl[*]}. Mark the ones to uninstall; the others stay."
+        prune_unlisted "${rows%$'\n'}"
+        for p in "${unl[@]}"; do
+            _pkg_has "$p" || flatpak info "$p" &>/dev/null && keep+=("$p")
+        done
+        if (( ${#keep[@]} )); then
+            _ask "Keep ${keep[*]} on this PC and stop asking about them? [y/N]"
+            if [[ "$FIX_REPLY" == y ]]; then
+                for p in "${keep[@]}"; do
+                    src=flatpak; _pkg_has "$p" && src=paru
+                    _py add ignore "$src" "$p" >/dev/null && fixed=$((fixed + 1))
+                done
+                ok "kept and no longer asked about on this PC: ${keep[*]}"
+            else
+                left=$((left + ${#keep[@]}))
+            fi
         fi
     fi
     for f in "${_FIXES[@]}"; do
@@ -390,27 +400,6 @@ _fix_stow() {
     else
         warn "stow '$pkg' still conflicts — rerun or use: sysup --actions dotfiles-save"; return 1
     fi
-}
-
-_fix_unlisted() {
-    local p="$1" src=flatpak
-    _pkg_has "$p" && src=paru
-    printf '  %s\n' "$p is installed ($src) but no list names it. Where should it be listed?" \
-        "a  the app set ${SYSUP_APPS:-?}: every PC using it installs $p (repo file, commit it)" \
-        "e  every app set: every PC installs it (repo files, commit them)" \
-        "m  the machine ${MACHINE:-?}: only PCs with this hardware get it (repo file, commit it)" \
-        "p  only this PC: kept and reinstalled here, not in the repo" \
-        "i  nowhere, stop asking: it stays installed, sysup ignores it on this PC" \
-        "Enter  decide later: asked again on the next run"
-    _ask "$p: a / e / m / p / i, Enter = later"
-    case "$FIX_REPLY" in
-        a) _py add apps "$src" "$p" "${SYSUP_APPS:-}" && ok "$p → apps/$SYSUP_APPS.toml (commit it)" ;;
-        e) _py add all-apps "$src" "$p" && ok "$p → every apps/*.toml (commit them)" ;;
-        m) _py add machine "$src" "$p" "${MACHINE:-}" && ok "$p → profiles/$MACHINE.toml (commit it)" ;;
-        p) _py add local "$src" "$p" && ok "$p kept on this PC (local config)" ;;
-        i) _py add ignore "$src" "$p" && ok "$p ignored on this PC" ;;
-        *) return 1 ;;
-    esac
 }
 
 # Payload: the installed package the install transaction conflicted with.
@@ -1363,7 +1352,8 @@ _paru() {
 # line (pty output ends lines with \r\n), so logs read like plain text again.
 _clean_log() {
     [[ -f "$1" ]] || return 0
-    sed -i -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' \
+    # \e7/\e8 and the "(30s) (29s)…" of _ask's countdown (2026-12-22: they filled the reports).
+    sed -i -E -e 's/\x1b8\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
         -e 's/\r$//' -e 's/.*\r//' -- "$1"
 }
 

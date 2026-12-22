@@ -148,3 +148,7 @@ README, machines: the Surface has an i5-1235U.
 ## [2026-12-22] ingest | unlisted-package question explained (user)
 
 menu: the unlisted-package fix lists its choices one per line with what each does.
+
+## [2026-12-22] ingest | unlisted apps back to one list (user)
+
+menu: the unlisted-app fix is the uninstall picker plus one keep question; logs drop the question countdown.

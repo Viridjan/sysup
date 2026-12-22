@@ -3323,24 +3323,10 @@ esac''')
         self.assertTrue((self.home / "config file").exists())
         self.assertNotIn("Fixes (", r.stdout)
 
-    def test_unlisted_goes_to_the_app_sets_or_the_machine(self):
-        repo = self.home / "Projects/dots"
-        self.mock("pacman", '[[ "$1" == -Qq ]] && echo "$3"')
-        files = ("apps/full", "apps/light", "profiles/tower")
-        for key, want in (("a", files[:1]), ("e", files[:2]), ("m", files[2:])):
-            for f in files:
-                (repo / f).parent.mkdir(parents=True, exist_ok=True)
-                (repo / f"{f}.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
-            r = self.answer('MACHINE=tower SYSUP_APPS=full\n_queue_fix unlisted newpkg\n_offer_fixes\n', f"{key}\n")
-            for f in files:
-                text = (repo / f"{f}.toml").read_text()
-                self.assertEqual('"newpkg"' in text, f in want, f"{key} {f} {r.stdout}{r.stderr}")
-                self.assertIn("# keep", text)
-
-    def test_ignore_all_unlisted_first(self):
+    def test_unlisted_kept_ones_are_ignored_with_one_answer(self):
         self.mock("pacman", '[[ "$1" == -Qq ]] && echo "$3"')
         r = self.answer('_py() { echo "PY $*" >> "$CALLS"; }\n'
-                        '_queue_fix unlisted aa\n_queue_fix unlisted bb\n_offer_fixes\n', "i\n")
+                        '_queue_fix unlisted aa\n_queue_fix unlisted bb\n_offer_fixes\n', "y\n")
         calls = Path(self.env["CALLS"]).read_text()
         self.assertIn("PY add ignore paru aa", calls, r.stdout + r.stderr)
         self.assertIn("PY add ignore paru bb", calls)
@@ -4352,6 +4338,29 @@ class MaintenanceCheckTests(FixtureCase):
         self.assertIn("removed: [community] [staging].", r.stdout, r.stdout + r.stderr)   # commented [testing] is fine
         conf.write_text("[options]\n#[community]\n[extra]\n")
         self.assertIn("no removed Arch repositories", self.shell("check_old_repos").stdout)
+
+    def test_unlisted_apps_get_one_uninstall_list_then_one_keep_question(self):
+        r = self.shell('''
+_can_ask() { return 0; }
+_pkg_has() { [[ $1 == alacritty || $1 == go ]]; }
+flatpak() { return 1; }
+prune_unlisted() { printf 'PICKER<%s>\\n' "$1"; }
+_ask() { echo "ASK $1"; FIX_REPLY=y; }
+_py() { echo "PY $*" >> "$HOME/py"; }
+_queue_fix unlisted alacritty; _queue_fix unlisted go; _queue_fix unlisted gone
+_offer_fixes''')
+        out = r.stdout
+        self.assertIn("PICKER<paru\talacritty\nparu\tgo\nflatpak\tgone>", out, out + r.stderr)   # one list for all
+        self.assertIn("ASK Keep alacritty go on this PC and stop asking about them? [y/N]", out)  # gone was uninstalled
+        self.assertEqual((self.home / "py").read_text(), "PY add ignore paru alacritty\nPY add ignore paru go\n")
+        self.assertNotIn("[a]pp set", out)
+        self.assertEqual(out.count("ASK "), 1)
+
+    def test_logs_lose_the_question_countdown(self):
+        log = self.root / "log"
+        log.write_text(":: Keep? \x1b7\x1b8(30s) \x1b8(29s) \x1b8y    done (12s)\n")
+        self.shell(f'_clean_log "{log}"')
+        self.assertEqual(log.read_text(), ":: Keep? y    done (12s)\n")
 
     def test_cleanup_space_prunes_only_dangling_docker_images(self):
         self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1 $2" = "image prune" ] && echo "Total reclaimed space: 1.2GB"; exit 0')
