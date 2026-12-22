@@ -290,7 +290,7 @@ DesktopPluginComponent {
             readonly property int baseSize: 170
             readonly property int iconSize: Math.round(Math.max(28, Math.min(56, baseSize * 0.28)))
             readonly property int tempFontSize: Math.round(Math.max(16, Math.min(32, baseSize * 0.16)))
-            readonly property int labelFontSize: Math.round(Math.max(10, Math.min(14, baseSize * 0.07)))
+            readonly property int labelFontSize: 13   // the forecast's itemFontSize: one size for all small text (2026-12-22, user)
             readonly property int smallIconSize: Math.round(Math.max(12, Math.min(16, baseSize * 0.07)))
             readonly property int itemSpacing: Math.round(Math.max(2, Math.min(8, baseSize * 0.04)))
 
@@ -649,7 +649,7 @@ DesktopPluginComponent {
 
                                 StyledText {
                                     text: modelData[1] ?? "--"
-                                    font.pixelSize: 11
+                                    font.pixelSize: forecastRoot.itemFontSize
                                     color: root.textColor
                                 }
                             }
@@ -726,7 +726,7 @@ DesktopPluginComponent {
 
                             StyledText {
                                 text: forecast.precipitationProbability + "%"
-                                font.pixelSize: forecastRoot.itemFontSize - 1
+                                font.pixelSize: forecastRoot.itemFontSize
                                 color: "#88C0D0"
                             }
                         }

@@ -56,7 +56,8 @@ WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
   folder in git (`.gitignore` there). The colours are fixed values (kitty's Nord) and it does not follow upstream: when a
   Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`. It shows 7 hours and 5 days
   (`dw_weather` `forecastDays`, 2026-12-22, user; was 3), 578×440 px (`_widget_positions`; the old
-  defaults 320 and 380 px grow at the next update, a size changed by hand stays).
+  defaults 320 and 380 px grow at the next update, a size changed by hand stays). All its small text (detailed view, hours, days,
+  rain chance, metric labels) is 13 px, the forecast's size (2026-12-22, user: one size, the biggest).
 - **Keymap** is the `mediaFrame` plugin showing the picture from `keymap-widget` ([niri](niri.md)).
 - **City:** `useAutoLocation` is off (shared); the city is per PC (`session.json`, never in git). A PC where none was
   picked shows Dux's default, New York.

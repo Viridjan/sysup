@@ -31,7 +31,7 @@ RowLayout {
         StyledText {
             visible: metric.label.length > 0
             text: metric.label
-            font.pixelSize: metric.fontSize - 2
+            font.pixelSize: metric.fontSize
             color: metric.dimColor
         }
 
