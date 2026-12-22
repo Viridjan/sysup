@@ -204,3 +204,7 @@ apps: how a UE4SS Lua mod runs in a Proton game (works with UE4SS v4.0.0, proton
 ## [2026-12-22] ingest | weather widget shows 5 days (user)
 
 dms: `dw_weather` `forecastDays` 3 → 5.
+
+## [2026-12-22] ingest | weather widget taller (user)
+
+dms: weather widget 380 px tall (was 320); sysup grows the old default size, keeps one moved by hand.

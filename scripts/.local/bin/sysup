@@ -4135,11 +4135,12 @@ _widget_positions() {
 import json, sys
 d = json.load(open(sys.argv[1]))
 at = d.setdefault("desktopWidgetInstancePositions", {}).setdefault("dw_weather", {})
-def untouched(p):   # none, or Dux's own default: exactly centred
-    return "x" not in p or all(p.get(a) == "center" and abs(p.get(k, 0)) <= 1 for a, k in (("anchorX", "x"), ("anchorY", "y")))
+OLD = {"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": 320}   # before 2026-12-22: 5 days cramped
+def untouched(p):   # none, Dux's own default (exactly centred) or our old size
+    return "x" not in p or p == OLD or all(p.get(a) == "center" and abs(p.get(k, 0)) <= 1 for a, k in (("anchorX", "x"), ("anchorY", "y")))
 new = [o for o, v in json.loads(sys.argv[2]).items() if v.get("logical") and untouched(at.get(o, {}))]
 for o in new:
-    at[o] = {"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": 320}
+    at[o] = {"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": 380}
 if not new:
     sys.exit(1)
 print(json.dumps(d, indent=2, ensure_ascii=False))
