@@ -865,7 +865,7 @@ _sudo_prime() {
             # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
             note "password not entered: root steps will ask again"; return 0
         else
-            warn "no sudo ticket: steps that need root will fail${err:+ (${err##*$'\n'})}"; return 0
+            warn "no sudo password given${err:+ (${err##*$'\n'})}: the steps that need administrator rights will fail. Run sysup again and type the password when asked."; return 0
         fi
     fi
     _sudo_run_grant
@@ -2767,7 +2767,7 @@ deploy_dotfiles() {
         _record "stow:$label" fail "conflicts"
         local _payload; printf -v _payload '%s\x1f' "$PWD" "$@"
         _queue_fix stow "${_payload%$'\x1f'}"
-        warn "stow conflict in '$label' — fix offered at the end, or run 'sysup --actions dotfiles-save'"
+        warn "stow conflict in '$label': this PC has its own files where the repo has settings for it, so they were not linked. A fix is offered at the end; or keep this PC's version in the repo: sysup --actions dotfiles-save"
         echo "$_err" | sed 's/^/        /'
         return 1
     }
@@ -2790,7 +2790,7 @@ deploy_dotfiles() {
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
             sudo stow --restow -t / "$_rpkg" && _stowed+=("$_rpkg→/") \
-                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg' — run 'sysup --actions dotfiles-save'"; }
+                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files where the repo has settings for it, so they were not linked. To keep this PC's version in the repo: sysup --actions dotfiles-save"; }
         fi
     }
 
@@ -3357,7 +3357,7 @@ print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read i
         && sudo install -o greeter -g greeter -m 0660 /dev/stdin "$mem" <<< "$new"; then
         ok "login: niri is the preselected session"
     else
-        warn "greeter: could not set niri as the default session"
+        warn "greeter: could not set niri as the default session, so the login screen may preselect another one. Pick niri there once by hand."
     fi
 }
 
@@ -3374,7 +3374,7 @@ ufw_allow() {
         if out=$(sudo ufw allow "${rule[@]}" 2>&1); then
             [[ $out == *"Skipping"* ]] && _ok_list "firewall already allows" "$line" || ok "firewall allows: $line"
         else
-            _failw "ufw:$line" "ufw allow failed: $line"
+            _failw "ufw:$line" "firewall: could not open $line (ufw allow failed); the app that needs it may not connect. Check: sudo ufw status"
         fi
     done < <(_pkg_list "$list")
 }
@@ -4257,7 +4257,7 @@ update_claude_plugins() {
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
     if (( rc )); then
         (( rc == 124 )) && out="timed out after 300 s" || out=$(tail -n1 <<<"$out")
-        warn "Claude marketplace refresh failed — plugins not updated: ${out:-exit $rc}"; return 0
+        warn "Claude plugins: could not download the plugin lists (${out:-exit $rc}), so the plugins keep their current version. The next run tries again."; return 0
     fi
     local id bad=() ids
     if ! ids=$(claude plugin list --json 2>/dev/null </dev/null | jq -r '.[]? | select(.scope == "user" and (.id | endswith("@builtin") | not)) | .id'); then
@@ -4360,7 +4360,7 @@ update_projects() {
             _record "build:$name" ok
             ok "built: $name"
         else
-            _failw "build:$name" "$name: build failed: $cmd"
+            _failw "build:$name" "$name: build failed: $cmd (the installed version stays; its output is above; the next run tries again)"
         fi
     done 3< "$list"
 }
@@ -4658,7 +4658,21 @@ prepare_projects() {
 _record_upgrade_failure() {
     local detail="${SYUU_FAIL_DETAIL:-paru -Syuu returned non-zero}"
     _record "full-upgrade" fail "$detail"
-    warn "Full upgrade failed: $detail"
+    warn "Full upgrade failed: $detail. $(_upgrade_hint "$detail")"
+}
+# What an upgrade failure means and what to do (2026-12-22, user: the warnings must explain themselves).
+# The causes are the ones the reports from the three PCs show.
+_upgrade_hint() {
+    case "$1" in
+        "sudo: "*) echo "Nothing was upgraded: the password was not typed in time. Run sysup --update again and type it when asked." ;;
+        "AUR build failed: "*) echo "The repository packages were upgraded; only these AUR packages did not compile and keep their old version. The next run tries again; if it keeps failing, the build output is in ~/.local/state/dots/paru-fail.log." ;;
+        "AUR dependency missing: "*) echo "The repository packages were upgraded; this AUR package needs a library that no longer exists, so it waits until its maintainer updates it. Nothing to do unless it stays like this for weeks." ;;
+        *"could not satisfy dependencies"*) echo "Nothing was upgraded: an update needs a package version the mirrors do not have yet. This usually clears up within a day: run sysup --update again later. The lines above the summary name the package." ;;
+        *"could not find all required packages"*) echo "Nothing was upgraded: a package listed here no longer exists in the repositories (renamed or removed). Drop or rename it in the package lists." ;;
+        *"exists in filesystem"*) echo "Nothing was upgraded: a file the update installs is already on disk and no package owns it. Check it with pacman -Qo PATH, move it away, then run sysup --update again." ;;
+        *"invalid or corrupted package"*|*"signature"*) echo "Nothing was upgraded: a package signature did not check out, usually an outdated keyring. Run sysup --actions sources, then sysup --update." ;;
+        *) echo "Paru's own error is in the lines above the summary." ;;
+    esac
 }
 
 # ─── Maintenance: flatpak unused runtimes ────────────────
@@ -5377,7 +5391,7 @@ check_failed_units() {
         while read -r u _; do
             [[ -n "$u" ]] || continue
             ! grep -qxF -- "$u" <<< "$ign" || continue
-            warn "failed $kind unit: $u (systemctl ${flag[*]} status $u)"; n=$((n + 1))
+            warn "failed $kind unit: $u stopped with an error. Why: systemctl ${flag[*]} status $u"; n=$((n + 1))
         done < <(systemctl "${flag[@]}" --failed --no-legend --plain 2>/dev/null || true)
     done
     (( n )) || ok "no failed systemd units"
@@ -5633,8 +5647,15 @@ _recap_table() {
     done
     (( ${#_RESULT_NAMES[@]} )) || echo "  (nothing to do)"
     for w in "${WARNINGS[@]}"; do echo -e "${BYEL}==> WARNING:${NC}${BOLD} $w${NC}"; done
-    printf '\n%b  %d skipped · %d failed · %d warnings%b\n' \
-        "$col" "$n_skip" "$n_fail" "${#WARNINGS[@]}" "$NC"
+    # Words, not bare counts (2026-12-22, user: "0 skipped · 0 failed · 1 warnings" was unclear).
+    local n_warn=${#WARNINGS[@]} sum=() line=""
+    (( n_fail )) && sum+=("$n_fail failed (✗ above)")
+    (( n_skip )) && sum+=("$n_skip skipped (– above)")
+    local plural=""; (( n_warn > 1 )) && plural=s
+    (( n_warn )) && sum+=("$n_warn warning$plural to read (above)")
+    (( ${#sum[@]} )) || sum=("everything worked")
+    printf -v line '%s · ' "${sum[@]}"
+    printf '\n%b  %s%b\n' "$col" "${line% · }" "$NC"
     echo ""
 }
 
@@ -6222,7 +6243,7 @@ check() {
     if [[ -t 0 ]] && { $DEEP || command -v smartctl btrfs &>/dev/null \
         || compgen -G '/etc/*.pacnew' >/dev/null || compgen -G '/etc/*/*.pacnew' >/dev/null \
         || { command -v paccheck &>/dev/null && _needs_run paccheck "$_PACCHECK_EVERY"; }; }; then
-        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo ticket: the checks that need root will fail"
+        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo password given: the checks that need administrator rights will fail. Run sysup --check again and type the password when asked."
     fi
     _hold_reports
     _show_plan

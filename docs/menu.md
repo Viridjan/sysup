@@ -83,7 +83,8 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   prints the table and returns non-zero if anything failed. Same layout for every
   command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
   omitted, a phase row only when the phase recorded nothing itself, then the warnings and one
-  `N skipped · N failed · N warnings` line (no ok count, 2026-12-13, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). Unexpected phase
+  summary line in words: "1 failed (✗ above) · 2 skipped (– above) · 1 warning to read (above)", only the parts that are not
+  zero, "everything worked" when all are (no ok count, 2026-12-13; words 2026-12-22, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). Unexpected phase
   failures abort and print a recap through the runtime ERR trap. Never wrap
   the phase invocation in `if` or `||`: that disables errexit for the whole
   call tree, allowing failed keyring operations to be stamped successful.
@@ -91,5 +92,9 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
 
 ## Output style
 
+- Warnings and errors explain themselves (2026-12-22, user): what happened, what it means for this PC, and what to do,
+  in the message, because the recap repeats only that line. Full-upgrade failures get a hint per known cause
+  (`_upgrade_hint`: password timeout, AUR build, missing AUR dependency, unsatisfiable dependencies, missing package,
+  file already on disk, signature); new causes from the reports get a case there.
 - Output (2026-12-18, user): repeated `already installed / already registered / skipped / up to date` lines go through `_ok_list LABEL ITEM` and print as one line at the next section, the recap or the exit (`_ok_flush`); `_ok_items LABEL ITEM…` prints one line when it fits the terminal, else the label and the items in columns. End-of-run questions (`_ask`) count down 30 s (`_ASK_SECS`): no answer = skip, and the questions after it are skipped too. A menu run queues each step's ntfy report (`SYSUP_REPORT_QUEUE`) and sends them after the last step.
 - Colours (2026-12-18, user; `NO_COLOR` set = none, the tests set it): an `ok "task: items"` line has the task green and the items in the normal colour; marks exactly as makepkg prints them (`/usr/share/makepkg/util/message.sh`; 2026-12-20, user: sysup like the builds it runs; sysup, vjsurface, sysup.py), text bold: green `==>` = a step starts (`info`, the only output live during a check), blue `  ->` = note, no action (`note`), blue `::` = a question (`_confirm`, `_ask`, read prompts), yellow `==> WARNING:` = warning (`warn`, recap), red `==> ERROR:` = failed (`_failw`: recap row only, not also a warning) or fatal (`die`), green task = done (`ok`). One heading style (`_banner`, 2026-12-20, user): one bold `▶ title` line, no rules above/below; a block that runs an action is titled with its command (`▶ sysup --update`, `▶ sysup --actions optimize`, phases `▶ sysup --actions install`; configure = `▶ Configure`); colour = meaning (cyan section/question, blue run title, green/yellow/red recap).

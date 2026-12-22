@@ -119,3 +119,8 @@ The `sync` skill gained a step: update the project's wiki, if it has one, before
 ## [2026-12-22] ingest | replaced-library warning explains itself (user)
 
 engine: the warning after the table counts what to restart, since the recap shows it without the table.
+
+## [2026-12-22] ingest | warnings that explain themselves (user)
+
+menu: the recap's summary line is in words; the most frequent warnings from the three PCs' reports (upgrade failures,
+project builds, stow conflicts, sudo, Claude plugins, firewall, failed units, greeter) say what they mean and what to do.

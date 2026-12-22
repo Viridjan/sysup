@@ -243,7 +243,7 @@ update
         r = self.shell(f'_menu_recap {f}')
         self.assertEqual(r.stdout.count("Warnings / Errors"), 1, r.stdout)
         self.assertEqual(r.stdout.count("reboot needed"), 1)
-        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2", "0 skipped · 0 failed · 3 warnings"):
+        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2", "3 warnings to read (above)"):
             self.assertIn(want, r.stdout)
         self.assertFalse(f.exists())
 
@@ -253,7 +253,7 @@ update
         r = self.shell('_failw npm "failed to install: x"; note "a note"; print_recap')
         self.assertIn("\033[1;31m==> ERROR:\033[0m\033[1m failed to install: x", r.stdout)
         self.assertEqual(r.stdout.count("failed to install: x"), 2, r.stdout)   # live + recap row
-        self.assertIn("1 failed · 0 warnings", r.stdout)
+        self.assertIn("  1 failed (✗ above)\x1b", r.stdout)
         self.assertIn("\033[1;34m  ->\033[0m\033[1m a note", r.stdout)
 
     def test_long_lists_become_columns(self):
@@ -296,9 +296,9 @@ print_recap
         self.assertNotIn("phase:", r.stdout)
         self.assertNotIn("action:", r.stdout)
         self.assertIn("✓ optimize", r.stdout)
-        self.assertIn("0 skipped · 0 failed · 1 warnings", r.stdout)
+        self.assertIn("1 warning to read (above)", r.stdout)
         self.assertIn("(nothing to do)", r.stdout)
-        self.assertIn("0 skipped · 0 failed · 0 warnings", r.stdout)
+        self.assertIn("everything worked", r.stdout)
 
     def test_backup_failure_prevents_adoption(self):
         self.fixture_repo()
@@ -2088,7 +2088,7 @@ deploy_dotfiles() { echo LINK; }; _backup_dotset() { echo "BACKUP $1"; }
             r = self.shell(self.UPDATE + setup + "\nupdate")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("LINK", r.stdout)
-            self.assertIn("0 warnings", r.stdout)
+            self.assertIn("everything worked", r.stdout)
 
 
 class BuildPriorityTests(FixtureCase):
@@ -3784,7 +3784,7 @@ exit 0''')
                            ("exit 124", "timed out after 300 s"), ("exit 3", "exit 3")):
             self.mock("claude", body)
             r = self.shell('update_claude_plugins; printf "%s\\n" "${WARNINGS[@]}"')
-            self.assertIn(f"plugins not updated: {want}", r.stdout)
+            self.assertIn(f"could not download the plugin lists ({want})", r.stdout)
 
 
 class SkipUnchangedTests(FixtureCase):
@@ -3851,7 +3851,7 @@ class SudoPrimeTests(FixtureCase):
         self.assertEqual(Path(self.env["CALLS"]).read_text(),
                          "sudo -n true\nsudo -v -p     sudo password for %u: \n")
         self.assertNotIn("Root access", r.stdout)
-        self.assertIn("no sudo ticket", r.stdout)
+        self.assertIn("no sudo password given", r.stdout)
 
     def test_missed_prompt_is_not_a_warning(self):
         # The password prompt timed out (nobody at the terminal): paru asks again later, nothing fails.
@@ -4334,6 +4334,15 @@ class MaintenanceCheckTests(FixtureCase):
         self.assertNotIn("secret-ssid", cut)     # the same sed _send_report applies
         self.assertIn("after", cut)
         self.assertIn("/^── Journal errors/,/^── End of journal errors/d", SCRIPT.read_text())
+
+    def test_upgrade_failure_says_what_it_means_and_what_to_do(self):
+        for detail, want in (("sudo: timed out reading password (password not entered)", "type it when asked"),
+                             ("failed to prepare transaction (could not satisfy dependencies)", "run sysup --update again later"),
+                             ("AUR build failed: foo-git", "paru-fail.log"),
+                             ("something new", "lines above the summary")):
+            r = self.shell(f'SYUU_FAIL_DETAIL="{detail}"; _record_upgrade_failure')
+            self.assertIn(f"Full upgrade failed: {detail}. ", r.stdout, r.stdout + r.stderr)
+            self.assertIn(want, r.stdout)
 
     def test_cleanup_space_prunes_only_dangling_docker_images(self):
         self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1 $2" = "image prune" ] && echo "Total reclaimed space: 1.2GB"; exit 0')
