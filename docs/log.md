@@ -140,3 +140,7 @@ dms: how dankChat works (setup script, wacli, Telethon, user units, data path). 
 ## [2026-12-22] ingest | the three PCs explained (user)
 
 README: each machine with processor, graphics and purpose; each app set and desktop explained. machines: CPUs added.
+
+## [2026-12-22] ingest | Surface processor (user)
+
+README, machines: the Surface has an i5-1235U.
