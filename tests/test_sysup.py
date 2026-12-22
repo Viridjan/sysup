@@ -4344,6 +4344,15 @@ class MaintenanceCheckTests(FixtureCase):
             self.assertIn(f"Full upgrade failed: {detail}. ", r.stdout, r.stdout + r.stderr)
             self.assertIn(want, r.stdout)
 
+    def test_removed_arch_repositories_in_pacman_conf_are_named(self):
+        conf = self.root / "pacman.conf"
+        conf.write_text("[options]\n#[testing]\n[core]\nInclude = x\n[community]\nInclude = x\n  [staging]\n")
+        self.env["SYSUP_PACMAN_CONF"] = str(conf)
+        r = self.shell("check_old_repos")
+        self.assertIn("removed: [community] [staging].", r.stdout, r.stdout + r.stderr)   # commented [testing] is fine
+        conf.write_text("[options]\n#[community]\n[extra]\n")
+        self.assertIn("no removed Arch repositories", self.shell("check_old_repos").stdout)
+
     def test_cleanup_space_prunes_only_dangling_docker_images(self):
         self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1 $2" = "image prune" ] && echo "Total reclaimed space: 1.2GB"; exit 0')
         r = self.shell("_docker_prune")

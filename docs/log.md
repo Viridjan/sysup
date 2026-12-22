@@ -124,3 +124,7 @@ engine: the warning after the table counts what to restart, since the recap show
 
 menu: the recap's summary line is in words; the most frequent warnings from the three PCs' reports (upgrade failures,
 project builds, stow conflicts, sudo, Claude plugins, firewall, failed units, greeter) say what they mean and what to do.
+
+## [2026-12-22] ingest | removed Arch repositories check (user)
+
+engine: `check_old_repos` in `--check`; paru local-repo cleanup ruled out (no `LocalRepo`).

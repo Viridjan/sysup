@@ -5400,6 +5400,15 @@ check_failed_units() {
 # Errors logged since boot (Arch wiki: check for errors; 2026-12-22, user): the count and the most frequent
 # messages, numbers masked so repeats group. Kept out of the online report: lines can hold network and
 # device names.
+# Repositories Arch removed (2026-12-22, user): an enabled section of one makes pacman -Sy fail.
+check_old_repos() {
+    local old
+    old=$(grep -oE '^[[:space:]]*\[(community|community-testing|testing|testing-debug|staging|staging-debug)\]' \
+          "$_PACMAN_CONF" 2>/dev/null | tr -d ' \t' | tr '\n' ' ') || true
+    if [[ -z "$old" ]]; then ok "pacman.conf: no removed Arch repositories"; return 0; fi
+    warn "pacman.conf still enables repositories Arch has removed: ${old% }. Package syncs fail until they are gone: delete or comment out (#) each of those sections, its [name] line and the Include line under it (sudoedit $_PACMAN_CONF)"
+}
+
 check_journal_errors() {
     local out n
     out=$(journalctl -b -p 3 -q --no-pager -o cat 2>/dev/null) || { note "journal: could not be read"; return 0; }
@@ -5969,7 +5978,7 @@ phase_configure() {
 }
 # One list for the audit phase and --check, so they can't drift. Each check
 # only reports unless its AUDIT_ACTIONS flag was set (orphans, rebuilds, pacnew).
-AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_app_scores check_rebuilds
+AUDIT_CHECKS=(check_old_repos check_held_updates check_foreign_orphans check_unused_apps check_app_scores check_rebuilds
               check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_kernel
               check_logins check_firmware check_aur_malware_report check_aur_health check_pacman_db
               check_secureboot_certs check_cpu_vulns check_arch_audit check_malware_scan check_lynis_age

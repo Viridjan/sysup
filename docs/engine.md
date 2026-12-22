@@ -68,6 +68,9 @@ Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the a
     lines can hold network and device names.
   - *`~/.cache`* (`check_home_cache`, `--check`): size and the 5 biggest folders; `_CACHE_SAFE` (winetricks, go-build)
     over 200 MB are offered for deletion (fix `cache`). Nothing else there is deleted.
+  - *Removed repositories* (`check_old_repos`, `--check`, 2026-12-22, user): an enabled `[community]`, `[testing]`,
+    `[staging]` (or their -testing/-debug) section in `pacman.conf` makes syncs fail; the warning names them and how to
+    remove them. Nothing is edited. Paru local repos (`paru -Ld`) don't apply: no PC uses `LocalRepo`.
 
 ## Borrowed ideas: AUR review, sudo grant, staged checks
 
