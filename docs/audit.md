@@ -51,7 +51,9 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   `_AUR_REVIEW_RE` includes `npm|pnpm|yarn|bun install/add/ci/i` + `npx` (the
   Atomic Arch vector). `check_package_files`: `sudo paccheck --sha256sum` at most
   every 60 days (stamp `paccheck`, report `$STAMP_DIR/paccheck.txt`; without a
-  terminal or sudo ticket it waits). `check_secureboot_certs` (`linux-surface`,
+  terminal or sudo ticket it waits). Findings are `pkg: '/path' sha256sum mismatch` lines (the `warning:` prefix
+  is gone in current paccheck, 2026-12-22); `_PACCHECK_REGEN_RE` leaves out files a pacman hook rewrites on purpose
+  (TeX Live `language.dat/.def/.dat.lua`); the rest queue fix `reinstall` (`sudo pacman -S`, asked). `check_secureboot_certs` (`linux-surface`,
   Secure Boot on): mokutil KEK/db lack the 2023 Microsoft CAs → warn.
   `check_cpu_vulns`: `/sys/devices/system/cpu/vulnerabilities/*` saying `Vulnerable`.
   `check_arch_audit` (2026-11-24): `arch-audit -u` = advisories with a fixed version →

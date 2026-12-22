@@ -1361,6 +1361,7 @@ class AuditTests(ExtrasCase):
         r = self.shell("check_logins")
         self.assertIn("login needed — GitHub", r.stdout)
         self.assertIn("login needed — SSH key", r.stdout)
+        self.assertNotIn("WARNING", r.stdout)                                   # a note, not a warning
         self.assertNotIn("Codex", r.stdout)
         self.assertNotIn("Claude", r.stdout)
 

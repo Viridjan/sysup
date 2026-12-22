@@ -403,6 +403,16 @@ _fix_stow() {
     fi
 }
 
+# Payload: packages whose files differ from the package (check_package_files).
+_fix_reinstall() {
+    local pk=() x
+    for x in $1; do _pkg_has "$x" && pk+=("$x"); done
+    (( ${#pk[@]} )) || return 1
+    _ask "reinstall ${pk[*]} to restore their files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 1
+    if sudo pacman -S --noconfirm -- "${pk[@]}"; then ok "reinstalled: ${pk[*]}"; else warn "reinstall failed: ${pk[*]}"; return 1; fi
+}
+
 # Payload: the installed package the install transaction conflicted with.
 _fix_conflict() {
     local p="$1"
@@ -4847,7 +4857,8 @@ check_logins() {
     if command -v codex &>/dev/null && [[ ! -f "$HOME/.codex/auth.json" ]]; then need+=("Codex: codex login"); fi
     if command -v vesktop &>/dev/null && [[ ! -d "$HOME/.config/vesktop/sessionData" ]]; then need+=("Vesktop: open it and log in to Discord"); fi
     local m
-    for m in "${need[@]}"; do warn "login needed — $m"; done
+    # A note, not a warning (2026-12-22, user): a missing login is not a fault of the PC.
+    for m in "${need[@]}"; do note "login needed — $m"; done
     (( ${#need[@]} )) || ok "all logins present"
 }
 
@@ -5488,6 +5499,7 @@ check_disk_health() {
 # excluded). Takes minutes, so at most every 60 days; needs root to read all
 # files, so a run without a terminal or sudo ticket waits for the next one.
 _PACCHECK_EVERY=60d
+_PACCHECK_REGEN_RE="'/etc/texmf/tex/generic/config/language\.(dat|def|dat\.lua)'"
 check_package_files() {
     command -v paccheck &>/dev/null || return 0
     _needs_run paccheck "$_PACCHECK_EVERY" || return 0
@@ -5495,18 +5507,21 @@ check_package_files() {
     local out="$STAMP_DIR/paccheck.txt" err="$STAMP_DIR/paccheck.err" n rc=0
     mkdir -p "$STAMP_DIR"
     info "Verifying package files against their sha256 sums (a few minutes, every 60 days)..."
-    # paccheck prints each finding (sha256 mismatch, unreadable file) as a "warning:" line on stderr;
-    # anything else there ("error:", sudo) is not a changed file.
+    # paccheck prints each finding as "pkg: '/path' sha256sum mismatch (…)" (older versions: a "warning:"
+    # prefix); anything else ("error:", sudo) is not a changed file. Files a pacman hook rewrites on purpose
+    # (TeX Live's language.dat/.def/.dat.lua, 71-texlive-language.hook) always differ: left out (2026-12-22, user).
     # shellcheck disable=SC2024  # the report belongs to the user, not root
     sudo paccheck --sha256sum --quiet > "$err" 2>&1 || rc=$?
     if grep -q '^sudo:' "$err"; then warn "package file check needs sudo: $(grep -m1 '^sudo:' "$err")"; return 0; fi
-    grep '^warning:' "$err" > "$out" || true
+    grep -E "^(warning: )?[^ ]+: '/" "$err" | grep -vE "$_PACCHECK_REGEN_RE" > "$out" || true
     n=$(grep -c . "$out" || true)
     if (( n == 0 && rc != 0 )); then
         warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true) — not stamped, runs again next audit"
         return 0
     elif (( n )); then
-        warn "package files: $n changed or unreadable — see $out (reinstall: sudo pacman -S <pkg>)"
+        local pkgs; pkgs=$(sed -E "s/^(warning: )?([^ :]+): .*/\2/" "$out" | sort -u | tr '\n' ' ')
+        warn "package files: $n changed or unreadable in ${pkgs% } (list: $out). A reinstall puts the package's own files back; it is offered at the end."
+        _queue_fix reinstall "${pkgs% }"
     else
         ok "package files match their sha256 sums"
     fi

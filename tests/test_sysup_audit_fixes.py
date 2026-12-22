@@ -184,6 +184,13 @@ echo RC=$rc''')
         self.mock("paccheck", "echo \"warning: zlib: '/usr/lib/libz.so' sha256 digest mismatch\" >&2; exit 1")
         r = self.shell("check_package_files; echo STAMP=$([[ -f $STAMP_DIR/paccheck ]] && echo y)")
         self.assertIn("1 changed or unreadable", r.stdout)
+        # Today's paccheck: no "warning:" prefix; TeX Live's hook-made language files are not findings.
+        self.mock("paccheck", "printf '%s\\n' \"texlive-basic: '/etc/texmf/tex/generic/config/language.def' sha256sum mismatch (expected c3)\" "
+                              "\"zlib: '/usr/lib/libz.so' sha256sum mismatch (expected aa)\" >&2; exit 1")
+        r = self.shell('rm -f "$STAMP_DIR/paccheck"; check_package_files; echo "FIXES ${_FIXES[*]}"')
+        self.assertIn("package files: 1 changed or unreadable in zlib", r.stdout, r.stdout + r.stderr)
+        self.assertIn("FIXES reinstall\tzlib", r.stdout)
+        self.assertNotIn("check failed", r.stdout)
 
     # 16
     def test_greeter_default_needs_jq(self):

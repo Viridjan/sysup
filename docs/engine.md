@@ -105,7 +105,7 @@ Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the a
     backup files; warns only on files new since the last audit, baseline in
     `modified-configs.txt`), `check_dms_owner` (dms.service enabled AND a niri
     spawn), `check_logins` (gh token, SSH key, claude/codex/
-    vesktop credentials — only for installed tools, local checks only).
+    vesktop credentials — only for installed tools, local checks only; a note, not a warning, 2026-12-22, user).
     `sysup --actions lostfiles` runs `pacreport --unowned-files` (~1 min, report).
     `sysup --actions lynis` (2026-11-24): `sudo lynis audit system --quick`, report copied to
     `$STAMP_DIR/lynis-report.dat` (+ `lynis.log`); warnings → warn, prints hardening index + suggestion count.

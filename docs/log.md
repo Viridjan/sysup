@@ -160,3 +160,8 @@ menu: warnings after a multi-step menu run are grouped by the step that raised t
 ## [2026-12-22] ingest | app review opens by itself (user)
 
 audit: no y/N/h question; the kept apps are hidden and `h` toggles them in the list. Logs drop the full countdown.
+
+## [2026-12-22] ingest | package file check and logins (user)
+
+audit: paccheck findings parsed in today's format, TeX Live hook files skipped, reinstall offered. engine: missing logins
+are notes.
