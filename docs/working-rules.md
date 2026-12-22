@@ -7,6 +7,9 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 
 ## Changing the repo
 
+- **Away from Microsoft, Google, Apple and Amazon platforms (2026-12-22, user).** Prefer services that none of them own or
+  host, for the repo too: GitHub (Microsoft) is to be left; where to is still open ([history](history.md)).
+
 - **Lowest maintenance wins.** One person pays the upkeep forever, so compare options by "what must a human do when X
   changes", not by lines of code. Prefer removing a generator to guarding it. When both options carry upkeep, look for a
   third that removes the coupling (the statusline finds plugin paths at runtime, so nothing regenerates them).

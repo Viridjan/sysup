@@ -94,3 +94,7 @@ the safe caches offered. Checked against the Arch wiki page, a cleanup script an
 
 The menu row "Clean caches" is "Cleanup space" and also runs `docker image prune -f` (dangling images only): packages,
 sysup, stow, README.
+
+## [2026-12-22] ingest | leaving big-tech platforms (user)
+
+working-rules: prefer services not owned or hosted by Microsoft, Google, Apple or Amazon; GitHub to be left.
