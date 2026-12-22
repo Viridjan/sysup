@@ -171,8 +171,8 @@ Supply-chain checks (after the June 2026 "Atomic Arch" AUR attack):
   missing, and niri's graphics-memory profile; it says when a reboot is needed.
 - CPU vulnerabilities the kernel reports as unmitigated.
 
-Usage comes from DankMaterialShell (launcher history + per-window focus time in
-`~/.local/state/DankMaterialShell/`). Focus tracking began 2026-10-24, so the
+Usage comes from DMS (launcher history + per-window focus time in
+`~/.local/state/dms/`). Focus tracking began 2026-10-24, so the
 unused check prints its start date until 60 days of history exist. Terminal apps
 are never flagged. Standalone: `python3 scripts/.local/lib/sysup/sysup.py unused PLANDIR [DAYS]`.
 

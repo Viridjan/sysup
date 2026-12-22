@@ -1,4 +1,4 @@
-# DankMaterialShell (DMS / Dux Shell)
+# DMS (Dux Shell, formerly DankMaterialShell)
 
 Which DMS files are generated, how overrides travel, and its IPC.
 
@@ -22,13 +22,13 @@ Related: [niri](niri.md), [stow](stow.md), [kde](kde.md).
   |---|---|---|
   | `layout.kdl`, `alttab.kdl`, `wpblur.kdl` (journal logs "Generated … config at …"), plus `outputs.kdl` as a 0-byte stub | `colors.kdl` (theme change), `outputs.kdl` content (Display panel) | `binds.kdl`, `cursor.kdl`, `windowrules.kdl` |
 
-  The three regenerated files are rebuilt **deterministically from `DankMaterialShell/settings.json`** — after a restart they came back byte-identical to the repo copies, so the export action round-trips them harmlessly. But editing them by hand is pointless: the next DMS start overwrites your edit. The older blanket claim that DMS rewrites its files "within seconds of every session start regardless of content" was too broad — `binds.kdl` and `cursor.kdl` are genuinely untouched.
+  The three regenerated files are rebuilt **deterministically from `dms/settings.json`** — after a restart they came back byte-identical to the repo copies, so the export action round-trips them harmlessly. But editing them by hand is pointless: the next DMS start overwrites your edit. The older blanket claim that DMS rewrites its files "within seconds of every session start regardless of content" was too broad — `binds.kdl` and `cursor.kdl` are genuinely untouched.
 
 ## IPC and settings
 
 DMS actions from keybinds spawn `dms ipc call <target> <fn>` — the `call` subcommand is required (e.g. `dms ipc call powermenu toggle`, `dms ipc call lock lock`). Omitting `call` silently no-ops.
 
-DMS bar and settings-panel state live in `~/.config/DankMaterialShell/settings.json` (stow-symlinked, `DankMaterialShell` package) — e.g. `barConfigs[0].enabled` toggles the top bar (bound to Mod+Shift+Space, so this shouldn't need hand-editing again — see below). `dms ipc call settings set <key> <value>` only supports scalar top-level keys (`SETTINGS_SET_FAILURE`/`Setting Objects and Arrays not supported` for anything nested); array/object fields like `barConfigs` must be hand-edited in `settings.json` directly. Stop `systemctl --user stop dms.service` before editing, then start it again — editing live risks the running shell overwriting your edit on its own next write.
+DMS bar and settings-panel state live in `~/.config/dms/settings.json` (stow-symlinked, `dms` package; named `DankMaterialShell` until 2026-12-22, `_move_dms_config` renames it once per PC) — e.g. `barConfigs[0].enabled` toggles the top bar (bound to Mod+Shift+Space, so this shouldn't need hand-editing again — see below). `dms ipc call settings set <key> <value>` only supports scalar top-level keys (`SETTINGS_SET_FAILURE`/`Setting Objects and Arrays not supported` for anything nested); array/object fields like `barConfigs` must be hand-edited in `settings.json` directly. Stop `systemctl --user stop dms.service` before editing, then start it again — editing live risks the running shell overwriting your edit on its own next write.
 
 The `bar` IPC target's `selector` arg is a type keyword, not the target itself: it must be literally `"id"`, `"name"`, or `"index"`, with the actual match value as the next arg (e.g. `dms ipc call bar toggle "id" "default"` — passing an output name like `"DP-1"` as the selector gives `BAR_INVALID_SELECTOR`).
 

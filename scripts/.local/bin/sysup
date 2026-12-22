@@ -583,7 +583,8 @@ _check_repo_current() {
     # -n, not `| head`: head closing the pipe early SIGPIPEs git → pipefail exit 141.
     info "sysup is $behind commit(s) behind — pulling"
     # DMS rewrites it at every plugin update; two PCs' copies would conflict and stop the run (2026-12-21).
-    git -C "$DOTS_DIR" checkout -q -- 'dotsets/*/DankMaterialShell/.config/DankMaterialShell/plugins.lock.json' 2>/dev/null || true
+    git -C "$DOTS_DIR" checkout -q -- 'dotsets/*/dms/.config/dms/plugins.lock.json' 2>/dev/null || true
+    git -C "$DOTS_DIR" checkout -q -- 'dotsets/*/DankMaterialShell/.config/DankMaterialShell/plugins.lock.json' 2>/dev/null || true   # before the rename
     git -C "$DOTS_DIR" log --oneline -n 10 'HEAD..@{u}' | sed 's/^/    /'
     local id=()
     # A fresh machine has no git identity yet; a rebase needs one for the replayed commits.
@@ -946,6 +947,7 @@ _init_runtime() {
     set -E
     trap _runtime_error ERR
     _move_build_times
+    _move_dms_config
     # Keep an already-granted sudo ticket alive through long upgrades and
     # builds; paru's SudoLoop only covers paru itself. -n never prompts, and
     # the loop holds no stdout so the log tee can still finish on exit.
@@ -1232,6 +1234,36 @@ _move_build_times() {
     [[ -f "$old" && ! -e "$BUILD_TIMES" ]] || return 0
     cp -- "$old" "$BUILD_TIMES" || { warn "could not move build-times.tsv out of the repo"; return 0; }
     git -C "$DOTS_DIR" checkout -q HEAD -- build-times.tsv 2>/dev/null || true
+}
+
+# The DMS settings package was named DankMaterialShell, DMS's name before Dux; Dux reads ~/.config/dms
+# (2026-12-22, user). A pull moves the tracked files to dms/; this moves what git doesn't carry (plugin
+# clones), fixes the plugins' absolute links and relinks the folder, once per PC. Goes with TODO.md.
+_move_dms_config() {
+    local live=$HOME/.config/DankMaterialShell old set new f t
+    [[ -L "$live" ]] || return 0
+    old=$(readlink -m -- "$live")
+    [[ "$old" == "$(readlink -m -- "$DOTS_DIR")"/dotsets/*/DankMaterialShell/.config/DankMaterialShell ]] || return 0
+    set=${old%/DankMaterialShell/.config/DankMaterialShell}
+    new=$set/dms/.config/dms
+    [[ -d "$new" ]] || return 0
+    if [[ -d "$old" ]]; then
+        cp -an -- "$old/." "$new/" || { warn "could not move the DMS plugins into dms/; the next run retries"; return 0; }
+        for f in "$new"/plugins/*; do
+            [[ -L "$f" ]] || continue
+            t=$(readlink -- "$f")
+            [[ "$t" == "$old"/* ]] && ln -sfn -- "$new/${t#"$old"/}" "$f"
+        done
+    fi
+    rm -rf -- "${set:?}/DankMaterialShell"
+    rm -f -- "$live"
+    [[ -L "$HOME/.config/dms" ]] && rm -f -- "$HOME/.config/dms"
+    if stow -d "$set" -t "$HOME" dms; then
+        ok "DMS settings folder renamed to dms"
+        _restart_unit user dms.service "settings folder renamed"
+    else
+        warn "could not link the DMS settings (dms); run: sysup --actions stow-symlinks"
+    fi
 }
 
 # Merge "key<TAB>seconds" lines into BUILD_TIMES: latest wins, sorted, atomic.
@@ -3938,7 +3970,7 @@ install_dms_plugins() {
 # plugins/.repos, linked); ones a package owns are links into /usr/share, upgraded by paru. Their code runs as you,
 # so upstream changes go through the same review as project builds.
 _update_dms_plugins() {
-    local dir=$HOME/.config/DankMaterialShell/plugins p id top out updated=()
+    local dir=$HOME/.config/dms/plugins p id top out updated=()
     command -v dms &>/dev/null && [[ -d "$dir" ]] || return 0
     for p in "$dir"/*/; do
         p=${p%/}; id=${p##*/}
@@ -3966,7 +3998,7 @@ _update_dms_plugins() {
 # in git). The weather widget goes top right, 4 px from the windows' edge and the 38 px bar, on every monitor where it
 # was never moved (2026-12-21, user). DMS rewrites the file from memory, so it is stopped for the edit.
 _place_desktop_widgets() {
-    local f="$HOME/.local/state/DankMaterialShell/session.json" outs new
+    local f="$HOME/.local/state/dms/session.json" outs new
     [[ -f "$f" ]] && command -v niri &>/dev/null && systemctl --user is-active -q dms.service 2>/dev/null || return 0
     outs=$(niri msg -j outputs 2>/dev/null) || return 0
     _widget_positions "$f" "$outs" >/dev/null || return 0   # nothing to place

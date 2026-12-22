@@ -19,7 +19,7 @@ sysup/
       kitty/          → ~/.config/kitty/  (the terminal since 2026-12-21, user: `cursor_trail` animates the cursor, blinking block; replaced Alacritty, now unlisted. `shell_integration no-cursor`: else a beam at the prompt)
       brave/          → /etc/brave/policies/managed/  (Brave managed policy; stow -t /)
       claude/         → ~/.claude/  (settings.json, keybindings.json, statusline.sh + segment scripts)
-      DankMaterialShell/ → ~/.config/DankMaterialShell/
+      dms/            → ~/.config/dms/  (Dux Shell)
       vj_desktop/     → ~/.config/niri/cfg/{display,input,surface-layout}.kdl (profile vj_desktop, renamed from desktop 2026-12-08; ln, not stow)
       fish/           → ~/.config/fish/  (fastfetch logo = vj-logo.txt, set in the fastfetch package, "Vj" in figlet Slant Relief, used as given minus each row's first and last character and with every `_` turned into a space (2026-11-29) — see fish_greeting in config.fish;
                         functions/claude.fish launches the Claude binary directly; the old tmux retry wrapper

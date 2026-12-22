@@ -3397,7 +3397,7 @@ esac''')
         def git(*args):
             subprocess.run(["/usr/bin/git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, args)], check=True, capture_output=True)
         up, repo = self.home / "up", self.home / "Projects/dots"
-        lock = "dotsets/viridjan/DankMaterialShell/.config/DankMaterialShell/plugins.lock.json"
+        lock = "dotsets/viridjan/dms/.config/dms/plugins.lock.json"
         (up / lock).parent.mkdir(parents=True)
         git("init", "-q", "-b", "main", up)
         for text in ("one", "two"):
@@ -3475,6 +3475,29 @@ esac''')
         self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
         self.assertEqual((dots / "build-times.tsv").read_text(), "aur:x\t1\n")
         self.assertEqual((dots / "c").read_text(), "local\n")
+
+    def test_dms_settings_move_to_the_dms_package_once(self):
+        dset = self.home / "Projects/dots/dotsets/viridjan"
+        old, new = dset / "DankMaterialShell/.config/DankMaterialShell", dset / "dms/.config/dms"
+        (old / "plugins/.repos/r/p").mkdir(parents=True)
+        (old / "plugins/p").symlink_to(old / "plugins/.repos/r/p")     # absolute, as DMS writes it
+        (old / "plugins/.repos/r/p/plugin.json").write_text("{}")
+        new.mkdir(parents=True)
+        (new / "settings.json").write_text("repo")
+        (old / "settings.json").write_text("stale")                       # never wins over the repo's
+        (self.home / ".config").mkdir()
+        (self.home / ".config/DankMaterialShell").symlink_to("../Projects/dots/dotsets/viridjan/DankMaterialShell/.config/DankMaterialShell")
+        (self.home / ".config/dms").symlink_to("DankMaterialShell")
+        self.mock("stow", 'printf "%s\\n" "stow $*" >> "$CALLS"; ln -s "$2/dms/.config/dms" "$HOME/.config/dms"')
+        r = self.shell("_move_dms_config; _move_dms_config")
+        self.assertIn("DMS settings folder renamed to dms", r.stdout, r.stdout + r.stderr)
+        self.assertFalse((dset / "DankMaterialShell").exists())
+        self.assertFalse((self.home / ".config/DankMaterialShell").is_symlink())
+        self.assertEqual(os.readlink(new / "plugins/p"), str(new / "plugins/.repos/r/p"))
+        self.assertEqual((new / "plugins/p/plugin.json").read_text(), "{}")
+        self.assertEqual((new / "settings.json").read_text(), "repo")
+        calls = (self.root / "calls").read_text().splitlines()
+        self.assertEqual([c for c in calls if c.startswith("stow")], [f"stow -d {dset} -t {self.home} dms"])   # once
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_build_times_leave_the_repo_and_its_deletion_pulls(self):

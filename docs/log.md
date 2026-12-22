@@ -74,3 +74,8 @@ history: how to get GitHub to drop old commits after a force-push, and where tha
 
 stow: `STOW_APP` leaves an app's settings package out where its app isn't listed (Plancia: no vesktop, VSCodium).
 qt5ct/qt6ct packages, niri's `QT_QPA_PLATFORMTHEME` and Kvantum on niri removed (history, layout, sysup).
+
+## [2026-12-22] ingest | DMS settings package renamed to dms (user)
+
+Dux reads `~/.config/dms`; the package is `dms` now and `_move_dms_config` moves each PC once (plugin clones and their
+links included). dms, layout, sysup, niri, desktop, audit, system, packages, index; stow lists the always-stowed packages.

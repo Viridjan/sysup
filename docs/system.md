@@ -85,7 +85,7 @@ the NVIDIA module must exist for both kernels (`sudo chwd -a -f`). The Surface b
 `vjsurface` installs and boots `linux-surface-lts` when the linux-surface repo ships it,
 otherwise `linux-surface` (generic LTS kernels lack the touch/pen patches). Output mode/VRR is set in `dotsets/viridjan/vj_desktop/.config/niri/cfg/display.kdl`
 (`mode "3440x1440@165"`, VRR omitted entirely = off), which is the **only**
-`output` block in the config tree — DankMaterialShell's auto-detected
+`output` block in the config tree — DMS's auto-detected
 `dms/outputs.kdl` is deliberately **not** included. Include order does not
 save you here: for keyed nodes like `output "NAME"`, niri takes the *first*
 occurrence, so re-adding that include ahead of this file would silently make

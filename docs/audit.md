@@ -90,7 +90,7 @@ interactive `--update --prune` (menu option "Remove unlisted" under Upgrade + in
   rows in `_menu_pick`, nothing pre-marked (2026-12-09, user) and no y/N after it (2026-12-21, user), `_SYSTEM_PKG_RE` matches in their own group, protected skipped; marked paru →
   `_demote_packages` (temp plan dir), flatpak → uninstall; unmarked stay unlisted (offered again; ignoring = `sysup --pkg ignore` or the post-run fix). Unlisted = every explicit package/flatpak
   in no plan list (incl. remove/demote/`ignore.list`); idle = only apps with a
-  visible launcher. Usage = DMS's `~/.local/state/DankMaterialShell/appusage.json`
+  visible launcher. Usage = DMS's `~/.local/state/dms/appusage.json`
   (launcher) + `wellbeing/db` (focused seconds per window app_id, BoltDB read
   by regex). Root is `noatime`, so file access times are useless. Idle verdicts
   wait until wellbeing has DAYS (60) of history (began 2026-10-24); terminal apps

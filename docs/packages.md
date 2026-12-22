@@ -35,7 +35,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
 | any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |
-| `.dms-plugins.list` | DankMaterialShell plugins |
+| `.dms-plugins.list` | DMS plugins |
 | `.install-scripts.list` | Scripts run during bootstrap |
 
 `projects.toml` — `[[repo]]` entries (name + SSH URL) cloned into `~/Projects/` during the `clone_projects` bootstrap phase (missing ones only; without a repo-menu choice every entry only with feature `all-repos` (app sets viridjan, viridjan_light), elsewhere only `sysup` (`default_repos`, 2026-12-08); local `[select] repos` limits which, and adds `owner/name` repos picked in the menu's repo list). Every install/`--update` clones the missing ones too (`clone_projects missing`, 2026-12-13, user), so a deleted clone comes back unless unmarked in the menu; deferred when the `repos` action follows (first run: SSH key first).

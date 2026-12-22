@@ -682,11 +682,11 @@ def effective(repo: Repo, persist=True) -> dict:
 
 
 # ─── Unlisted / unused apps (report only) ────────────────
-# Usage comes from DankMaterialShell, which already records it:
+# Usage comes from DMS (Dux), which already records it:
 #   appusage.json  last launch per desktop ID (DMS launcher only)
 #   wellbeing/db   focused seconds per window app_id per day (all windows)
 
-STATE = Path.home() / ".local/state/DankMaterialShell"
+STATE = Path.home() / ".local/state/dms"
 DAY = re.compile(rb'\{"date":"(\d{4}-\d{2}-\d{2})","active":\d+,"apps":(\{[^{}]*\})\}')
 
 

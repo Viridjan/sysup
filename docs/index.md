@@ -33,7 +33,7 @@ works" holds the details and past decisions needed when changing the repo. [log]
 ## How it works: desktop and apps
 
 - [niri](niri.md): which file to edit, include order and merge traps, window rules, current values
-- [dms](dms.md): DankMaterialShell overrides, generated files, IPC
+- [dms](dms.md): DMS (Dux Shell) overrides, generated files, IPC, plugins
 - [kde](kde.md): Plasma next to niri, Windows 11 look, shortcuts, GTK
 - [machines](machines.md): the PCs and what is special about each, greeter, greetd, `vjsurface`
 - [apps](apps.md): Steam, Brave policy, spell check, Windows VM, Vesktop, WhatSie, kitty, Dux Music

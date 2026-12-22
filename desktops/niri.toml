@@ -1,4 +1,4 @@
-description = "niri with the DankMaterialShell bar and launcher"
+description = "niri with the DMS (Dux Shell) bar and launcher"
 
 [paru]
 install = [

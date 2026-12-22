@@ -9,6 +9,8 @@
 - [ ] After the Surface and Plancia have both run `sysup --update` (2026-12-21 or later): delete `build-times.tsv` from
       the repo, its `.gitattributes` line and `_move_build_times`. Not before: the older sysup stops at a pull that
       deletes a file with local edits.
+- [ ] After the Surface and Plancia have both run `sysup --update` (2026-12-22 or later): delete `_move_dms_config` and the
+      `DankMaterialShell` plugins.lock.json checkout line in `scripts/.local/bin/sysup`, and the test of the move.
 - [ ] Surface and Plancia: the git history was replaced (2026-12-21). Run `sysup --update` in a terminal and accept the forced
       pull. Don't push from there before. Then on both: `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] GitHub Support ticket 5187844 (2026-12-21, https://support.github.com/ticket/5187844): purge the old commits of sysup and its wiki. When it is closed, check that

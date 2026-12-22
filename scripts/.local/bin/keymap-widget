@@ -19,7 +19,7 @@ from pathlib import Path
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
 OUT = CACHE / "keymap-widget" / "keymap.png"
-DMS = CACHE / "DankMaterialShell"
+DMS = CACHE / "dms"
 KITTY = HOME / ".config/kitty/kitty.conf"
 # Key names drawn as symbols (2026-12-20, user): Material Design Icons, fetched once by keymap-drawer
 # (~/.cache/keymap-drawer) and drawn in the text colour.
