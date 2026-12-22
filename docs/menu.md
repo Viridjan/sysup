@@ -87,7 +87,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
   omitted, a phase row only when the phase recorded nothing itself, then the warnings and one
   summary line in words: "1 failed (✗ above) · 2 skipped (– above) · 1 warning to read (above)", only the parts that are not
-  zero, "everything worked" when all are (no ok count, 2026-12-13; words 2026-12-22, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). Unexpected phase
+  zero, "everything worked" when all are (no ok count, 2026-12-13; words 2026-12-22, user), all under one "Warnings / Errors" title (2026-12-14, user: no "Results"). After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase
   failures abort and print a recap through the runtime ERR trap. Never wrap
   the phase invocation in `if` or `||`: that disables errexit for the whole
   call tree, allowing failed keyring operations to be stamped successful.

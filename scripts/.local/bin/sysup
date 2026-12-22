@@ -77,6 +77,7 @@ _die_infected() {
 }
 
 WARNINGS=()
+_WARN_STEP=()   # the menu recap: the step each warning came from
 SYUU_FAIL_DETAIL=""
 
 _SYSUP_SCRIPT=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -5628,6 +5629,7 @@ print_recap() {
         for j in "${!_RESULT_NAMES[@]}"; do
             printf 'R\t%s\t%s\t%s\n' "${_RESULT_NAMES[$j]}" "${_RESULT_STATES[$j]}" "${_RESULT_NOTES[$j]}"
         done >> "$SYSUP_RECAP_FILE"
+        printf 'S\t%s\n' "sysup ${_ARGS:-}" >> "$SYSUP_RECAP_FILE"   # which step the warnings below came from
         for j in "${WARNINGS[@]}"; do printf 'W\t%s\n' "${j//$'\n'/ }"; done >> "$SYSUP_RECAP_FILE"
         return $_FAILED
     fi
@@ -5655,7 +5657,15 @@ _recap_table() {
             "${_RESULT_NOTES[$i]:+  (${_RESULT_NOTES[$i]})}"
     done
     (( ${#_RESULT_NAMES[@]} )) || echo "  (nothing to do)"
-    for w in "${WARNINGS[@]}"; do echo -e "${BYEL}==> WARNING:${NC}${BOLD} $w${NC}"; done
+    # After a menu run of several steps, the warnings under the step they came from (2026-12-22, user:
+    # 5 in the check's report, 10 on screen, with no way to tell).
+    local k last="" many=false
+    for k in "${_WARN_STEP[@]}"; do [[ -z "$last" || "$k" == "$last" ]] || many=true; last=$k; done
+    last=""
+    for k in "${!WARNINGS[@]}"; do
+        if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo -e "${BOLD}  from ${last}:${NC}"; fi
+        echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
+    done
     # Words, not bare counts (2026-12-22, user: "0 skipped · 0 failed · 1 warnings" was unclear).
     local n_warn=${#WARNINGS[@]} sum=() line=""
     (( n_fail )) && sum+=("$n_fail failed (✗ above)")
@@ -5671,13 +5681,14 @@ _recap_table() {
 # The menu's one recap for its child runs (their print_recap wrote FILE); a warning two runs share
 # (reboot needed) shows once.
 _menu_recap() {
-    local kind a b c
-    _RESULT_NAMES=(); _RESULT_STATES=(); _RESULT_NOTES=(); WARNINGS=()
+    local kind a b c step=""
+    _RESULT_NAMES=(); _RESULT_STATES=(); _RESULT_NOTES=(); WARNINGS=(); _WARN_STEP=()
     local -A seen=()
     while IFS=$'\t' read -r kind a b c; do
         case "$kind" in
             R) _RESULT_NAMES+=("$a"); _RESULT_STATES+=("$b"); _RESULT_NOTES+=("$c") ;;
-            W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); } ;;
+            S) step=$a ;;
+            W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); _WARN_STEP+=("$step"); } ;;
         esac
     done < "$1"
     rm -f -- "$1"

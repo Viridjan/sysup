@@ -152,3 +152,7 @@ menu: the unlisted-package fix lists its choices one per line with what each doe
 ## [2026-12-22] ingest | unlisted apps back to one list (user)
 
 menu: the unlisted-app fix is the uninstall picker plus one keep question; logs drop the question countdown.
+
+## [2026-12-22] ingest | menu summary grouped by step (user)
+
+menu: warnings after a multi-step menu run are grouped by the step that raised them.

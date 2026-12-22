@@ -4362,6 +4362,19 @@ _offer_fixes''')
         self.shell(f'_clean_log "{log}"')
         self.assertEqual(log.read_text(), ":: Keep? y    done (12s)\n")
 
+    def test_menu_summary_groups_warnings_by_step(self):
+        f = self.root / "recap"
+        r = self.shell(f'''
+_offer_app_review() {{ :; }}; _warn_to_remove() {{ :; }}; _show_status() {{ :; }}; _warn_reboot() {{ :; }}
+SYSUP_RECAP_FILE="{f}"; _ARGS="--check --deep"; warn a >/dev/null; warn b >/dev/null; print_recap
+WARNINGS=(); _ARGS="--update"; warn b >/dev/null; warn c >/dev/null; print_recap
+unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
+        out = r.stdout[r.stdout.index("Warnings / Errors"):]
+        self.assertIn("  from sysup --check --deep:\n==> WARNING: a\n==> WARNING: b\n  from sysup --update:\n==> WARNING: c\n", out, r.stdout + r.stderr)
+        self.assertIn("3 warnings to read", out)                              # b once
+        r = self.shell(f'SYSUP_RECAP_FILE="{f}"; _ARGS="--check"; _offer_app_review() {{ :; }}; warn a >/dev/null; print_recap; unset SYSUP_RECAP_FILE; _menu_recap "{f}"')
+        self.assertNotIn("from sysup", r.stdout)                              # one step: no heading
+
     def test_cleanup_space_prunes_only_dangling_docker_images(self):
         self.mock("docker", 'printf "%s\\n" "docker $*" >> "$CALLS"; [ "$1 $2" = "image prune" ] && echo "Total reclaimed space: 1.2GB"; exit 0')
         r = self.shell("_docker_prune")
