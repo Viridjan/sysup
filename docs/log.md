@@ -144,3 +144,7 @@ README: each machine with processor, graphics and purpose; each app set and desk
 ## [2026-12-22] ingest | Surface processor (user)
 
 README, machines: the Surface has an i5-1235U.
+
+## [2026-12-22] ingest | unlisted-package question explained (user)
+
+menu: the unlisted-package fix lists its choices one per line with what each does.

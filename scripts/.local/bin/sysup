@@ -254,7 +254,10 @@ _offer_fixes() {
         [[ "$f" == unlisted$'\t'* && ! " ${unl[*]} " == *" ${f#*$'\t'} "* ]] && unl+=("${f#*$'\t'}")
     done
     if (( ${#unl[@]} > 1 )); then
-        _ask "${#unl[@]} unlisted packages: [i]gnore all on this machine / Enter: one by one"
+        # The choices explained once, one per line (2026-12-22, user: the one-line form was unclear and cut off).
+        printf '  %s\n' "${#unl[@]} apps are installed here but no list names them: ${unl[*]}" \
+            "Nothing is uninstalled here (that is \"Remove unlisted\" under Upgrade + install)."
+        _ask "Stop asking about all of them on this PC? [i] / Enter: decide one by one"
         if [[ "$FIX_REPLY" == i ]]; then
             for p in "${unl[@]}"; do
                 src=flatpak; _pkg_has "$p" && src=paru
@@ -392,7 +395,14 @@ _fix_stow() {
 _fix_unlisted() {
     local p="$1" src=flatpak
     _pkg_has "$p" && src=paru
-    _ask "unlisted $src package $p: [a]pp set ${SYSUP_APPS:-?} / [e]very app set / [m]achine ${MACHINE:-?} / [p] only this PC / [i]gnore / [s]kip"
+    printf '  %s\n' "$p is installed ($src) but no list names it. Where should it be listed?" \
+        "a  the app set ${SYSUP_APPS:-?}: every PC using it installs $p (repo file, commit it)" \
+        "e  every app set: every PC installs it (repo files, commit them)" \
+        "m  the machine ${MACHINE:-?}: only PCs with this hardware get it (repo file, commit it)" \
+        "p  only this PC: kept and reinstalled here, not in the repo" \
+        "i  nowhere, stop asking: it stays installed, sysup ignores it on this PC" \
+        "Enter  decide later: asked again on the next run"
+    _ask "$p: a / e / m / p / i, Enter = later"
     case "$FIX_REPLY" in
         a) _py add apps "$src" "$p" "${SYSUP_APPS:-}" && ok "$p → apps/$SYSUP_APPS.toml (commit it)" ;;
         e) _py add all-apps "$src" "$p" && ok "$p → every apps/*.toml (commit them)" ;;
