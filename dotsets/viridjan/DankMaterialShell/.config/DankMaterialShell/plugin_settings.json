@@ -12,12 +12,21 @@
     "enabled": false
   },
   "dankTranslate": {
-    "enabled": false
+    "enabled": true
   },
   "mediaFrame": {
     "enabled": true
   },
   "terminalWeather": {
+    "enabled": true
+  },
+  "dankObsidian": {
+    "enabled": true
+  },
+  "dankGithub": {
+    "enabled": true
+  },
+  "chineseCalendar": {
     "enabled": true
   }
 }

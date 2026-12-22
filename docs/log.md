@@ -44,3 +44,8 @@ the Surface's window width (80%), `SYSUP_SCRIPT`, where `mirror-screen --watch` 
 ## [2026-12-21] ingest | history replaced by one commit
 
 history, TODO.
+
+## [2026-12-22] ingest | DMS plugins
+
+`.dms-plugins.list` gains the plugins installed on the desktop but missing from it: systemMonitorPlus, claudeCodeUsage,
+dankGithub, dankObsidian, niriDS.

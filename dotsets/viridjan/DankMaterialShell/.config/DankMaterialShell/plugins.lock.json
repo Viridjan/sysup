@@ -13,6 +13,14 @@
       "repo": "https://github.com/titeya/dms-claudecode",
       "commit": "d83dd137ee68480b85c733f5920fa24e6f9904b5"
     },
+    "dankGithub": {
+      "repo": "https://github.com/Samoggino/dankGithub",
+      "commit": "7fb9da3b3c5445206f19a6af131b63fa480f48b9"
+    },
+    "dankObsidian": {
+      "repo": "https://github.com/Samoggino/dankObsidian",
+      "commit": "ff7477a97b420a1d69993be554b57d346fcdd2c9"
+    },
     "dankTranslate": {
       "repo": "https://github.com/alcxyz/DankTranslate",
       "commit": "5f7d40b0902985c4990f3da24f373ba28a0e1895"

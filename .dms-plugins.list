@@ -4,10 +4,15 @@
 
 # Monitoring
 amdGpuMonitor
+systemMonitorPlus
+claudeCodeUsage
 
 # Utilities
 chineseCalendar
 dankTranslate
+dankGithub
+dankObsidian
+niriDS
 
 # Desktop widgets: shows keymap-widget's picture (2026-12-21)
 mediaFrame
