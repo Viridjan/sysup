@@ -3404,6 +3404,29 @@ esac''')
         self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
         self.assertEqual((repo / lock).read_text(), "two")
 
+    def test_follow_repo_puts_back_githubs_version_and_keeps_app_files(self):
+        def git(*args):
+            subprocess.run(["/usr/bin/git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, args)], check=True, capture_output=True)
+        up, repo = self.home / "up", self.home / "Projects/dots"
+        prof = "profiles/surface.toml"
+        (up / "profiles").mkdir(parents=True)
+        (up / prof).write_text("github\n")
+        git("init", "-q", "-b", "main", up); git("-C", up, "add", "."); git("-C", up, "commit", "-q", "-m", "one")
+        shutil.rmtree(repo, ignore_errors=True); git("clone", "-q", up, repo)
+        (repo / prof).write_text("edited here\n")
+        (repo / "app-state.json").write_text("{}")
+        (self.bin / "git").unlink(missing_ok=True); (self.bin / "git").symlink_to("/usr/bin/git")
+        self.mock("timeout", 'shift; "$@"')
+        r = self.run_check_raw_cmd('_has_feature() { [[ $1 == follow-repo ]]; }\n_check_repo_current --update; echo DONE\n'
+                                   'check_local_changes; echo "DIFF=$_LOCAL_DIFF"')
+        self.assertEqual((repo / prof).read_text(), "github\n", r.stdout + r.stderr)
+        self.assertTrue((repo / "app-state.json").exists())                      # app files are left alone
+        backups = list((self.home / ".state/dots").glob("follow-repo-*/" + prof))
+        self.assertEqual([b.read_text() for b in backups], ["edited here\n"])
+        self.assertIn("repo: same as GitHub", r.stdout)                          # app-state.json not reported
+        self.assertIn("DIFF=\n", r.stdout)
+        self.assertNotIn("WARNING", r.stdout)
+
     def test_autostash_conflict_does_not_relaunch(self):
         """git pull --rebase --autostash exits 0 when the stash pop conflicts."""
         self.mock("git", '''

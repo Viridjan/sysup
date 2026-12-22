@@ -165,3 +165,8 @@ audit: no y/N/h question; the kept apps are hidden and `h` toggles them in the l
 
 audit: paccheck findings parsed in today's format, TeX Live hook files skipped, reinstall offered. engine: missing logins
 are notes.
+
+## [2026-12-22] ingest | the Surface follows the repo (user)
+
+config, machines: feature `follow-repo` on vj_surface; its repo is reset to GitHub at each run (edits backed up), no saving
+or pushing from it.

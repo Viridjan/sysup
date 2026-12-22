@@ -69,6 +69,10 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
   keyboard layout: profile `keyboard = "layout [variant]"` (default `us intl`; plancia `it`, 2026-12-18) → plan env `SYSUP_KEYBOARD` →
   `_keyboard_layout` (keyboard action + every `--update`, only on a change): `localectl set-x11-keymap` (niri's empty xkb follows it) and, with KDE, `kxkbrc`,
   `no-dev-logins` (plancia, 2026-12-08: `check_logins` skips GitHub, SSH key and Claude),
+  `follow-repo` (vj_surface, 2026-12-22, user: "the repo files should be updated on the Surface, not the other way"):
+  `_follow_repo` at the start of every terminal run backs up this PC's edits of tracked files and local commits
+  (`$STAMP_DIR/follow-repo-<time>/`, branch `sysup-backup-<time>`) and resets the repo to GitHub; files apps create
+  there are not touched or reported; `check_local_changes` is a note; Dotfiles save/push are skipped,
   `no-secure-boot` (plancia, 2026-12-08: Secure Boot stays off — `check_firmware` drops dbx/KEK/db/UEFI CA
   updates, `check_secureboot_certs` skips),
   `all-repos` (viridjan, viridjan_light: every projects.toml repo),

@@ -4,7 +4,8 @@ hostname = "surface"
 # App set (apps/<name>.toml) suggested for this machine; each PC may pick another.
 apps = "viridjan_light"
 # Hardware switches read by sysup (_has_feature).
-features = ["linux-surface"]
+# follow-repo (2026-12-22, user): the repo here always matches GitHub; edits are backed up and put back, nothing is saved from here.
+features = ["linux-surface", "follow-repo"]
 
 [paru]
 install = [

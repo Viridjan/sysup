@@ -579,6 +579,7 @@ _check_repo_current() {
     if ! timeout 15 git -C "$DOTS_DIR" fetch --quiet 2>/dev/null; then
         warn "could not reach the sysup remote — update check skipped"; return 0
     fi
+    _follow_repo "$@"
     local behind unmerged
     behind=$(git -C "$DOTS_DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
     # Files left unmerged by an earlier pull ("Pulling is not possible because you have unmerged files"):
@@ -629,6 +630,31 @@ _check_repo_current() {
         return 0
     fi
     _relaunch_pulled "$@"
+}
+
+# A PC with the follow-repo feature (vj_surface, 2026-12-22, user: "the repo files should be updated on the
+# Surface, not the other way") keeps the repo exactly as GitHub has it: its edits of tracked files and its
+# local commits are backed up ($STAMP_DIR/follow-repo-<time>/, branch sysup-backup-<time>), then the repo is
+# reset to upstream. Files apps create there (untracked) are left alone and not reported.
+_follow_repo() {
+    _has_feature follow-repo || return 0
+    local ts dir f changed ahead
+    changed=$(git -C "$DOTS_DIR" diff --name-only HEAD 2>/dev/null || true)
+    ahead=$(git -C "$DOTS_DIR" rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)
+    [[ -n "$changed" ]] || (( ahead > 0 )) || return 0
+    ts=$(date +%Y%m%d-%H%M%S); dir="$STAMP_DIR/follow-repo-$ts"
+    mkdir -p "$dir" || return 0
+    while IFS= read -r f; do
+        [[ -e "$DOTS_DIR/$f" || -L "$DOTS_DIR/$f" ]] || continue
+        mkdir -p "$(dirname -- "$dir/$f")" && cp -a -- "$DOTS_DIR/$f" "$dir/$f" \
+            || { warn "follow-repo: could not back up $f, the repo is left as it is"; return 0; }
+    done <<< "$changed"
+    (( ahead == 0 )) || git -C "$DOTS_DIR" branch -f "sysup-backup-$ts" HEAD &>/dev/null || true
+    git -C "$DOTS_DIR" reset -q --hard '@{u}' || { warn "follow-repo: could not reset the repo to GitHub's version"; return 0; }
+    ok "repo follows GitHub: this PC's edits put back to GitHub's version${changed:+ (${changed//$'\n'/, })}; backup ${dir/#$HOME/\~}"
+    # The running script may be one of them: start GitHub's.
+    grep -q '^scripts/' <<< "$changed" && _relaunch_pulled "$@"
+    return 0
 }
 
 _relaunch_pulled() {
@@ -5732,6 +5758,10 @@ phase_dotfiles() {
 # changes. Adopt (files that clash with the repo) and the DMS copies are one step, and it runs
 # before anything that writes the repo version over them.
 dotfiles_save() {
+    if _has_feature follow-repo; then
+        _record "dotfiles-save" skip "this PC follows the repo (follow-repo): settings are saved from the desktop"
+        note "this PC follows the repo: its settings are not saved into it"; return 0
+    fi
     local STOW_ADOPT=true
     info "Dotfiles save: saving this PC's settings into the repo"
     dms_export
@@ -5866,6 +5896,10 @@ _selected_action() {
 }
 
 dotfiles_upload() {
+    if _has_feature follow-repo; then
+        _record "dotfiles-upload" skip "this PC follows the repo (follow-repo)"
+        note "this PC follows the repo: nothing is pushed from it"; return 0
+    fi
     if ! $INTERACTIVE; then
         _record "dotfiles-upload" skip "interactive review required"
         return 0
@@ -6048,7 +6082,13 @@ check_local_changes() {
         git -C "$DOTS_DIR" --no-pager diff --no-color --diff-filter=a "$base" -- . ':!build-times.tsv' 2>/dev/null
     } | head -n 3000 > "$_LOCAL_DIFF" || true   # diff exits 1 on changes; head may SIGPIPE it
     mapfile -t files < <(git -C "$DOTS_DIR" diff --name-only "$base" -- . ':!build-times.tsv' 2>/dev/null || true
-                         git -C "$DOTS_DIR" ls-files --others --exclude-standard 2>/dev/null || true)
+                         _has_feature follow-repo || git -C "$DOTS_DIR" ls-files --others --exclude-standard 2>/dev/null || true)
+    if _has_feature follow-repo; then   # nothing goes from here to GitHub: no diff in the report, no warning
+        rm -f "$_LOCAL_DIFF"; _LOCAL_DIFF=""
+        if (( ${#files[@]} )); then note "repo: ${#files[@]} file(s) edited here; the next update puts back GitHub's version (follow-repo)"
+        else ok "repo: same as GitHub"; fi
+        return 0
+    fi
     if (( ${#files[@]} )); then
         printf '    %s\n' "${files[@]}"
         names=$(printf '%s, ' "${files[@]:0:5}"); names=${names%, }

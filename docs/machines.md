@@ -9,7 +9,7 @@ Related: [setup](setup.md), [config](config.md), [engine](engine.md), [troublesh
 | Machine | Hardware | App set | Special |
 |---|---|---|---|
 | `vj_desktop` | tower: Core i5-13400F, Radeon RX 6700 XT 12 GB, 31 GiB RAM, 3440x1440 at 165 Hz | `viridjan` | the main PC: niri + KDE, the only one with local AI, VR and the Windows VM; receives the reports |
-| `vj_surface` | Surface Pro 9: Intel Core i5-1235U (2 performance + 8 efficiency cores, 12 threads), Iris Xe | `viridjan_light` | the portable one: linux-surface kernel, GRUB, touch and pen, screen rotation |
+| `vj_surface` | Surface Pro 9: Intel Core i5-1235U (2 performance + 8 efficiency cores, 12 threads), Iris Xe | `viridjan_light` | the portable one: linux-surface kernel, GRUB, touch and pen, screen rotation; follows the repo (`follow-repo`): its own edits are put back, settings are saved from the desktop |
 | `plancia` | tower: Ryzen 9 7900X (+ its iGPU), GeForce RTX 4070 SUPER | `plancia` | office and design (documents, graphics, CAD): Italian keyboard, NVIDIA setup; can't push to GitHub |
 
 - **Desktop.** ROCm doesn't list its GPU (gfx1031): tools need `HSA_OVERRIDE_GFX_VERSION=10.3.0`; ollama's drop-in sets it ([ai-tools](ai-tools.md)). VRR stays off,
