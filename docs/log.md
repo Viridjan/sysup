@@ -207,4 +207,4 @@ dms: `dw_weather` `forecastDays` 3 → 5.
 
 ## [2026-12-22] ingest | weather widget taller (user)
 
-dms: weather widget 380 px tall (was 320); sysup grows the old default size, keeps one moved by hand.
+dms: weather widget 440 px tall (was 320, then 380); sysup grows the old default sizes, keeps one moved by hand.
