@@ -12,6 +12,11 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
   the Shift+Tab overlay lag, 2026-11-21) and `Controller_CheckGuideButton "0"` in each
   `localconfig.vdf`. Skipped while Steam runs (it rewrites both on exit).
 
+- **UE4SS mods under Proton (2026-12-22, works on vj_desktop):** Unreal games take Lua mods through UE4SS: its
+  release zip (`dwmapi.dll` + `ue4ss/`) goes into `<game>/<Game>/Binaries/Win64`, the mod into `ue4ss/Mods/` (`mods.txt`
+  or `enabled.txt`), and the game's launch option `WINEDLLOVERRIDES="dwmapi=n,b" %command%` loads it. Done by hand per
+  game (Queen's Domain: QDCompass from Nexus, UE4SS v4.0.0); Verify integrity of game files undoes it.
+
 ## Brave
 
 - **Brave policy package (`brave/`, added 2026-10-11).** Stowed to `/` by the

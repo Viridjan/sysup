@@ -196,3 +196,7 @@ niri: where middle-click paste is turned off (niri, KWin, kitty, GTK settings.in
 ## [2026-12-22] ingest | kitty links focus the browser (user)
 
 apps: kitty's `open_url_with open-url` focuses the default browser after opening a link; Brave is Wayland, no middle-click paste.
+
+## [2026-12-22] ingest | UE4SS mods under Proton
+
+apps: how a UE4SS Lua mod runs in a Proton game (works with UE4SS v4.0.0, proton-cachyos).
