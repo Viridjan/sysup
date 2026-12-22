@@ -73,6 +73,13 @@ On 2026-12-21 (user) the whole history, the wiki's too, was replaced by one comm
 Commits here use the GitHub noreply address (`git config user.email` in the repo). The other PCs' next `sysup --update` offers to force the pull: accept.
 Never push from a clone that still has the old history.
 
+**A force-push doesn't remove old commits from GitHub:** they stay readable by SHA (web, API, `git fetch <sha>`) until
+GitHub Support clears its cached views and runs garbage collection. Ask at support.github.com → Repositories → "Clear
+cached views with our Virtual Agent" (not the "Deletes" form: that deletes the repository); give the old commit URLs,
+say they hold personal data and that there are no forks or pull requests, and name the wiki repository separately.
+Check afterwards with `gh api repos/Viridjan/sysup/commits/<old sha>` (422 = gone) and a `git fetch` of an old wiki SHA.
+2026-12-22: the repository's old commits are gone; the wiki's were still fetchable, asked again (open in [TODO](../TODO.md)).
+
 1. `git bundle create <file> --all` as a backup, outside the repo.
 2. `git rm -r --cached <paths>` and ignore entries, commit.
 3. `git filter-repo --force --path <each> --invert-paths`. It asks about a "continuation" when it ran before

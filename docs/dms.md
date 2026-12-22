@@ -32,6 +32,13 @@ DMS bar and settings-panel state live in `~/.config/DankMaterialShell/settings.j
 
 The `bar` IPC target's `selector` arg is a type keyword, not the target itself: it must be literally `"id"`, `"name"`, or `"index"`, with the actual match value as the next arg (e.g. `dms ipc call bar toggle "id" "default"` — passing an output name like `"DP-1"` as the selector gives `BAR_INVALID_SELECTOR`).
 
+## Plugins (2026-12-22)
+
+`.dms-plugins.list` names every plugin from the DMS registry that this setup uses; the dms-plugins action installs the
+missing ones and every `--update` updates them (`_update_dms_plugins`, changes reviewed). Install a new one, then add
+its ID (`dms plugins list`) to the list. `terminalWeather` is not in it: it is our copy, tracked in the settings folder.
+Enabled or not is in `plugin_settings.json`, the versions in `plugins.lock.json`.
+
 ## Desktop widgets and the bar's monitor (2026-12-21, user)
 
 - `settings.json` `desktopWidgetInstances` (shared): `dw_weather` on every PC, `dw_keymap` on `DP-1` (the desktop's
@@ -41,7 +48,7 @@ The `bar` IPC target's `selector` arg is a type keyword, not the target itself: 
 - **Weather** is `plugins/terminalWeather`, our recoloured copy of Dux's DankDesktopWeather (MIT) and the one plugin
   folder in git (`.gitignore` there). The colours are fixed values (kitty's Nord) and it does not follow upstream: when a
   Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`.
-- **Keymap** is the `mediaFrame` plugin (`.dms-plugins.list`) showing the picture from `keymap-widget` ([niri](niri.md)).
+- **Keymap** is the `mediaFrame` plugin showing the picture from `keymap-widget` ([niri](niri.md)).
 - **City:** `useAutoLocation` is off (shared); the city is per PC (`session.json`, never in git). A PC where none was
   picked shows Dux's default, New York.
 - **The bar is only on the main monitor:** `barConfigs[0].screenPreferences` = `GF340C` (the desktop's monitor by

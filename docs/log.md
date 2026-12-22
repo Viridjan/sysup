@@ -65,3 +65,7 @@ and `system_update` notes left audit and packages.
 ## [2026-12-22] ingest | old firewall mentions removed (user)
 
 Every mention is gone from code, tests and pages; its `/etc` folder left the `[obsolete] paths`.
+
+## [2026-12-22] ingest | GitHub's cached commits, DMS plugins
+
+history: how to get GitHub to drop old commits after a force-push, and where that stands. dms: a Plugins section.
