@@ -77,6 +77,7 @@ _die_infected() {
 }
 
 WARNINGS=()
+_UNLISTED_NEW=()   # unlisted apps the app review offers (from the fixes)
 _WARN_STEP=()   # the menu recap: the step each warning came from
 SYUU_FAIL_DETAIL=""
 
@@ -248,38 +249,14 @@ _offer_fixes() {
     _banner "$CYN" "Fixes (${#_FIXES[@]}) — Enter skips"
     local f fixed=0 left=0 p src
     local -A seen=()
-    # Unlisted apps: one list to mark what to uninstall, the rest can stay without being asked again
-    # (2026-12-22, user: a question per app was unclear; the list picker is the way). The picker is
-    # prune_unlisted itself, so uninstalling still goes only through it.
-    local unl=() rows="" keep=()
+    # Unlisted apps go into the app review, one list for keep or uninstall (2026-12-22, user: two lists
+    # did the same thing).
+    _UNLISTED_NEW=()
     for f in "${_FIXES[@]}"; do
         [[ "$f" == unlisted$'\t'* ]] || continue
         seen["$f"]=1
-        [[ " ${unl[*]} " == *" ${f#*$'\t'} "* ]] || unl+=("${f#*$'\t'}")
+        [[ " ${_UNLISTED_NEW[*]} " == *" ${f#*$'\t'} "* ]] || _UNLISTED_NEW+=("${f#*$'\t'}")
     done
-    if (( ${#unl[@]} )); then
-        for p in "${unl[@]}"; do
-            src=flatpak; _pkg_has "$p" && src=paru
-            rows+="$src"$'\t'"$p"$'\n'
-        done
-        note "${#unl[@]} app(s) installed here that no list names: ${unl[*]}. Mark the ones to uninstall; the others stay."
-        prune_unlisted "${rows%$'\n'}"
-        for p in "${unl[@]}"; do
-            _pkg_has "$p" || flatpak info "$p" &>/dev/null && keep+=("$p")
-        done
-        if (( ${#keep[@]} )); then
-            _ask "Keep ${keep[*]} on this PC and stop asking about them? [y/N]"
-            if [[ "$FIX_REPLY" == y ]]; then
-                for p in "${keep[@]}"; do
-                    src=flatpak; _pkg_has "$p" && src=paru
-                    _py add ignore "$src" "$p" >/dev/null && fixed=$((fixed + 1))
-                done
-                ok "kept and no longer asked about on this PC: ${keep[*]}"
-            else
-                left=$((left + ${#keep[@]}))
-            fi
-        fi
-    fi
     for f in "${_FIXES[@]}"; do
         [[ -v seen["$f"] ]] && continue
         seen["$f"]=1
@@ -310,6 +287,15 @@ prune_unlisted() {
         rows=$(_py unlisted "$SYSUP_PLAN_DIR") || { _failw prune-unlisted "cannot list unlisted apps"; return 0; }
     fi
     [[ -n "$rows" ]] || { ok "no unlisted apps"; return 0; }
+    # Marked "uninstall" in an app review: removed now, not offered a second time (2026-12-22, user).
+    local marked=() p
+    for p in $(_py review-pending 2>/dev/null || true); do
+        _is_protected "$p" && continue
+        if _pkg_has "$p"; then marked+=("paru:$p"); else marked+=("flatpak:$p"); fi
+        rows=$(awk -F'\t' -v a="$p" '$2 != a' <<< "$rows")
+    done
+    (( ${#marked[@]} == 0 )) || _uninstall_apps "${marked[@]}"
+    [[ -n "$rows" ]] || return 0
     # Rows: key (src:name), display, preview arg. Two groups: apps, then system.
     input=$(while IFS=$'\t' read -r src name; do
                 _is_protected "$name" && continue
@@ -328,12 +314,18 @@ prune_unlisted() {
     done <<< "$input"
     (( ${#pick[@]} )) || { note "nothing marked, nothing changed"; return 0; }
     # No y/N after the picker (2026-12-21, user): nothing is pre-marked, so the marks are the answer.
-    _ok_items "uninstalling" "${pick[@]#*:}"
-    local plan; plan=$(mktemp -d) || return 0
-    for n in "${pick[@]}"; do [[ "$n" == paru:* ]] && printf '%s\n' "${n#paru:}"; done > "$plan/paru-demote.list"
+    _uninstall_apps "${pick[@]}"
+}
+# SRC:NAME…: pacman packages demoted and removed only when nothing needs them, flatpaks uninstalled.
+# The one place apps are uninstalled: Remove unlisted and the app review's r marks.
+_uninstall_apps() {
+    local n plan
+    _ok_items "uninstalling" "${@#*:}"
+    plan=$(mktemp -d) || return 0
+    for n in "$@"; do [[ "$n" == paru:* ]] && printf '%s\n' "${n#paru:}"; done > "$plan/paru-demote.list"
     SYSUP_PLAN_DIR="$plan" _demote_packages
     rm -rf -- "$plan"
-    for n in "${pick[@]}"; do
+    for n in "$@"; do
         [[ "$n" == flatpak:* ]] || continue
         flatpak uninstall -y --noninteractive -- "${n#flatpak:}" && ok "uninstalled: ${n#flatpak:}" \
             || warn "flatpak uninstall failed: ${n#flatpak:}"
@@ -4909,12 +4901,18 @@ _review_mark() {   # FILE APP MARK: the same mark twice clears it
         "$1" > "$1.new" && mv -f "$1.new" "$1"
 }
 _offer_app_review() {
-    ${_SCORES_SHOWN:-false} && _can_ask && command -v fzf &>/dev/null || return 0
-    _SCORES_SHOWN=false
-    local f app mark label rows kept todo
-    if ! rows=$(_py score-rows) || [[ -z "$rows" ]]; then
-        warn "app review: could not read the apps"; return 0
+    { ${_SCORES_SHOWN:-false} || (( ${#_UNLISTED_NEW[@]} )); } && _can_ask && command -v fzf &>/dev/null || return 0
+    local f app mark label rows="" kept todo u src gone=() new=() p
+    if ${_SCORES_SHOWN:-false} && { ! rows=$(_py score-rows) || [[ -z "$rows" ]]; }; then
+        warn "app review: could not read the apps"; rows=""
     fi
+    _SCORES_SHOWN=false
+    # Apps no list names come first, marked "new" (the unlisted check).
+    for u in "${_UNLISTED_NEW[@]}"; do
+        grep -q "^$u"$'\t' <<< "$rows" && rows=$(grep -v "^$u"$'\t' <<< "$rows")
+        rows=$u$'\t\t'"  new  $u  (in no package list)"${rows:+$'\n'}$rows
+    done
+    [[ -n "$rows" ]] || return 0
     # Opens by itself (2026-12-22, user: no question first). Apps already marked to keep are hidden; h shows
     # or hides them. Hidden = the ones kept when it opened, so an app marked k now stays in view.
     f=$(mktemp) || return 0
@@ -4924,7 +4922,7 @@ _offer_app_review() {
     if ! ( export -f _review_show _review_mark _review_toggle
              _review_show "$f" "$f.hidden" | fzf "${_MENU_FZF[@]}" --no-multi --height=80% --with-shell='bash -c' \
                  --header="App review: $todo to review, $(grep -c . <<< "$kept" || true) kept and hidden
-r: to remove   k: to keep   (again: clear)   h: show/hide the kept   Enter: save   q: cancel" \
+r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   Enter: save   q: cancel" \
                  --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f' '$f.hidden')+down" \
                  --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f' '$f.hidden')+down" \
                  --bind="h:execute-silent(_review_toggle '$f.hidden')+reload-sync(_review_show '$f' '$f.hidden')" >/dev/null ); then
@@ -4940,7 +4938,20 @@ r: to remove   k: to keep   (again: clear)   h: show/hide the kept   Enter: save
         else
             warn "app review: could not save the choices"
         fi
+        # The new (unlisted) ones: k also stops the unlisted check asking; r uninstalls now, except in a
+        # check (checks uninstall nothing, 2026-12-14): there the next Upgrade + install does it.
+        for u in "${_UNLISTED_NEW[@]}"; do
+            mark=$(awk -F'\t' -v a="$u" '$1 == a { print $2 }' "$f")
+            src=flatpak; _pkg_has "$u" && src=paru
+            case "$mark" in
+                keep)   _py add ignore "$src" "$u" >/dev/null || warn "app review: could not stop asking about $u" ;;
+                remove) if ${_CHECK_ONLY:-false}; then new+=("$u"); else gone+=("$src:$u"); fi ;;
+            esac
+        done
+        (( ${#gone[@]} == 0 )) || _uninstall_apps "${gone[@]}"
+        (( ${#new[@]} == 0 )) || note "marked to uninstall, done by the next Upgrade + install: ${new[*]}"
     fi
+    _UNLISTED_NEW=()
     rm -f "$f" "$f.new" "$f.hidden" "$f.hidden.off"
 }
 

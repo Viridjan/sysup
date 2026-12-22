@@ -71,9 +71,8 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   backups in `$STAMP_DIR/fix-backup-*`), unlisted package (`sysup.py add`
   apps|all-apps|machine|local|ignore), install conflict (`_conflict_names`
   → `-Rdd` + retry), failed AUR build (log in `$STAMP_DIR/paru-fail.log`,
-  retry), pending pacnew. Unlisted apps (2026-12-22, user: a question per app was unclear and cut off): one list, the
-  Remove unlisted picker (`prune_unlisted`), to mark the ones to uninstall; then one question for the rest, "Keep … on this
-  PC and stop asking?" (y = local `[ignored]`). Listing an app in an app set or machine file is `sysup --pkg`. To be asked
+  retry), pending pacnew. Unlisted apps (2026-12-22, user: one list for keep or uninstall) are not a fix of their own:
+  `_offer_fixes` hands them to the app review (`_UNLISTED_NEW`), where they come first, marked "new". Listing an app in an app set or machine file is `sysup --pkg`. To be asked
   again about an ignored app, delete it from `[ignored]` in `~/.config/sysup/config.toml`. Exit status is unchanged by fixes. New kind =
   `_fix_<kind>` + a `_queue_fix` call; prompts inside a `while read` loop must
   read the loop from another fd. Before any run with a terminal,

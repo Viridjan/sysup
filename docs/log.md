@@ -170,3 +170,8 @@ are notes.
 
 config, machines: feature `follow-repo` on vj_surface; its repo is reset to GitHub at each run (edits backed up), no saving
 or pushing from it.
+
+## [2026-12-22] ingest | one list for keep or uninstall (user)
+
+audit, menu: unlisted apps join the app review; r uninstalls (a check defers it to the next update), k keeps and stops
+asking; Remove unlisted uninstalls already-marked apps without offering them again.

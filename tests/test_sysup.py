@@ -3323,15 +3323,6 @@ esac''')
         self.assertTrue((self.home / "config file").exists())
         self.assertNotIn("Fixes (", r.stdout)
 
-    def test_unlisted_kept_ones_are_ignored_with_one_answer(self):
-        self.mock("pacman", '[[ "$1" == -Qq ]] && echo "$3"')
-        r = self.answer('_py() { echo "PY $*" >> "$CALLS"; }\n'
-                        '_queue_fix unlisted aa\n_queue_fix unlisted bb\n_offer_fixes\n', "y\n")
-        calls = Path(self.env["CALLS"]).read_text()
-        self.assertIn("PY add ignore paru aa", calls, r.stdout + r.stderr)
-        self.assertIn("PY add ignore paru bb", calls)
-        self.assertIn("2 applied, 0 left", r.stdout)
-
     def test_conflict_names_only_installed_exact(self):
         log = self.root / "log"
         log.write_text(":: foo-bin-1.2-1 and foo-1.0-1 are in conflict\n"
@@ -4362,22 +4353,26 @@ class MaintenanceCheckTests(FixtureCase):
         conf.write_text("[options]\n#[community]\n[extra]\n")
         self.assertIn("no removed Arch repositories", self.shell("check_old_repos").stdout)
 
-    def test_unlisted_apps_get_one_uninstall_list_then_one_keep_question(self):
-        r = self.shell('''
-_can_ask() { return 0; }
-_pkg_has() { [[ $1 == alacritty || $1 == go ]]; }
-flatpak() { return 1; }
-prune_unlisted() { printf 'PICKER<%s>\\n' "$1"; }
-_ask() { echo "ASK $1"; FIX_REPLY=y; }
-_py() { echo "PY $*" >> "$HOME/py"; }
-_queue_fix unlisted alacritty; _queue_fix unlisted go; _queue_fix unlisted gone
-_offer_fixes''')
-        out = r.stdout
-        self.assertIn("PICKER<paru\talacritty\nparu\tgo\nflatpak\tgone>", out, out + r.stderr)   # one list for all
-        self.assertIn("ASK Keep alacritty go on this PC and stop asking about them? [y/N]", out)  # gone was uninstalled
-        self.assertEqual((self.home / "py").read_text(), "PY add ignore paru alacritty\nPY add ignore paru go\n")
-        self.assertNotIn("[a]pp set", out)
-        self.assertEqual(out.count("ASK "), 1)
+    def test_unlisted_apps_are_in_the_app_review_one_step(self):
+        for check, want in (("false", "UNINSTALL paru:go"), ("true", "done by the next Upgrade + install: go")):
+            (self.home / "py").unlink(missing_ok=True)
+            r = self.shell(f'''
+_can_ask() {{ return 0; }}; _CHECK_ONLY={check}
+_pkg_has() {{ [[ $1 == alacritty || $1 == go ]]; }}
+_ask() {{ echo "ASK $1"; FIX_REPLY=y; }}
+_py() {{ echo "PY $*" >> "$HOME/py"; }}
+_uninstall_apps() {{ echo "UNINSTALL $*"; }}
+fzf() {{ cat > "$HOME/shown"; _review_mark "$f" alacritty keep; _review_mark "$f" go remove; }}
+_queue_fix unlisted alacritty; _queue_fix unlisted go
+_offer_fixes; _offer_app_review''')
+            out = r.stdout
+            self.assertNotIn("ASK", out, out + r.stderr)                               # no question, one list
+            self.assertIn("new  go  (in no package list)", (self.home / "shown").read_text())
+            self.assertIn(want, out)
+            py = (self.home / "py").read_text()
+            self.assertIn("PY review-save", py)
+            self.assertIn("PY add ignore paru alacritty", py)                        # k: stop asking
+            self.assertEqual(check == "false", "UNINSTALL" in out)                   # a check uninstalls nothing
 
     def test_logs_lose_the_question_countdown(self):
         log = self.root / "log"
