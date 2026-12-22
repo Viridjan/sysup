@@ -62,6 +62,6 @@ repeating them. stow.md's command comments describe what each command does, with
 `--adopt` default, `--dry-run`, post-install checklist and `SKIP_PHASES` mistake are rows in history; the firewall
 and `system_update` notes left audit and packages.
 
-## [2026-12-22] ingest | no more OpenSnitch mentions (user)
+## [2026-12-22] ingest | old firewall mentions removed (user)
 
-Every mention is gone from code, tests and pages; `/etc/opensnitchd` left the `[obsolete] paths`.
+Every mention is gone from code, tests and pages; its `/etc` folder left the `[obsolete] paths`.
