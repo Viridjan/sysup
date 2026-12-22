@@ -11,6 +11,6 @@
       deletes a file with local edits.
 - [ ] Surface and Plancia: the git history was replaced (2026-12-21). Run `sysup --update` in a terminal and accept the forced
       pull. Don't push from there before. Then on both: `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
-- [ ] GitHub Support ticket (2026-12-21): purge the old commits of sysup and its wiki. When it is closed, check that
+- [ ] GitHub Support ticket 5187844 (2026-12-21, https://support.github.com/ticket/5187844): purge the old commits of sysup and its wiki. When it is closed, check that
       `gh api repos/Viridjan/sysup/commits/c357cca7fe170074bdea9253eee197561b2461b2` answers 404, then delete
       `~/sysup-history-backup-20261221` on the desktop (after the Surface and Plancia did their forced pull).
