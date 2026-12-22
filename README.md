@@ -7,9 +7,9 @@ Each PC is set up from three choices, made once with `sysup --first-run` and kep
 
 | Machine | Processor | Graphics | What it is for |
 |---|---|---|---|
-| **vj_desktop** | Intel Core i5-13400F | AMD Radeon RX 6700 XT (12 GB) | The main PC: everything, including local AI, VR and a Windows VM, on a 3440x1440 165 Hz screen. It also receives the reports the other PCs send. |
-| **vj_surface** | Intel Core i5-1235U (12th gen, Surface Pro 9) | Intel Iris Xe | The portable one: a tablet with touch and pen, for the same work away from the desk, without the heavy tools. Runs the linux-surface kernel. |
-| **plancia** | AMD Ryzen 9 7900X | NVIDIA GeForce RTX 4070 SUPER | An office and design PC: documents, graphics, presentations and CAD. Italian keyboard, no developer logins (its changes come back through its reports). |
+| **vj_desktop** | Intel Core i5-13400F | AMD Radeon RX 6700 XT (12 GB) | A tower, the main PC: everything, including local AI, VR and a Windows VM, on a 3440x1440 165 Hz screen. It also receives the reports the other PCs send. |
+| **vj_surface** | Intel Core i5-1235U (12th gen) | Intel Iris Xe | A Surface Pro 9, the portable one: a tablet with touch and pen, for the same work away from the desk, without the heavy tools. Runs the linux-surface kernel. |
+| **plancia** | AMD Ryzen 9 7900X | NVIDIA GeForce RTX 4070 SUPER | A tower for office and design: documents, graphics, presentations and CAD. Italian keyboard, no developer logins (its changes come back through its reports). |
 
 **2. App set** (`apps/`): the programs wanted on it, independent of the hardware.
 
