@@ -4358,7 +4358,7 @@ _offer_fixes''')
 
     def test_logs_lose_the_question_countdown(self):
         log = self.root / "log"
-        log.write_text(":: Keep? \x1b7\x1b8(30s) \x1b8(29s) \x1b8y    done (12s)\n")
+        log.write_text(":: Keep? \x1b7\x1b8\x1b[K(30s) \x1b8\x1b[K(29s) \x1b8\x1b[Ky    done (12s)\n")   # as _ask prints it
         self.shell(f'_clean_log "{log}"')
         self.assertEqual(log.read_text(), ":: Keep? y    done (12s)\n")
 

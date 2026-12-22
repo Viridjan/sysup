@@ -1354,7 +1354,7 @@ _paru() {
 _clean_log() {
     [[ -f "$1" ]] || return 0
     # \e7/\e8 and the "(30s) (29s)…" of _ask's countdown (2026-12-22: they filled the reports).
-    sed -i -E -e 's/\x1b8\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
+    sed -i -E -e 's/\x1b8\x1b\[K\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
         -e 's/\r$//' -e 's/.*\r//' -- "$1"
 }
 
@@ -4861,7 +4861,12 @@ check_app_scores() {
 # After the results: mark apps "to remove" (dropped from this machine's install list; the next
 # update offers to uninstall them) or "to keep" (left out of the evaluator and the unused check).
 # _review_show and _review_mark run inside fzf, on FILE = app, mark, label rows.
-_review_show() { awk -F'\t' '{ printf "%s\t%-9s %s\n", $1, $2, $3 }' "$1"; }
+# FILE [HIDDEN]: the rows; the apps listed in HIDDEN are left out while HIDDEN exists (h toggles it).
+_review_show() {
+    awk -F'\t' 'FILENAME != ARGV[ARGC-1] { hide[$0] = 1; next } !($1 in hide) { printf "%s\t%-9s %s\n", $1, $2, $3 }' \
+        ${2:+$(test -e "$2" && echo "$2")} "$1"
+}
+_review_toggle() { if [[ -e "$1" ]]; then mv -f -- "$1" "$1.off"; else mv -f -- "$1.off" "$1"; fi; }
 _review_mark() {   # FILE APP MARK: the same mark twice clears it
     APP="$2" MARK="$3" awk -F'\t' -v OFS='\t' '$1 == ENVIRON["APP"] { $2 = ($2 == ENVIRON["MARK"] ? "" : ENVIRON["MARK"]) } 1' \
         "$1" > "$1.new" && mv -f "$1.new" "$1"
@@ -4873,22 +4878,19 @@ _offer_app_review() {
     if ! rows=$(_py score-rows) || [[ -z "$rows" ]]; then
         warn "app review: could not read the apps"; return 0
     fi
-    # Apps marked to keep are hidden: y reviews the others, h the hidden ones.
-    kept=$(awk -F'\t' '$2 == "keep"' <<< "$rows"); todo=$(awk -F'\t' '$2 != "keep"' <<< "$rows")
-    _ask "App review: $(grep -c . <<< "$todo" || true) to review, $(grep -c . <<< "$kept" || true) marked to keep (hidden). Review? [y/N/h = show hidden]"
-    case "$FIX_REPLY" in
-        y) rows=$todo ;;
-        h) rows=$kept ;;
-        *) return 0 ;;
-    esac
-    [[ -n "$rows" ]] || { note "app review: no apps in that list"; return 0; }
+    # Opens by itself (2026-12-22, user: no question first). Apps already marked to keep are hidden; h shows
+    # or hides them. Hidden = the ones kept when it opened, so an app marked k now stays in view.
     f=$(mktemp) || return 0
     printf '%s\n' "$rows" > "$f"
-    if ! ( export -f _review_show _review_mark
-             _review_show "$f" | fzf "${_MENU_FZF[@]}" --no-multi --height=80% --with-shell='bash -c' \
-                 --header='r: to remove   k: to keep   (again: clear)   Enter: save   q: cancel' \
-                 --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f')+down" \
-                 --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f')+down" >/dev/null ); then
+    kept=$(awk -F'\t' '$2 == "keep" { print $1 }' "$f"); todo=$(awk -F'\t' '$2 != "keep"' "$f" | grep -c . || true)
+    printf '%s\n' "$kept" | grep . > "$f.hidden" || true
+    if ! ( export -f _review_show _review_mark _review_toggle
+             _review_show "$f" "$f.hidden" | fzf "${_MENU_FZF[@]}" --no-multi --height=80% --with-shell='bash -c' \
+                 --header="App review: $todo to review, $(grep -c . <<< "$kept" || true) kept and hidden
+r: to remove   k: to keep   (again: clear)   h: show/hide the kept   Enter: save   q: cancel" \
+                 --bind="r:execute-silent(_review_mark '$f' {1} remove)+reload-sync(_review_show '$f' '$f.hidden')+down" \
+                 --bind="k:execute-silent(_review_mark '$f' {1} keep)+reload-sync(_review_show '$f' '$f.hidden')+down" \
+                 --bind="h:execute-silent(_review_toggle '$f.hidden')+reload-sync(_review_show '$f' '$f.hidden')" >/dev/null ); then
         note "app review: nothing changed"
     else
         while IFS=$'\t' read -r app mark label; do
@@ -4902,7 +4904,7 @@ _offer_app_review() {
             warn "app review: could not save the choices"
         fi
     fi
-    rm -f "$f" "$f.new"
+    rm -f "$f" "$f.new" "$f.hidden" "$f.hidden.off"
 }
 
 # Checks uninstall nothing (2026-12-14, user): name the apps marked to remove that are still

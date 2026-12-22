@@ -156,3 +156,7 @@ menu: the unlisted-app fix is the uninstall picker plus one keep question; logs 
 ## [2026-12-22] ingest | menu summary grouped by step (user)
 
 menu: warnings after a multi-step menu run are grouped by the step that raised them.
+
+## [2026-12-22] ingest | app review opens by itself (user)
+
+audit: no y/N/h question; the kept apps are hidden and `h` toggles them in the list. Logs drop the full countdown.

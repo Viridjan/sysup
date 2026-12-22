@@ -81,7 +81,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; `[y/N/h]`: y = apps not marked to keep, h = the kept (hidden) ones; keys r/k edit a rows file, `_review_mark`) → `review-save`:
+  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); the apps kept when it opens are hidden, h shows/hides them in the same list; keys r/k edit a rows file, `_review_mark`) → `review-save`:
   to remove = local `[paru]/[flatpak] remove` (so prune-unlisted offers it; protected → kept), to keep = `[evaluator] ignore`, on top of the layers' `[evaluator] keep`
   (out of the scores and the unused check). Every report shows both near the top (`review-list`).
 - **Unlisted/unused apps** (`check_unused_apps` → `sysup.py unused PLANDIR [DAYS]`)

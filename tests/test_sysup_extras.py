@@ -739,20 +739,20 @@ _offer_app_review; _offer_app_review; echo "WARN ${{WARNINGS[*]}}" """)
     def test_marks_are_saved_and_system_packages_are_kept(self):
         r = self.review(fzf='_review_mark "$f" gparted remove; _review_mark "$f" limine-snapper-sync remove; '
                             '_review_mark "$f" nicotine+ remove; _review_mark "$f" nicotine+ keep')
-        self.assertEqual(r.stdout.count("ASKED"), 1, r.stdout + r.stderr)
+        self.assertNotIn("ASKED", r.stdout, r.stdout + r.stderr)                  # opens without a question
         marks = [line.split("\t")[:2] for line in (self.home / "saved").read_text().splitlines()]
-        self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["nicotine+", "keep"]])
-        self.assertIn("3 to review, 1 marked to keep", r.stdout)
+        self.assertEqual(marks, [["gparted", "remove"], ["limine-snapper-sync", "keep"], ["cups", "keep"], ["nicotine+", "keep"]])
         self.assertIn("limine-snapper-sync is part of the system", r.stdout)
         self.assertNotIn("cups", (self.home / "shown").read_text())   # marked to keep: hidden
 
-    def test_h_reviews_only_the_hidden_apps(self):
-        r = self.review("h", '_review_mark "$f" cups remove')
-        self.assertEqual((self.home / "shown").read_text(), "cups\tkeep        -51  cups\n", r.stdout + r.stderr)
-        self.assertEqual((self.home / "saved").read_text(), "cups\tremove\t  -51  cups\n")
+    def test_h_shows_the_hidden_apps_in_the_same_list(self):
+        r = self.review(fzf='_review_toggle "$f.hidden"; _review_show "$f" "$f.hidden" > "$HOME/shown2"; '
+                            '_review_mark "$f" cups remove')
+        self.assertIn("cups\tkeep        -51  cups\n", (self.home / "shown2").read_text(), r.stdout + r.stderr)
+        self.assertIn("cups\tremove\t  -51  cups\n", (self.home / "saved").read_text())
 
-    def test_no_answer_or_cancel_saves_nothing(self):
-        for answer, fzf in (("n", ":"), ("y", '_review_mark "$f" gparted remove; return 130')):
+    def test_cancel_saves_nothing(self):
+        for answer, fzf in (("y", '_review_mark "$f" gparted remove; return 130'),):
             r = self.review(answer, fzf)
             self.assertIn("WARN", r.stdout, r.stderr)
             self.assertFalse((self.home / "saved").exists())
