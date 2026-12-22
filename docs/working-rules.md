@@ -8,7 +8,9 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 ## Changing the repo
 
 - **Away from Microsoft, Google, Apple and Amazon platforms (2026-12-22, user).** Prefer services that none of them own or
-  host, for the repo too: GitHub (Microsoft) is to be left; where to is still open ([history](history.md)).
+  host, for the repo too: GitHub (Microsoft) is to be left; where to is still open. Ruled out 2026-12-22: Codeberg and
+  sourcehut (their terms forbid projects written mostly with AI tools, as this one is), GitLab.com (runs on Google
+  Cloud). Left: an own Forgejo server. The repo is MIT-licensed (2026-12-22, user).
 
 - **Lowest maintenance wins.** One person pays the upkeep forever, so compare options by "what must a human do when X
   changes", not by lines of code. Prefer removing a generator to guarding it. When both options carry upkeep, look for a

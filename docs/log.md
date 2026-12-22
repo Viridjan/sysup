@@ -102,3 +102,7 @@ working-rules: prefer services not owned or hosted by Microsoft, Google, Apple o
 ## [2026-12-22] ingest | replaced libraries as a table (user)
 
 engine: the replaced-library report is a table; niri, dms and Plasma units say "log out and in" instead of a restart.
+
+## [2026-12-22] ingest | MIT licence; hosts ruled out (user)
+
+LICENSE (MIT). working-rules: Codeberg and sourcehut forbid mostly AI-written projects, GitLab.com runs on Google Cloud.
