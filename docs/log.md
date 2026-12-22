@@ -183,3 +183,8 @@ sysup, audit, menu: `_ASK_SECS` 30 → 15; the app review closes after 15 s with
 ## [2026-12-22] ingest | the closing section is "Report", no totals line (user)
 
 menu, working-rules, desktop, sysup: `_recap_table` titled "Report"; the "N failed · N skipped · N warnings" line is gone.
+
+## [2026-12-22] ingest | status and one-time steps to do close the Report (user)
+
+menu, desktop: the check's status table moved into the end of the Report (a menu run prints it after every step);
+the Report names the one-time steps never run.

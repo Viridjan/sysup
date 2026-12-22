@@ -4381,6 +4381,23 @@ _offer_fixes; _offer_app_review''')
         self.shell(f'_clean_log "{log}"')
         self.assertEqual(log.read_text(), ":: Keep? y    done (12s)\n")
 
+    def test_menu_run_ends_with_status_and_one_time_steps_to_do(self):
+        # 2026-12-22, user: with every activity ticked the check's status showed before the whole update.
+        f = self.root / "recap"
+        r = self.shell(f'''
+_offer_app_review() {{ :; }}; _warn_to_remove() {{ :; }}; _warn_reboot() {{ :; }}; _can_ask() {{ return 0; }}
+_status() {{ echo "STATUS TABLE"; }}
+_py() {{ [[ $1 == setup ]] && printf 'ssh-key\tA\tL\tdone 2026-11-10\td\ngithub-login\tA\tL\tnever run\td\nyubikey-pin\tA\tL\tnever run\td\n'; }}
+SYSUP_RECAP_FILE="{f}"; _CHECK_ONLY=true; _ARGS="--check"; warn a >/dev/null; print_recap; echo CHECK-DONE
+_CHECK_ONLY=false; WARNINGS=(); _ARGS="--update"; echo UPDATE-RUNS; print_recap
+unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
+        out = r.stdout
+        self.assertNotIn("STATUS TABLE", out[:out.index("UPDATE-RUNS")], out + r.stderr)
+        order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "==> WARNING: a", "STATUS TABLE",
+                                        "one-time steps not done yet: github-login yubikey-pin")]
+        self.assertEqual(order, sorted(order), out)
+        self.assertEqual(out.count("STATUS TABLE"), 1)
+
     def test_menu_summary_groups_warnings_by_step(self):
         f = self.root / "recap"
         r = self.shell(f'''

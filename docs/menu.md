@@ -85,7 +85,9 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   prints the table and returns non-zero if anything failed. Same layout for every
   command (2026-12-07): rows without `phase:`/`action:` prefixes, unselected phases
   omitted, a phase row only when the phase recorded nothing itself, then the warnings, all under one "Report" title
-  (2026-12-14, user: no "Results"; "Report" and no totals line after it, 2026-12-22, user). After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase
+  (2026-12-14, user: no "Results"; "Report" and no totals line after it, 2026-12-22, user). The Report ends with a check's status table (`_RECAP_STATUS`; in a menu run the
+  check child writes a `T` line, so the status comes after every step, not between the check and the update) and
+  "one-time steps not done yet: …" (`sysup.py setup` rows "never run"), 2026-12-22, user. After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase
   failures abort and print a recap through the runtime ERR trap. Never wrap
   the phase invocation in `if` or `||`: that disables errexit for the whole
   call tree, allowing failed keyring operations to be stamped successful.

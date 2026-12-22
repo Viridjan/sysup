@@ -4993,7 +4993,7 @@ _warn_to_remove() {
     [[ -z "$_TO_REMOVE" ]] || warn "to remove from this PC: $_TO_REMOVE (Upgrade + install offers to uninstall them)"
 }
 
-# --check's recap opens with sysup --status (2026-12-14, user), without its last-check line: the
+# --check's Report ends with sysup --status (2026-12-14, user; at the end since 2026-12-22), without its last-check line: the
 # section below is that check. _send_report cuts it by its first and last line: keep both.
 _show_status() {
     _can_ask || return 0
@@ -5705,7 +5705,11 @@ print_recap() {
     _offer_fixes
     _offer_app_review
     ! ${_REPORT_AUDIT:-false} || _warn_to_remove
-    ! ${_CHECK_ONLY:-false} || _show_status
+    # In a menu run the status goes to the end, before the Report (2026-12-22, user: with every
+    # activity ticked it showed after the check, before the whole update).
+    if ${_CHECK_ONLY:-false}; then
+        if [[ -n ${SYSUP_RECAP_FILE:-} ]]; then echo "T" >> "$SYSUP_RECAP_FILE"; else _RECAP_STATUS=true; fi
+    fi
     _warn_reboot
     (( _FAILED != 0 )) && _RECAP_FAILURE_REPORTED=true
     # A menu run of several steps: the menu prints one recap after the last (2026-12-18, user).
@@ -5722,7 +5726,7 @@ print_recap() {
     return $_FAILED
 }
 
-# The Report section: steps, then warnings. Same layout for every command, one section (2026-12-14,
+# The Report section: steps, warnings, a check's status of this PC, the one-time steps never run. Same layout for every command, one section (2026-12-14,
 # user); titled "Report", no totals line (2026-12-22, user).
 _recap_table() {
     local i mark w col n_skip=0 n_fail=0
@@ -5751,6 +5755,12 @@ _recap_table() {
         if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo -e "${BOLD}  from ${last}:${NC}"; fi
         echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
     done
+    # The check's status table and the one-time steps still to do close the Report (2026-12-22, user).
+    ! ${_RECAP_STATUS:-false} || _show_status
+    _RECAP_STATUS=false
+    local todo
+    todo=$(_py setup 2>/dev/null | awk -F'\t' '$4 == "never run" { printf "%s ", $1 }') || todo=""
+    [[ -z "$todo" ]] || echo -e "\n${BOLD}  one-time steps not done yet: ${todo% }${NC}  (menu: Setup, or sysup --actions ID)"
     echo ""
 }
 
@@ -5764,6 +5774,7 @@ _menu_recap() {
         case "$kind" in
             R) _RESULT_NAMES+=("$a"); _RESULT_STATES+=("$b"); _RESULT_NOTES+=("$c") ;;
             S) step=$a ;;
+            T) _RECAP_STATUS=true ;;
             W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); _WARN_STEP+=("$step"); } ;;
         esac
     done < "$1"
