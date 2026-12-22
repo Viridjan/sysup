@@ -111,3 +111,7 @@ LICENSE (MIT). working-rules: Codeberg and sourcehut forbid mostly AI-written pr
 
 TODO.md grouped by machine and topic with sub-rows; the format is a rule in the global `claude/.claude/CLAUDE.md`, so it
 holds for every project.
+
+## [2026-12-22] ingest | /sync updates the wiki (user)
+
+The `sync` skill gained a step: update the project's wiki, if it has one, before saving memories and committing.

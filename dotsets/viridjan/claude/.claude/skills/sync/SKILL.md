@@ -1,6 +1,6 @@
 ---
 name: sync
-description: Use when ending a session in any git project — refreshes CLAUDE.md and README, saves session memories, commits all changes, and pushes to remote. Trigger: /sync
+description: Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, and pushes to remote. Trigger: /sync
 trigger: /sync
 ---
 
@@ -33,7 +33,14 @@ If `$ROOT/README.md` exists, update it when user-visible behaviour changed this 
 (and any human docs it points to, e.g. `docs/`) is human-facing: update only what changed.
 Skip if no user-visible changes were made.
 
-### 3. Save memories
+### 3. Update the wiki
+If the project keeps a wiki (a `docs/` folder or `wiki/` with an index page, or a wiki its
+CLAUDE.md names), bring every page this session's changes touch up to date: new facts in, wrong
+or stale claims corrected or deleted, dated decisions marked "user" when the user made them,
+new pages added to the index. Follow the wiki's own rules in CLAUDE.md (e.g. a `log.md` entry)
+and run its checks if it has any. Skip when nothing it describes changed.
+
+### 4. Save memories
 Review the conversation and save anything worth keeping across sessions:
 - User preferences or feedback given this session
 - Project state changes (new rules, workflows, decisions)
@@ -44,7 +51,7 @@ this session. Skip ephemeral task details. If that directory is a link into a gi
 the dots repo's `claude` stow package), write the file there and follow that repo's rules
 (dots: `stow --restow -t ~ claude` afterwards).
 
-### 4. Commit
+### 5. Commit
 ```bash
 cd "$ROOT"
 git add -A          # review first: never stage secrets or files .gitignore should cover
@@ -58,7 +65,7 @@ EOF
 ```
 Conventional commits format. Respect the repo's hooks (no `--no-verify`).
 
-### 5. Push
+### 6. Push
 ```bash
 git push            # current branch to its upstream
 ```
