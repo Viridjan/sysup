@@ -12,6 +12,8 @@ Commands:
   review-pending                      apps marked to remove that are still installed (one line)
   review-list                         this machine's own apps to remove and to keep (not the shared keep list)
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
+  news SINCE                          Arch news RSS on stdin: epoch<TAB>title<TAB>link of posts after SINCE
+  stale-libs                          services and apps still running replaced libraries (all of them as root)
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [TARGET]         WHERE: shared machine apps all-apps local remove ignore;
                                       SRC: paru flatpak; TARGET: the machine or app set name
@@ -1119,8 +1121,56 @@ def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
         save_local(cfg)
 
 
+def news_rows(rss: str, since: int) -> list:
+    """Arch news RSS: "epoch<TAB>title<TAB>link" of posts newer than `since`, oldest first."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    rows = []
+    for item in ET.fromstring(rss).iter("item"):
+        try:
+            t = int(parsedate_to_datetime(item.findtext("pubDate", "")).timestamp())
+        except (TypeError, ValueError):
+            continue
+        if t > since:
+            title = " ".join(item.findtext("title", "").split())
+            rows.append((t, f"{t}\t{title}\t{item.findtext('link', '').strip()}"))
+    return [r for _, r in sorted(rows)]
+
+
+def stale_libs(proc: Path = Path("/proc")) -> list:
+    """Processes still mapping replaced files from /usr/lib or /usr/bin, by systemd unit:
+    "system|user<TAB>unit.service<TAB>" or "app<TAB>scope<TAB>command" (wiki: restart after upgrades)."""
+    found = {}
+    for maps in proc.glob("[0-9]*/maps"):
+        try:
+            gone = any(line.rstrip().endswith("(deleted)") and line.split(None, 5)[5].startswith(("/usr/lib/", "/usr/bin/"))
+                       for line in maps.read_text(errors="replace").splitlines() if len(line.split(None, 5)) == 6)
+            if not gone:
+                continue
+            cgroup = (maps.parent / "cgroup").read_text().strip().splitlines()[-1].split("::", 1)[-1]
+            comm = (maps.parent / "comm").read_text().strip()
+        except OSError:   # gone or not ours to read
+            continue
+        unit = cgroup.rsplit("/", 1)[-1]
+        if unit.endswith(".service"):
+            key = ("user" if "/user@" in cgroup else "system", unit, "")
+        elif unit.endswith(".scope") and unit != "init.scope":
+            key = ("app", unit, comm)
+        else:
+            continue
+        found.setdefault(key, None)
+    return ["\t".join(k) for k in sorted(found)]
+
+
 def main(argv) -> int:
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    # Read-only commands that may run as root (stale-libs) or need no config: before the migration.
+    if cmd == "news" and len(args) == 1 and args[0].isdigit():
+        print("\n".join(news_rows(sys.stdin.read(), int(args[0]))))
+        return 0
+    if cmd == "stale-libs" and not args:
+        print("\n".join(stale_libs(Path(os.environ.get("SYSUP_PROC", "/proc")))))   # override: tests
+        return 0
     # Every command: one that writes first (feature, first-run) would create the new
     # file and strand the old config for good.
     msg = migrate_config()

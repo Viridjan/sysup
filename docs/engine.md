@@ -52,6 +52,19 @@ Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the a
   on stderr and 1, empty = empty), `_needs_run NAME 60d|2h|secs`, `_rebuild_or_warn`, `_backup_dir KIND`, `_sc system|user` for
   systemctl, `_PACMAN_CONF` (`SYSUP_PACMAN_CONF`) and `_mirrorlists` (glob at call time, `SYSUP_PACMAN_D`). Audit checks
   `check_failed_units` and `check_disk_health` (SMART via smartctl, `btrfs device stats`; needs sudo) are in `AUDIT_CHECKS`.
+- **From the Arch wiki's System maintenance page (2026-12-22, user):**
+  - *Arch news* (`_arch_news`, in `_upgrade_system` before `_syuu`): posts from archlinux.org/feeds/news since the
+    stamp `arch-news` (a first run: the last 14 days); an interactive run asks "Upgrade now?", and `n` skips the upgrade
+    and the installs after it. The stamp moves only past posts that were shown.
+  - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
+    process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
+    `/usr/bin`. Services are offered a restart (fix `restart`), apps only named. Never restarted: `_STALE_KEEP_RE` (login
+    manager, logind, dbus, polkit, `user@`, journald, sysup's own units). A replaced kernel is `_warn_reboot`.
+  - *Journal errors* (`check_journal_errors`, `--check`): `journalctl -b -p 3`, the count and the 5 most frequent
+    messages (numbers masked). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
+    lines can hold network and device names.
+  - *`~/.cache`* (`check_home_cache`, `--check`): size and the 5 biggest folders; `_CACHE_SAFE` (winetricks, go-build)
+    over 200 MB are offered for deletion (fix `cache`). Nothing else there is deleted.
 
 ## Borrowed ideas: AUR review, sudo grant, staged checks
 

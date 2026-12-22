@@ -29,7 +29,7 @@ class FixtureCase(unittest.TestCase):
         for name in ("bash", "cat", "grep", "sed", "awk", "cut", "tail", "head",
                      "tr", "sort", "tee", "date", "mkdir", "cp", "rm", "dirname",
                      "basename", "mktemp", "python3", "readlink", "jq", "flock", "mv", "ln", "du", "xargs", "echo",
-                     "nice", "ionice", "timeout", "install", "stat", "id", "sh"):
+                     "nice", "ionice", "timeout", "install", "stat", "id", "sh", "uniq"):
             (self.bin / name).symlink_to(Path("/usr/bin") / name)
         for name in ("pacman", "paru", "sudo", "systemctl", "stow", "git",
                      "flatpak", "paccache", "curl", "pacman-key", "makepkg"):
@@ -41,6 +41,9 @@ class FixtureCase(unittest.TestCase):
                     "HOSTNAME": "desktop", "XDG_STATE_HOME": str(self.home / ".state"),
                     "CALLS": str(self.root / "calls"), "SCRIPT": str(SCRIPT)}
         self.env.pop("BASH_ENV", None)
+        self.env["SYSUP_NEWS_URL"] = ""                          # no Arch news download
+        (self.root / "proc").mkdir()
+        self.env["SYSUP_PROC"] = str(self.root / "proc")         # not this PC's processes
         self.env.pop("SKIP_PHASES", None)
         # Run plan written by `vj plan`; tests write the list files directly.
         self.plan_dir = self.root / "plan"
@@ -4266,6 +4269,75 @@ esac
         r = self.shell('_confirm() { echo "OFFERED $1"; return 1; }; automount_disks')
         self.assertIn("no eligible partitions", r.stdout, r.stderr)
         self.assertNotIn("OFFERED", r.stdout)
+
+
+class MaintenanceCheckTests(FixtureCase):
+    """Arch wiki System maintenance items (2026-12-22): news, replaced libraries, journal, ~/.cache."""
+
+    def test_arch_news_shows_new_posts_and_moves_the_stamp(self):
+        now = int(time.time())
+        def item(t, title):
+            return (f"<item><title>{title}</title><link>https://archlinux.org/news/{t}/</link>"
+                    f"<pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S +0000', time.gmtime(t))}</pubDate></item>")
+        rss = f"<rss><channel>{item(now - 86400, 'Manual step needed')}{item(now - 40 * 86400, 'Old post')}</channel></rss>"
+        (self.root / "rss").write_text(rss)
+        self.mock("curl", f'cat "{self.root}/rss"')
+        self.env["SYSUP_NEWS_URL"] = "https://archlinux.org/feeds/news/"
+        r = self.shell('mkdir -p "$STAMP_DIR"; _NEWS_STOP=false; _arch_news; echo "STOP=$_NEWS_STOP"; cat "$STAMP_DIR/arch-news"')
+        self.assertIn("Manual step needed", r.stdout, r.stdout + r.stderr)
+        self.assertNotIn("Old post", r.stdout)                       # a first run shows the last 14 days
+        self.assertIn("STOP=false", r.stdout)                        # no terminal: shown, not asked
+        self.assertIn(str(now - 86400), r.stdout.splitlines()[-1])   # the stamp is the newest shown post
+        r = self.shell('_NEWS_STOP=false; _arch_news')
+        self.assertNotIn("Manual step needed", r.stdout)             # shown once
+
+    def test_replaced_libraries_offer_services_and_name_apps(self):
+        proc = self.root / "proc"
+        for pid, cgroup, comm, path in (
+                ("10", "0::/system.slice/cups.service", "cupsd", "/usr/lib/libssl.so.3 (deleted)"),
+                ("11", "0::/system.slice/greetd.service", "greetd", "/usr/lib/libc.so.6 (deleted)"),
+                ("12", "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-x.scope", "telegram",
+                 "/usr/lib/libQt6Core.so.6 (deleted)"),
+                ("13", "0::/system.slice/fine.service", "fine", "/usr/lib/libc.so.6"),
+                ("14", "0::/system.slice/memfd.service", "m", "/memfd:x (deleted)")):
+            (proc / pid).mkdir(parents=True)
+            (proc / pid / "maps").write_text(f"7f00-7f01 r-xp 00000000 00:1f 123 {path}\n")
+            (proc / pid / "cgroup").write_text(cgroup + "\n")
+            (proc / pid / "comm").write_text(comm + "\n")
+        self.mock("sudo", "exit 1")
+        self.env["SYSUP_PROC"] = str(proc)
+        r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"')
+        self.assertIn("services still running replaced libraries: cups.service", r.stdout, r.stdout + r.stderr)
+        self.assertIn("restart them when convenient: telegram", r.stdout)
+        self.assertIn("FIX:restart\tsystem:cups.service", r.stdout)
+        for name in ("greetd", "fine", "memfd"):
+            self.assertNotIn(name, r.stdout)
+
+    def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):
+        self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down"')
+        r = self.shell("check_journal_errors")
+        self.assertIn("── Journal errors since boot: 3", r.stdout, r.stdout + r.stderr)
+        self.assertIn("2 usb N-N: error -N", r.stdout)
+        self.assertIn("── End of journal errors", r.stdout)
+        log = self.root / "log"
+        log.write_text("before\n" + r.stdout + "after\n")
+        cut = subprocess.run(["sed", "/^── Journal errors/,/^── End of journal errors/d", str(log)],
+                             capture_output=True, text=True).stdout
+        self.assertNotIn("secret-ssid", cut)     # the same sed _send_report applies
+        self.assertIn("after", cut)
+        self.assertIn("/^── Journal errors/,/^── End of journal errors/d", SCRIPT.read_text())
+
+    def test_home_cache_offers_only_the_safe_caches(self):
+        for d in ("winetricks", "go-build", "BraveSoftware"):
+            (self.home / ".cache" / d).mkdir(parents=True)
+            (self.home / ".cache" / d / "f").write_text("x")
+        self.env["SYSUP_CACHE_MIN_MB"] = "0"
+        r = self.shell('check_home_cache; printf "FIX:%s\\n" "${_FIXES[@]}"; '
+                       '_ask() { FIX_REPLY=y; }; _fix_cache "winetricks BraveSoftware"')
+        self.assertIn("FIX:cache\twinetricks go-build", r.stdout, r.stdout + r.stderr)
+        self.assertFalse((self.home / ".cache/winetricks").exists())
+        self.assertTrue((self.home / ".cache/BraveSoftware").exists())      # never a cache outside the safe list
+        self.assertTrue((self.home / ".cache/go-build").exists())          # not asked for
 
 
 if __name__ == "__main__":

@@ -752,7 +752,7 @@ _send_report() {
         echo; echo "== Last 200 log lines"
         # The topic is public: app usage, the plan (private repository names) and the status stay here.
         # Cut before tail, so no half table slips through.
-        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^── Status: /,/^── End of status/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
+        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^── Status: /,/^── End of status/d; /^── Journal errors/,/^── End of journal errors/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline msg
     tagline=$(_redact <<< "${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}")
@@ -1864,6 +1864,13 @@ _upgrade_system() {
     _devel_db
     _review_aur_updates
     _estimate_aur_builds
+    local _NEWS_STOP=false
+    _arch_news
+    if $_NEWS_STOP; then
+        _UPGRADE_FAILED=true
+        _record "full-upgrade" skip "stopped to read the Arch news"
+        return 0
+    fi
     info "$2"
     local _units_before; _units_before=$(_unit_versions)
     # A failed upgrade must not abort before clean_caches and print_recap
@@ -1880,6 +1887,64 @@ _upgrade_system() {
     fi
     # Also after a partial failure: a unit's packages may have upgraded before it.
     _restart_changed_units "$_units_before"
+    check_stale_libs
+}
+
+# Arch news before an upgrade (Arch wiki, System maintenance; 2026-12-22, user): posts since the last
+# upgrade that showed them, as some need a manual step. A first run shows the last 14 days. "n" skips
+# the upgrade (and the installs after it) so the posts can be read; the stamp moves only past shown ones.
+_arch_news() {
+    local stamp="$STAMP_DIR/arch-news" since rss rows t title link newest
+    since=$(cat "$stamp" 2>/dev/null) || since=""
+    [[ "$since" =~ ^[0-9]+$ ]] || since=$(( $(date +%s) - 14 * 86400 ))
+    local url=${SYSUP_NEWS_URL-https://archlinux.org/feeds/news/}   # empty: off (tests)
+    [[ -n "$url" ]] || return 0
+    rss=$(_to 20 curl -fsSL "$url" 2>/dev/null) \
+        || { note "Arch news: could not be read — check archlinux.org before upgrading"; return 0; }
+    rows=$(_py news "$since" <<< "$rss" 2>/dev/null) || { note "Arch news: could not be parsed"; return 0; }
+    [[ -n "$rows" ]] || { _ok_list "checked" "Arch news (nothing new)"; return 0; }
+    warn "Arch news since the last upgrade — read before upgrading:"
+    while IFS=$'\t' read -r t title link; do
+        printf '    %s  %s\n        %s\n' "$(date -d "@$t" +%F)" "$title" "$link"
+        newest=$t
+    done <<< "$rows"
+    if _can_ask; then
+        _ask "Upgrade now? [Y/n]"
+        [[ "$FIX_REPLY" != n ]] || { _NEWS_STOP=true; return 0; }
+    fi
+    printf '%s\n' "${newest:-$since}" > "$stamp"
+}
+
+# Programs still running replaced libraries after an upgrade (Arch wiki: restart after upgrades;
+# 2026-12-22, user). Services are offered a restart, apps only named. Root reads every process (the
+# run's sudo grant); without it only this user's. Never restarted: the login and session services.
+_STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald|sysup-.*)\.service$'
+check_stale_libs() {
+    local rows kind unit comm svc=() stale_apps=()
+    if ${_SUDO_RUN_GRANTED:-false} || { [[ -t 0 ]] && sudo -n true 2>/dev/null; }; then
+        rows=$(sudo -n SYSUP_PROC="${SYSUP_PROC:-/proc}" python3 -B -I "$SYSUP_LIB/sysup.py" stale-libs 2>/dev/null) || rows=""
+    else
+        rows=$(python3 -B -I "$SYSUP_LIB/sysup.py" stale-libs 2>/dev/null) || rows=""
+    fi
+    while IFS=$'\t' read -r kind unit comm; do
+        case "$kind" in
+            app) [[ " ${stale_apps[*]} " == *" $comm "* ]] || stale_apps+=("$comm") ;;
+            system|user) [[ "$unit" =~ $_STALE_KEEP_RE ]] || svc+=("$kind:$unit") ;;
+        esac
+    done <<< "$rows"
+    if (( ${#svc[@]} + ${#stale_apps[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
+    (( ${#stale_apps[@]} == 0 )) || note "apps still running replaced libraries, restart them when convenient: ${stale_apps[*]}"
+    if (( ${#svc[@]} )); then
+        warn "services still running replaced libraries: ${svc[*]#*:}"
+        _queue_fix restart "${svc[*]}"
+    fi
+    return 0
+}
+_fix_restart() {
+    local u
+    _ask "restart these services now: $(sed 's/\(system\|user\)://g' <<< "$1")? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 1
+    for u in $1; do _restart_unit "${u%%:*}" "${u#*:}" "replaced libraries"; done
 }
 
 # DNS check before network steps: on a flapping guest Wi-Fi every step failed
@@ -5279,6 +5344,46 @@ check_failed_units() {
     (( n )) || ok "no failed systemd units"
 }
 
+# Errors logged since boot (Arch wiki: check for errors; 2026-12-22, user): the count and the most frequent
+# messages, numbers masked so repeats group. Kept out of the online report: lines can hold network and
+# device names.
+check_journal_errors() {
+    local out n
+    out=$(journalctl -b -p 3 -q --no-pager -o cat 2>/dev/null) || { note "journal: could not be read"; return 0; }
+    n=$(grep -c . <<< "$out" || true)
+    (( n )) || { ok "no errors in the journal since boot"; return 0; }
+    echo "── Journal errors since boot: $n (journalctl -b -p 3); most frequent:"
+    grep . <<< "$out" | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -n 5 | cut -c1-150 | sed 's/^ */    /'
+    echo "── End of journal errors"
+}
+
+# ~/.cache (2026-12-22, user): its size and biggest folders. Caches that rebuild themselves and are safe
+# to drop (winetricks' downloaded installers, Go's build cache) are offered as a fix from 200 MB.
+_CACHE_SAFE=(winetricks go-build)
+check_home_cache() {
+    local c="$HOME/.cache" d mb big=() top
+    [[ -d "$c" ]] || return 0
+    top=$(du -xsm -- "$c"/*/ 2>/dev/null | sort -rn | head -n 5 \
+          | awk '{ n = $2; sub(/\/$/, "", n); sub(/.*\//, "", n); printf "%s%s %d MB", (NR > 1 ? ", " : ""), n, $1 }')
+    note "home cache ($c): $(du -xsh -- "$c" 2>/dev/null | cut -f1); biggest: ${top:-none}"
+    for d in "${_CACHE_SAFE[@]}"; do
+        [[ -d "$c/$d" ]] || continue
+        mb=$(du -xsm -- "$c/$d" 2>/dev/null | cut -f1)
+        (( ${mb:-0} < ${SYSUP_CACHE_MIN_MB:-200} )) || big+=("$d")   # override: tests
+    done
+    (( ${#big[@]} == 0 )) || _queue_fix cache "${big[*]}"
+    return 0
+}
+_fix_cache() {
+    local d
+    _ask "delete these caches from ~/.cache (they rebuild when needed): $1? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 1
+    for d in $1; do
+        [[ " ${_CACHE_SAFE[*]} " == *" $d "* ]] || continue
+        rm -rf -- "${HOME:?}/.cache/$d" && ok "deleted ~/.cache/$d" || warn "could not delete ~/.cache/$d"
+    done
+}
+
 # SMART health of every disk and the error counters of every mounted btrfs; both need root.
 check_disk_health() {
     local have_smart=false have_btrfs=false name type m out rc n=0 line
@@ -5808,7 +5913,8 @@ AUDIT_CHECKS=(check_held_updates check_foreign_orphans check_unused_apps check_a
               check_python_rebuilds check_pacnew check_modified_configs check_dms_owner check_kernel
               check_logins check_firmware check_aur_malware_report check_aur_health check_pacman_db
               check_secureboot_certs check_cpu_vulns check_arch_audit check_malware_scan check_lynis_age
-              check_package_files check_local_changes check_failed_units check_disk_health)
+              check_package_files check_local_changes check_failed_units check_disk_health
+              check_journal_errors check_stale_libs check_home_cache)
 _run_audit_checks() {
     local c
     for c in "${AUDIT_CHECKS[@]}"; do
