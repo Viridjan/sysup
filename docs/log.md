@@ -200,3 +200,7 @@ apps: kitty's `open_url_with open-url` focuses the default browser after opening
 ## [2026-12-22] ingest | UE4SS mods under Proton
 
 apps: how a UE4SS Lua mod runs in a Proton game (works with UE4SS v4.0.0, proton-cachyos).
+
+## [2026-12-22] ingest | weather widget shows 5 days (user)
+
+dms: `dw_weather` `forecastDays` 3 → 5.

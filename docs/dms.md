@@ -54,7 +54,8 @@ WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
   The offset 42 is the 38 px bar + niri's 4 px gap: widgets ignore the bar's reserved space.
 - **Weather** is `plugins/terminalWeather`, our recoloured copy of Dux's DankDesktopWeather (MIT) and the one plugin
   folder in git (`.gitignore` there). The colours are fixed values (kitty's Nord) and it does not follow upstream: when a
-  Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`.
+  Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`. It shows 7 hours and 5 days
+  (`dw_weather` `forecastDays`, 2026-12-22, user; was 3).
 - **Keymap** is the `mediaFrame` plugin showing the picture from `keymap-widget` ([niri](niri.md)).
 - **City:** `useAutoLocation` is off (shared); the city is per PC (`session.json`, never in git). A PC where none was
   picked shows Dux's default, New York.

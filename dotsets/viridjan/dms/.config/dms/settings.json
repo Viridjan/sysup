@@ -667,7 +667,7 @@
         "backgroundOpacity": 100,
         "showHourlyForecast": true,
         "hourlyCount": 7,
-        "forecastDays": 3,
+        "forecastDays": 5,
         "showForecast": true,
         "showPressure": false,
         "showFeelsLike": false,
