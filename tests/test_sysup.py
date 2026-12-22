@@ -4310,7 +4310,9 @@ class MaintenanceCheckTests(FixtureCase):
         self.env["SYSUP_PROC"] = str(proc)
         r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"')
         rows = {l.split()[0]: l.split(None, 2)[1:] for l in r.stdout.splitlines() if l.startswith("    ") and len(l.split()) > 2}
-        self.assertIn("4 program(s) still run replaced libraries (table below)", r.stdout, r.stdout + r.stderr)
+        self.assertIn("4 running program(s) still use the old version of libraries this upgrade replaced; the update "
+                      "reaches them only after a restart: 1 service(s) (restart offered at the end), 1 app(s) to close "
+                      "and reopen, log out and in for the desktop, reboot for 1 system service(s)", r.stdout, r.stdout + r.stderr)
         self.assertEqual(rows["cups.service"], ["system", "restart (offered at the end)"])
         self.assertEqual(rows["greetd.service"], ["system", "reboot"])
         self.assertEqual(rows["niri.service"], ["user", "log out and in"])   # restarting it ends the session

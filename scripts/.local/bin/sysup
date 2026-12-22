@@ -1942,14 +1942,26 @@ check_stale_libs() {
         table+=$'\n'"$unit"$'\t'"$kind"$'\t'"$how"; n=$((n + 1))
     done <<< "$rows"
     if (( n == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
-    if (( ${#restart[@]} )); then
-        warn "$n program(s) still run replaced libraries (table below)"
-        _queue_fix restart "${restart[*]}"
-    else
-        note "$n program(s) still run replaced libraries (table below)"
-    fi
+    # The recap repeats only the one line: it must say what to do without the table.
+    local apps svc sess boot msg
+    apps=$(grep -c $'\trestart the app$' <<< "$table") || true
+    sess=$(grep -c $'\tlog out and in$' <<< "$table") || true
+    boot=$(grep -c $'\treboot$' <<< "$table") || true
+    svc=${#restart[@]}
+    msg="$n running program(s) still use the old version of libraries this upgrade replaced; the update reaches them only after a restart:"
+    (( svc ))  && msg+=" $svc service(s) (restart offered at the end),"
+    (( apps )) && msg+=" $apps app(s) to close and reopen,"
+    (( sess )) && msg+=" log out and in for the desktop,"
+    (( boot )) && msg+=" reboot for $boot system service(s),"
+    msg="${msg%,} (list in the check output)"
     printf '    %-36s %-7s %s\n' "PROGRAM" "KIND" "TO APPLY THE UPDATE"
     sort -t$'\t' -k3,3 -k1,1 <<< "${table#$'\n'}" | awk -F'\t' '{ printf "    %-36s %-7s %s\n", $1, $2, $3 }'
+    if (( svc )); then
+        warn "$msg"
+        _queue_fix restart "${restart[*]}"
+    else
+        note "$msg"
+    fi
     return 0
 }
 _fix_restart() {

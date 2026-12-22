@@ -115,3 +115,7 @@ holds for every project.
 ## [2026-12-22] ingest | /sync updates the wiki (user)
 
 The `sync` skill gained a step: update the project's wiki, if it has one, before saving memories and committing.
+
+## [2026-12-22] ingest | replaced-library warning explains itself (user)
+
+engine: the warning after the table counts what to restart, since the recap shows it without the table.
