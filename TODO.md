@@ -16,3 +16,7 @@
 - [ ] GitHub Support ticket 5187844 (2026-12-21, https://support.github.com/ticket/5187844): purge the old commits of sysup and its wiki. When it is closed, check that
       `gh api repos/Viridjan/sysup/commits/c357cca7fe170074bdea9253eee197561b2461b2` answers 404, then delete
       `~/sysup-history-backup-20261221` on the desktop (after the Surface and Plancia did their forced pull).
+- [ ] Leave GitHub (2026-12-22, user; see docs/working-rules.md): self-host Forgejo at home. Needs an always-on machine
+      the Surface and Plancia can reach from outside, then: install.sh's download address, the `gh` steps (github-login,
+      ssh-key), the wiki publishing, a one-time remote switch on every PC, and deleting the GitHub repo last (after
+      the Support ticket).
