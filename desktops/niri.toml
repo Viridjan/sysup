@@ -25,7 +25,6 @@ install = [
     "dux-search-bin",  # dsearch-bin renamed (2026-11-10)
     "xdotool",
     "xorg-xwininfo",
-    "kvantum",  # Qt theme engine: the style qt5ct.conf names; also draws the KDE option's Windows 11 look
 
     # niri helpers (from awesome-niri; started in config.kdl)
     "nirinit",  # save/restore window layout (skip list: dotset nirinit)

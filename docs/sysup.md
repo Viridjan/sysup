@@ -275,8 +275,6 @@ clones the repo, even if the app review marked one to remove.
 | `DankMaterialShell` | `~/.config/DankMaterialShell/` |
 | `gtk-3.0` | `~/.config/gtk-3.0/` |
 | `gtk-4.0` | `~/.config/gtk-4.0/` |
-| `qt5ct` | `~/.config/qt5ct/` |
-| `qt6ct` | `~/.config/qt6ct/` |
 | `vesktop` | `~/.config/vesktop/` — settings.json + settings/ (Vencord config + quickCss) |
 | `mimeapps` | `~/.config/mimeapps.list` — VLC opens every video type it declares (sysup adds new ones on deploy) |
 | `paru` | `~/.config/paru/paru.conf` |

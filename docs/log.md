@@ -69,3 +69,8 @@ Every mention is gone from code, tests and pages; its `/etc` folder left the `[o
 ## [2026-12-22] ingest | GitHub's cached commits, DMS plugins
 
 history: how to get GitHub to drop old commits after a force-push, and where that stands. dms: a Plugins section.
+
+## [2026-12-22] ingest | app settings follow the app lists (user)
+
+stow: `STOW_APP` leaves an app's settings package out where its app isn't listed (Plancia: no vesktop, VSCodium).
+qt5ct/qt6ct packages, niri's `QT_QPA_PLATFORMTHEME` and Kvantum on niri removed (history, layout, sysup).

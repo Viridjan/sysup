@@ -424,6 +424,17 @@ class ResolveTests(Tmp):
             self.assertEqual("cave" in stow, want)
             self.assertIn("alacritty", stow)
 
+    def test_app_settings_only_deploy_where_the_app_is_listed(self):
+        (self.repo.root / "dotsets/mine/vesktop").mkdir()
+        for add, want in (([], False), (["vesktop-bin"], True)):
+            cfg = copy.deepcopy({**self.cfg, "dotset": "mine"})
+            cfg["paru"]["add"] = add
+            with tempfile.TemporaryDirectory() as out:
+                S.write_plan(self.repo, cfg, Path(out))
+                stow = (Path(out) / "stow.list").read_text().split()
+            self.assertEqual("vesktop" in stow, want)
+            self.assertIn("alacritty", stow)
+
     def test_profile_variant_replaces_package(self):
         mine = self.dots / "dotsets/mine"
         for d in ("alacritty@surface", "fish@desktop", "mpd@surface"):

@@ -561,6 +561,10 @@ def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
 
 # Local AI configs, deployed only where local models run (user, 2026-12-13: vj_desktop only).
 STOW_FEATURE = {"cave": "ollama-model"}
+# A settings package goes only to PCs whose lists install its app (2026-12-22, user).
+STOW_APP = {"brave": "brave-origin-bin", "vesktop": "vesktop-bin", "VSCodium": "vscodium", "nicotine": "nicotine+",
+            "torbrowser": "torbrowser-launcher", "kitty": "kitty", "fastfetch": "fastfetch", "claude": "claude-code",
+            "micro": "micro", "nirinit": "nirinit"}
 
 
 def _deps(projects) -> list:
@@ -584,8 +588,9 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     r = resolve(repo, cfg)
     dotset = cfg.get("dotset")
     feats = features(repo, cfg)
+    app = lambda p: STOW_APP.get(p.split("@", 1)[0])
     stow = [p for p in repo.stow_pkgs(dotset, cfg.get("profile"))
-            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats)]
+            if STOW_FEATURE.get(p.split("@", 1)[0]) in (None, *feats) and app(p) in (None, *r["listed"])]
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if p.split("@", 1)[0] in stow_selected]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
