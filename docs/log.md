@@ -254,3 +254,7 @@ the nicotine config (password never committed); the user keeps it.
 
 rag-tools: the nightly index of 40 edited docs ran out of its 2 h wait (local model, 2-6 min a chunk) and the
 unit failed; `--check` warned. The wait is now 6 h. Docs that failed when Ollama dropped a connection are retried on the next run.
+
+## [2026-12-23] ingest | Dux Music opens on media (user)
+
+niri: window rule sends `io.github.conava.DuxMusic` to workspace 2 (media), unfocused, like Spotify.
