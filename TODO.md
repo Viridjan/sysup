@@ -2,10 +2,12 @@
 
 ## Surface and Plancia
 
-- [ ] The git history was replaced (2026-12-21): run `sysup --update` in a terminal and accept the forced pull; don't
+- [ ] Plancia: the git history was replaced (2026-12-21; the Surface updated 2026-12-23): run `sysup --update` in a terminal and accept the forced pull; don't
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
       `dcal account list` shows `ok`.
+- [ ] Set the report address on the Surface and on Plancia: menu Profile > Report address, the desktop's address
+      (`python3 -B ~/.local/lib/sysup/sysup.py report-url` there). Until then they send no reports (2026-12-23).
 
 ## Desktop
 
@@ -14,14 +16,12 @@
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.
       x8 costs ~1-2%, fine to leave.
 
-## Once the Surface and Plancia have both run `sysup --update` (2026-12-22 or later)
+## Once Plancia has run `sysup --update` too (the Surface did, 2026-12-23)
 
 - [ ] Remove the one-time moves from `scripts/.local/bin/sysup`. Not before: an older sysup stops at a pull that deletes
       a file with local edits.
   - [ ] `build-times.tsv` in the repo, its `.gitattributes` line and `_move_build_times`
   - [ ] `_move_dms_config`, the `DankMaterialShell` plugins.lock.json checkout line and the test of the move
-- [ ] Set the report address on the Surface and on Plancia: menu Profile > Report address, the desktop's address
-      (`python3 -B ~/.local/lib/sysup/sysup.py report-url` there). Until then they send no reports (2026-12-23).
 - [ ] Delete `~/sysup-history-backup-20261221` on the desktop, once the Support ticket below is closed too.
 
 ## GitHub
