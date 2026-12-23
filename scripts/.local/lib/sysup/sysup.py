@@ -340,9 +340,10 @@ def _uniq(items):
 
 
 def layers(repo: Repo, cfg: dict) -> list:
-    """The TOML files this PC's lists add up from: every PC, machine, app set, desktops."""
-    return [repo.packages, repo.profiles.get(cfg.get("profile"), {}), repo.apps.get(cfg.get("apps"), {}),
-            *(repo.desktops.get(d, {}) for d in cfg.get("desktops") or ["niri"])]
+    """The TOML files this PC's lists add up from, the base first: every PC, desktops, machine, app set
+    (2026-12-23, user). Where two set the same thing, the later one wins."""
+    return [repo.packages, *(repo.desktops.get(d, {}) for d in cfg.get("desktops") or ["niri"]),
+            repo.profiles.get(cfg.get("profile"), {}), repo.apps.get(cfg.get("apps"), {})]
 
 
 def layered(repo: Repo, cfg: dict, src: str, fld: str) -> list:
@@ -358,9 +359,9 @@ def _field(v) -> str:
 
 
 def _layer_files(repo: Repo, cfg: dict):
-    """(file name, layer) pairs, for error messages."""
-    names = ["system.toml", f"profiles/{cfg.get('profile')}.toml", f"apps/{cfg.get('apps')}.toml",
-             *(f"desktops/{d}.toml" for d in cfg.get("desktops") or ["niri"])]
+    """(file name, layer) pairs, in the order of layers()."""
+    names = ["system.toml", *(f"desktops/{d}.toml" for d in cfg.get("desktops") or ["niri"]),
+             f"profiles/{cfg.get('profile')}.toml", f"apps/{cfg.get('apps')}.toml"]
     return zip(names, layers(repo, cfg))
 
 
@@ -1231,8 +1232,7 @@ def main(argv) -> int:
             with tempfile.TemporaryDirectory(prefix="sysup-preview.") as directory:
                 plan = Path(directory)
                 write_plan(repo, cfg, plan, *picks)
-                files = [repo.root / f for f in ("system.toml", f"profiles/{cfg['profile']}.toml",
-                                                 f"apps/{cfg['apps']}.toml", *(f"desktops/{d}.toml" for d in cfg["desktops"]))]
+                files = [repo.root / f for f, _ in _layer_files(repo, cfg)]
                 print(preview_text(plan, choice_line(cfg), features(repo, cfg),
                                    shutil.get_terminal_size((100, 24)).columns, usage_types(*files)))
         return 0

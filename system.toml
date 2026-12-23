@@ -1,7 +1,8 @@
 # What every PC needs, whatever its machine, app set or desktop. The rest is split three ways:
+#   desktops/<name>.toml     what only niri or only KDE needs
 #   profiles/<machine>.toml  what the hardware needs (kernels, drivers, hardware services)
 #   apps/<set>.toml          what the user likes; every set is a complete list of its own
-#   desktops/<name>.toml     what only niri or only KDE needs
+# Read in this order, this file first; where two set the same thing, the later one wins.
 # Which one? Replace the PC with a different one: a program you would still want is a wish (apps/), one you
 # would not need any more is hardware (profiles/).
 # Per-PC changes go in ~/.config/sysup/config.toml, not here.

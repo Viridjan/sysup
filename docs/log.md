@@ -301,3 +301,7 @@ config: the gaming packages left `packages.toml` for all three app sets; no PC's
 ## [2026-12-23] ingest | packages.toml is now system.toml (user)
 
 all pages: the list every PC gets is the base system, not "the packages"; older entries here keep the old name.
+
+## [2026-12-23] ingest | desktops come before the machine (user)
+
+config: the lists add up as system, desktops, machine, app set; the more specific one wins a clash.

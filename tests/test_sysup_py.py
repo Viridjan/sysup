@@ -165,8 +165,20 @@ class ResolveTests(Tmp):
             r = S.resolve(self.repo, self.cfg)
             self.assertLessEqual({"fish", "vulkan-radeon", "vlc"}, set(r["paru_install"]))
             self.assertEqual(("plasma-meta" in r["paru_install"], "kde" in S.features(self.repo, self.cfg)), (want, want))
-        self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos", "kde", "mine"])
+        self.assertEqual(S.features(self.repo, self.cfg), ["kde", "amd-gpu-tuning", "all-repos", "mine"])
         self.assertEqual(S.layered(self.repo, self.cfg, "evaluator", "keep"), ["vlc"])
+
+    def test_lists_add_up_from_the_base_to_the_wishes(self):
+        # 2026-12-23, user: the desktop is more basic than the machine and its apps.
+        self.cfg["apps"], self.cfg["desktops"] = "light", ["niri", "kde"]
+        self.repo.packages["order"] = {"x": ["system"]}
+        self.repo.desktops["niri"]["order"] = {"x": ["niri"]}
+        self.repo.desktops["kde"]["order"] = {"x": ["kde"]}
+        self.repo.profiles["desktop"]["order"] = {"x": ["machine"]}
+        self.repo.apps["light"]["order"] = {"x": ["apps"]}
+        self.assertEqual(S.layered(self.repo, self.cfg, "order", "x"), ["system", "niri", "kde", "machine", "apps"])
+        for name, layer in S._layer_files(self.repo, self.cfg):
+            self.assertIn(layer["order"]["x"][0].replace("machine", "profiles"), name)
 
     def test_niri_is_always_a_desktop(self):
         # 2026-12-17, user: KDE only next to niri; a saved KDE-alone choice gets niri back.

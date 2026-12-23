@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────
 # sysup — bootstrap + maintenance for CachyOS
-# One PC = machine (profiles/) + app set (apps/) + desktops (desktops/)
+# One PC = system.toml + desktops (desktops/) + machine (profiles/) + app set (apps/)
 #
 # Usage:
 #   sysup            # menu (first run on a new machine)
@@ -6960,10 +6960,10 @@ Configuration (edit config files only, run nothing):
   --desktop A[,B]     This PC's desktops: niri or niri,kde (niri is always one of them)
   --pkg WHERE NAME... Put packages in a list; the next --update installs them. WHERE:
                         shared    every PC (system.toml)
+                        desktop   niri or kde (desktops/), asked when this PC has both
                         machine   this machine (profiles/)
                         apps      this app set (apps/)
                         all-apps  every app set
-                        desktop   niri or kde (desktops/), asked when this PC has both
                         local     this PC only (its own config)
                         remove    not on this PC
                         ignore    stop reporting it as unlisted
