@@ -17,7 +17,7 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
   or `enabled.txt`), and the game's launch option `WINEDLLOVERRIDES="dwmapi=n,b" %command%` loads it. Done by hand per
   game (Queen's Domain, UE4SS v4.0.0, 2026-12-23: Autoloot and Passive Mask and Fossils; QDCompass removed, user).
   Plain `.pak` mods go into `Content/Paks/~mods/` and need no loader, but a name without the `_P.pak` ending ranks below
-  the game's own pak and does nothing: rename it (Lantern Range / Fog Distance, renamed, not yet seen working). To remove UE4SS: delete
+  the game's own pak and does nothing: rename it (Lantern Range / Fog Distance, works once renamed, 2026-12-23). To remove UE4SS: delete
   `dwmapi.dll`, `ue4ss/` and the empty `Content/Paks/LogicMods/` it creates, and clear the launch option.
 
 ## Brave
