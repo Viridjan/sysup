@@ -217,3 +217,7 @@ dms: terminalWeather's small text is all 13 px.
 
 menu, engine, working-rules: every warning, error and upgrade hint is one sentence (what happened; what it means),
 modelled on the replaced-libraries warning; instructions and commands dropped from about 35 messages.
+
+## [2026-12-23] ingest | Queen's Domain mod removed (user)
+
+apps: QDCompass and UE4SS are gone from the game; how to remove a UE4SS mod by hand.

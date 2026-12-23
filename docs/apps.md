@@ -15,7 +15,8 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
 - **UE4SS mods under Proton (2026-12-22, works on vj_desktop):** Unreal games take Lua mods through UE4SS: its
   release zip (`dwmapi.dll` + `ue4ss/`) goes into `<game>/<Game>/Binaries/Win64`, the mod into `ue4ss/Mods/` (`mods.txt`
   or `enabled.txt`), and the game's launch option `WINEDLLOVERRIDES="dwmapi=n,b" %command%` loads it. Done by hand per
-  game (Queen's Domain: QDCompass from Nexus, UE4SS v4.0.0); Verify integrity of game files undoes it.
+  game (tried with Queen's Domain: QDCompass from Nexus, UE4SS v4.0.0; removed 2026-12-23, user). To remove: delete
+  `dwmapi.dll`, `ue4ss/` and the empty `Content/Paks/LogicMods/` it creates, and clear the launch option.
 
 ## Brave
 
