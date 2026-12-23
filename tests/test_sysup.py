@@ -1925,6 +1925,19 @@ class ActionsTests(FixtureCase):
         last = lambda r: (r.stdout + r.stderr).strip().splitlines()[-1]
         self.assertEqual(last(short), last(long))
 
+    def test_help_and_completion_name_every_option(self):
+        # 2026-12-23, user: the help had fallen behind.
+        src = SCRIPT.read_text()
+        parser = src[src.index('\n_ORIG_ARGS=("$@")'):]
+        heads = re.findall(r"^\s*((?:--?[\w=*-]+\|?)+)\)", parser, re.M)
+        opts = {o for h in heads for o in h.split("|") if re.fullmatch(r"--[a-z][a-z-]+", o)} | {"--dotset"}
+        self.assertLess({"--pkg", "--report-name", "--clean", "--update"}, opts)
+        fish = (Path(__file__).parent.parent / "dotsets/viridjan/fish/.config/fish/completions/sysup.fish").read_text()
+        text = self.cli("--help").stdout
+        for o in opts:
+            self.assertRegex(text, rf"(?m)^  .*{o}\b", o)
+            self.assertRegex(fish, rf" -l {o[2:]}( |$)", o)
+
     def test_help_actions_lists_ids_help_does_not(self):
         r = self.cli("-ha")
         self.assertEqual(r.returncode, 0, r.stderr)

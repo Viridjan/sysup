@@ -6930,55 +6930,70 @@ _menu_run() {
 _menu_pause() { read -rsn1 -p $'\nPress any key to return to the menu ' _ < /dev/tty || true; echo; }
 
 usage() {
-    echo "Usage: sysup [OPTION]"
-    echo ""
-    echo "  (no args)           Menu (in a terminal, needs fzf); this help otherwise"
-    echo "  --yes, -y           Full bootstrap, non-interactive"
-    echo "  --actions, -a A,B   Run exactly these action IDs (list: --help-actions)"
-    echo "  --first-run         New-machine setup: asks machine, apps and desktop, then sources, install,"
-    echo "                      links, DMS, services + every one-time action never run. Bare sysup"
-    echo "                      starts it by itself until it has run once (install.sh starts it)"
-    echo "  --update, -u        Upgrade + install listed packages, link dotfiles, apply niri binds"
-    echo "  --check, -c         Audit: orphans, rebuilds, pacnew, firmware"
-    echo ""
-    echo "Configuration (edit config files only, run nothing):"
-    echo "  --profile NAME [--dotset SET]  This PC's machine (profiles/NAME.toml) and dotfile set"
-    echo "  --apps NAME         This PC's app set (apps/NAME.toml)"
-    echo "  --desktop A[,B]     This PC's desktops: niri, kde or niri,kde (desktops/)"
-    echo "  --pkg WHERE NAME...  Put packages in a list. WHERE: machine (profiles/<this>.toml),"
-    echo "                      apps (this app set), all-apps (every app set), shared (every PC:"
-    echo "                      packages.toml), desktop (desktops/<niri or kde>.toml), local (this PC"
-    echo "                      only), remove (not on this PC), ignore (stop reporting)"
-    echo "  --status            Machine, app set, desktop, features, one-time actions with dates, last check"
-    echo "  --plan              Preview the resolved package, service, dotfile and repository selections"
-    echo "  --skip-once ID      Mark a one-time action as skipped"
-    echo "  --report-name [NAME]   Name shown in this machine's ntfy reports (none = anonymous)"
-    echo "  --restore 1|2       Restore the dotfile set from backup 1 (newest) or 2."
-    echo "                      Backups (local git tags backup/<set>/1|2) are taken"
-    echo "                      before deploy, dms-import and git export."
-    echo "  --help, -h          Show this message"
-    echo "  --help-actions, -ha List the action IDs for --actions"
-    echo ""
-    echo "Modifiers (combine with the actions above):"
-    echo "  --adopt             Dotfiles save first: save this PC's settings into the repo, report them online"
-    echo "                      Off by default: it overwrites the tracked copy with whatever"
-    echo "                      is live. Conflicting files are copied to"
-    echo "                      \$STAMP_DIR/adopt-backup-<ts>/ first."
-    echo "  --deep              With --check: also Lynis and files no package owns"
-    echo "  --rebuild           With --update: also rebuild the packages the check reports"
-    echo "  --prune             With --update: first offer the unlisted apps to uninstall"
-    echo "  --launchers         With --update or the dotfiles action: also clean app launchers"
-    echo "  --clean             With an install or --update: also clean up space (old package"
-    echo "                      downloads, AUR clones of uninstalled packages, unused"
-    echo "                      flatpak runtimes, dangling Docker images). Nothing is cleaned without it."
-    echo ""
-    echo "Environment:"
-    echo "  SKIP_PHASES=\"...\"   Space-separated phases to skip. Valid names:"
-    echo "                      sources install dotfiles configure audit"
-    echo "                      (anything else is silently ignored)"
-    echo ""
-    echo "Only one sysup may run at a time (flock on $LOCK_FILE)."
-    echo "Exit status is nonzero if any requested action failed."
+    cat <<EOF
+Usage: sysup [OPTION]
+
+  (no args)           Menu (in a terminal, needs fzf); this help otherwise
+  --update, -u        Upgrade the system, install what the lists name, link the dotfiles, apply
+                      services, system tuning, DMS settings and niri binds
+  --check, -c         Check this PC and report: packages, updates held back, security, services,
+                      disks, firmware, config files, unused and unlisted apps
+  --actions, -a A,B   Run exactly these action IDs (list: --help-actions)
+  --first-run         New-machine setup: asks machine, apps and desktop, then sources, install,
+                      dotfiles, services, repos + every one-time action never run. Bare sysup
+                      starts it by itself until it has run once (install.sh starts it)
+  --yes, -y           Every phase in one run, without questions
+  --restore 1|2       Restore the dotfile set from backup 1 (newest) or 2.
+                      Backups (local git tags backup/<set>/1|2) are taken before dotfiles
+                      are linked, DMS settings are applied or settings are uploaded
+  --help, -h          Show this message
+  --help-actions, -ha List the action IDs for --actions
+
+Show (changes nothing):
+  --status            Machine, app set, desktop, features, backups, one-time actions with dates
+  --plan              What the lists add up to on this PC: packages, services, dotfiles, repos
+
+Configuration (edit config files only, run nothing):
+  --profile NAME [--dotset SET]  This PC's machine (profiles/NAME.toml) and dotfile set
+  --apps NAME         This PC's app set (apps/NAME.toml)
+  --desktop A[,B]     This PC's desktops: niri or niri,kde (niri is always one of them)
+  --pkg WHERE NAME... Put packages in a list; the next --update installs them. WHERE:
+                        shared    every PC (packages.toml)
+                        machine   this machine (profiles/)
+                        apps      this app set (apps/)
+                        all-apps  every app set
+                        desktop   niri or kde (desktops/), asked when this PC has both
+                        local     this PC only (its own config)
+                        remove    not on this PC
+                        ignore    stop reporting it as unlisted
+                      Names that no repo, AUR or Flathub has are refused, and so are names on
+                      the malware blocklist. The first five edit the repo: commit afterwards.
+                      A PC that follows the repo (follow-repo) refuses those five
+  --skip-once ID      Mark a one-time action as skipped
+  --report-name [NAME]  Name shown in this PC's online reports (none = anonymous).
+                      Where they go is set in the menu: Profile > Report address
+
+Modifiers (combine with the actions above):
+  --clean             With --update, --yes or the install action: also clean up space (old
+                      package downloads, AUR clones of uninstalled packages, unused flatpak
+                      runtimes, dangling Docker images). Nothing is cleaned without it
+  --rebuild           With --update: also rebuild the packages the check reports
+  --prune             With --update: first offer the unlisted apps to uninstall
+  --launchers         With --update, --yes or the dotfiles action: also clean app launchers
+  --adopt             With --update, --yes or --actions: save this PC's settings into the repo
+                      first and report them online. Off by default: it overwrites the repo's
+                      copy with this PC's. The old files are copied to
+                      ${STAMP_DIR/#"$HOME"/\~}/adopt-backup-<time>/
+  --deep              With --check: also Lynis and files no package owns
+
+Environment:
+  SKIP_PHASES="..."   With --yes: phases to skip, separated by spaces. Valid names:
+                      sources install dotfiles configure audit
+                      (anything else is silently ignored)
+
+Only one sysup may run at a time (lock: ${LOCK_FILE/#"$HOME"/\~}).
+Exit status is nonzero if any requested action failed.
+EOF
 }
 
 # Name the options that do nothing with the chosen action.

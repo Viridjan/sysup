@@ -275,3 +275,7 @@ menu: the labels of all actions start lowercase; names keep their capitals.
 
 audit, sysup, menu: `--pkg` has a `desktop` target, checks names before listing them, puts them under "Newly added",
 warns about this PC's remove list and refuses repo lists on a follow-repo PC. `a` in the pickers skips the headers.
+
+## [2026-12-23] ingest | --help rewritten to match the script (user)
+
+engine, stow, menu: `--help` says what update, check and the modifiers do today; a test keeps it and the fish completion complete.

@@ -22,7 +22,8 @@ sources → install → dotfiles → configure → audit
 | `configure` | system services, snapper, keyboard, greeter, keyring-pam (user-prompted); DMS plugins, install scripts, fish, claude, VMs (first-run prompted) |
 | `audit` | (`AUDIT_CHECKS`) orphan packages, unlisted/unused apps (report only), flatpak cleanup, rebuild check, pacnew files, modified configs, DMS owner, logins, firmware updates, AUR malware + health, pacman db, Secure Boot certs (surface), CPU vulns, arch-audit advisories, ClamAV scan (weekly), package files (60 days) |
 
-Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the action IDs.
+Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the options, `--help-actions` the action IDs. A test compares the options
+the script accepts with `--help` and the fish completion (2026-12-23).
 `--yes` runs the legacy full bootstrap, `--update` and `--check` stay direct.
 
 ## Input, locks and installers

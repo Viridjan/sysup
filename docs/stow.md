@@ -136,9 +136,9 @@ sysup --actions dotfiles-save
 # Cleanup space, only on request (user): old package downloads, stale AUR clones, unused flatpak runtimes, dangling Docker images
 sysup --update --clean
 
-# Skip bootstrap phases (space-separated). Only these five names are phases; mirrors/keyrings are
+# Skip phases of --yes (space-separated; no effect on other runs). Only these five names are phases; mirrors/keyrings are
 # stamps (_needs_run) and skip nothing
-SKIP_PHASES="sources install dotfiles configure audit" sysup
+SKIP_PHASES="configure audit" sysup --yes
 
 # Re-apply all packages at once (scripts, the chosen set incl. niri links + /etc packages)
 sysup --actions stow-symlinks

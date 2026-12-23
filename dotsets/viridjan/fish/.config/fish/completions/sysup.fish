@@ -25,6 +25,7 @@ complete -c sysup -l dotset -x -a '(path basename ~/Projects/sysup/dotsets/*) no
 complete -c sysup -l pkg -x -a 'shared machine apps all-apps desktop local remove ignore' -d 'Put packages in a list'
 complete -c sysup -l status -d 'Machine, apps, desktop, one-time actions, backups'
 complete -c sysup -l plan -d 'Preview resolved selections'
+complete -c sysup -l report-name -x -d 'Name in online reports (none = anonymous)'
 complete -c sysup -l first-run -d 'Start or resume machine setup'
 complete -c sysup -l skip-once -x -a '(__sysup_action_ids)' -d 'Mark one-time action skipped'
 complete -c sysup -l restore -x -a '1 2' -d 'Restore dotset from backup'
