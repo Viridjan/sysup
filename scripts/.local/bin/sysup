@@ -23,12 +23,12 @@ RED='\033[0;31m'; YEL='\033[0;33m'; GRN='\033[0;32m'; BLU='\033[0;34m'; CYN='\03
 BOLD='\033[1m'; BGRN='\033[1;32m'; BBLU='\033[1;34m'; BYEL='\033[1;33m'; BRED='\033[1;31m'
 # NO_COLOR (no-color.org) set: plain text (the tests set it).
 [[ -z "${NO_COLOR:-}" ]] || { RED=''; YEL=''; GRN=''; BLU=''; CYN=''; NC=''; BOLD=''; BGRN=''; BBLU=''; BYEL=''; BRED=''; }
-info()    { echo -e "${BGRN}==>${NC}${BOLD} $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BGRN}==>${NC}${BOLD} $*${NC}" >&"$_LIVE_FD"; }
-note()    { echo -e "${BBLU}  ->${NC}${BOLD} $*${NC}"; }
+info()    { echo -e "${BGRN}==>${NC} $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BGRN}==>${NC} $*${NC}" >&"$_LIVE_FD"; }
+note()    { echo -e "${BBLU}  ->${NC} $*${NC}"; }
 # "task: items": the task green, what it acted on in the normal colour (2026-12-18, user).
 ok()      { local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
-warn()    { echo -e "${BYEL}==> WARNING:${NC}${BOLD} $*${NC}"; WARNINGS+=("$*"); }
-die()     { echo -e "${BRED}==> ERROR:${NC}${BOLD} $*${NC}" >&2; exit 1; }
+warn()    { echo -e "${BYEL}==> WARNING:${NC} $*${NC}"; WARNINGS+=("$*"); }
+die()     { echo -e "${BRED}==> ERROR:${NC} $*${NC}" >&2; exit 1; }
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
 # section, the recap or the exit (2026-12-18, user: fewer lines).
 _OKL_KEYS=(); declare -A _OKL=()
@@ -66,12 +66,12 @@ _banner() {
 }
 
 # Prompt yes/no; returns 0 only on y/Y. Usage: _confirm "Question? [y/N]" && ...
-_confirm() { local _r; read -rp "$(echo -e "${BBLU}::${NC}${BOLD} $1${NC} ")" _r; [[ "$_r" =~ ^[Yy]$ ]]; }
+_confirm() { local _r; read -rp "$(echo -e "${BBLU}::${NC} $1${NC} ")" _r; [[ "$_r" =~ ^[Yy]$ ]]; }
 
 # Print infected-package list (red, stderr) and abort. Usage: _die_infected "<header>" "${pkgs[@]}"
 _die_infected() {
     local _hdr="$1"; shift
-    echo -e "${BRED}==> ERROR:${NC}${BOLD} MALWARE GATE: $_hdr:${NC}" >&2
+    echo -e "${BRED}==> ERROR:${NC} MALWARE GATE: $_hdr:${NC}" >&2
     for _p in "$@"; do echo -e "${RED}    - $_p${NC}" >&2; done
     die "Remove infected packages from list files before proceeding"
 }
@@ -197,7 +197,7 @@ _record() {
 # A command the user asked for failed: record it (nonzero recap) and warn.
 # Plain warn is for intentional skips (tool missing, profile, declined).
 # A failure is red, and the recap shows it once, on its row (it was a yellow warning too, so twice).
-_failw() { _record "$1" fail "$2"; echo -e "${BRED}==> ERROR:${NC}${BOLD} $2${NC}"; }
+_failw() { _record "$1" fail "$2"; echo -e "${BRED}==> ERROR:${NC} $2${NC}"; }
 
 # ─── Post-run fixes ──────────────────────────────────────
 # Problems with a known fix are queued while the run goes; before the recap,
@@ -217,7 +217,7 @@ _ask() {
     local r="" c="" rc left=$_ASK_SECS
     FIX_REPLY=""
     $_ASK_GONE && return 0
-    printf '%b::%b%b %s%b \0337' "$BBLU" "$NC" "$BOLD" "$1" "$NC"
+    printf '%b::%b %s \0337' "$BBLU" "$NC" "$1"
     while :; do
         printf '\0338\033[K(%ds) ' "$left"
         rc=0; IFS= read -rsn1 -t 1 c || rc=$?
@@ -5762,6 +5762,7 @@ print_recap() {
     return $_FAILED
 }
 
+# Formatting (2026-12-23, user): only the ▶ banners are bold; prefixes are coloured, the text after them is plain.
 # The Report section, most important first (2026-12-23, user): a check's status of this PC (machine, backups, one-time
 # actions), then the steps in the order they ran with their warnings; without the status, the one-time steps never run.
 # Same layout for every command, one section (2026-12-14, user); titled "Report", no totals line (2026-12-22, user).
@@ -5776,7 +5777,7 @@ _recap_table() {
     ! ${_RECAP_STATUS:-false} || ! _can_ask || status=true
     _RECAP_STATUS=false
     ! $status || _show_status
-    echo -e "${BOLD}actions, in the order they ran (sysup --actions ID):${NC}"
+    echo "actions (sysup --actions ID):"
     local rows
     rows=$(_report_rows "$status")
     echo "${rows:-  (nothing to do)}"
@@ -5786,13 +5787,13 @@ _recap_table() {
     for k in "${_WARN_STEP[@]}"; do [[ -z "$last" || "$k" == "$last" ]] || many=true; last=$k; done
     last=""
     for k in "${!WARNINGS[@]}"; do
-        if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo -e "${BOLD}  from ${last}:${NC}"; fi
-        echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
+        if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo "  from ${last}:"; fi
+        echo -e "${BYEL}==> WARNING:${NC} ${WARNINGS[$k]}${NC}"
     done
     local todo
     ! $status || { echo ""; return 0; }   # the table already shows them
     todo=$(_py setup 2>/dev/null | awk -F'\t' '$4 == "never run" { printf "%s ", $1 }') || todo=""
-    [[ -z "$todo" ]] || echo -e "\n${BOLD}  one-time steps not done yet: ${todo% }${NC}  (menu: Setup, or sysup --actions ID)"
+    [[ -z "$todo" ]] || echo -e "\n  one-time steps not done yet: ${todo% }  (menu: Setup, or sysup --actions ID)"
     echo ""
 }
 
@@ -6875,7 +6876,7 @@ _menu_run() {
     else
         bash "$@" || rc=$?
     fi
-    (( rc == 0 )) && ok "done" || echo -e "${BRED}==> ERROR:${NC}${BOLD} sysup exited with status $rc${NC}"
+    (( rc == 0 )) && ok "done" || echo -e "${BRED}==> ERROR:${NC} sysup exited with status $rc${NC}"
     return "$rc"
 }
 

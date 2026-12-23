@@ -771,7 +771,7 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "▶ Report", "PLAN status --no-once", "actions, in the order they ran", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3")]
+            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "▶ Report", "PLAN status --no-once", "actions (sysup --actions ID):", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3")]
             self.assertEqual(order, sorted(order), rest)
             self.assertNotIn("  Results", r.stdout)
             self.assertEqual(rest.count("▶ Report"), 1, rest)

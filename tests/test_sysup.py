@@ -252,10 +252,13 @@ update
         # 2026-12-18, user: colours. A failure was a yellow warning too, so the recap listed it twice.
         self.env.pop("NO_COLOR")
         r = self.shell('_failw npm "failed to install: x"; note "a note"; print_recap')
-        self.assertIn("\033[1;31m==> ERROR:\033[0m\033[1m failed to install: x", r.stdout)
+        self.assertIn("\033[1;31m==> ERROR:\033[0m failed to install: x", r.stdout)   # plain text after the prefix (2026-12-23, user)
         self.assertEqual(r.stdout.count("failed to install: x"), 2, r.stdout)   # live + recap row
         self.assertNotIn("failed (✗ above)", r.stdout)                           # no totals line (2026-12-22)
-        self.assertIn("\033[1;34m  ->\033[0m\033[1m a note", r.stdout)
+        self.assertIn("\033[1;34m  ->\033[0m a note", r.stdout)
+        r = self.shell('_can_ask() { return 1; }; warn "w one"; _recap_table')
+        self.assertIn("\033[1;33m==> WARNING:\033[0m w one", r.stdout)
+        self.assertNotIn("\033[1m", r.stdout.replace("\033[1m▶", ""))   # bold: only the banner
 
     def test_long_lists_become_columns(self):
         # 2026-12-18, user: one line when it fits, else label + columns.
@@ -4418,7 +4421,7 @@ unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
         # 2026-12-23, user: this PC's status first, then the steps and their warnings.
         # One table, one-time actions and steps in the order they ran (2026-12-23, user).
         order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "STATUS TABLE status --no-once",
-                                        "actions, in the order they ran", "  ssh-key", "  github-login", "==> WARNING: a")]
+                                        "actions (sysup --actions ID):", "  ssh-key", "  github-login", "==> WARNING: a")]
         self.assertEqual(order, sorted(order), out)
         self.assertEqual(out.count("STATUS TABLE"), 1)
         self.assertNotIn("── Status", out)

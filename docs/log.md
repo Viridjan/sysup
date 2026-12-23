@@ -239,3 +239,8 @@ then the dotset backups, then the one-time actions), then the steps in the order
 "Status / End of status" lines are hidden on screen; features are explained as extra steps the files switch on.
 Same day (user): those two lines are gone, and the one-time actions and the run's steps are one table in the one-time
 actions' columns, in the order they ran.
+
+## [2026-12-23] ingest | plain text after the marks (user)
+
+menu: warnings, errors, notes, steps and questions print their text plain after the coloured mark (sysup, vjsurface); only
+the `▶` banners are bold. The Report's table heading is "actions (sysup --actions ID):", plain like the others.
