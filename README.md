@@ -19,7 +19,7 @@ Each PC is set up from three choices, made once with `sysup --first-run` and kep
 
 **3. Desktop** (`desktops/`): **niri** (tiling, with the DMS bar and launcher), **KDE Plasma**, or both, chosen at the login screen.
 
-Every PC also gets the system basics and the gaming tools (Steam…).
+Every PC also gets the system basics (`system.toml`). All three app sets include the gaming tools (Steam…).
 
 ## Install
 

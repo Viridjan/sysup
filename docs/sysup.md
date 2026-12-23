@@ -36,14 +36,14 @@ unmark a repo before deleting its clone); unmarking never deletes a clone. **Pro
 `gh` login); a change takes effect with the next **Upgrade + install**. Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 
-- **Package lists** come in four kinds of files, added up:
+- **Package lists** come in four kinds of files, added up in this order (where two set the same thing, the later one wins):
 
   | File | What it holds | How many per PC |
   |---|---|---|
-  | `system.toml` | on every PC: system basics, gaming, security, sysup's own tools | 1 |
+  | `system.toml` | on every PC: system basics, security, sysup's own tools | 1 |
+  | `desktops/<name>.toml` | what only niri or only KDE needs | 1 or 2 |
   | `profiles/<machine>.toml` | what the hardware needs: kernels, drivers, firmware, power, touch | 1 |
-  | `apps/<set>.toml` | what you want: programs, their services, login apps | 1 |
-  | `desktops/<name>.toml` | `niri`, `kde` | 1 or 2 |
+  | `apps/<set>.toml` | what you want on any PC: programs, games, their services, login apps | 1 |
 
   App sets are complete lists: an app wanted in two sets is written in both. Each file can also switch on
   features (`features = [...]`). On `plancia` the one-time action `nvidia-niri` applies the niri wiki's driver
@@ -303,7 +303,8 @@ Shell traps, tests and what git may hold: [scripting](scripting.md). How the use
 A `pre-commit` hook first blocks staged secrets (token/private-key patterns and
 paths like `auth.json`, `.credentials.json`, `id_ed25519`; it prints only a
 6-character prefix), then runs `shellcheck` on staged shell scripts and blocks
-the commit on errors. It is registered automatically by `sysup` (via
+the commit on errors. A `pre-push` hook runs all tests before a push to `main` and
+blocks it when one fails (`git push --no-verify` skips it once). Both are registered automatically by `sysup` (via
 `core.hooksPath`), or by hand:
 
 ```bash

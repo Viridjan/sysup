@@ -96,7 +96,7 @@ check; the other checks still run and the results are saved.
 
 ### Security tools
 
-- **ufw** — inbound firewall; openings in `system.toml` `[ufw] allow`.
+- **ufw** — inbound firewall; openings in the app sets, `[ufw] allow`.
 - **arch-audit** — part of `sysup --check`: warns when an installed package has a security
   fix waiting (run `sysup --update`); advisories without a fix are one info line.
 - **ClamAV** — part of `sysup --check`, once a week: scans `~/Downloads`, `~/Shared` (Windows

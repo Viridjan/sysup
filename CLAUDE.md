@@ -18,7 +18,7 @@ sysup --first-run                                               # new-machine se
 sysup --profile MACHINE | --apps SET | --desktop niri,kde       # this PC's three choices (local config)
 python3 -B scripts/.local/lib/sysup/sysup.py plan /tmp/plan      # write the run plan sysup reads
 sysup --actions sources,install                                   # run exactly these action IDs
-python3 -B -m unittest discover -s tests -v                      # all tests (mocked; no system changes)
+python3 -B -m unittest discover -s tests -v                      # all tests (mocked; no system changes); .githooks/pre-push runs them in parallel, a failure blocks the push to main
 python3 -B -m unittest tests.test_sysup.HoldTests             # one class
 python3 -B -m unittest tests.test_sysup.HoldTests.test_upgrade_holds_on_first_attempt_and_retry
 SYSUP_SCRIPT=/path/to/snapshot python3 -B -m unittest ...     # run tests against a saved script copy

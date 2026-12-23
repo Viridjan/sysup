@@ -305,3 +305,7 @@ all pages: the list every PC gets is the base system, not "the packages"; older 
 ## [2026-12-23] ingest | desktops come before the machine (user)
 
 config: the lists add up as system, desktops, machine, app set; the more specific one wins a clash.
+
+## [2026-12-23] lint | session sync
+
+README, layout, sysup, desktop: gaming is in the app sets, the lists' order, firewall openings are in the app sets, the pre-push hook.

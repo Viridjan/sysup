@@ -8,7 +8,7 @@ Related: [stow](stow.md), [config](config.md), [packages](packages.md).
 
 ```
 sysup/
-  system.toml   ← every PC: base, gaming/Steam, snapshots, security, sysup tools; [paru] install/keep/hold/pin/skip
+  system.toml   ← every PC: base, snapshots, security, sysup tools; [paru] install/keep/hold/pin/skip
   profiles/       ← one TOML per machine, hardware only: description, hostname match, suggested app set (`apps`), features, kernels/drivers/firmware
   apps/           ← app sets (complete lists, user preference): viridjan, viridjan_light, plancia; description, dotset, features, login apps
   desktops/       ← niri.toml, kde.toml: packages, services and features of each desktop
