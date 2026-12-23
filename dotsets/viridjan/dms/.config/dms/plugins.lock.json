@@ -37,7 +37,7 @@
     "niriDS": {
       "repo": "https://github.com/hthienloc/dms-plugins",
       "path": "niriDS",
-      "commit": "7bb00744602b63772321947b1b15d05def4e5fb8"
+      "commit": "bf81ffdc38be39fad8a24b1b04e2fc705544fe8b"
     },
     "systemMonitorPlus": {
       "repo": "https://github.com/Dadangdut33/dms-plugins",
