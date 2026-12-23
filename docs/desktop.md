@@ -116,7 +116,7 @@ check; the other checks still run and the results are saved.
 The audit (`sysup --check`, or action `audit`) reports, never removes:
 
 - explicitly installed packages and flatpaks that are in no package list
-  (`packages.toml`, machine, app set, desktop, local config, ignored). Sort them with `sysup --pkg` or the fix offered after the run.
+  (`packages.toml`, machine, app set, desktop, local config, ignored). Sort them with `sysup --pkg`, or uninstall or ignore them in the app review after the run.
   The run plan includes `known-packages.list`, so declined packages declared in
   any of those lists are not falsely reported as unlisted.
 - apps with a launcher and no recorded use in 60 days

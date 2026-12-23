@@ -6950,7 +6950,8 @@ Usage: sysup [OPTION]
   --help-actions, -ha List the action IDs for --actions
 
 Show (changes nothing):
-  --status            Machine, app set, desktop, features, backups, one-time actions with dates
+  --status            Machine, app set, desktop, features, last check, backups, one-time actions
+                      with dates
   --plan              What the lists add up to on this PC: packages, services, dotfiles, repos
 
 Configuration (edit config files only, run nothing):

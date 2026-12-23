@@ -20,6 +20,10 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
   the game's own pak and does nothing: rename it (Lantern Range / Fog Distance, works once renamed, 2026-12-23). To remove UE4SS: delete
   `dwmapi.dll`, `ue4ss/` and the empty `Content/Paks/LogicMods/` it creates, and clear the launch option.
 
+- **Where a Proton game's saves are (2026-12-23):** `<library>/steamapps/compatdata/<app id>/pfx/drive_c/users/steamuser/`,
+  for Unreal games then `AppData/Local/<Game>/Saved/SaveGames/<Steam ID>/` (Queen's Domain: app id 1799840, `QueensDomain`,
+  `World0.sav`). `~/.local/share/queensdomain-saves-20261223` is an old copy, not the live folder.
+
 ## Brave
 
 - **Brave policy package (`brave/`, added 2026-10-11).** Stowed to `/` by the

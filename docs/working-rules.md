@@ -69,7 +69,8 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 - **Commands for the user run in fish.** Wrap anything with variables or `$(…)` in `bash -c '…'` and quote paths; ask
   them to check an `rm -rf` target before Enter (fish completed `$d` to another variable once). Through Claude's `!`
   prompt nothing can answer `[Y/n]`: add `--noconfirm` (pacman) or `-y` (flatpak).
-- **No "git pull first" (2026-11-24).** sysup pulls itself; for another PC give only the `sysup …` command. After the user
+- **No "git pull first" (2026-11-24).** sysup pulls itself; for another PC give only the `sysup …` command, never
+  a long paste to save one question (2026-12-23, user). After the user
   says something was removed, check with `pacman -Q`.
 - **Work for another PC or for later (2026-09-25)** becomes a self-contained script (skips what is done, backs up, logs
   to `~/.local/state/dots/`, tried in a temporary home) plus a checklist in [TODO](../TODO.md) that ends with deleting it.

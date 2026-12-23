@@ -279,3 +279,8 @@ warns about this PC's remove list and refuses repo lists on a follow-repo PC. `a
 ## [2026-12-23] ingest | --help rewritten to match the script (user)
 
 engine, stow, menu: `--help` says what update, check and the modifiers do today; a test keeps it and the fish completion complete.
+
+## [2026-12-23] lint | session sync
+
+apps: where Proton games keep their saves. setup, desktop, README: report address, unlisted apps and `--check` as they are
+now. `--help`: `--status` does show the last check. working-rules: no long pastes for another PC (user).

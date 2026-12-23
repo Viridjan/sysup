@@ -91,7 +91,7 @@ with the failing step (the failure report below has it).
 ## Failure reports
 
 When a `sysup` run fails, it sends a short report (failed steps, warnings, last 200 log lines)
-to the ntfy.sh topic in `packages.toml` `[report]`, with no account. Every audit (`sysup --check`,
+to this PC's report address (an ntfy.sh topic, no account; without one nothing is sent). Every audit (`sysup --check`,
 the weekly check, the audit action) sends one too, failed or not, so its warnings reach you. An audit also
 adds the repo changes that machine has and GitHub doesn't (edited dotfiles, new files), as a diff:
 changes made on a machine that can't push still reach the repo that way. **Stow settings** (`sysup --actions dotfiles-save`) saves that PC's settings first, then sends the same diff. Same masking applies, and
