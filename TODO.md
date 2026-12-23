@@ -25,8 +25,9 @@
 ## GitHub
 
 - [ ] Support ticket 5187844 (2026-12-21, https://support.github.com/ticket/5187844): purge the old commits of sysup and
-      its wiki. When it is closed, check that `gh api repos/Viridjan/sysup/commits/c357cca7fe170074bdea9253eee197561b2461b2`
-      answers 422 or 404 and that `git fetch` of an old wiki commit (`33f3b11b560599be861f01b816af667ebfd7d8a7`) fails.
+      its wiki. 2026-12-23: the repo's old commit is gone (`gh api repos/Viridjan/sysup/commits/c357cca7fe170074bdea9253eee197561b2461b2`
+      answers 422); the wiki's is not (`git fetch` of `33f3b11b560599be861f01b816af667ebfd7d8a7` from sysup.wiki.git still works).
+      When that fetch fails too, the ticket is done.
 - [ ] Leave GitHub: self-host Forgejo at home (2026-12-22, user; [working-rules](docs/working-rules.md)).
   - [ ] An always-on machine the Surface and Plancia can reach from outside
   - [ ] `install.sh`'s download address
