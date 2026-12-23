@@ -16,8 +16,8 @@ Related: [audit](audit.md), [menu](menu.md).
   3000 lines, into the report's `== Local repo changes` section (machines that can't push, e.g. Plancia);
   `curl -T` of a `_redact`ed report (failed `_record`s, `WARNINGS`, `tail -200` log; `$HOME`→`~`, `$USER`→`<user>`,
   `SECRET_RE` from `scripts/.local/lib/sysup/secrets.sh`, also sourced by `.githooks/pre-commit`; values by setting name: `SECRET_NAME_RE`, 2026-12-14, a plain `key` stays readable) to plan env
-  `SYSUP_REPORT_URL` = `report_url()`: local `[report] url` (""=off) over `packages.toml` `[report] ntfy` (public
-  ntfy.sh topic, no auth; Profile row "Report address" → `sysup.py report-url ADDRESS|new|off|default` (drops the listener's `.last`: ntfy sends no backlog for another topic's id), `new` = random
+  `SYSUP_REPORT_URL` = `report_url()`: local `[report] url` (""=off) over `packages.toml` `[report] ntfy` (unset since
+  2026-12-23, user: the shared public topic left the repo, so a PC without a local address sends nothing; ntfy.sh topic, no auth; Profile row "Report address" → `sysup.py report-url ADDRESS|new|off|default` (drops the listener's `.last`: ntfy sends no backlog for another topic's id), `new` = random
   `https://ntfy.sh/sysup-<hex>`, same value needed on every PC, restarts the listener). Receiver: `sysup-reports` (scripts) as user unit `sysup-reports.service` (desktop
   `[systemd].user`): streams `<url>/json?since=<last id|12h>`, saves `~/.local/state/dots/reports/*.txt`, notify-send.
   `.last` (the resume id) moves only after the report file is written, so a failed write is retried (2026-12-13);

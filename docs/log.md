@@ -221,3 +221,9 @@ modelled on the replaced-libraries warning; instructions and commands dropped fr
 ## [2026-12-23] ingest | Queen's Domain mod removed (user)
 
 apps: QDCompass and UE4SS are gone from the game; how to remove a UE4SS mod by hand.
+
+## [2026-12-23] ingest | personal data out of the repo (user)
+
+reports, setup, working-rules: no shared report address in `packages.toml`; each PC sets the same private one.
+scripting: VSCodium network cache, `machineid` and other PCs' GTK bookmarks are ignored; a pull now saves and drops a
+local edit of a file GitHub deleted. The three files are deleted once the Surface and Plancia have updated (TODO).

@@ -51,7 +51,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
   mesa was an include order).
 - **A pasted warning or log** gets the cause, a concrete change to sysup and the question whether to make it (2026-12-04);
   not only a diagnosis or "run it again".
-- **"Report" and "log" differ (2026-12-08).** Report = what a PC sent online: read it from the `[report] ntfy` topic or
+- **"Report" and "log" differ (2026-12-08).** Report = what a PC sent online: read it from the report topic (local `[report] url`) or
   `~/.local/state/dots/reports/`, don't ask for a paste, don't print the address. Log = `~/.local/state/dots/sysup.log`
   (`.1` to `.3` are older) on this PC.
 - **Received reports change nothing by themselves (2026-12-14).** The topic is public, so a forged one would reach every

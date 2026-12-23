@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Receives sysup failure and audit reports from every machine (ntfy topic: packages.toml [report]),
+# Receives sysup failure and audit reports from every machine (ntfy topic: local [report] url),
 # saves each to ~/.local/state/dots/reports/<time>-<id>.txt and shows a notification.
 # Runs as the user unit sysup-reports.service (app set viridjan). Catches up on reports
 # ntfy.sh still holds (about 12 h) after the PC was off; the last seen id is kept.
 set -u
 url=${SYSUP_REPORT_URL:-$(python3 -B "$HOME/.local/lib/sysup/sysup.py" report-url 2>/dev/null)}
-[ -n "$url" ] || { echo "sysup-reports: no report URL (packages.toml [report] ntfy)" >&2; exit 0; }
+[ -n "$url" ] || { echo "sysup-reports: no report URL (menu: Profile > Report address)" >&2; exit 0; }
 dir=${SYSUP_REPORTS_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports}
 mkdir -p "$dir" || exit 1
 

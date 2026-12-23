@@ -588,6 +588,15 @@ _check_repo_current() {
     # DMS rewrites it at every plugin update; two PCs' copies would conflict and stop the run (2026-12-21).
     git -C "$DOTS_DIR" checkout -q -- 'dotsets/*/dms/.config/dms/plugins.lock.json' 2>/dev/null || true
     git -C "$DOTS_DIR" checkout -q -- 'dotsets/*/DankMaterialShell/.config/DankMaterialShell/plugins.lock.json' 2>/dev/null || true   # before the rename
+    # A file GitHub deleted but this PC edited stops the pull: save the edit, take the deletion (2026-12-23).
+    local gone bak
+    bak="$STAMP_DIR/pull-deleted-$(date +%Y%m%d-%H%M%S)"
+    while IFS= read -r -d '' gone; do
+        git -C "$DOTS_DIR" diff --quiet HEAD -- "$gone" 2>/dev/null && continue
+        mkdir -p "$(dirname "$bak/$gone")" && cp -a -- "$DOTS_DIR/$gone" "$bak/$gone" \
+            && git -C "$DOTS_DIR" checkout -q HEAD -- "$gone" \
+            && note "$gone: GitHub deleted it; this PC's edit is saved in $bak."
+    done < <(git -C "$DOTS_DIR" diff -z --name-only --diff-filter=D HEAD '@{u}' 2>/dev/null || true)
     git -C "$DOTS_DIR" log --oneline -n 10 'HEAD..@{u}' | sed 's/^/    /'
     local id=()
     # A fresh machine has no git identity yet; a rebase needs one for the replayed commits.
@@ -734,8 +743,8 @@ _pull_rebase() {
 # call exit: returning lets bash propagate the original status untouched.
 _TEE_PID=""
 # Failure reports (2026-12-06): a failed run posts a redacted summary + log tail to
-# the ntfy topic in SYSUP_REPORT_URL (plan env: packages.toml [report] ntfy, local
-# `[report] url = ""` turns it off). No account: one HTTPS PUT; the desktop's
+# the ntfy topic in SYSUP_REPORT_URL (plan env: local `[report] url`, the same private
+# address on every PC; none = off; 2026-12-23, the shared default left the public repo). No account: one HTTPS PUT; the desktop's
 # sysup-reports listener (or the ntfy app) receives it. The topic is public, so
 # home path, user name, host name and secret-looking strings (secrets.sh) are masked.
 # Anonymous unless the machine sets a name: local `[report] name = "..."` (plan env

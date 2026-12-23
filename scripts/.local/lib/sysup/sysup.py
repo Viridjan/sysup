@@ -65,7 +65,7 @@ DEFAULTS = {
     "select": {},   # dotfiles / repos: subsets to deploy / clone; missing = all
     "first_run": None,  # date the first run finished; unset = bare `sysup` starts it
     "features": [],  # switches on top of the machine's and app set's (by hand)
-    "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy); name: shown in reports (default anonymous)
+    "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy, unset since 2026-12-23); name: shown in reports (default anonymous)
     "autostart": {"add": [], "remove": []},  # login commands on top of the repo + profile lists
     "display": {},  # text_scale (applied by the dotfiles deploy)
     "evaluator": {"ignore": []},  # apps marked "to keep": never scored or reported unused
@@ -1298,7 +1298,7 @@ def main(argv) -> int:
               "done" if cfg["first_run"] or old else "pending")
         return 0
     if cmd == "report-url" and len(args) <= 1:
-        # ADDRESS, "new" (random private ntfy.sh topic), "off" or "default" (packages.toml topic).
+        # ADDRESS, "new" (random private ntfy.sh topic), "off" or "default" (packages.toml topic; none since 2026-12-23, so off).
         repo, cfg = load_repo(), load_local()
         if args:
             arg = args[0].strip()

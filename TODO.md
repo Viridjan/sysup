@@ -20,6 +20,11 @@
       a file with local edits.
   - [ ] `build-times.tsv` in the repo, its `.gitattributes` line and `_move_build_times`
   - [ ] `_move_dms_config`, the `DankMaterialShell` plugins.lock.json checkout line and the test of the move
+- [ ] Delete the three files with personal data (already in `.gitignore`, 2026-12-23, user): `git rm --cached` of VSCodium's
+      `Network Persistent State` and `machineid`, `git rm` of `dotsets/viridjan/gtk-3.0@plancia/.config/gtk-3.0/bookmarks`.
+      Not before: until a PC runs the 2026-12-23 sysup, a pull that deletes a file it edited stops the run.
+- [ ] Set the report address on the Surface and on Plancia: menu Profile > Report address, the desktop's address
+      (`python3 -B ~/.local/lib/sysup/sysup.py report-url` there). Until then they send no reports (2026-12-23).
 - [ ] Delete `~/sysup-history-backup-20261221` on the desktop, once the Support ticket below is closed too.
 
 ## GitHub

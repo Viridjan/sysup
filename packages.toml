@@ -191,11 +191,10 @@ keep = [
 ]
 
 [report]
-# Failure reports: a failed sysup run PUTs a redacted summary + log tail here (no account).
-# Receive: the desktop's sysup-reports listener, the ntfy app or https://ntfy.sh/app (subscribe
-# to the topic). Public topic: reports mask home path, user name, secret-looking strings.
-# One machine off: local config [report] url = "".
-ntfy = "https://ntfy.sh/sysup-83be2bc7db5a4c9b4071bcb2"
+# Failure reports: a failed sysup run PUTs a redacted summary + log tail to an ntfy topic (no account).
+# No shared address here since 2026-12-23 (user: no personal data in the public repo): every PC sets the
+# same private one in its local config (menu: Profile > Report address; `new` makes one). Without it, off.
+# Receive: the desktop's sysup-reports listener, the ntfy app or https://ntfy.sh/app (subscribe to the topic).
 
 # [[etc]]: root-owned files, written by sysup only when content or mode differ (services action and
 # every --update); `after` runs once as root after a change; dropping an entry removes the file.

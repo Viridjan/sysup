@@ -3396,6 +3396,25 @@ esac''')
         self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
         self.assertEqual((repo / lock).read_text(), "two")
 
+    def test_edited_file_github_deleted_does_not_stop_the_pull(self):
+        def git(*args):
+            subprocess.run(["/usr/bin/git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, args)], check=True, capture_output=True)
+        up, repo = self.home / "up", self.home / "Projects/dots"
+        state = "dotsets/viridjan/VSCodium/.config/VSCodium/Network Persistent State"
+        (up / state).parent.mkdir(parents=True)
+        (up / state).write_text("one")
+        git("init", "-q", "-b", "main", up); git("-C", up, "add", "."); git("-C", up, "commit", "-q", "-m", "one")
+        shutil.rmtree(repo, ignore_errors=True); git("clone", "-q", up, repo)
+        git("-C", up, "rm", "-q", state); git("-C", up, "commit", "-q", "-m", "untrack")
+        (repo / state).write_text("mine")
+        (self.bin / "git").unlink(missing_ok=True); (self.bin / "git").symlink_to("/usr/bin/git")
+        self.mock("timeout", 'shift; "$@"')
+        r = self.run_check_raw("")
+        self.assertIn("EXEC", r.stdout, r.stdout + r.stderr)
+        self.assertFalse((repo / state).exists())
+        backups = list((self.home / ".state/dots").glob("pull-deleted-*/" + state))
+        self.assertEqual([b.read_text() for b in backups], ["mine"])
+
     def test_follow_repo_puts_back_githubs_version_and_keeps_app_files(self):
         def git(*args):
             subprocess.run(["/usr/bin/git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, args)], check=True, capture_output=True)

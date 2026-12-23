@@ -69,9 +69,13 @@ Ignored:
 - Regenerated: VSCodium's `Cache`, `CachedData`, `CachedProfilesData`, `CachedExtensionVSIXs`, `GPUCache`,
   `DawnGraphiteCache`, `DawnWebGPUCache`, `Code Cache`; `User/` keeps the real config
 - Claude Code's synced account skills: `claude/.claude/skills/synced/`
+- Personal, not secret (2026-12-23, user): VSCodium's `Network Persistent State` (home network address) and `machineid`,
+  other PCs' GTK `bookmarks` (`gtk-3.0@*`: their login name in the paths)
 - Not secret, still ignored: `vesktop/Singleton*` (a stale lock stops the launch) and `vesktop/state.json` (window position)
 
-**Don't untrack a file other PCs may have changed**: their next pull conflicts and stops the run.
+**Don't untrack a file other PCs may have changed**: their next pull conflicts and stops the run. Since 2026-12-23 sysup
+saves such an edit to `$STAMP_DIR/pull-deleted-<time>/` and drops it before the pull, but only once a PC runs that
+version: delete the file in a later push, after every PC has updated.
 
 If bloat gets in again: `git rm -r --cached` plus an ignore entry stops the growth; `git filter-repo --invert-paths` purges
 the history, rewrites every SHA and needs a force-push ([history](history.md#purging-history)).
