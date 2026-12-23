@@ -226,4 +226,4 @@ apps: QDCompass and UE4SS are gone from the game; how to remove a UE4SS mod by h
 
 reports, setup, working-rules: no shared report address in `packages.toml`; each PC sets the same private one.
 scripting: VSCodium network cache, `machineid` and other PCs' GTK bookmarks are ignored; a pull now saves and drops a
-local edit of a file GitHub deleted. The three files are deleted once the Surface and Plancia have updated (TODO).
+local edit of a file GitHub deleted. The three files are deleted the same day (user: the other PCs are fixed by hand).
