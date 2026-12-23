@@ -789,7 +789,7 @@ _send_report() {
         echo; echo "== Last 200 log lines"
         # The topic is public: app usage, the plan (private repository names) and the status stay here.
         # Cut before tail, so no half table slips through.
-        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^── Status: /,/^── End of status/d; /^── Journal errors/,/^── End of journal errors/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
+        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /── Status: this PC/,/── End of status/d; /^── Journal errors/,/^── End of journal errors/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline msg
     tagline=$(_redact <<< "${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}")
@@ -4995,13 +4995,14 @@ _warn_to_remove() {
     [[ -z "$_TO_REMOVE" ]] || warn "to remove from this PC: $_TO_REMOVE (Upgrade + install offers to uninstall them)"
 }
 
-# --check's Report ends with sysup --status (2026-12-14, user; at the end since 2026-12-22), without its last-check line: the
-# section below is that check. _send_report cuts it by its first and last line: keep both.
+# --check's Report opens with sysup --status (2026-12-14, user; first since 2026-12-23), without its last-check line: the
+# Report is that check. _send_report cuts it by its first and last line: keep both. They are hidden text (SGR 8), so
+# on screen they are blank lines (2026-12-23, user: "Status / End of status" read as noise).
 _show_status() {
     _can_ask || return 0
-    echo; echo "── Status: this PC"
+    printf '\e[8m── Status: this PC\e[0m\n'
     _status | sed '/^check /,+1d' || warn "status: could not be read"
-    echo "── End of status"
+    printf '\e[8m── End of status\e[0m\n'
 }
 
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
@@ -5728,8 +5729,9 @@ print_recap() {
     return $_FAILED
 }
 
-# The Report section: steps, warnings, a check's status of this PC, the one-time steps never run. Same layout for every command, one section (2026-12-14,
-# user); titled "Report", no totals line (2026-12-22, user).
+# The Report section, most important first (2026-12-23, user): a check's status of this PC (machine, backups, one-time
+# actions), then the steps in the order they ran with their warnings; without the status, the one-time steps never run.
+# Same layout for every command, one section (2026-12-14, user); titled "Report", no totals line (2026-12-22, user).
 _recap_table() {
     local i mark w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
@@ -5737,6 +5739,10 @@ _recap_table() {
     done
     col=$GRN; (( ${#WARNINGS[@]} + n_skip )) && col=$YEL; (( n_fail )) && col=$RED
     _banner "$col" "Report"
+    local status=false
+    ! ${_RECAP_STATUS:-false} || ! _can_ask || status=true
+    _RECAP_STATUS=false
+    ! $status || { _show_status; echo -e "${BOLD}steps, in the order they ran:${NC}"; }
     for i in "${!_RESULT_NAMES[@]}"; do
         case "${_RESULT_STATES[$i]}" in
             ok)   mark="$GRN  ✓" ;;
@@ -5757,10 +5763,8 @@ _recap_table() {
         if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo -e "${BOLD}  from ${last}:${NC}"; fi
         echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
     done
-    # The check's status table and the one-time steps still to do close the Report (2026-12-22, user).
-    ! ${_RECAP_STATUS:-false} || _show_status
-    _RECAP_STATUS=false
     local todo
+    ! $status || { echo ""; return 0; }   # the status's table already shows them
     todo=$(_py setup 2>/dev/null | awk -F'\t' '$4 == "never run" { printf "%s ", $1 }') || todo=""
     [[ -z "$todo" ]] || echo -e "\n${BOLD}  one-time steps not done yet: ${todo% }${NC}  (menu: Setup, or sysup --actions ID)"
     echo ""
@@ -6482,13 +6486,7 @@ check_app_launchers() {
 }
 
 # Profile, features, one-time actions, last check, dotset backups.
-_status() {
-    local backups
-    _py status || return $?
-    backups=$(git -C "$DOTS_DIR" for-each-ref 'refs/tags/backup/' \
-        --format='  %(refname:short)  %(creatordate:short)  %(subject)' 2>/dev/null) || backups=""
-    printf '\ndotset backups (sysup --restore 1|2):\n%s\n' "${backups:-  none yet}"
-}
+_status() { _py status; }
 
 # Bare sysup in a terminal: a menu loop. Each choice runs as a child sysup
 # (same lock, recap and self-update as the command line), then the menu comes

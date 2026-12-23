@@ -738,6 +738,9 @@ class CommandTests(Tmp):
         self.assertIn(f"done {datetime.date.today()}", out)
         self.assertIn("skipped", out)
         self.assertNotIn("surface-secureboot", out)  # needs linux-surface feature
+        # 2026-12-23, user: this PC as a table first, then its backups, then the one-time actions.
+        order = [out.index(w) for w in ("this PC:\n  machine   desktop", "  features  extra steps", "dotset backups", "one-time actions")]
+        self.assertEqual(order, sorted(order), out)
 
     def test_actions_table_groups_ids_with_labels(self):
         out = S.actions_table(["fish", "sources", "install", "mystery"])

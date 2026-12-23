@@ -129,7 +129,7 @@ never offered. Marked ones are uninstalled (pacman packages only when nothing ne
 their unused dependencies); the rest stay as they are and show up again next time.
 
 **System check** (menu, or `sysup --check`) runs every check first and shows only its progress. Then come the
-plan (what an update would do here; left out of the online report), the details, the questions and, last, one **Report** section, which ends with this PC's status (what `sysup --status` prints) and the one-time steps never run here.
+plan (what an update would do here; left out of the online report), the details, the questions and, last, one **Report** section: first this PC's status (what `sysup --status` prints: machine, app set, desktop, dotfile set and features as a table, the dotset backups, the one-time actions), then the steps in the order they ran with their warnings (2026-12-23, user). **Features** are extra steps the machine, app set and desktop files switch on (for example `amd-gpu-tuning`, `lts-kernel`).
 
 **App evaluator** (part of **System check** in the menu, or `sysup --check`) shows the 10 best and 10 worst
 scoring apps: +1 per hour used, +1 per launch, -1 per day not opened. It removes nothing.

@@ -231,3 +231,9 @@ local edit of a file GitHub deleted. The three files are deleted the same day (u
 ## [2026-12-23] ingest | Queen's Domain mods
 
 apps: which UE4SS mods are in the game now; `.pak` mods need the `_P.pak` ending to override the game's files.
+
+## [2026-12-23] ingest | Report: most important first (user)
+
+menu, desktop, sysup: the Report opens with this PC's status (a table of machine, apps, desktop, dotfiles and features,
+then the dotset backups, then the one-time actions), then the steps in the order they ran and their warnings. The
+"Status / End of status" lines are hidden on screen; features are explained as extra steps the files switch on.

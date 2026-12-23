@@ -9,7 +9,7 @@ sysup --update                  # upgrade + install every missing listed package
 sysup --check                   # audit only, report
 sysup --actions install,audit   # run exactly these action IDs
 sysup --plan                    # preview this machine’s resolved selections
-sysup --status                  # machine, apps, desktop, one-time actions + dates, backups (also at the end of --check)
+sysup --status                  # this PC as a table (machine, apps, desktop, dotfiles, features), backups, one-time actions + dates (also at the start of --check's Report)
 sysup --help                    # everything else
 ```
 

@@ -4155,7 +4155,7 @@ class ConfigFlagTests(FixtureCase):
         self.assertEqual(self.cli("--skip-once", "fish").returncode, 0)
         r = self.cli("--status")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("machine: desktop   apps: full   desktop: niri   dotfiles: mine", r.stdout)
+        self.assertIn("this PC:\n  machine   desktop  the hardware: profiles/desktop.toml\n  apps      full     the app set", r.stdout)
         self.assertRegex(r.stdout, r"fish +skipped")
         self.assertNotEqual(self.cli("--skip-once", "audit").returncode, 0)
 
@@ -4411,10 +4411,15 @@ _CHECK_ONLY=false; WARNINGS=(); _ARGS="--update"; echo UPDATE-RUNS; print_recap
 unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
         out = r.stdout
         self.assertNotIn("STATUS TABLE", out[:out.index("UPDATE-RUNS")], out + r.stderr)
-        order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "==> WARNING: a", "STATUS TABLE",
-                                        "one-time steps not done yet: github-login yubikey-pin")]
+        # 2026-12-23, user: this PC's status first, then the steps and their warnings.
+        order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "STATUS TABLE", "steps, in the order they ran:", "==> WARNING: a")]
         self.assertEqual(order, sorted(order), out)
         self.assertEqual(out.count("STATUS TABLE"), 1)
+        self.assertNotIn("one-time steps not done yet", out)   # the status table lists them
+        r = self.shell(f'''_can_ask() {{ return 0; }}
+_py() {{ [[ $1 == setup ]] && printf 'github-login\tA\tL\tnever run\td\n'; }}
+_RESULT_NAMES=(action:update); _RESULT_STATES=(ok); _recap_table''')
+        self.assertIn("one-time steps not done yet: github-login", r.stdout, r.stderr)
 
     def test_menu_summary_groups_warnings_by_step(self):
         f = self.root / "recap"

@@ -42,6 +42,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import textwrap
 import sys
 import tempfile
 import time
@@ -998,9 +999,29 @@ def choice_line(cfg: dict) -> str:
             f"desktop: {' + '.join(cfg['desktops'])}   dotfiles: {cfg['dotset']}")
 
 
+def backup_lines(repo: Repo) -> list:
+    try:
+        out = subprocess.run(["git", "-C", str(repo.root), "for-each-ref", "refs/tags/backup/",
+                              "--format=  %(refname:short)  %(creatordate:short)  %(subject)"],
+                             capture_output=True, text=True, check=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return out.splitlines() or ["  none yet"]
+
+
 def status_lines(repo: Repo, cfg: dict) -> list:
-    out = [choice_line(cfg),
-           f"features: {' '.join(features(repo, cfg)) or '-'}", "", "one-time actions (sysup --actions ID):"]
+    # This PC first, as a table; then its backups, then the one-time actions (2026-12-23, user).
+    p, a, d, desks = cfg["profile"], cfg["apps"], cfg["dotset"], cfg["desktops"]
+    rows = [("machine", p, f"the hardware: profiles/{p}.toml"),
+            ("apps", a or "none", f"the app set: apps/{a}.toml" if a else "no app set"),
+            ("desktop", " + ".join(desks), ", ".join(f"desktops/{x}.toml" for x in desks)),
+            ("dotfiles", d, f"the config files: dotsets/{d}/" if d not in (None, "none") else "no dotfile set")]
+    w = max(len(str(v)) for _, v, _ in rows)
+    feats = textwrap.wrap(", ".join(features(repo, cfg)) or "-", 88)
+    out = ["this PC:", *(f"  {k.ljust(8)}  {str(v).ljust(w)}  {m}" for k, v, m in rows),
+           "  features  extra steps the files above switch on:", *(f"            {f}" for f in feats),
+           "", "dotset backups (sysup --restore 1|2):", *backup_lines(repo),
+           "", "one-time actions (sysup --actions ID):"]
     width = max(len(i) for i in ONCE)
     for i, label in once_tasks(repo, cfg):
         state = once_state(cfg, i)
