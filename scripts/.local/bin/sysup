@@ -214,10 +214,14 @@ _can_ask() { $INTERACTIVE && _fix_tty; }
 # 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
 _ASK_SECS=15; _ASK_GONE=false   # 15 s (2026-12-22, user; was 30)
 _ask() {
-    local r="" c="" rc left=$_ASK_SECS
+    local r="" c="" rc left=$_ASK_SECS tw col nl=""
     FIX_REPLY=""
     $_ASK_GONE && return 0
-    printf '%b::%b %s \0337' "$BBLU" "$NC" "$1"
+    # No room for "(15s) " on the question's last row: it gets its own row. Wrapping on the bottom row
+    # scrolled the screen at every tick, one new row each (2026-12-23, user).
+    tw=${COLUMNS:-$( { stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true )}; [[ $tw =~ ^[1-9][0-9]*$ ]] || tw=100
+    col=$(( (${#1} + 4) % tw )); (( col > 0 && col + 6 < tw )) || nl=$'\n   '
+    printf '%b::%b %s %s\0337' "$BBLU" "$NC" "$1" "$nl"
     while :; do
         printf '\0338\033[K(%ds) ' "$left"
         rc=0; IFS= read -rsn1 -t 1 c || rc=$?
@@ -1995,7 +1999,11 @@ check_stale_libs() {
 }
 _fix_restart() {
     local u
-    _ask "restart these services now: $(sed 's/\(system\|user\)://g' <<< "$1")? [y/N]"
+    $_ASK_GONE && return 1
+    echo -e "${BBLU}::${NC} restart these services now:"
+    printf '    %-36s %s\n' "SERVICE" "KIND"
+    for u in $1; do printf '    %-36s %s\n' "${u#*:}" "${u%%:*}"; done
+    _ask "restart them? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     for u in $1; do _restart_unit "${u%%:*}" "${u#*:}" "replaced libraries"; done
 }

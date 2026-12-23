@@ -742,14 +742,19 @@ class CommandTests(Tmp):
         order = [out.index(w) for w in ("this PC:\n  machine   desktop", "  features  extra steps", "dotset backups", "one-time actions")]
         self.assertEqual(order, sorted(order), out)
         rows = self.cli("report-rows").stdout.splitlines()
-        self.assertIn("L\tsources\t\tRefresh package sources", rows)
-        self.assertIn("O\tfish\tskipped\tConfigure fish and tide", rows)
+        self.assertIn("L\tsources\t\trefresh package sources", rows)
+        self.assertIn("O\tfish\tskipped\tconfigure fish and tide", rows)
         self.assertNotIn("one-time actions", self.cli("status", "--no-once").stdout)
+
+    def test_action_labels_start_lowercase(self):
+        # 2026-12-23, user: no capitals in the actions (names like GitHub keep theirs).
+        rows = [l.split("\t") for l in self.cli("report-rows").stdout.splitlines()]
+        self.assertEqual([r[3] for r in rows if r[0] == "L" and not r[3][0].islower()], [])
 
     def test_actions_table_groups_ids_with_labels(self):
         out = S.actions_table(["fish", "sources", "install", "mystery"])
-        self.assertEqual(out[:3], ["  packages:", "    sources  Refresh package sources",
-                                   "    install  Upgrade and install packages"])
+        self.assertEqual(out[:3], ["  packages:", "    sources  refresh package sources",
+                                   "    install  upgrade and install packages"])
         self.assertIn("  apps:", out)
         self.assertEqual(out[-1], "    mystery")
 
@@ -762,7 +767,7 @@ class CommandTests(Tmp):
         self.assertTrue(all(len(row) == 5 for row in rows))
         # By category (System before Apps), open ones first inside each.
         self.assertEqual([row[0] for row in rows], ["services", "fish"])
-        self.assertEqual(rows[1][1:4], ["Apps", "Configure fish and tide", "never run"])
+        self.assertEqual(rows[1][1:4], ["Apps", "configure fish and tide", "never run"])
         self.assertEqual((rows[0][1], rows[0][3]), ("System", f"done {datetime.date.today()}"))
         r = self.cli("setup", "sources", "nope")
         self.assertEqual(r.returncode, 2)

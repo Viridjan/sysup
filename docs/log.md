@@ -262,3 +262,11 @@ niri: window rule sends `io.github.conava.DuxMusic` to workspace 2 (media), unfo
 ## [2026-12-23] ingest | three more Queen's Domain mods (user)
 
 apps: Seekers Compass, Respawn Timer and Secret Passage Glow (UE4SS Lua, `enabled.txt`) added to Queen's Domain.
+
+## [2026-12-23] ingest | restart question as a table, countdown on one row (user)
+
+engine, menu: the restart fix lists its services in a table; a question's countdown no longer wraps and scrolls.
+
+## [2026-12-23] ingest | action labels in lowercase (user)
+
+menu: the labels of all actions start lowercase; names keep their capitals.

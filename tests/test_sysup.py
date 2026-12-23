@@ -280,6 +280,22 @@ update
         self.assertIn("no answer in 1 s", r.stdout)
         self.assertIn("(1s)", r.stdout)
 
+    def test_countdown_never_wraps(self):
+        # 2026-12-23, user: a countdown that wrapped on the bottom row scrolled, a new row every second.
+        for n, own_row in ((10, False), (29, False), (30, True), (34, True), (36, True), (37, False), (70, True)):
+            r = self.shell(f'COLUMNS=40; _ask "{"q" * n}" <<< y; echo "A=[$FIX_REPLY]"')
+            self.assertIn("A=[y]", r.stdout, r.stdout + r.stderr)
+            self.assertEqual("q \n   \x1b7" in r.stdout, own_row, (n, r.stdout))
+
+    def test_restart_fix_lists_services_in_a_table(self):
+        body = '_restart_unit() { echo "R $1 $2"; }; _fix_restart "system:cups.service user:foo.service"'
+        r = self.shell(body + " <<< y")
+        self.assertRegex(r.stdout, r"restart these services now:\n    SERVICE +KIND\n    cups\.service +system\n"
+                                   r"    foo\.service +user\n.*restart them\? \[y/N\]")
+        self.assertIn("R system cups.service\nR user foo.service\n", r.stdout)
+        self.assertNotIn("R ", self.shell(body + " <<< n").stdout)
+        self.assertNotIn("SERVICE", self.shell("_ASK_GONE=true; " + body).stdout)   # nobody there: no table either
+
     def test_recap_layout_is_the_same_for_every_command(self):
         # Unselected phases and the phase:/action: prefixes never show; every
         # command ends with the same totals line, even with nothing recorded.
@@ -1910,8 +1926,8 @@ class ActionsTests(FixtureCase):
     def test_help_actions_lists_ids_help_does_not(self):
         r = self.cli("-ha")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertRegex(r.stdout, r"sources +Refresh package sources")
-        self.assertNotIn("Refresh package sources", self.cli("--help").stdout)
+        self.assertRegex(r.stdout, r"sources +refresh package sources")
+        self.assertNotIn("refresh package sources", self.cli("--help").stdout)
 
     """`--actions` runs exactly the given menu IDs without the menu (used by vj)."""
 
