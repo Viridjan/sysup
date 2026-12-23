@@ -28,7 +28,7 @@ import uuid
 from datetime import datetime
 
 SETS = os.path.expanduser("~/.local/share/lightrag")
-INDEX_DEADLINE = 2 * 3600  # seconds wait_indexed may take overall
+INDEX_DEADLINE = 6 * 3600  # seconds wait_indexed may take overall; a local model needs 2-6 min a chunk, a busy day queues 40 docs
 DELETE_DEADLINE = 600  # seconds the background delete of edited/removed docs may take
 UNFINISHED_GRACE = 30  # seconds the pipeline may look idle right after uploads before the counts are trusted
 

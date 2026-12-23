@@ -249,3 +249,8 @@ the `▶` banners are bold. The Report's table heading is "actions (sysup --acti
 
 working-rules: read each dotfile for personal data before committing it. A scan found only the Soulseek login in
 the nicotine config (password never committed); the user keeps it.
+
+## [2026-12-23] ingest | lightrag-index waits up to 6 h
+
+rag-tools: the nightly index of 40 edited docs ran out of its 2 h wait (local model, 2-6 min a chunk) and the
+unit failed; `--check` warned. The wait is now 6 h. Docs that failed when Ollama dropped a connection are retried on the next run.
