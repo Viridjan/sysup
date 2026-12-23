@@ -741,6 +741,10 @@ class CommandTests(Tmp):
         # 2026-12-23, user: this PC as a table first, then its backups, then the one-time actions.
         order = [out.index(w) for w in ("this PC:\n  machine   desktop", "  features  extra steps", "dotset backups", "one-time actions")]
         self.assertEqual(order, sorted(order), out)
+        rows = self.cli("report-rows").stdout.splitlines()
+        self.assertIn("L\tsources\t\tRefresh package sources", rows)
+        self.assertIn("O\tfish\tskipped\tConfigure fish and tide", rows)
+        self.assertNotIn("one-time actions", self.cli("status", "--no-once").stdout)
 
     def test_actions_table_groups_ids_with_labels(self):
         out = S.actions_table(["fish", "sources", "install", "mystery"])

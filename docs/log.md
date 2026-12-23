@@ -237,3 +237,5 @@ apps: which UE4SS mods are in the game now; `.pak` mods need the `_P.pak` ending
 menu, desktop, sysup: the Report opens with this PC's status (a table of machine, apps, desktop, dotfiles and features,
 then the dotset backups, then the one-time actions), then the steps in the order they ran and their warnings. The
 "Status / End of status" lines are hidden on screen; features are explained as extra steps the files switch on.
+Same day (user): those two lines are gone, and the one-time actions and the run's steps are one table in the one-time
+actions' columns, in the order they ran.

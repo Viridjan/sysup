@@ -87,11 +87,13 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   omitted, a phase row only when the phase recorded nothing itself, then the warnings, all under one "Report" title
   (2026-12-14, user: no "Results"; "Report" and no totals line after it, 2026-12-22, user). The Report opens with a check's status (`_RECAP_STATUS`; in a menu run the
   check child writes a `T` line, so the status comes after every step's output, not between the check and the update): `status_lines`
-  in sysup.py = "this PC" table (machine, apps, desktop, dotfiles; features wrapped under it, explained as extra steps), dotset
-  backups, one-time actions; then "steps, in the order they ran:" and the warnings (2026-12-23, user: most important first).
-  `_show_status`'s first and last lines (`── Status: this PC`, `── End of status`) are hidden text (SGR 8): blank on screen,
-  `_send_report` still cuts the block by them. Without a status, the Report ends with "one-time steps not done yet: …"
-  (`sysup.py setup` rows "never run"), 2026-12-22, user. After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase
+  in sysup.py (`status --no-once`) = "this PC" table (machine, apps, desktop, dotfiles; features wrapped under it, explained as
+  extra steps) and the dotset backups. Then one table, "actions, in the order they ran" (`_report_rows`, 2026-12-23, user: no
+  Status / End of status lines, one-time actions and steps merged in the one-time actions' columns): `sysup.py report-rows`
+  gives every action's label and the one-time states; rows sort by date, this run's steps last in their order, never run and
+  skipped at the end; a one-time action that ran as a step shows once. Then the warnings. `_send_report` cuts the "this PC:"
+  and "dotset backups " blocks (each up to its blank line); the table stays in the online report. Without a status, the table
+  has only the run's steps and the Report ends with "one-time steps not done yet: …" (`sysup.py setup` rows "never run"), 2026-12-22, user. After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase
   failures abort and print a recap through the runtime ERR trap. Never wrap
   the phase invocation in `if` or `||`: that disables errexit for the whole
   call tree, allowing failed keyring operations to be stamped successful.

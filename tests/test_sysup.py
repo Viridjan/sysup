@@ -1,4 +1,5 @@
 """Isolated regressions. SYSUP_SCRIPT can point at a pre-fix snapshot."""
+import re
 import os
 import fcntl
 import threading
@@ -243,8 +244,8 @@ update
         r = self.shell(f'_menu_recap {f}')
         self.assertEqual(r.stdout.count("▶ Report"), 1, r.stdout)
         self.assertEqual(r.stdout.count("reboot needed"), 1)
-        for want in ("✓ firmware", "✓ full-upgrade", "pam changed", "kept pcre2"):
-            self.assertIn(want, r.stdout)
+        for want in (r"  firmware +done ", r"  full-upgrade +done ", "pam changed", "kept pcre2"):
+            self.assertRegex(r.stdout, want)
         self.assertFalse(f.exists())
 
     def test_a_failure_is_red_and_shown_once(self):
@@ -295,7 +296,7 @@ print_recap
         self.assertNotIn("not selected", r.stdout)
         self.assertNotIn("phase:", r.stdout)
         self.assertNotIn("action:", r.stdout)
-        self.assertIn("✓ optimize", r.stdout)
+        self.assertRegex(r.stdout, r"  optimize +done \d{4}-")
         self.assertIn("one warning", r.stdout)
         self.assertIn("(nothing to do)", r.stdout)
         self.assertEqual(r.stdout.count("▶ Report"), 2)
@@ -1262,7 +1263,7 @@ fi
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("\nFIRST\n", r.stdout)
         self.assertIn("\nSECOND\n", r.stdout)
-        self.assertEqual(r.stdout.count("✓ installer:"), 2)
+        self.assertEqual(len(re.findall(r"  installer:.+ +done \d{4}-", r.stdout)), 2, r.stdout)
 
     def test_install_list_checks_campaign_definitions(self):
         """Every install (also post-run fixes) is checked, not only the plan preflight."""
@@ -1300,7 +1301,7 @@ fi
         r = self.shell('check_pacman_db; echo CONTINUED; print_recap')
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("CONTINUED", r.stdout)
-        self.assertIn("✗ pacman-database", r.stdout)
+        self.assertRegex(r.stdout, r"  pacman-database +\S*failed \d{4}-")
         self.assertIn("broken dependency", r.stdout)
 
     def test_firmware_exit_codes_and_refresh_failure(self):
@@ -4404,17 +4405,23 @@ _offer_fixes; _offer_app_review''')
         f = self.root / "recap"
         r = self.shell(f'''
 _offer_app_review() {{ :; }}; _warn_to_remove() {{ :; }}; _warn_reboot() {{ :; }}; _can_ask() {{ return 0; }}
-_status() {{ echo "STATUS TABLE"; }}
-_py() {{ [[ $1 == setup ]] && printf 'ssh-key\tA\tL\tdone 2026-11-10\td\ngithub-login\tA\tL\tnever run\td\nyubikey-pin\tA\tL\tnever run\td\n'; }}
+_py() {{ case $1 in
+    setup) printf 'ssh-key\tA\tL\tdone 2026-11-10\td\ngithub-login\tA\tL\tnever run\td\nyubikey-pin\tA\tL\tnever run\td\n' ;;
+    status) echo "STATUS TABLE $*" ;;
+    report-rows) printf 'L\tcheck\t\tSystem check\nO\tgithub-login\tnever run\tLog in to GitHub\nO\tssh-key\tdone 2026-11-10\tCreate SSH key\n' ;;
+esac; }}
 SYSUP_RECAP_FILE="{f}"; _CHECK_ONLY=true; _ARGS="--check"; warn a >/dev/null; print_recap; echo CHECK-DONE
 _CHECK_ONLY=false; WARNINGS=(); _ARGS="--update"; echo UPDATE-RUNS; print_recap
 unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
         out = r.stdout
         self.assertNotIn("STATUS TABLE", out[:out.index("UPDATE-RUNS")], out + r.stderr)
         # 2026-12-23, user: this PC's status first, then the steps and their warnings.
-        order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "STATUS TABLE", "steps, in the order they ran:", "==> WARNING: a")]
+        # One table, one-time actions and steps in the order they ran (2026-12-23, user).
+        order = [out.index(w) for w in ("UPDATE-RUNS", "▶ Report", "STATUS TABLE status --no-once",
+                                        "actions, in the order they ran", "  ssh-key", "  github-login", "==> WARNING: a")]
         self.assertEqual(order, sorted(order), out)
         self.assertEqual(out.count("STATUS TABLE"), 1)
+        self.assertNotIn("── Status", out)
         self.assertNotIn("one-time steps not done yet", out)   # the status table lists them
         r = self.shell(f'''_can_ask() {{ return 0; }}
 _py() {{ [[ $1 == setup ]] && printf 'github-login\tA\tL\tnever run\td\n'; }}

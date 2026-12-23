@@ -789,7 +789,7 @@ _send_report() {
         echo; echo "== Last 200 log lines"
         # The topic is public: app usage, the plan (private repository names) and the status stay here.
         # Cut before tail, so no half table slips through.
-        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /── Status: this PC/,/── End of status/d; /^── Journal errors/,/^── End of journal errors/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
+        sed '/^── App evaluator/,/^Hours since /d; /^── Plan: /,/^── End of plan/d; /^this PC:$/,/^$/d; /^dotset backups /,/^$/d; /^── Journal errors/,/^── End of journal errors/d' "${LOG_FILE:-/dev/null}" 2>/dev/null | tail -n 200
     } 2>/dev/null | _redact > "$body"
     local tagline msg
     tagline=$(_redact <<< "${SYSUP_PROFILE:-?}${SYSUP_REPORT_NAME:+ ($SYSUP_REPORT_NAME)}")
@@ -4995,14 +4995,47 @@ _warn_to_remove() {
     [[ -z "$_TO_REMOVE" ]] || warn "to remove from this PC: $_TO_REMOVE (Upgrade + install offers to uninstall them)"
 }
 
-# --check's Report opens with sysup --status (2026-12-14, user; first since 2026-12-23), without its last-check line: the
-# Report is that check. _send_report cuts it by its first and last line: keep both. They are hidden text (SGR 8), so
-# on screen they are blank lines (2026-12-23, user: "Status / End of status" read as noise).
+# --check's Report opens with this PC and its backups (2026-12-14, user; first since 2026-12-23); its one-time actions are
+# in the Report's table. _send_report cuts both blocks by their first line ("this PC:", "dotset backups ").
 _show_status() {
-    _can_ask || return 0
-    printf '\e[8m── Status: this PC\e[0m\n'
-    _status | sed '/^check /,+1d' || warn "status: could not be read"
-    printf '\e[8m── End of status\e[0m\n'
+    _py status --no-once || warn "status: could not be read"
+    echo ""
+}
+
+# The Report's table (2026-12-23, user): one-time actions (ALL=true) and this run's steps in the one-time actions'
+# columns, in the order they ran: by date, this run's steps last in their order, never run / skipped at the end.
+# A one-time action that is also a step of this run shows once, as the step.
+_report_rows() {   # ALL
+    local i name state today
+    today=$(date +%F)
+    {
+        _py report-rows 2>/dev/null | { if "$1"; then cat; else grep '^L' || true; fi; } || true
+        for i in "${!_RESULT_NAMES[@]}"; do
+            name=${_RESULT_NAMES[$i]#phase:}; name=${name#action:}
+            case "${_RESULT_STATES[$i]}" in ok) state="done $today" ;; fail) state="failed $today" ;; *) state="skipped" ;; esac
+            printf 'S\t%s\t%s\t%s\n' "$name" "$state" "${_RESULT_NOTES[$i]:+(${_RESULT_NOTES[$i]})}"
+        done
+    } | awk -F'\t' -v red="$RED" -v yel="$YEL" -v nc="$NC" '
+        $1 == "L" { label[$2] = $4; next }
+        $1 != "O" && $1 != "S" { next }
+        { kind[NR] = $1; id[NR] = $2; st[NR] = $3; lb[NR] = $4; if ($1 == "S") step[$2] = 1 }
+        END {
+            for (i = 1; i <= NR; i++) {
+                if (!(i in kind) || kind[i] == "O" && id[i] in step) continue
+                if (kind[i] == "S" && id[i] in label) lb[i] = label[id[i]] (lb[i] == "" ? "" : " " lb[i])
+                if (length(id[i]) > w) w = length(id[i])
+                if (kind[i] == "S") key = sprintf("1 9999-99-99 %06d", i)
+                else if (st[i] ~ /^done /) key = sprintf("1 %s %06d", substr(st[i], 6), i)
+                else key = sprintf("2 %06d", i)
+                keys[++n] = key "\t" i
+            }
+            for (a = 2; a <= n; a++) for (b = a; b > 1 && keys[b - 1] > keys[b]; b--) { t = keys[b]; keys[b] = keys[b - 1]; keys[b - 1] = t }
+            for (a = 1; a <= n; a++) {
+                split(keys[a], k, "\t"); i = k[2]
+                c = st[i] ~ /^failed/ ? red : st[i] ~ /^(skipped|never run)/ ? yel : ""
+                printf "  %-" w "s  %s%-17s%s %s\n", id[i], c, st[i], (c == "" ? "" : nc), lb[i]
+            }
+        }'
 }
 
 # Files under / that no package owns (lostfiles). Slow (~1 min), so it is an
@@ -5733,7 +5766,7 @@ print_recap() {
 # actions), then the steps in the order they ran with their warnings; without the status, the one-time steps never run.
 # Same layout for every command, one section (2026-12-14, user); titled "Report", no totals line (2026-12-22, user).
 _recap_table() {
-    local i mark w col n_skip=0 n_fail=0
+    local i w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
         case "$i" in ok) ;; fail) (( ++n_fail )) ;; *) (( ++n_skip )) ;; esac
     done
@@ -5742,18 +5775,11 @@ _recap_table() {
     local status=false
     ! ${_RECAP_STATUS:-false} || ! _can_ask || status=true
     _RECAP_STATUS=false
-    ! $status || { _show_status; echo -e "${BOLD}steps, in the order they ran:${NC}"; }
-    for i in "${!_RESULT_NAMES[@]}"; do
-        case "${_RESULT_STATES[$i]}" in
-            ok)   mark="$GRN  ✓" ;;
-            fail) mark="$RED  ✗" ;;
-            *)    mark="$YEL  –" ;;
-        esac
-        local name=${_RESULT_NAMES[$i]#phase:}
-        printf '%b %-28s%b%s\n' "$mark" "${name#action:}" "$NC" \
-            "${_RESULT_NOTES[$i]:+  (${_RESULT_NOTES[$i]})}"
-    done
-    (( ${#_RESULT_NAMES[@]} )) || echo "  (nothing to do)"
+    ! $status || _show_status
+    echo -e "${BOLD}actions, in the order they ran (sysup --actions ID):${NC}"
+    local rows
+    rows=$(_report_rows "$status")
+    echo "${rows:-  (nothing to do)}"
     # After a menu run of several steps, the warnings under the step they came from (2026-12-22, user:
     # 5 in the check's report, 10 on screen, with no way to tell).
     local k last="" many=false
@@ -5764,7 +5790,7 @@ _recap_table() {
         echo -e "${BYEL}==> WARNING:${NC}${BOLD} ${WARNINGS[$k]}${NC}"
     done
     local todo
-    ! $status || { echo ""; return 0; }   # the status's table already shows them
+    ! $status || { echo ""; return 0; }   # the table already shows them
     todo=$(_py setup 2>/dev/null | awk -F'\t' '$4 == "never run" { printf "%s ", $1 }') || todo=""
     [[ -z "$todo" ]] || echo -e "\n${BOLD}  one-time steps not done yet: ${todo% }${NC}  (menu: Setup, or sysup --actions ID)"
     echo ""

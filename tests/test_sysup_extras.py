@@ -771,7 +771,7 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertIn("Checking two", live)
             for word in ("detail one", "one ok", "two bad", "PLAN"):
                 self.assertNotIn(word, live)
-            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "▶ Report", "\x1b[8m── Status: this PC\x1b[0m\nprofile: x\nbackups\n\x1b[8m── End of status\x1b[0m", "steps, in the order they ran:", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3")]
+            order = [(rest.rindex if w.startswith("==> WARNING:") else rest.index)(w) for w in ("── Plan: ", "PLAN preview", "── End of plan", "detail one", "one ok", "two bad", "FIXES", "REVIEW", "▶ Report", "PLAN status --no-once", "actions, in the order they ran", "==> WARNING: two bad", "==> WARNING: to remove from this PC: gparted kid3")]
             self.assertEqual(order, sorted(order), rest)
             self.assertNotIn("  Results", r.stdout)
             self.assertEqual(rest.count("▶ Report"), 1, rest)
@@ -795,12 +795,14 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         self.link("tail", "uname")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cat "$2" > "$HOME/sent"; shift; done')
         log = self.root / "run.log"
-        log.write_text("BEFORE\n── Plan: x\nprivate-repo\n── End of plan\nAFTER\n\x1b[8m── Status: this PC\x1b[0m\nyubikey-pin\n\x1b[8m── End of status\x1b[0m\nLAST\n")
+        log.write_text("BEFORE\n── Plan: x\nprivate-repo\n── End of plan\nAFTER\nthis PC:\n  machine   pc1\n\n"
+                       "dotset backups (sysup --restore 1|2):\n  backup/x/1\n\nLAST\n")
         self.shell(f'SYSUP_REPORT_URL=https://x.invalid/t LOG_FILE="{log}"; _send_report 0')
         sent = (self.home / "sent").read_text()
         self.assertIn("BEFORE\nAFTER\nLAST", sent)
         self.assertNotIn("private-repo", sent)
-        self.assertNotIn("yubikey-pin", sent)
+        self.assertNotIn("pc1", sent)
+        self.assertNotIn("backup/x/1", sent)
 
     def test_report_masks_values_by_their_name(self):
         self.link("sed", "uname", "id")

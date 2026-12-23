@@ -6,6 +6,7 @@ Commands:
   plan DIR                            write the run plan sysup reads
   preview                             show selections without changing config
   unused PLANDIR [DAYS]               unlisted / unused apps (default 60 days)
+  report-rows                         the Report's table: L id - label of every action, O id state label of the one-time ones
   evaluate                            app evaluator: best and worst 10 (hours, launches, days not opened, score)
   score-rows                          app review rows, worst first (TSV: app mark label; mark: keep, remove or empty)
   review-save                         score-rows on stdin: save their marks
@@ -1009,7 +1010,7 @@ def backup_lines(repo: Repo) -> list:
     return out.splitlines() or ["  none yet"]
 
 
-def status_lines(repo: Repo, cfg: dict) -> list:
+def status_lines(repo: Repo, cfg: dict, once: bool = True) -> list:
     # This PC first, as a table; then its backups, then the one-time actions (2026-12-23, user).
     p, a, d, desks = cfg["profile"], cfg["apps"], cfg["dotset"], cfg["desktops"]
     rows = [("machine", p, f"the hardware: profiles/{p}.toml"),
@@ -1020,8 +1021,10 @@ def status_lines(repo: Repo, cfg: dict) -> list:
     feats = textwrap.wrap(", ".join(features(repo, cfg)) or "-", 88)
     out = ["this PC:", *(f"  {k.ljust(8)}  {str(v).ljust(w)}  {m}" for k, v, m in rows),
            "  features  extra steps the files above switch on:", *(f"            {f}" for f in feats),
-           "", "dotset backups (sysup --restore 1|2):", *backup_lines(repo),
-           "", "one-time actions (sysup --actions ID):"]
+           "", "dotset backups (sysup --restore 1|2):", *backup_lines(repo)]
+    if not once:   # the Report: its own table holds the one-time actions, with the run's steps
+        return out
+    out += ["", "one-time actions (sysup --actions ID):"]
     width = max(len(i) for i in ONCE)
     for i, label in once_tasks(repo, cfg):
         state = once_state(cfg, i)
@@ -1337,9 +1340,15 @@ def main(argv) -> int:
             save_local(cfg)
         print(report_url(repo, cfg))
         return 0
-    if cmd == "status" and not args:
+    if cmd == "status" and args in ([], ["--no-once"]):
         repo = load_repo()
-        print("\n".join(status_lines(repo, effective(repo))))
+        print("\n".join(status_lines(repo, effective(repo), not args)))
+        return 0
+    if cmd == "report-rows" and not args:
+        repo = load_repo()
+        cfg = effective(repo)
+        print("\n".join([f"L\t{i}\t\t{a[1]}" for i, a in ACTIONS.items()] +
+                        [f"O\t{i}\t{once_state(cfg, i)}\t{label}" for i, label in once_tasks(repo, cfg)]))
         return 0
     if cmd == "actions" and args:
         print("\n".join(actions_table(args)))
