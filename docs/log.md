@@ -244,3 +244,8 @@ actions' columns, in the order they ran.
 
 menu: warnings, errors, notes, steps and questions print their text plain after the coloured mark (sysup, vjsurface); only
 the `▶` banners are bold. The Report's table heading is "actions (sysup --actions ID):", plain like the others.
+
+## [2026-12-23] ingest | no personal info in committed dotfiles (user)
+
+working-rules: read each dotfile for personal data before committing it. A scan found only the Soulseek login in
+the nicotine config (password never committed); the user keeps it.
