@@ -289,3 +289,7 @@ now. `--help`: `--status` does show the last check. working-rules: no long paste
 
 config: the test that decides between `profiles/` and `apps/`, repeated at the top of every list file; `nvme-cli` moved from the
 Surface to every PC; `obsidian` added to viridjan and viridjan_light. scripting, layout: the pre-push hook.
+
+## [2026-12-23] ingest | ollama-rocm stays in the app set (user)
+
+config: `profiles/` is what the machine needs to run; an app's hardware variant stays with the app.
