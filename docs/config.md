@@ -6,8 +6,8 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
 
 ## Three choices and the run plan
 
-- **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `system.toml`
-  + desktops + machine + app set, in that order (2026-12-23, user; the later one wins a clash), `layered()` merges any list over them (packages, flatpak, systemd, npm, uv, codium, ufw,
+- **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `system.toml` +
+  desktops + machine + app set, in that order (2026-12-23, user; the later one wins a clash), `layered()` merges any list over them (packages, flatpak, systemd, npm, uv, codium, ufw,
   autostart, features, evaluator keep). "Common" app lists are not wanted: an app in two sets is written in both;
   `system.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. The test (2026-12-23, user):
   replace the PC with a different one; a program you would still want is a wish, one you would not need any more is hardware.

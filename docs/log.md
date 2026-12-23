@@ -309,3 +309,7 @@ config: the lists add up as system, desktops, machine, app set; the more specifi
 ## [2026-12-23] lint | session sync
 
 README, layout, sysup, desktop: gaming is in the app sets, the lists' order, firewall openings are in the app sets, the pre-push hook.
+
+## [2026-12-24] lint | wrapped lines read as bullets
+
+config, menu: three wrapped lines started with `+`, which showed as sub-bullets.
