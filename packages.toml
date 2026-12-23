@@ -10,19 +10,6 @@
 
 [paru]
 install = [
-    # Gaming
-    "cachyos-gaming-meta",
-    "gamemode",
-    "gamescope",
-    "lib32-mangohud",
-    "mangohud",
-    "steam",
-    "wqy-zenhei",
-    "wine-cachyos",
-    "fuse2",
-    "unzip",
-    "zenity",
-
     # Graphics (CachyOS repo mesa is already optimized)
     "mesa",
     "lib32-mesa",

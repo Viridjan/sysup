@@ -77,6 +77,17 @@ install = [
     "mailcraft-bin",  # mail/calendar/contacts, Outlook alternative (UCS-Care-Group)
 
     # Games
+    "cachyos-gaming-meta",
+    "gamemode",
+    "gamescope",
+    "lib32-mangohud",
+    "mangohud",
+    "steam",
+    "wqy-zenhei",
+    "wine-cachyos",
+    "fuse2",
+    "unzip",
+    "zenity",
     "quiver-launcher-bin",  # launcher for GitHub/GitLab release ports (AUR wraps the upstream AppImage)
 
     # Browsers

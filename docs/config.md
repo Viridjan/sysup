@@ -13,6 +13,7 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
   replace the PC with a different one; a program you would still want is a wish, one you would not need any more is hardware.
   Hardware means the machine needs it to run: `ollama-rocm` stays in `apps/viridjan.toml` although it only suits AMD graphics; decide
   again when a PC without AMD graphics uses that set (2026-12-23, user).
+  Gaming (Steam, Wine, gamescope…) is a wish too: it moved from `packages.toml` into every app set (2026-12-23, user).
   Only niri or only KDE needs it → `desktops/`; an exception on one PC → its local config. Every list file says so at the top. Unset: machine by hostname,
   its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
   `ONCE_FEATURE` values may also name a desktop. niri is always a desktop (2026-12-17, user: KDE tested, KDE alone dropped):

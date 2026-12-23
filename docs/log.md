@@ -293,3 +293,7 @@ Surface to every PC; `obsidian` added to viridjan and viridjan_light. scripting,
 ## [2026-12-23] ingest | ollama-rocm stays in the app set (user)
 
 config: `profiles/` is what the machine needs to run; an app's hardware variant stays with the app.
+
+## [2026-12-23] ingest | gaming moves into the app sets (user)
+
+config: the gaming packages left `packages.toml` for all three app sets; no PC's list changed. `nvme-cli` stays shared (user).
