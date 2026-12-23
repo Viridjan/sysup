@@ -95,8 +95,10 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
 
 ## Output style
 
-- Warnings and errors explain themselves (2026-12-22, user): what happened, what it means for this PC, and what to do,
-  in the message, because the recap repeats only that line. Full-upgrade failures get a hint per known cause
+- Warnings and errors are one short sentence (2026-12-23, user, after explaining themselves at length on 2026-12-22): what
+  happened; what it means for this PC. No commands or instructions in them: the step's own output, a table or a fix
+  offered at the end does that. Model: "17 running program(s) still use the old version of libraries this upgrade
+  replaced; the update reaches them only after a restart." Full-upgrade failures get a short hint per known cause
   (`_upgrade_hint`: password timeout, AUR build, missing AUR dependency, unsatisfiable dependencies, missing package,
   file already on disk, signature); new causes from the reports get a case there.
 - Output (2026-12-18, user): repeated `already installed / already registered / skipped / up to date` lines go through `_ok_list LABEL ITEM` and print as one line at the next section, the recap or the exit (`_ok_flush`); `_ok_items LABEL ITEM…` prints one line when it fits the terminal, else the label and the items in columns. End-of-run questions (`_ask`) and the app review list count down 15 s (`_ASK_SECS`, 2026-12-22, user): no answer = skip, and the questions after it are skipped too. A menu run queues each step's ntfy report (`SYSUP_REPORT_QUEUE`) and sends them after the last step.

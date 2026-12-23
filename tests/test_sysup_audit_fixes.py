@@ -234,7 +234,7 @@ echo RC=$rc''')
         r = self.shell('mkdir -p "$STAMP_DIR"; refresh_mirrors')
         self.assertFalse((out / "cachyos-mirrorlist").exists(), r.stdout + r.stderr)
         self.assertFalse((out / "cachyos-v3-mirrorlist").exists())
-        self.assertIn("existing CachyOS mirror lists kept", r.stdout)
+        self.assertIn("the current mirror lists were kept", r.stdout)
 
     # 20
     def test_report_headers_are_redacted_like_the_body(self):

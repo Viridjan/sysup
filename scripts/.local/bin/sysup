@@ -893,7 +893,7 @@ _sudo_prime() {
             # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
             note "password not entered: root steps will ask again"; return 0
         else
-            warn "no sudo password given${err:+ (${err##*$'\n'})}: the steps that need administrator rights will fail. Run sysup again and type the password when asked."; return 0
+            warn "no sudo password given${err:+ (${err##*$'\n'})}; the steps that need administrator rights will fail."; return 0
         fi
     fi
     _sudo_run_grant
@@ -1797,7 +1797,7 @@ refresh_mirrors() {
     else
         rc_cachyos=1
         sudo rm -f "$_md"/cachyos{,-v3,-v4}-mirrorlist.sysup-new 2>/dev/null || true
-        warn "CachyOS mirror refresh failed — existing CachyOS mirror lists kept (check /etc/pacman.d if a move failed midway)"
+        warn "CachyOS mirror refresh failed; the current mirror lists were kept."
     fi
 
     if (( rc_arch != 0 && rc_cachyos != 0 )); then
@@ -1971,18 +1971,9 @@ check_stale_libs() {
         table+=$'\n'"$unit"$'\t'"$kind"$'\t'"$how"; n=$((n + 1))
     done <<< "$rows"
     if (( n == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
-    # The recap repeats only the one line: it must say what to do without the table.
-    local apps svc sess boot msg
-    apps=$(grep -c $'\trestart the app$' <<< "$table") || true
-    sess=$(grep -c $'\tlog out and in$' <<< "$table") || true
-    boot=$(grep -c $'\treboot$' <<< "$table") || true
-    svc=${#restart[@]}
-    msg="$n running program(s) still use the old version of libraries this upgrade replaced; the update reaches them only after a restart:"
-    (( svc ))  && msg+=" $svc service(s) (restart offered at the end),"
-    (( apps )) && msg+=" $apps app(s) to close and reopen,"
-    (( sess )) && msg+=" log out and in for the desktop,"
-    (( boot )) && msg+=" reboot for $boot system service(s),"
-    msg="${msg%,} (list in the check output)"
+    # One short line (2026-12-23, user): the table above says what each program needs.
+    local svc=${#restart[@]} msg
+    msg="$n running program(s) still use the old version of libraries this upgrade replaced; the update reaches them only after a restart."
     printf '    %-36s %-7s %s\n' "PROGRAM" "KIND" "TO APPLY THE UPDATE"
     sort -t$'\t' -k3,3 -k1,1 <<< "${table#$'\n'}" | awk -F'\t' '{ printf "    %-36s %-7s %s\n", $1, $2, $3 }'
     if (( svc )); then
@@ -2015,7 +2006,7 @@ _wait_online() {
             (( wait == 0 )) || sleep "$wait"
         done
         [[ "$_NET_STATE" == online ]] \
-            || _failw network "offline (DNS): network steps skipped (sources, upgrade, installs, flatpak, project pulls, tool updates) — rerun when online"
+            || _failw network "offline (DNS); the steps that need the network were skipped."
     }
     [[ "$_NET_STATE" == online ]]
 }
@@ -2057,7 +2048,7 @@ install_all() {
                 # Do not die: flatpak installs and cache cleanup are independent of
                 # the pacman/AUR list, so they still run. The non-zero exit status
                 # comes from print_recap, so the failure is not swallowed.
-                warn "Package install failed after mirror refresh${INSTALL_FAIL_DETAIL:+: $INSTALL_FAIL_DETAIL} — continuing with independent steps"
+                warn "package install failed after a mirror refresh${INSTALL_FAIL_DETAIL:+: $INSTALL_FAIL_DETAIL}; the other steps went on."
             fi
         fi
     else
@@ -2222,7 +2213,7 @@ _review_aur_updates() {
         if [[ -z "$base" || ! -d "$clones/$base/.git" ]]; then
             # paru keeps the build files (PKGBUILD) of what it built in ~/.cache/paru/clone; no copy = no diff (2026-12-18, user).
             old=${line#"$pkg "}; old=${old%% -> *}; new=${line##* -> }
-            warn "AUR review: $pkg $old → $new not checked: no saved build files of $old to compare with. It upgrades anyway. Changes: https://aur.archlinux.org/cgit/aur.git/log/?h=$pkg"
+            warn "AUR review: $pkg $old → $new upgraded unchecked; there were no saved build files of $old to compare with."
             continue
         fi
         if ! timeout 120 git -C "$clones/$base" fetch -q origin 2>/dev/null; then
@@ -2243,7 +2234,7 @@ _review_aur_updates() {
         while IFS=$'\t' read -r pkg old new; do
             [[ -n "$pkg" ]] || continue
             [[ " ${flagged[*]} " == *" $pkg "* ]] || flagged+=("$pkg")
-            warn "AUR review: $pkg changed maintainer since it was built ($old -> $new) — check the AUR page and diff before upgrading"
+            warn "AUR review: $pkg changed maintainer since it was built ($old → $new); check it before upgrading."
         done < <(_aur_maint_changes "$(_aur_info "${names[@]}")")
     fi
     (( ${#flagged[@]} )) || return 0
@@ -2567,7 +2558,7 @@ _stow_niri_cfg() {
         if ! out=$(niri validate -c "$stage/config.kdl" 2>&1); then
             rm -rf "$stage"
             _record "niri-config" fail "niri validate failed; links unchanged"
-            warn "niri config invalid — links left unchanged: $(grep -v DEBUG <<< "$out" | grep -E 'Error|×|╰' | head -n 3 | tr '\n' ' ' || true)"
+            warn "niri config invalid; links left unchanged: $(grep -v DEBUG <<< "$out" | grep -E 'Error|×|╰' | head -n 3 | tr '\n' ' ' || true)"
             return 1
         fi
         rm -rf "$stage"
@@ -2796,7 +2787,7 @@ deploy_dotfiles() {
         _record "stow:$label" fail "conflicts"
         local _payload; printf -v _payload '%s\x1f' "$PWD" "$@"
         _queue_fix stow "${_payload%$'\x1f'}"
-        warn "stow conflict in '$label': this PC has its own files where the repo has settings for it, so they were not linked. A fix is offered at the end; or keep this PC's version in the repo: sysup --actions dotfiles-save"
+        warn "stow conflict in '$label': this PC has its own files there, so the repo's settings were not linked."
         echo "$_err" | sed 's/^/        /'
         return 1
     }
@@ -2819,7 +2810,7 @@ deploy_dotfiles() {
             sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
             sudo stow --restow -t / "$_rpkg" && _stowed+=("$_rpkg→/") \
-                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files where the repo has settings for it, so they were not linked. To keep this PC's version in the repo: sysup --actions dotfiles-save"; }
+                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files there, so the repo's settings were not linked."; }
         fi
     }
 
@@ -3335,7 +3326,7 @@ _stale_app_locks() {
 _ensure_graphical_login() {
     local etc=${SYSUP_ETC:-/etc} sessions=${SYSUP_SESSIONS:-/usr/share/wayland-sessions} dm=greetd
     systemctl cat "$dm.service" &>/dev/null || { warn "$dm not installed — login screen not changed"; return 0; }
-    [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop) — run: sysup --actions install"
+    [[ -f "$sessions/niri.desktop" ]] || warn "niri session missing ($sessions/niri.desktop); the login screen cannot start niri."
     if _has_feature kde && ! compgen -G "$sessions/plasma*.desktop" >/dev/null; then
         warn "Plasma session missing — run: sysup --actions install"
     fi
@@ -3386,7 +3377,7 @@ print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read i
         && sudo install -o greeter -g greeter -m 0660 /dev/stdin "$mem" <<< "$new"; then
         ok "login: niri is the preselected session"
     else
-        warn "greeter: could not set niri as the default session, so the login screen may preselect another one. Pick niri there once by hand."
+        warn "greeter: could not make niri the default session; the login screen may preselect another one."
     fi
 }
 
@@ -3403,7 +3394,7 @@ ufw_allow() {
         if out=$(sudo ufw allow "${rule[@]}" 2>&1); then
             [[ $out == *"Skipping"* ]] && _ok_list "firewall already allows" "$line" || ok "firewall allows: $line"
         else
-            _failw "ufw:$line" "firewall: could not open $line (ufw allow failed); the app that needs it may not connect. Check: sudo ufw status"
+            _failw "ufw:$line" "firewall: could not open $line; the app that needs it may not connect."
         fi
     done < <(_pkg_list "$list")
 }
@@ -3456,7 +3447,7 @@ setup_greeter() {
     fi
     info "Configuring DMS greeter (greetd)..."
     local -x DMS_PRIVESC=sudo   # with run0 installed too it asks which one to use
-    dms-greeter install --yes && ok "configured: greeter" || _failw greeter "greeter: install failed — run: dms-greeter install"
+    dms-greeter install --yes && ok "configured: greeter" || _failw greeter "greeter: dms-greeter install failed; the login screen was not changed."
     sudo mkdir -p /var/cache/dms-greeter && sudo chown greeter:greeter /var/cache/dms-greeter \
         || _failw greeter "greeter: cannot prepare /var/cache/dms-greeter"
     dms-greeter sync && ok "synced: greeter" || _failw greeter "greeter: sync failed — run: dms-greeter sync"
@@ -3551,7 +3542,7 @@ setup_ssh_key() {
     # -P '': a passphrase-protected key fails at once instead of prompting on a hidden stderr.
     if [[ ! -f "$key.pub" ]] && ! ssh-keygen -y -P '' -f "$key" > "$key.pub" 2>/dev/null </dev/null; then
         rm -f "$key.pub"
-        _failw ssh-key "$key.pub missing and could not be recreated (passphrase?) — run: ssh-keygen -y -f $key > $key.pub"
+        _failw ssh-key "$key.pub missing and could not be recreated (passphrase?); the key was not added to GitHub."
         return 0
     fi
     # Real proof first: gh ssh-key list needs a token scope gh logins often lack.
@@ -3571,7 +3562,7 @@ setup_ssh_key() {
     elif _to 60 gh ssh-key add "$key.pub" --title "$(hostname)" >/dev/null 2>&1; then
         ok "SSH key added to GitHub as $(hostname)"
     else
-        warn "gh could not add the key (needs scope: gh auth refresh -s admin:public_key) — or paste $key.pub at github.com/settings/keys"
+        warn "gh could not add the SSH key to GitHub (missing scope admin:public_key); git over SSH will fail."
     fi
 }
 
@@ -3939,7 +3930,7 @@ _limine_lts_default() {
         printf 'BOOT_ORDER="%s"\n' "$want" | sudo tee -a "$_LIMINE_DEFAULT" >/dev/null
     fi && _limine_update && { mkdir -p "$STAMP_DIR"; _mark_done limine-lts; } \
         && ok "limine: BOOT_ORDER=\"$want\" (LTS default; reboot to use it)" \
-        || { warn "limine: could not make the LTS kernel the default — check BOOT_ORDER in $_LIMINE_DEFAULT, then: sudo limine-update"
+        || { warn "limine: could not make the LTS kernel the default; the PC boots the previous default."
              _record limine-lts fail "BOOT_ORDER/limine-update failed"; }
 }
 
@@ -4126,7 +4117,7 @@ _place_desktop_widgets() {
     else
         rm -f "$f.new"; warn "weather widget not placed"
     fi
-    systemctl --user start dms.service || _failw dms.service "dms.service did not start — run: systemctl --user start dms.service"
+    systemctl --user start dms.service || _failw dms.service "dms.service did not start; the bar and widgets are missing until it does."
 }
 
 # Prints session.json (FILE) with the missing positions for the monitors in OUTPUTS (niri JSON); 1 = none missing.
@@ -4288,7 +4279,7 @@ update_claude_plugins() {
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
     if (( rc )); then
         (( rc == 124 )) && out="timed out after 300 s" || out=$(tail -n1 <<<"$out")
-        warn "Claude plugins: could not download the plugin lists (${out:-exit $rc}), so the plugins keep their current version. The next run tries again."; return 0
+        warn "Claude plugins: could not download the plugin lists (${out:-exit $rc}); the plugins keep their current version."; return 0
     fi
     local id bad=() ids
     if ! ids=$(claude plugin list --json 2>/dev/null </dev/null | jq -r '.[]? | select(.scope == "user" and (.id | endswith("@builtin") | not)) | .id'); then
@@ -4391,7 +4382,7 @@ update_projects() {
             _record "build:$name" ok
             ok "built: $name"
         else
-            _failw "build:$name" "$name: build failed: $cmd (the installed version stays; its output is above; the next run tries again)"
+            _failw "build:$name" "$name: build failed ($cmd); the installed version stays."
         fi
     done 3< "$list"
 }
@@ -4695,13 +4686,13 @@ _record_upgrade_failure() {
 # The causes are the ones the reports from the three PCs show.
 _upgrade_hint() {
     case "$1" in
-        "sudo: "*) echo "Nothing was upgraded: the password was not typed in time. Run sysup --update again and type it when asked." ;;
-        "AUR build failed: "*) echo "The repository packages were upgraded; only these AUR packages did not compile and keep their old version. The next run tries again; if it keeps failing, the build output is in ~/.local/state/dots/paru-fail.log." ;;
-        "AUR dependency missing: "*) echo "The repository packages were upgraded; this AUR package needs a library that no longer exists, so it waits until its maintainer updates it. Nothing to do unless it stays like this for weeks." ;;
-        *"could not satisfy dependencies"*) echo "Nothing was upgraded: an update needs a package version the mirrors do not have yet. This usually clears up within a day: run sysup --update again later. The lines above the summary name the package." ;;
-        *"could not find all required packages"*) echo "Nothing was upgraded: a package listed here no longer exists in the repositories (renamed or removed). Drop or rename it in the package lists." ;;
-        *"exists in filesystem"*) echo "Nothing was upgraded: a file the update installs is already on disk and no package owns it. Check it with pacman -Qo PATH, move it away, then run sysup --update again." ;;
-        *"invalid or corrupted package"*|*"signature"*) echo "Nothing was upgraded: a package signature did not check out, usually an outdated keyring. Run sysup --actions sources, then sysup --update." ;;
+        "sudo: "*) echo "Nothing was upgraded: the password was not typed in time." ;;
+        "AUR build failed: "*) echo "The repository packages were upgraded; these AUR packages did not compile and keep their old version." ;;
+        "AUR dependency missing: "*) echo "The repository packages were upgraded; this AUR package waits for its maintainer to update it." ;;
+        *"could not satisfy dependencies"*) echo "Nothing was upgraded: an update needs a package version the mirrors do not have yet." ;;
+        *"could not find all required packages"*) echo "Nothing was upgraded: a listed package no longer exists in the repositories." ;;
+        *"exists in filesystem"*) echo "Nothing was upgraded: a file the update installs is already on disk, owned by no package." ;;
+        *"invalid or corrupted package"*|*"signature"*) echo "Nothing was upgraded: a package signature did not check out, usually an outdated keyring." ;;
         *) echo "Paru's own error is in the lines above the summary." ;;
     esac
 }
@@ -4846,7 +4837,7 @@ check_kernel() {
     for k in "${ours[@]}"; do
         [[ "$run" != "$k" ]] || { ok "running kernel $run"; return 0; }
     done
-    warn "running $run, not a kernel this machine lists (${ours[*]}) — pick one in the boot menu and fix the default (Surface: vjsurface), then reboot"
+    warn "running kernel $run, not one this machine lists (${ours[*]}); pick a listed one in the boot menu."
 }
 
 # DMS started twice (systemd user unit AND a niri spawn-at-startup) gives two
@@ -5194,7 +5185,7 @@ _restore_lost_repos() {
         fi
         [[ -n "$lost" ]] || continue
         if sudo cp "$snap" "$f"; then   # no -p: keep root's owner/mode on /etc files
-            warn "pacnew merge dropped ${lost% } from $f — restored the previous file; merge it by hand (pacdiff, 'd' then edit)"
+            warn "pacnew merge dropped ${lost% } from $f; the previous file was restored."
         else
             _failw pacnew "pacnew merge dropped ${lost% } from $f and restoring it failed — copy it back from $f.bak"
         fi
@@ -5450,12 +5441,12 @@ check_aur_health() {
         [[ "$m" != None ]] || orphan+=("$p")
         [[ "$o" == No* ]] || ood+=("$p")
         if [[ -n "$accounts" && "$m" != None ]] && grep -qixF -- "$m" <<< "$accounts"; then
-            warn "AUR: $p is maintained by known-malicious account '$m' — treat as compromised, remove and investigate"; n=$((n + 1))
+            warn "AUR: $p is maintained by the known-malicious account '$m'; treat this PC as compromised."; n=$((n + 1))
         fi
     done <<< "$aur"
     while IFS=$'\t' read -r p o m; do
         [[ -n "$p" ]] || continue
-        warn "AUR: $p changed maintainer since it was built ($o -> $m) — review the AUR page and diff before upgrading"; n=$((n + 1))
+        warn "AUR: $p changed maintainer since it was built ($o → $m); check it before upgrading."; n=$((n + 1))
     done < <(_aur_maint_changes "$aur")
     if (( ${#gone[@]} )); then
         warn "AUR: installed but no longer on the AUR (deleted or renamed — investigate): ${gone[*]}"; n=$((n + 1))
@@ -5490,7 +5481,7 @@ check_old_repos() {
     old=$(grep -oE '^[[:space:]]*\[(community|community-testing|testing|testing-debug|staging|staging-debug)\]' \
           "$_PACMAN_CONF" 2>/dev/null | tr -d ' \t' | tr '\n' ' ') || true
     if [[ -z "$old" ]]; then ok "pacman.conf: no removed Arch repositories"; return 0; fi
-    warn "pacman.conf still enables repositories Arch has removed: ${old% }. Package syncs fail until they are gone: delete or comment out (#) each of those sections, its [name] line and the Include line under it (sudoedit $_PACMAN_CONF)"
+    warn "pacman.conf still enables repositories Arch has removed (${old% }); package syncs fail until they are gone."
 }
 
 check_journal_errors() {
@@ -5586,11 +5577,11 @@ check_package_files() {
     grep -E "^(warning: )?[^ ]+: '/" "$err" | grep -vE "$_PACCHECK_REGEN_RE" > "$out" || true
     n=$(grep -c . "$out" || true)
     if (( n == 0 && rc != 0 )); then
-        warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true) — not stamped, runs again next audit"
+        warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true); it runs again next time."
         return 0
     elif (( n )); then
         local pkgs; pkgs=$(sed -E "s/^(warning: )?([^ :]+): .*/\2/" "$out" | sort -u | tr '\n' ' ')
-        warn "package files: $n changed or unreadable in ${pkgs% } (list: $out). A reinstall puts the package's own files back; it is offered at the end."
+        warn "package files: $n changed or unreadable in ${pkgs% } (list: $out); a reinstall puts them back."
         _queue_fix reinstall "${pkgs% }"
     else
         ok "package files match their sha256 sums"
@@ -5647,7 +5638,7 @@ check_secureboot_certs() {
     grep -qF 'Microsoft UEFI CA 2023' <<< "$db" || need+=("UEFI CA 2023")
     grep -qF 'Windows UEFI CA 2023' <<< "$db" || need+=("Windows UEFI CA 2023")
     if (( ${#need[@]} )); then
-        warn "Secure Boot: firmware lacks the 2023 Microsoft certificates (${need[*]}); the 2011 ones expired in 2026 — apply UEFI updates (fwupdmgr, or Windows Update / Surface firmware)"
+        warn "Secure Boot: the firmware lacks the 2023 Microsoft certificates (${need[*]}); the 2011 ones expired in 2026."
     else
         ok "Secure Boot: 2023 Microsoft certificates present"
     fi
@@ -5843,7 +5834,7 @@ _stow_first() {
     local i=${#_RESULT_STATES[@]}
     dotfiles_save
     for (( ; i < ${#_RESULT_STATES[@]}; i++ )); do
-        [[ "${_RESULT_STATES[$i]}" != fail ]] || die "settings not saved (${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}) — stopped before anything could replace them"
+        [[ "${_RESULT_STATES[$i]}" != fail ]] || die "settings not saved (${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}); stopped before anything could replace them."
     done
     _record action:dotfiles-save ok
 }
@@ -6366,7 +6357,7 @@ check() {
     if [[ -t 0 ]] && { $DEEP || command -v smartctl btrfs &>/dev/null \
         || compgen -G '/etc/*.pacnew' >/dev/null || compgen -G '/etc/*/*.pacnew' >/dev/null \
         || { command -v paccheck &>/dev/null && _needs_run paccheck "$_PACCHECK_EVERY"; }; }; then
-        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo password given: the checks that need administrator rights will fail. Run sysup --check again and type the password when asked."
+        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo password given; the checks that need administrator rights will fail."
     fi
     _hold_reports
     _show_plan

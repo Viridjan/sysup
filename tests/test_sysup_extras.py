@@ -1124,8 +1124,8 @@ _syuu''')
     def test_update_without_an_earlier_copy_is_named(self):
         for copies in ("rm -rf ~/.cache/paru/clone/evil", "rm -rf ~/.cache/paru/clone"):
             r = self.shell(copies + '; INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
-            self.assertIn("evil 1-1 → 2-1 not checked: no saved build files of 1-1", r.stdout, r.stderr)
-            self.assertIn("aur.git/log/?h=evil", r.stdout)
+            self.assertIn("evil 1-1 → 2-1 upgraded unchecked; there were no saved build files of 1-1", r.stdout, r.stderr)
+            self.assertNotIn("aur.git/log", r.stdout)                                 # one short sentence (2026-12-23, user)
             self.assertIn("FLAGGED=[]", r.stdout)
 
     def test_stalled_fetch_times_out_and_leaves_the_update_out(self):
@@ -1409,10 +1409,10 @@ esac; done''')
         self.assertNotIn("changed maintainer", r.stdout)
         self.aur(a_maint="mallory")
         r = self.shell("check_aur_health")
-        self.assertIn("a changed maintainer since it was built (alice -> mallory)", r.stdout, r.stderr)
+        self.assertIn("a changed maintainer since it was built (alice → mallory)", r.stdout, r.stderr)
         self.assertIn("known-malicious account 'mallory'", r.stdout)
         r = self.shell("check_aur_health")  # still unbuilt: warns again
-        self.assertIn("alice -> mallory", r.stdout)
+        self.assertIn("alice → mallory", r.stdout)
         self.aur(a_maint="mallory", a_ver="2-1")  # rebuilt = accepted
         r = self.shell("check_aur_health")
         self.assertNotIn("changed maintainer", r.stdout)
@@ -1435,7 +1435,7 @@ esac; done''')
                   .replace('[[ "$1" == -Sai ]] || exit 0', '[[ "$*" == -Qua ]] && echo "a 1-1 -> 2-1"\n[[ "$1" == -Sai ]] || exit 0'))
         r = self.shell('INTERACTIVE=false; _review_aur_updates; echo "FLAGGED=[${_AUR_FLAGGED[*]}]"')
         self.assertIn("FLAGGED=[a]", r.stdout, r.stderr)
-        self.assertIn("changed maintainer since it was built (alice -> mallory)", r.stdout)
+        self.assertIn("changed maintainer since it was built (alice → mallory)", r.stdout)
 
     def test_review_regex_catches_js_installs(self):
         r = self.shell('for l in "npm install" "  bun add x" "pnpm i" "npx foo" "# uses npm" "yarnpkg"; do '

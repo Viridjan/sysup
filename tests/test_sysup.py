@@ -1793,7 +1793,7 @@ class RunPlanTests(FixtureCase):
         self.assertIn("running kernel linux-cachyos-lts", run("6.18-lts"))
         plan.write_text("linux-cachyos\n")
         out = run("6.18-lts")    # lts not listed here
-        self.assertIn("not a kernel this machine lists (linux-cachyos)", out)
+        self.assertIn("not one this machine lists (linux-cachyos)", out)
         plan.write_text("linux-surface\n")
         self.assertIn("none of this machine's kernels is installed", run("7.2-surf-lts"))
 
@@ -4312,8 +4312,7 @@ class MaintenanceCheckTests(FixtureCase):
         r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"')
         rows = {l.split()[0]: l.split(None, 2)[1:] for l in r.stdout.splitlines() if l.startswith("    ") and len(l.split()) > 2}
         self.assertIn("4 running program(s) still use the old version of libraries this upgrade replaced; the update "
-                      "reaches them only after a restart: 1 service(s) (restart offered at the end), 1 app(s) to close "
-                      "and reopen, log out and in for the desktop, reboot for 1 system service(s)", r.stdout, r.stdout + r.stderr)
+                      "reaches them only after a restart.\n", r.stdout, r.stdout + r.stderr)   # one short line (2026-12-23)
         self.assertEqual(rows["cups.service"], ["system", "restart (offered at the end)"])
         self.assertEqual(rows["greetd.service"], ["system", "reboot"])
         self.assertEqual(rows["niri.service"], ["user", "log out and in"])   # restarting it ends the session
@@ -4337,9 +4336,9 @@ class MaintenanceCheckTests(FixtureCase):
         self.assertIn("/^── Journal errors/,/^── End of journal errors/d", SCRIPT.read_text())
 
     def test_upgrade_failure_says_what_it_means_and_what_to_do(self):
-        for detail, want in (("sudo: timed out reading password (password not entered)", "type it when asked"),
-                             ("failed to prepare transaction (could not satisfy dependencies)", "run sysup --update again later"),
-                             ("AUR build failed: foo-git", "paru-fail.log"),
+        for detail, want in (("sudo: timed out reading password (password not entered)", "not typed in time."),
+                             ("failed to prepare transaction (could not satisfy dependencies)", "mirrors do not have yet."),
+                             ("AUR build failed: foo-git", "keep their old version."),
                              ("something new", "lines above the summary")):
             r = self.shell(f'SYUU_FAIL_DETAIL="{detail}"; _record_upgrade_failure')
             self.assertIn(f"Full upgrade failed: {detail}. ", r.stdout, r.stdout + r.stderr)
@@ -4350,7 +4349,7 @@ class MaintenanceCheckTests(FixtureCase):
         conf.write_text("[options]\n#[testing]\n[core]\nInclude = x\n[community]\nInclude = x\n  [staging]\n")
         self.env["SYSUP_PACMAN_CONF"] = str(conf)
         r = self.shell("check_old_repos")
-        self.assertIn("removed: [community] [staging].", r.stdout, r.stdout + r.stderr)   # commented [testing] is fine
+        self.assertIn("removed ([community] [staging]);", r.stdout, r.stdout + r.stderr)   # commented [testing] is fine
         conf.write_text("[options]\n#[community]\n[extra]\n")
         self.assertIn("no removed Arch repositories", self.shell("check_old_repos").stdout)
 

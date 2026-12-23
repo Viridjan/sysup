@@ -58,8 +58,8 @@ Bare `sysup` opens the menu in a terminal (help otherwise); `--help` lists the a
     and the installs after it. The stamp moves only past posts that were shown.
   - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
     process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
-    `/usr/bin`. One table (program, kind, what applies the update), then one warning that says what to do by itself (the
-    recap repeats only that line; 2026-12-22, user): services get a restart offer (fix `restart`),
+    `/usr/bin`. One table (program, kind, what applies the update), then one short warning, "N running program(s) still use the
+    old version of libraries this upgrade replaced; the update reaches them only after a restart." (2026-12-23, user): services get a restart offer (fix `restart`),
     apps "restart the app". Never restarted: `_STALE_KEEP_RE` (login manager, logind, dbus, polkit, `user@`, journald:
     "reboot"), `_STALE_SESSION_RE` user units (niri, dms, Plasma: "log out and in"; 2026-12-22, user: restarting niri ends
     the session) and sysup's own units ("its next start"). A replaced kernel is `_warn_reboot`.

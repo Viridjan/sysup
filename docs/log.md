@@ -212,3 +212,8 @@ dms: weather widget 440 px tall (was 320, then 380); sysup grows the old default
 ## [2026-12-22] ingest | weather widget: one size for small text (user)
 
 dms: terminalWeather's small text is all 13 px.
+
+## [2026-12-23] ingest | warnings and errors: one short sentence (user)
+
+menu, engine, working-rules: every warning, error and upgrade hint is one sentence (what happened; what it means),
+modelled on the replaced-libraries warning; instructions and commands dropped from about 35 messages.

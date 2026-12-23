@@ -90,6 +90,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 - **sysup's output (2026-12-07 to 2026-12-20):** same layout for every command, one closing "Report" section (2026-12-22) and
   nothing after it, one item per row or columns for long lists, no line per repeated item, notifications only after the
   whole run, makepkg's marks. Details in [menu](menu.md#output-style). pacman lists stay vertical (2026-11-14).
+  Every warning and error is one short sentence, what happened and what it means, no instructions (2026-12-23).
 - **kitty (2026-12-21)** on every PC for its gliding cursor: keep `cursor_trail`, the blinking block and
   `shell_integration no-cursor`.
 - **The "Vj" logo** (`fish/vj-logo.txt`) is the user's own figlet text (Slant Relief). Never redraw its glyphs by hand;
