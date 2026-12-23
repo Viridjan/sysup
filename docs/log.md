@@ -284,3 +284,8 @@ engine, stow, menu: `--help` says what update, check and the modifiers do today;
 
 apps: where Proton games keep their saves. setup, desktop, README: report address, unlisted apps and `--check` as they are
 now. `--help`: `--status` does show the last check. working-rules: no long pastes for another PC (user).
+
+## [2026-12-23] ingest | hardware or wish, tests before a push, obsidian (user)
+
+config: the test that decides between `profiles/` and `apps/`, repeated at the top of every list file; `nvme-cli` moved from the
+Surface to every PC; `obsidian` added to viridjan and viridjan_light. scripting, layout: the pre-push hook.

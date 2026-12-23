@@ -55,7 +55,7 @@ sysup/
   windows/        ← NOT a stow package — Docker Compose for Windows 11 VM (dockur/windows, port 8006)
   rag/            ← NOT a stow package — Docker Compose for Milvus (`[docker] compose`, 127.0.0.1:19530)
   .claude/skills/sysup-reports/ ← repo skill: check the online reports, fix the causes in sysup (handled files: ~/.local/state/dots/reports/.reviewed)
-  .githooks/      ← NOT a stow package — git hooks (secret scan + shellcheck); registered via core.hooksPath
+  .githooks/      ← NOT a stow package — git hooks (pre-commit: secret scan + shellcheck; pre-push: tests); registered via core.hooksPath
   .github/        ← CI: unittest suite + shellcheck on push; `wiki.yml` rebuilds the GitHub wiki from README.md + docs/*.md (`build-wiki.py`, 2026-12-21): edit docs/, never the wiki
   tests/          ← NOT a stow package — sysup, sysup.py, backup, vjsurface unittest suites (mocked system commands)
   docs/            ← this wiki, the knowledge base ([index](index.md)); `TODO.md` at the root is published with it

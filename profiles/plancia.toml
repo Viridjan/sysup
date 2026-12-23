@@ -1,3 +1,4 @@
+# Hardware only: what this PC needs because of its parts. Still wanted on a different PC? Then apps/.
 description = "Tower — Ryzen 9 7900X, RTX 4070 SUPER (+ Raphael iGPU)"
 # Substring of the hostname (case-sensitive); preselected on first run and used by `sysup` without a config.
 hostname = "Plancia"

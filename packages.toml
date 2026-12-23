@@ -1,7 +1,9 @@
 # What every PC needs, whatever its machine, app set or desktop. The rest is split three ways:
 #   profiles/<machine>.toml  what the hardware needs (kernels, drivers, hardware services)
 #   apps/<set>.toml          what the user likes; every set is a complete list of its own
-#   desktops/<name>.toml     niri and/or KDE
+#   desktops/<name>.toml     what only niri or only KDE needs
+# Which one? Replace the PC with a different one: a program you would still want is a wish (apps/), one you
+# would not need any more is hardware (profiles/).
 # Per-PC changes go in ~/.config/sysup/config.toml, not here.
 # Install priority: pacman > flatpak > paru (AUR). Check new AUR names against
 # the malware blocklist first (see docs/packages.md).
@@ -50,6 +52,7 @@ install = [
     "gperf",
     "rsync",
     "smartmontools",
+    "nvme-cli",  # NVMe disk management
     "unrar",
 
     # Btrfs snapshots

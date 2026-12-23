@@ -9,7 +9,9 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
 - **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `packages.toml`
   + machine + app set + desktops, `layered()` merges any list over them (packages, flatpak, systemd, npm, uv, codium, ufw,
   autostart, features, evaluator keep). "Common" app lists are not wanted: an app in two sets is written in both;
-  `packages.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. Unset: machine by hostname,
+  `packages.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. The test (2026-12-23, user):
+  replace the PC with a different one; a program you would still want is a wish, one you would not need any more is hardware.
+  Only niri or only KDE needs it → `desktops/`; an exception on one PC → its local config. Every list file says so at the top. Unset: machine by hostname,
   its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
   `ONCE_FEATURE` values may also name a desktop. niri is always a desktop (2026-12-17, user: KDE tested, KDE alone dropped):
   `with_niri()` (sysup.py) puts it first in `load_local`, `effective` and `choose-desktops`, so a saved `["kde"]` becomes `["niri", "kde"]`.

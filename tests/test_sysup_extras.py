@@ -1603,6 +1603,35 @@ class KeyboardLayoutTests(FixtureCase):
         self.assertFalse((self.home / ".config/kxkbrc").exists())
 
 
+class PrePushTests(unittest.TestCase):
+    HOOK = Path(__file__).resolve().parents[1] / ".githooks/pre-push"
+
+    def test_only_a_commit_whose_tests_pass_reaches_main(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=d, env=env,
+                                            check=True, capture_output=True, text=True).stdout.strip()
+            git("init", "-q")
+            test = Path(d) / "tests/test_a.py"
+            test.parent.mkdir()
+            shas = []
+            for ok in ("True", "False"):
+                test.write_text("import unittest\nclass Base(unittest.TestCase): pass\n"
+                                f"class T(Base):\n    def test_x(self): self.assertTrue({ok})\n")
+                git("add", "."); git("commit", "-qm", ok); shas.append(git("rev-parse", "HEAD"))
+            def push(sha, ref="refs/heads/main"):
+                return subprocess.run([self.HOOK], cwd=d, env={**env, "GIT_DIR": f"{d}/.git"}, text=True, capture_output=True,
+                                      input=f"refs/heads/x {sha} {ref} {'0' * 40}\n")
+            r = push(shas[0])                                      # the pushed commit counts, not the broken working tree
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("tests passed", r.stderr)
+            r = push(shas[1])
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("test_x", r.stderr)
+            self.assertEqual(push(shas[1], "refs/heads/other").returncode, 0)
+            self.assertEqual(push("0" * 40).returncode, 0)         # deleting a branch
+
+
 class KdeWallpaperTests(FixtureCase):
     """[kde] wallpaper, set inside Plasma once per value (2026-12-18, user: Plancia)."""
     def run_wp(self, desktop="KDE"):

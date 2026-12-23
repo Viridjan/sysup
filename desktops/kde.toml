@@ -1,3 +1,4 @@
+# Only what this desktop needs. Wanted on the other desktop too? Then apps/ or packages.toml.
 description = "KDE Plasma with a Windows 11 look"
 # Turns on sysup's Plasma steps (_has_feature kde): theme, session check.
 features = ["kde"]

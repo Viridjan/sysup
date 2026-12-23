@@ -1,3 +1,4 @@
+# Only what this desktop needs. Wanted on the other desktop too? Then apps/ or packages.toml.
 description = "niri with the DMS (Dux Shell) bar and launcher"
 
 [paru]

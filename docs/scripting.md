@@ -33,6 +33,9 @@ The scripts run with `set -euo pipefail`, sysup also with `set -E` and an ERR tr
 `shellcheck -S error` on staged shell scripts and blocks the commit on errors. It selects files by **shebang, not
 path**, and does nothing without shellcheck, so a fresh clone can still commit. `deploy_dotfiles` registers it
 (`core.hooksPath .githooks`); by hand: `git -C ~/Projects/sysup config core.hooksPath .githooks`.
+`.githooks/pre-push` (2026-12-23, user) runs all tests before a push to `main` and blocks it when one fails: every PC pulls
+`main` by itself and GitHub tests only after the push. It tests a clean export of the pushed commit, one process per test
+class on half the cores. Skip once: `git push --no-verify`.
 
 - **A comment line starting with `# shellcheck ` parses as a directive.** It caused SC1072/SC1073 and made shellcheck skip
   all of `sysup` while looking like it ran. If the output is only SC1072/SC1073, nothing was checked.

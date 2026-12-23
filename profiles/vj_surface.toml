@@ -1,3 +1,4 @@
+# Hardware only: what this PC needs because of its parts. Still wanted on a different PC? Then apps/.
 description = "Surface Pro 9 \u2014 touch, stylus"
 # Substring of the hostname; preselected on first run and used by `sysup` without a config.
 hostname = "surface"
@@ -37,9 +38,6 @@ install = [
 
     # Backlight control (niri keybinds)
     "brightnessctl",
-
-    # NVMe management
-    "nvme-cli",
 
     # Intel Iris Xe GPU drivers
     "vulkan-intel",

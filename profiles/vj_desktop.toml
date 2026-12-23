@@ -1,3 +1,4 @@
+# Hardware only: what this PC needs because of its parts. Still wanted on a different PC? Then apps/.
 description = "Tower — AMD RX 6700 XT, i5-13400F"
 # Substring of the hostname; preselected on first run and used by `sysup` without a config.
 hostname = "desktop"

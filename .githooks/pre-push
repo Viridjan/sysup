@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Pre-push: run the tests on what goes to main, block the push when one fails (2026-12-23, user). Every PC
+# pulls main by itself, and GitHub's own test run comes after the push. Skip once: git push --no-verify.
+sha=""
+while read -r _ local_sha remote_ref _; do
+    [[ $remote_ref != refs/heads/main || $local_sha =~ ^0+$ ]] || sha=$local_sha
+done
+[[ -n $sha ]] || exit 0
+
+# A clean export: uncommitted edits must not decide the result.
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir "$tmp/repo" "$tmp/out" && git archive "$sha" | tar -x -C "$tmp/repo" || exit 1
+# git sets these for a hook; the tests' own repos must not end up in this one.
+# shellcheck disable=SC2046 # one name per word
+unset $(git rev-parse --local-env-vars)
+cd "$tmp/repo" || exit 1
+
+echo "pre-push: running the tests..." >&2
+jobs=$(( $(nproc) / 2 )); (( jobs > 0 )) || jobs=1
+# One process per test class, half the cores. Exit 5 = a base class without tests.
+units=$(grep -HoP '^class \K\w+' tests/test_*.py | sed -E 's|^tests/(.*)\.py:|\1.|')
+[[ -n $units ]] || { echo "pre-push: no tests found, push blocked" >&2; exit 1; }
+if ! OUT="$tmp/out" PYTHONPATH=tests nice xargs -P "$jobs" -I{} bash -c \
+        'python3 -B -m unittest "$1" >"$OUT/$1" 2>&1 </dev/null; rc=$?; (( rc == 0 || rc == 5 )) && rm -f -- "$OUT/$1" || exit 1' _ {} <<< "$units"; then
+    tail -n 30 "$tmp"/out/* >&2
+    echo "pre-push: tests failed, push blocked" >&2
+    exit 1
+fi
+echo "pre-push: tests passed" >&2
