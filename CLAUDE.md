@@ -82,7 +82,7 @@ Upkeep, in the same commit as the change it describes:
 ## Repo layout
 
 ```
-packages.toml      every PC            profiles/   one TOML per machine (hardware)
+system.toml        every PC            profiles/   one TOML per machine (hardware)
 apps/              app sets (wishes)   desktops/   niri.toml, kde.toml
 projects.toml      repos cloned into ~/Projects
 dotsets/<name>/    dotfile set: each subdir is a stow package, except dirs named after a profile (niri machine files)

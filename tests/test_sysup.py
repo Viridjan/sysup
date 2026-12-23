@@ -1722,7 +1722,7 @@ class RunPlanTests(FixtureCase):
         repo = self.home / "Projects/dots"
         (repo / "profiles").mkdir(parents=True)
         (repo / "vj").symlink_to(Path(__file__).resolve().parents[1] / "vj")
-        (repo / "packages.toml").write_text('[paru]\ninstall = ["fish"]\n')
+        (repo / "system.toml").write_text('[paru]\ninstall = ["fish"]\n')
         (repo / "profiles/desktop.toml").write_text(
             'hostname = "desktop"\ndotset = "none"\nfeatures = ["amd-gpu-tuning", "windows-vm"]\n')
         del self.env["SYSUP_PLAN_DIR"]
@@ -4136,7 +4136,7 @@ class ConfigFlagTests(FixtureCase):
         repo = self.home / "Projects/dots"
         (repo / "profiles").mkdir(parents=True)
         (repo / "dotsets/mine/fish").mkdir(parents=True)
-        (repo / "packages.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
+        (repo / "system.toml").write_text('[paru]\ninstall = [\n    "a",  # keep\n]\n')
         (repo / "profiles/desktop.toml").write_text('hostname = "desktop"\napps = "full"\n')
         for d, f in (("apps", "full"), ("apps", "light"), ("desktops", "niri"), ("desktops", "kde")):
             (repo / d).mkdir(exist_ok=True)
@@ -4162,8 +4162,8 @@ class ConfigFlagTests(FixtureCase):
 
     def test_pkg_targets(self):
         self.assertEqual(self.cli("--pkg", "shared", "newpkg").returncode, 0)
-        self.assertIn('"newpkg"', (self.home / "Projects/dots/packages.toml").read_text())
-        self.assertIn("# keep", (self.home / "Projects/dots/packages.toml").read_text())
+        self.assertIn('"newpkg"', (self.home / "Projects/dots/system.toml").read_text())
+        self.assertIn("# keep", (self.home / "Projects/dots/system.toml").read_text())
         r = self.cli("--pkg", "ignore", "x", "com.example.App")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         text = self.cfg.read_text()

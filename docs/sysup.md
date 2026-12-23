@@ -40,7 +40,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
 
   | File | What it holds | How many per PC |
   |---|---|---|
-  | `packages.toml` | on every PC: system basics, gaming, security, sysup's own tools | 1 |
+  | `system.toml` | on every PC: system basics, gaming, security, sysup's own tools | 1 |
   | `profiles/<machine>.toml` | what the hardware needs: kernels, drivers, firmware, power, touch | 1 |
   | `apps/<set>.toml` | what you want: programs, their services, login apps | 1 |
   | `desktops/<name>.toml` | `niri`, `kde` | 1 or 2 |
@@ -66,7 +66,7 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   (e.g. `1.3`, applied by the dotfiles deploy). `[declined]`, `[select] dotfiles` and
   `[display]` are edited by hand.
 - **Sorting packages:** `sysup --pkg WHERE NAME...` with WHERE `shared`
-  (`packages.toml`), `machine`, `apps` (this PC's app set), `all-apps` (every app set), `desktop`
+  (`system.toml`), `machine`, `apps` (this PC's app set), `all-apps` (every app set), `desktop`
   (niri or kde, asked when the PC has both), `local`, `remove` or `ignore`. App IDs with two dots (`com.x.Y`) or installed flatpaks go to the
   flatpak lists. The first five edit tracked files: commit afterwards. New names go under
   "Newly added"; names that no repo, AUR or Flathub has, or that are on the malware blocklist, are refused.
@@ -231,7 +231,7 @@ Adding, removing and re-applying packages by hand: [stow](stow.md#adding-a-new-c
 ## Packages
 
 Stow packages of the `viridjan` dotfile set (`dotsets/viridjan/<pkg>/`); `scripts` lives at the repo root.
-Package *lists* (what gets installed) are in `packages.toml`, `profiles/`, `apps/` and `desktops/`:
+Package *lists* (what gets installed) are in `system.toml`, `profiles/`, `apps/` and `desktops/`:
 `[paru]` / `[flatpak]` packages, `[systemd]` units to enable (dropping one
 disables it on the next run), `[npm]` / `[uv]` global tools and `[codium]` VSCodium extensions (one dropped from
 the lists is uninstalled), and `[ufw] allow` firewall rules (one `ufw allow <rule>` each, applied with the services; add-only).

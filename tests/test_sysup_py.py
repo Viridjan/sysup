@@ -23,7 +23,7 @@ def fixture_repo(root: Path) -> Path:
     """Minimal repo: two machines, two app sets, two desktops, one dotset."""
     d = root / "dots"
     (d / "profiles").mkdir(parents=True)
-    (d / "packages.toml").write_text(
+    (d / "system.toml").write_text(
         '[paru]\ninstall = ["fish", "git", "steam"]\nremove = ["wine"]\nhold = ["vectorcraft"]\npin = ["extra/go"]\nskip = ["git"]\n'
         '[flatpak]\ninstall = ["com.spotify.Client"]\nremove = ["org.old.App"]\n'
         '[systemd]\nenable = ["cups", "bluetooth"]\nuser = ["mpd"]\n[npm]\ninstall = ["@x/dsh"]\n[uv]\ninstall = ["graphifyy"]\n[codium]\ninstall = ["James-Yu.latex-workshop"]\n[ufw]\nallow = ["2234/tcp"]\n')
@@ -679,7 +679,7 @@ class CommandTests(Tmp):
 
     def test_add_edits_the_chosen_repo_files(self):
         self.assertEqual(self.cli("add", "shared", "paru", "newpkg").returncode, 0)
-        self.assertIn("newpkg", tomllib.loads((self.dots / "packages.toml").read_text())["paru"]["install"])
+        self.assertIn("newpkg", tomllib.loads((self.dots / "system.toml").read_text())["paru"]["install"])
         read = lambda f: tomllib.loads((self.dots / f).read_text()).get("flatpak", {}).get("install")
         self.assertEqual(self.cli("add", "machine", "flatpak", "com.x.Y", "surface").returncode, 0)
         self.assertEqual(read("profiles/surface.toml"), ["com.x.Y"])
@@ -689,7 +689,7 @@ class CommandTests(Tmp):
         self.assertEqual((read("apps/light.toml"), read("apps/full.toml")), (["com.x.One", "com.x.All"], ["com.x.All"]))
 
     def test_add_puts_new_names_under_their_own_heading(self):
-        f = self.dots / "packages.toml"
+        f = self.dots / "system.toml"
         f.write_text('[paru]\ninstall = [\n    # Games\n    "g",\n]\n')
         for n in ("one", "two"):
             self.assertEqual(self.cli("add", "shared", "paru", n).returncode, 0)
@@ -707,11 +707,11 @@ class CommandTests(Tmp):
     def test_add_refuses_repo_lists_on_a_pc_that_follows_the_repo(self):
         self.cli("choose", "desktop")
         self.cfg_path.write_text(self.cfg_path.read_text().replace("features = []", 'features = ["follow-repo"]'))
-        before = (self.dots / "packages.toml").read_text()
+        before = (self.dots / "system.toml").read_text()
         r = self.cli("add", "shared", "paru", "x")
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("follows the repo", r.stderr)
-        self.assertEqual((self.dots / "packages.toml").read_text(), before)
+        self.assertEqual((self.dots / "system.toml").read_text(), before)
         self.assertEqual(self.cli("add", "local", "paru", "x").returncode, 0)
 
     def test_add_errors_write_nothing(self):

@@ -620,7 +620,7 @@ _check_repo_current() {
         # The autostash pop can conflict (build-times.tsv on two machines) and git
         # still exits 0: relaunching would run a tree with conflict markers.
         if [[ -n "$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null)" ]]; then
-            # Continuing is no better: sysup.py, packages.toml and stowed configs on disk
+            # Continuing is no better: sysup.py, system.toml and stowed configs on disk
             # may now hold conflict markers.
             warn "pulled, but local changes conflict with upstream (conflict markers in the repo)"
             _offer_force_pull && _relaunch_pulled "$@"
@@ -2319,7 +2319,7 @@ _import_aur_keys() {
     done < <(git -C "$clone" show '@{u}:.SRCINFO' 2>/dev/null | sed -n 's/^[[:space:]]*validpgpkeys = //p' || true)
 }
 
-# Global npm and uv tools, VSCodium extensions: packages.toml [npm]/[uv]/[codium].
+# Global npm and uv tools, VSCodium extensions: system.toml [npm]/[uv]/[codium].
 # Install-only: all three update themselves through their own commands.
 _npm_have() { npm ls -g --depth=0 --parseable | sed -n 's|.*/node_modules/||p'; }
 _uv_have() { uv tool list | awk '$1 !~ /^-/ {print $1}'; }
@@ -3398,7 +3398,7 @@ print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read i
     fi
 }
 
-# [ufw].allow (packages.toml/profiles → ufw-allow.list): one `ufw allow` per
+# [ufw].allow (system.toml/profiles → ufw-allow.list): one `ufw allow` per
 # line, split into words so "from 192.168.1.0/24 to any port 22" works.
 # `ufw allow` skips existing rules itself, so this is safe to rerun.
 # ponytail: add-only; a rule dropped from the list stays until `ufw delete allow <rule>`.
@@ -3729,7 +3729,7 @@ _chwd_once() {
     fi
 }
 
-# Files earlier setups left under /etc (packages.toml [obsolete] paths): removed when present and
+# Files earlier setups left under /etc (system.toml [obsolete] paths): removed when present and
 # owned by no package. Only absolute /etc paths without "..".
 _remove_obsolete() {
     local list="$SYSUP_PLAN_DIR/obsolete-paths.list" p etc=${SYSUP_ETC:-/etc}
@@ -3743,7 +3743,7 @@ _remove_obsolete() {
     done < <(_pkg_list "$list")
 }
 
-# packages.toml [obsolete.replaced]: files under ~/.local from an own build, removed once the package
+# system.toml [obsolete.replaced]: files under ~/.local from an own build, removed once the package
 # that replaces them is installed.
 _remove_replaced() {
     local pkg p
@@ -3837,7 +3837,7 @@ optimize_system() {
         fi
     fi
 
-    # 4-5. cachyos-rate-mirrors drop-in, AMD GPU udev rule: [[etc]] in packages.toml.
+    # 4-5. cachyos-rate-mirrors drop-in, AMD GPU udev rule: [[etc]] in system.toml.
 
     # 6. Upgrade list as a table + download timeout (also checked before every upgrade).
     _pacman_verbose_lists
@@ -4472,7 +4472,7 @@ setup_vms() {
 setup_fish() {
     command -v fish &>/dev/null || { warn "fish not installed — skipping fish setup"; return; }
     if ! fish -c 'functions -q fisher' 2>/dev/null; then
-        warn "fisher not found — add 'fisher' to packages.toml; skipping"
+        warn "fisher not found — add 'fisher' to system.toml; skipping"
         return
     fi
 
@@ -6315,7 +6315,7 @@ _pkg_cmd() {
     done
     (( added )) || return $rc
     case "$where" in
-        shared)  note "now commit packages.toml" ;;
+        shared)  note "now commit system.toml" ;;
         machine) note "now commit profiles/$to.toml" ;;
         apps)    note "now commit apps/$to.toml" ;;
         all-apps) note "now commit apps/" ;;
@@ -6959,7 +6959,7 @@ Configuration (edit config files only, run nothing):
   --apps NAME         This PC's app set (apps/NAME.toml)
   --desktop A[,B]     This PC's desktops: niri or niri,kde (niri is always one of them)
   --pkg WHERE NAME... Put packages in a list; the next --update installs them. WHERE:
-                        shared    every PC (packages.toml)
+                        shared    every PC (system.toml)
                         machine   this machine (profiles/)
                         apps      this app set (apps/)
                         all-apps  every app set

@@ -22,7 +22,7 @@ use a keybind to focus them), except kitty and Brave opened from ⌘Space or ⌘
 Telegram's media viewer opens floating, never fullscreen. Windows never stack vertically on their own: there are no consume/expel binds
 except `Mod+.` (expel, to undo a drag-and-drop stack). Helpers from
 [awesome-niri](https://github.com/niri-wm/awesome-niri), installed via
-`packages.toml` and started in `config.kdl`:
+`system.toml` and started in `config.kdl`:
 
 - **nirinit** — saves the window layout every 5 min and restores it at login; apps the autostart already opens are in `dotsets/viridjan/nirinit/` skip list.
 - **iio-niri** (Surface) — rotates the screen with the accelerometer.
@@ -96,7 +96,7 @@ check; the other checks still run and the results are saved.
 
 ### Security tools
 
-- **ufw** — inbound firewall; openings in `packages.toml` `[ufw] allow`.
+- **ufw** — inbound firewall; openings in `system.toml` `[ufw] allow`.
 - **arch-audit** — part of `sysup --check`: warns when an installed package has a security
   fix waiting (run `sysup --update`); advisories without a fix are one info line.
 - **ClamAV** — part of `sysup --check`, once a week: scans `~/Downloads`, `~/Shared` (Windows
@@ -116,7 +116,7 @@ check; the other checks still run and the results are saved.
 The audit (`sysup --check`, or action `audit`) reports, never removes:
 
 - explicitly installed packages and flatpaks that are in no package list
-  (`packages.toml`, machine, app set, desktop, local config, ignored). Sort them with `sysup --pkg`, or uninstall or ignore them in the app review after the run.
+  (`system.toml`, machine, app set, desktop, local config, ignored). Sort them with `sysup --pkg`, or uninstall or ignore them in the app review after the run.
   The run plan includes `known-packages.list`, so declined packages declared in
   any of those lists are not falsely reported as unlisted.
 - apps with a launcher and no recorded use in 60 days
@@ -140,7 +140,7 @@ to keep, and asks `[y/N/h]`: `y` lists the ones to review, `h` the hidden ones m
 - `r` = **to remove**: the app leaves this machine's install list (`remove` in `~/.config/sysup/config.toml`),
   and the next `sysup --update` offers to uninstall it. System packages cannot be marked to remove.
 - `k` = **to keep**: the app is no longer scored or reported as unused. Apps kept on every machine are in
-  `packages.toml` and the app set, `[evaluator] keep`; take an app out there to have it scored again.
+  `system.toml` and the app set, `[evaluator] keep`; take an app out there to have it scored again.
 
 The check itself uninstalls nothing. Apps marked to remove that are still installed are named in the last section and
 in the report's notification, with the PC's machine name.

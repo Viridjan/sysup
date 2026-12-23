@@ -1,4 +1,4 @@
-# Only what this desktop needs. Wanted on the other desktop too? Then apps/ or packages.toml.
+# Only what this desktop needs. Wanted on the other desktop too? Then apps/ or system.toml.
 description = "KDE Plasma with a Windows 11 look"
 # Turns on sysup's Plasma steps (_has_feature kde): theme, session check.
 features = ["kde"]
@@ -68,7 +68,7 @@ install = [
     # KDE Plasma
     "plasma-meta",  # Plasma; its own login screen (plasma-login-manager) stays unused: the DMS greeter lists both sessions
     "kvantum",      # draws the Windows 11 look (_setup_kde_theme)
-    "plasma-foreground-booster",  # raises the focused app's priority; needs Plasma (in packages.toml until 2026-12-16)
+    "plasma-foreground-booster",  # raises the focused app's priority; needs Plasma (in system.toml until 2026-12-16)
 ]
 
 [evaluator]

@@ -140,7 +140,7 @@ def upload(server, root, path, name):
 
 def upload_name(root, path, supported):
     """path with "/" → "_"; a suffix the server can't parse gets one it can: .sh/.py from the shebang
-    (scripts/.local/bin/sysup → …sysup.sh), else .txt (packages.toml → packages.toml.txt)."""
+    (scripts/.local/bin/sysup → …sysup.sh), else .txt (system.toml → system.toml.txt)."""
     name = path.replace("/", "_")
     if os.path.splitext(name)[1].lower() in supported:
         return name

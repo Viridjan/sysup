@@ -11,7 +11,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/graphify/SKILL.md`, not a marketplace
   plugin. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
-- **Claude plugins (2026-12-15).** `packages.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`.
+- **Claude plugins (2026-12-15).** `system.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`.
 - **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
   understand-anything (marketplace `Egonex-AI/Understand-Anything`);
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
@@ -21,7 +21,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 
 ## Codex and MCP servers
 
-- **Codex skills (2026-12-15).** `packages.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
+- **Codex skills (2026-12-15).** `system.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
   command is installed (one registered with another command, e.g. an old `npx …@latest`, is replaced, 2026-12-16), `codex mcp add` too with `codex`.

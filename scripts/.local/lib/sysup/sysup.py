@@ -67,7 +67,7 @@ DEFAULTS = {
     "select": {},   # dotfiles / repos: subsets to deploy / clone; missing = all
     "first_run": None,  # date the first run finished; unset = bare `sysup` starts it
     "features": [],  # switches on top of the machine's and app set's (by hand)
-    "report": {},    # url: where failure reports go; "" = off (default: packages.toml [report] ntfy, unset since 2026-12-23); name: shown in reports (default anonymous)
+    "report": {},    # url: where failure reports go; "" = off (default: system.toml [report] ntfy, unset since 2026-12-23); name: shown in reports (default anonymous)
     "autostart": {"add": [], "remove": []},  # login commands on top of the repo + profile lists
     "display": {},  # text_scale (applied by the dotfiles deploy)
     "evaluator": {"ignore": []},  # apps marked "to keep": never scored or reported unused
@@ -173,7 +173,7 @@ def load_repo(dots: Path = DOTS) -> Repo:
     sets = dots / "dotsets"
     return Repo(
         root=dots,
-        packages=_toml(dots / "packages.toml"),
+        packages=_toml(dots / "system.toml"),
         profiles=load("profiles"),
         apps=load("apps"),
         desktops=load("desktops"),
@@ -359,7 +359,7 @@ def _field(v) -> str:
 
 def _layer_files(repo: Repo, cfg: dict):
     """(file name, layer) pairs, for error messages."""
-    names = ["packages.toml", f"profiles/{cfg.get('profile')}.toml", f"apps/{cfg.get('apps')}.toml",
+    names = ["system.toml", f"profiles/{cfg.get('profile')}.toml", f"apps/{cfg.get('apps')}.toml",
              *(f"desktops/{d}.toml" for d in cfg.get("desktops") or ["niri"])]
     return zip(names, layers(repo, cfg))
 
@@ -461,7 +461,7 @@ def features(repo: Repo, cfg: dict) -> list:
 
 
 def report_url(repo: Repo, cfg: dict) -> str:
-    """Failure-report topic: local [report] url (may be "" = off) over packages.toml [report] ntfy."""
+    """Failure-report topic: local [report] url (may be "" = off) over system.toml [report] ntfy."""
     return cfg["report"].get("url", repo.packages.get("report", {}).get("ntfy", ""))
 
 
@@ -926,7 +926,7 @@ def review_save(rows: list, explicit: dict, shared=()) -> None:
     cfg = load_local()
     cleared = [app for app, mark in rows if app in shared and not mark]
     if cleared:
-        print(f"still kept, on every machine (packages.toml [evaluator] keep): {' '.join(cleared)}")
+        print(f"still kept, on every machine (system.toml [evaluator] keep): {' '.join(cleared)}")
     rows = [(app, "" if mark == "keep" and app in shared else mark) for app, mark in rows]
     for app, mark in rows:
         if app not in explicit:
@@ -1136,7 +1136,7 @@ def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
         if "follow-repo" in feats:   # the next run would put the file back
             raise ConfigError(f"this PC follows the repo, edits of its lists don't last — add {name} on another PC, "
                               f"or only here: sysup --pkg local {name}")
-        paths = {"shared": [DOTS / "packages.toml"], "machine": [DOTS / "profiles" / f"{to}.toml"],
+        paths = {"shared": [DOTS / "system.toml"], "machine": [DOTS / "profiles" / f"{to}.toml"],
                  "desktop": [DOTS / "desktops" / f"{to}.toml"],
                  "apps": [DOTS / "apps" / f"{to}.toml"], "all-apps": sorted((DOTS / "apps").glob("*.toml"))}[where]
         for path in paths:
@@ -1231,7 +1231,7 @@ def main(argv) -> int:
             with tempfile.TemporaryDirectory(prefix="sysup-preview.") as directory:
                 plan = Path(directory)
                 write_plan(repo, cfg, plan, *picks)
-                files = [repo.root / f for f in ("packages.toml", f"profiles/{cfg['profile']}.toml",
+                files = [repo.root / f for f in ("system.toml", f"profiles/{cfg['profile']}.toml",
                                                  f"apps/{cfg['apps']}.toml", *(f"desktops/{d}.toml" for d in cfg["desktops"]))]
                 print(preview_text(plan, choice_line(cfg), features(repo, cfg),
                                    shutil.get_terminal_size((100, 24)).columns, usage_types(*files)))
@@ -1342,7 +1342,7 @@ def main(argv) -> int:
               "done" if cfg["first_run"] or old else "pending")
         return 0
     if cmd == "report-url" and len(args) <= 1:
-        # ADDRESS, "new" (random private ntfy.sh topic), "off" or "default" (packages.toml topic; none since 2026-12-23, so off).
+        # ADDRESS, "new" (random private ntfy.sh topic), "off" or "default" (system.toml topic; none since 2026-12-23, so off).
         repo, cfg = load_repo(), load_local()
         if args:
             arg = args[0].strip()

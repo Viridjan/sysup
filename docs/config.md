@@ -6,14 +6,14 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
 
 ## Three choices and the run plan
 
-- **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `packages.toml`
+- **Three choices per PC (2026-12-14, user).** Local `profile` (machine), `apps`, `desktops`; `layers()` = `system.toml`
   + machine + app set + desktops, `layered()` merges any list over them (packages, flatpak, systemd, npm, uv, codium, ufw,
   autostart, features, evaluator keep). "Common" app lists are not wanted: an app in two sets is written in both;
-  `packages.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. The test (2026-12-23, user):
+  `system.toml` only holds what every PC gets. Hardware need → `profiles/`, wish → `apps/`. The test (2026-12-23, user):
   replace the PC with a different one; a program you would still want is a wish, one you would not need any more is hardware.
   Hardware means the machine needs it to run: `ollama-rocm` stays in `apps/viridjan.toml` although it only suits AMD graphics; decide
   again when a PC without AMD graphics uses that set (2026-12-23, user).
-  Gaming (Steam, Wine, gamescope…) is a wish too: it moved from `packages.toml` into every app set (2026-12-23, user).
+  Gaming (Steam, Wine, gamescope…) is a wish too: it moved from `system.toml` into every app set (2026-12-23, user).
   Only niri or only KDE needs it → `desktops/`; an exception on one PC → its local config. Every list file says so at the top. Unset: machine by hostname,
   its suggested app set, the set's dotset (`suggested_dotset`; a hand-picked dotset survives a set change), `["niri"]`.
   `ONCE_FEATURE` values may also name a desktop. niri is always a desktop (2026-12-17, user: KDE tested, KDE alone dropped):

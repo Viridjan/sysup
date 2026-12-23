@@ -13,7 +13,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   `sysup --status` shows it (`last_check` in sysup.py).
 - **Weekly check timer.** Dotset package `systemd-user` ships
   `sysup-check.{service,timer}` (weekly, Persistent, nice/idle);
-  `packages.toml` `[systemd].user` enables the timer. On failure it calls
+  `system.toml` `[systemd].user` enables the timer. On failure it calls
   `notify-send`. The service sets `SYSUP_LOCK_WAIT=7200`: `_init_runtime` then
   `flock -w`s instead of dying on a held lock (2026-12-08: a check started with an --update
   skipped its week). `AUDIT_CHECKS` runs `check_aur_malware_report` (`_MALWARE_SOFT`): its

@@ -1,3 +1,3 @@
 {"set": "dots", "sources": ["CLAUDE.md", "README.md", "TODO.md", "docs/*.md",
-    "scripts/.local/bin/sysup", "scripts/.local/lib/sysup/*", "packages.toml", "profiles/*.toml", "apps/*.toml",
+    "scripts/.local/bin/sysup", "scripts/.local/lib/sysup/*", "system.toml", "profiles/*.toml", "apps/*.toml",
     "desktops/*.toml"]}

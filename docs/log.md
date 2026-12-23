@@ -297,3 +297,7 @@ config: `profiles/` is what the machine needs to run; an app's hardware variant 
 ## [2026-12-23] ingest | gaming moves into the app sets (user)
 
 config: the gaming packages left `packages.toml` for all three app sets; no PC's list changed. `nvme-cli` stays shared (user).
+
+## [2026-12-23] ingest | packages.toml is now system.toml (user)
+
+all pages: the list every PC gets is the base system, not "the packages"; older entries here keep the old name.

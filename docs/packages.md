@@ -17,20 +17,20 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 
 | Where | Purpose |
 |---|---|
-| `packages.toml` `[paru].install` | Every PC |
+| `system.toml` `[paru].install` | Every PC |
 | `profiles/` / `apps/` / `desktops/` `[paru].install`, `[flatpak].install` | Machine (hardware) / app set (wishes, complete list) / desktop |
-| `packages.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed, not reported unlisted, never offered by prune-unlisted; an orphaned one is removed like any orphan (plan `listed-packages.list` = install names only, 2026-12-18: Plancia's jfsutils warned every run) |
-| `packages.toml` `[paru].skip` | Skipped by install + audit even if listed above |
-| `packages.toml` `[paru].hold` | Installed normally but excluded from automatic upgrades and rebuilds |
-| `packages.toml` `[paru].pin` | `repo/name`: held from `-Syuu`, then `pacman -S --needed repo/name` (fixed source repo) |
+| `system.toml` `[paru].keep` | Base system from the OS installer (base, firmware, ucode, bootloader, keyrings…): only known — never installed, not reported unlisted, never offered by prune-unlisted; an orphaned one is removed like any orphan (plan `listed-packages.list` = install names only, 2026-12-18: Plancia's jfsutils warned every run) |
+| `system.toml` `[paru].skip` | Skipped by install + audit even if listed above |
+| `system.toml` `[paru].hold` | Installed normally but excluded from automatic upgrades and rebuilds |
+| `system.toml` `[paru].pin` | `repo/name`: held from `-Syuu`, then `pacman -S --needed repo/name` (fixed source repo) |
 | any layer `[flatpak].install` | Flatpak apps |
 | any layer `[systemd].enable` / `.user` | Units enabled by "Enable system services"; dropping one disables it next time (state: `~/.local/state/dots/managed-units`; first run disables nothing) |
-| any layer `[[etc]]` (2026-12-16) | Root file under /etc: `path`, `content`, `mode` (0644), `after` (shell command run once as root after a change), `feature`. `_etc_files` (services action, every upgrade and `--update`) writes it only when content or mode differ (`_sudo_put`); an entry dropped later removes the file (state `managed-etc`, first run removes nothing). Systemd drop-ins: `after = "systemctl daemon-reload"`. Hardening, rate-mirrors timer and AMD udev rule live in `packages.toml` |
+| any layer `[[etc]]` (2026-12-16) | Root file under /etc: `path`, `content`, `mode` (0644), `after` (shell command run once as root after a change), `feature`. `_etc_files` (services action, every upgrade and `--update`) writes it only when content or mode differ (`_sudo_put`); an entry dropped later removes the file (state `managed-etc`, first run removes nothing). Systemd drop-ins: `after = "systemctl daemon-reload"`. Hardening, rate-mirrors timer and AMD udev rule live in `system.toml` |
 | any layer `[systemd].mask` / `.disable` | Units masked / disabled by the services action (only when present and not already) |
 | any layer `[groups].add` | Groups the user joins (services action; missing group skipped) — docker in the app sets that install it (libvirt dropped 2026-12-18: nothing installs it) |
 | any layer `[[flatpak_override]]` | `app`, `args`: `flatpak override --user` after the flatpak installs; a dropped app is `--reset` (state `managed-flatpak-overrides`) |
 | any layer `[audit].ignore_units` | Failed systemd units `check_failed_units` does not warn about |
-| `packages.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
+| `system.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
 | any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
 | any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
@@ -45,7 +45,7 @@ the command in the repo at lowest priority when HEAD differs from
 `~/.local/state/dots/builds/<name>`. A dirty tree is skipped with a warning
 (neither pulled nor built); a failed pull/build records `build:<name>` and
 doesn't stamp. Software built from a git repo goes here, not `.install-scripts.list`; no entry has a `build` since 2026-12-21:
-Dux Music (ex dux-player) is AUR `dux-music-git` (user: a package beats an own build), `dux-music-bin` once it is in the AUR. `packages.toml`
+Dux Music (ex dux-player) is AUR `dux-music-git` (user: a package beats an own build), `dux-music-bin` once it is in the AUR. `system.toml`
 `[obsolete.replaced]` `"pkg" = [~/.local files]` → plan `replaced-files.list` → `_remove_replaced` (`--update`): own-build files go once the package is installed. The review skips `*.md` (prose quoting `sh -c` was flagged).
 Its build tools are the entry's `deps` (2026-12-15): installed only where the repo is cloned, and they win over a local
 remove (the app review had marked cmake), which `review-pending` then skips.
@@ -53,7 +53,7 @@ remove (the app review had marked cmake), which `review-pending` then skips.
 ## What --update does
 
 - **`--update` = install action (2026-11-24).** `update()` = `check_aur_malware`,
-  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `enable_services` (units already enabled and running: one `already enabled:` line), `optimize_system`, `_chwd_once` (`sudo chwd -a -f` once per machine, CachyOS 2026-11 release; stamp `chwd-applied` written only after chwd returned 0, so an interrupted run retries; `_nvidia_setup` clears it while mkinitcpio still has `kms`), `_remove_obsolete` (`packages.toml` `[obsolete] paths` → plan `obsolete-paths.list`: /etc paths only, removed when present and owned by no package), `dms_import`, `check_held_updates` (2026-12-19, user: what the services and optimize actions set up reaches every PC through `--update`; one-time steps are stamped only once finished). Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
+  `refresh_mirrors`, `install_all` (the `install` action), `deploy_dotfiles`, `enable_services` (units already enabled and running: one `already enabled:` line), `optimize_system`, `_chwd_once` (`sudo chwd -a -f` once per machine, CachyOS 2026-11 release; stamp `chwd-applied` written only after chwd returned 0, so an interrupted run retries; `_nvidia_setup` clears it while mkinitcpio still has `kms`), `_remove_obsolete` (`system.toml` `[obsolete] paths` → plan `obsolete-paths.list`: /etc paths only, removed when present and owned by no package), `dms_import`, `check_held_updates` (2026-12-19, user: what the services and optimize actions set up reaches every PC through `--update`; one-time steps are stamped only once finished). Links + DMS import since 2026-12-14 (a pulled `Mod+P` never reached machines that only
   run `--update`): unexported live DMS edits are overwritten (backup `live-dms` first). `dms_import` copies and
   backs up only files that differ, and skips an empty repo file (`cursor.kdl`: DMS generates the live one). So newly listed packages and conflict replacements land in
   `--update`.
@@ -108,7 +108,7 @@ remove (the app review had marked cmake), which `review-pending` then skips.
 
 ## Holds and pins
 
-- **Held packages.** `[paru].hold` (packages.toml) excludes named packages from system
+- **Held packages.** `[paru].hold` (system.toml) excludes named packages from system
   upgrades (including retries) and both rebuild paths. First installation is
   unchanged. Audit and update runs warn about pending held AUR updates with
   review and manual upgrade commands.
@@ -187,7 +187,7 @@ upstream packaging and list the whole set at once.
 ## Config files from upgrades (`.pacnew`)
 
 Merging stays a decision per file: `sysup --actions pacnew-merge`, or the question after a run. Never overwrite in bulk.
-`packages.toml` `[pacnew]` settles the known ones.
+`system.toml` `[pacnew]` settles the known ones.
 
 | File | Verdict | Why |
 |---|---|---|

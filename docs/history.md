@@ -16,6 +16,7 @@ Old names appear in commits and older text:
 | `.paru-S-common.list` and similar | `packages.toml` and the layers | 2026-10-21 |
 | CachyOS `dms-shell`, `dgop` | `dux-shell`, `dux-gop` | 2026-10-31 |
 | `dux-player` | Dux Music | 2026-12 |
+| `packages.toml` (shared by every PC) | `system.toml` | 2026-12-23 |
 
 Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`, `SYSUP_DOTS`/`DOTS_DIR`.
 
