@@ -688,6 +688,32 @@ class CommandTests(Tmp):
         self.assertEqual(self.cli("add", "all-apps", "flatpak", "com.x.All").returncode, 0)
         self.assertEqual((read("apps/light.toml"), read("apps/full.toml")), (["com.x.One", "com.x.All"], ["com.x.All"]))
 
+    def test_add_puts_new_names_under_their_own_heading(self):
+        f = self.dots / "packages.toml"
+        f.write_text('[paru]\ninstall = [\n    # Games\n    "g",\n]\n')
+        for n in ("one", "two"):
+            self.assertEqual(self.cli("add", "shared", "paru", n).returncode, 0)
+        self.assertEqual(f.read_text(), f'[paru]\ninstall = [\n    # Games\n    "g",\n    {S.NEW_HEADING}\n    "one",\n    "two",\n]\n')
+        self.assertEqual(S.usage_types(f), {"g": "Games", "one": "Newly added", "two": "Newly added"})
+
+    def test_add_warns_when_this_pc_removes_it(self):
+        self.cli("choose", "desktop")
+        self.cli("add", "remove", "paru", "x")
+        r = self.cli("add", "shared", "paru", "x")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sysup --pkg local x", r.stderr)
+        self.assertEqual(self.cli("add", "shared", "paru", "y").stderr, "")
+
+    def test_add_refuses_repo_lists_on_a_pc_that_follows_the_repo(self):
+        self.cli("choose", "desktop")
+        self.cfg_path.write_text(self.cfg_path.read_text().replace("features = []", 'features = ["follow-repo"]'))
+        before = (self.dots / "packages.toml").read_text()
+        r = self.cli("add", "shared", "paru", "x")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("follows the repo", r.stderr)
+        self.assertEqual((self.dots / "packages.toml").read_text(), before)
+        self.assertEqual(self.cli("add", "local", "paru", "x").returncode, 0)
+
     def test_add_errors_write_nothing(self):
         r = self.cli("add", "machine", "paru", "x", "")
         self.assertEqual(r.returncode, 2)

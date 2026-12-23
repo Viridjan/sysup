@@ -76,9 +76,11 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 
 - **Unlisted packages:** explicit installs (`pacman -Qeq` + flatpak apps) in
   no list, not skipped/removed/ignored. Sorted with `sysup --pkg
-  {shared,machine,apps,all-apps,local,remove,ignore} NAME…` or the post-run fix (`[a]pp set / [e]very app set /
-  [m]achine / [p] only this PC / [i]gnore / [s]kip` → `sysup.py add`): the first four go through `add_to_list`, which keeps comments and
-  refuses to write TOML that doesn't parse — commit afterwards; local/remove/
+  {shared,machine,apps,all-apps,desktop,local,remove,ignore} NAME…` (`_pkg_cmd` → `sysup.py add`), or uninstalled or ignored
+  in the app review. A name to install is looked up first (`_pkg_known`, 2026-12-23, user): refused when it is on the malware
+  blocklist or in no repo, AUR or Flathub, added with a warning when the lookup fails. A PC with `follow-repo` refuses the
+  repo lists (its next run would undo the edit); a name on this PC's `remove` list gives a warning. The first five go through `add_to_list`, which keeps comments, puts new names under
+  the heading "Newly added" (move them into a group by hand) and refuses to write TOML that doesn't parse — commit afterwards; local/remove/
   ignore edit the local config (remove = demote, paru only).
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.

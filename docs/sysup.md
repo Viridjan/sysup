@@ -66,9 +66,10 @@ ends sysup with that run's exit status. Outside a terminal it prints the help.
   (e.g. `1.3`, applied by the dotfiles deploy). `[declined]`, `[select] dotfiles` and
   `[display]` are edited by hand.
 - **Sorting packages:** `sysup --pkg WHERE NAME...` with WHERE `shared`
-  (`packages.toml`), `machine`, `apps` (this PC's app set), `all-apps` (every app set), `local`, `remove`
-  or `ignore`. App IDs with two dots (`com.x.Y`) or installed flatpaks go to the
-  flatpak lists. The first four edit tracked files: commit afterwards.
+  (`packages.toml`), `machine`, `apps` (this PC's app set), `all-apps` (every app set), `desktop`
+  (niri or kde, asked when the PC has both), `local`, `remove` or `ignore`. App IDs with two dots (`com.x.Y`) or installed flatpaks go to the
+  flatpak lists. The first five edit tracked files: commit afterwards. New names go under
+  "Newly added"; names that no repo, AUR or Flathub has, or that are on the malware blocklist, are refused.
 - **One-time setup:** `sysup --status` lists the one-time actions with the date
   each last ran ok; run one with `sysup --actions ID`, hide one with
   `sysup --skip-once ID`. "never run" means no successful run was recorded; the

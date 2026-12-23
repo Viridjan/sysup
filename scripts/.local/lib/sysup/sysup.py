@@ -16,7 +16,7 @@ Commands:
   news SINCE                          Arch news RSS on stdin: epoch<TAB>title<TAB>link of posts after SINCE
   stale-libs                          services and apps still running replaced libraries (all of them as root)
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
-  add WHERE SRC NAME [TARGET]         WHERE: shared machine apps all-apps local remove ignore;
+  add WHERE SRC NAME [TARGET]         WHERE: shared machine apps all-apps desktop local remove ignore;
                                       SRC: paru flatpak; TARGET: the machine or app set name
   choose MACHINE [DOTSET]             set this PC's machine profile (and dotfile set)
   choose-apps SET                     set this PC's app set (and its dotfile set, unless another was picked)
@@ -281,6 +281,10 @@ def migrate_config() -> str:
     return f"moved {old} → {new}"
 
 
+# usage_types reads the part before the parenthesis: "Newly added" in --plan.
+NEW_HEADING = "# Newly added (sysup --pkg): move into a group"
+
+
 def add_to_list(path: Path, section: str, name: str) -> None:
     """Append name to `[section] install` in a hand-written TOML file, keeping its
     comments. Writes only if the result parses and contains the name."""
@@ -304,7 +308,10 @@ def add_to_list(path: Path, section: str, name: str) -> None:
             close = re.compile(r"^\][ \t]*$", re.M).search(text, key.end())  # multi-line array
             if not close:
                 raise ConfigError(f"{path}: cannot find the end of [{section}] install")
-            new = text[:close.start()] + f"    {item},\n" + text[close.start():]
+            # Under its own heading, else it counts as the last group (2026-12-23, user).
+            own = re.compile(rf"^    {re.escape(NEW_HEADING)}\n(?:[ \t]*\".*\n)*", re.M).search(text, key.end(), close.start())
+            at = own.end() if own else close.start()
+            new = text[:at] + ("" if own else f"    {NEW_HEADING}\n") + f"    {item},\n" + text[at:]
         else:   # single-line array: items follow `[` on the same line
             new = text[:key.end()] + f"{item}, " + text[key.end():]
     try:
@@ -1117,21 +1124,34 @@ def _known(what: str, name: str, names) -> None:
 def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
     if src not in ("paru", "flatpak"):
         raise ConfigError(f"source must be paru or flatpak, not '{src}'")
-    if where in ("shared", "machine", "apps", "all-apps"):
-        if where in ("machine", "apps") and not to:
-            raise ConfigError(f"no {'machine' if where == 'machine' else 'app set'} chosen — run: sysup --profile NAME")
+    if where in ("shared", "machine", "apps", "all-apps", "desktop"):
+        if where in ("machine", "apps", "desktop") and not to:
+            raise ConfigError(f"no {'app set' if where == 'apps' else where} chosen — run: sysup --profile NAME")
+        repo = load_repo()
+        try:
+            cfg = effective(repo, persist=False)
+            feats = features(repo, cfg)
+        except ConfigError:   # no machine chosen yet
+            cfg, feats = load_local(), []
+        if "follow-repo" in feats:   # the next run would put the file back
+            raise ConfigError(f"this PC follows the repo, edits of its lists don't last — add {name} on another PC, "
+                              f"or only here: sysup --pkg local {name}")
         paths = {"shared": [DOTS / "packages.toml"], "machine": [DOTS / "profiles" / f"{to}.toml"],
+                 "desktop": [DOTS / "desktops" / f"{to}.toml"],
                  "apps": [DOTS / "apps" / f"{to}.toml"], "all-apps": sorted((DOTS / "apps").glob("*.toml"))}[where]
         for path in paths:
             if not path.exists():
                 raise ConfigError(f"{path} does not exist")
             add_to_list(path, src, name)
+        if name in cfg[src]["remove"] + cfg["declined"][src]:
+            print(f"==> WARNING: {name} is on this PC's own remove list, so it is not installed here "
+                  f"(to undo: sysup --pkg local {name})", file=sys.stderr)
         return
     cfg = load_local()
     target = {"local": cfg[src]["add"], "remove": cfg[src]["remove"],
               "ignore": cfg["ignored"][src]}.get(where)
     if target is None:
-        raise ConfigError(f"unknown target '{where}' (shared machine apps all-apps local remove ignore)")
+        raise ConfigError(f"unknown target '{where}' (shared machine apps all-apps desktop local remove ignore)")
     # local and remove undo each other (and a decline), so `--pkg local X` after `--pkg remove X` installs X.
     undo = {"local": [cfg[src]["remove"], cfg["declined"][src]], "remove": [cfg[src]["add"]]}.get(where, [])
     changed = name not in target

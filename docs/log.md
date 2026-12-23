@@ -270,3 +270,8 @@ engine, menu: the restart fix lists its services in a table; a question's countd
 ## [2026-12-23] ingest | action labels in lowercase (user)
 
 menu: the labels of all actions start lowercase; names keep their capitals.
+
+## [2026-12-23] ingest | --pkg brought up to date, `a` marks only steps (user)
+
+audit, sysup, menu: `--pkg` has a `desktop` target, checks names before listing them, puts them under "Newly added",
+warns about this PC's remove list and refuses repo lists on a follow-repo PC. `a` in the pickers skips the headers.

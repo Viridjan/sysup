@@ -1459,8 +1459,10 @@ class ReviewFollowupTests(FixtureCase):
         self.assertIn("--cycle", first)
         self.assertIn("a:print(ALL)+accept", first)
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
-        self.shell('_menu_pick Save true <<< "" || true')
-        self.assertIn("echo deselect-all || echo select-all", Path(self.env["CALLS"]).read_text().splitlines()[-1])
+        # Only the rows, not the RUN row or a header: "" or "@CATEGORY" (2026-12-23, user).
+        self.shell(r'''_menu_pick Save true <<< $'RUN\tr\t\n\t-- g --\t\na\tA\t\n@S\t-- S --\t\nselect\tB\t' || true''')
+        self.assertIn('a:transform:[ "$FZF_SELECT_COUNT" -ge 2 ] && echo deselect-all || echo "pos(3)+select+pos(5)+select+pos($FZF_POS)"',
+                      Path(self.env["CALLS"]).read_text().splitlines()[-1])
 
     def test_space_ticks_in_every_picker(self):
         # 2026-12-18, user: Space ticks like Enter; in the main menu it never runs or opens a screen.
@@ -4162,6 +4164,38 @@ class ConfigFlagTests(FixtureCase):
                 self.assertIn(f'"new-{where}"', (self.home / f"Projects/dots/{f}.toml").read_text())
         self.assertNotIn("new-apps", (self.home / "Projects/dots/apps/light.toml").read_text())
         self.assertNotEqual(self.cli("--pkg", "bogus", "x").returncode, 0)
+
+    def test_pkg_desktop_goes_to_the_desktop_list(self):
+        niri = self.home / "Projects/dots/desktops/niri.toml"
+        r = self.cli("--pkg", "desktop", "bar")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('"bar"', niri.read_text())
+        self.cfg.write_text('desktops = ["niri", "kde"]\n')
+        r = self.cli("--pkg", "desktop", "bar2")                       # two desktops, nobody to ask
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("several desktops (niri kde)", r.stdout + r.stderr)
+        r = self.shell('_fix_tty() { return 0; }; _pkg_cmd desktop bar2 <<< kde')
+        self.assertIn('"bar2"', (niri.parent / "kde.toml").read_text(), r.stdout + r.stderr)
+        self.assertNotEqual(self.shell('_fix_tty() { return 0; }; _pkg_cmd desktop bar3 <<< gnome').returncode, 0)
+
+    def test_pkg_refuses_unknown_and_blocklisted_names(self):
+        defs = self.home / ".local/share/aur-malware-check/data/campaigns/x"
+        defs.mkdir(parents=True)
+        (defs / "packages.txt").write_text("evil-bin\n")
+        self.mock("paru", '#si\ncase "$3" in typo) echo "error: package \'typo\' was not found" >&2; exit 1 ;;'
+                          ' offline) echo "error sending request" >&2; exit 1 ;; esac')
+        self.mock("flatpak", 'case "$*" in *com.no.App) echo "error: Can\'t find ref com.no.App" >&2; exit 1 ;; info*) exit 1 ;; esac')
+        r = self.cli("--pkg", "local", "typo", "evil-bin", "com.no.App", "good", "offline", "com.ok.App")
+        out = r.stdout + r.stderr
+        self.assertNotEqual(r.returncode, 0)
+        for text in ("typo: not in the repos or the AUR", "evil-bin: on the malware blocklist", "com.no.App: not on Flathub",
+                     "offline: could not be looked up, added unchecked"):
+            self.assertIn(text, out)
+        cfg = self.cfg.read_text()
+        self.assertIn('add = ["good", "offline"]', cfg)
+        self.assertIn('add = ["com.ok.App"]', cfg)
+        self.assertEqual(self.cli("--pkg", "remove", "typo").returncode, 0)   # taking away needs no lookup
+        self.assertNotIn("now commit", self.cli("--pkg", "shared", "typo").stdout)
 
     def test_pkg_profile_without_profile_writes_nothing(self):
         self.env["HOSTNAME"] = "unknown-host"

@@ -6284,10 +6284,10 @@ _stamp_once() {
 # --pkg WHERE NAME...: put packages in a list. Flatpak when the name is an
 # installed flatpak app or looks like an app ID (two dots), else pacman/AUR.
 _pkg_cmd() {
-    local where="${1:-}" n src rc=0
+    local where="${1:-}" n src rc=0 added=0 d
     case "$where" in
-        shared|machine|apps|all-apps|local|remove|ignore) shift ;;
-        *) die "--pkg needs a target: shared machine apps all-apps local remove ignore" ;;
+        shared|machine|apps|all-apps|desktop|local|remove|ignore) shift ;;
+        *) die "--pkg needs a target: shared machine apps all-apps desktop local remove ignore" ;;
     esac
     (( $# )) || die "--pkg $where needs package names"
     local to=""
@@ -6295,21 +6295,56 @@ _pkg_cmd() {
         _ensure_plan
         to=$MACHINE; [[ "$where" == machine ]] || to=${SYSUP_APPS:-}
         [[ -n "$to" ]] || die "no $where chosen — run: sysup --profile NAME, sysup --apps NAME"
+    elif [[ "$where" == desktop ]]; then
+        _ensure_plan
+        to=${SYSUP_DESKTOPS:-niri}
+        if [[ "$to" == *" "* ]]; then
+            _fix_tty || die "this PC has several desktops ($to): run it in a terminal, it asks which one"
+            read -rp "$(echo -e "${BBLU}::${NC}") Which desktop's list (${to// /, })? " d || d=""
+            [[ -n "$d" && " $to " == *" $d "* ]] || die "not one of this PC's desktops: ${d:-no answer}"
+            to=$d
+        fi
     fi
     for n in "$@"; do
         src=paru
         if [[ "$n" == *.*.* ]] || { command -v flatpak &>/dev/null && flatpak info -- "$n" &>/dev/null; }; then
             src=flatpak
         fi
-        if _py add "$where" "$src" "$n" "$to"; then ok "$n ($src) → $where"; else rc=1; fi
+        [[ "$where" == remove || "$where" == ignore ]] || _pkg_known "$src" "$n" || { rc=1; continue; }
+        if _py add "$where" "$src" "$n" "$to"; then ok "$n ($src) → $where"; added=1; else rc=1; fi
     done
+    (( added )) || return $rc
     case "$where" in
         shared)  note "now commit packages.toml" ;;
         machine) note "now commit profiles/$to.toml" ;;
         apps)    note "now commit apps/$to.toml" ;;
         all-apps) note "now commit apps/" ;;
+        desktop) note "now commit desktops/$to.toml" ;;
     esac
     return $rc
+}
+
+# Before a name goes into an install list (2026-12-23, user): returns 1 when it is on the malware blocklist
+# or no repo, AUR or Flathub has it (one bad name fails the whole install). Can't be looked up: a warning.
+_pkg_known() {   # SRC NAME
+    local out s defs
+    if [[ "$1" == flatpak ]]; then
+        for s in --system --user; do
+            if out=$(LC_ALL=C _to 30 flatpak remote-info "$s" flathub "$2" 2>&1 </dev/null); then return 0; fi
+            [[ "$out" != *"Can't find ref"* ]] || { echo -e "${BRED}==> ERROR:${NC} $2: not on Flathub, not added" >&2; return 1; }
+        done
+    else
+        _update_malware_defs || true   # offline: the last copy
+        defs=("$HOME"/.local/share/aur-malware-check/data/campaigns/*/packages*.txt)
+        if [[ ! -e "${defs[0]}" ]]; then warn "$2: the malware blocklist could not be read, not checked"
+        elif [[ -n "$(_infected_packages "${defs[@]}" <<< "$2")" ]]; then
+            echo -e "${BRED}==> ERROR:${NC} $2: on the malware blocklist, not added" >&2; return 1
+        fi
+        ! LC_ALL=C pacman -Si -- "$2" &>/dev/null || return 0
+        if out=$(LC_ALL=C _to 30 paru -Si -- "$2" 2>&1 </dev/null); then return 0; fi
+        [[ "$out" != *"was not found"* ]] || { echo -e "${BRED}==> ERROR:${NC} $2: not in the repos or the AUR, not added" >&2; return 1; }
+    fi
+    warn "$2: could not be looked up, added unchecked"
 }
 
 # The terminal greeting's Updates box counts again now, not at the next hourly run (2026-12-18).
@@ -6723,15 +6758,19 @@ _first_run_ids() {
 # Prints the marked IDs one per line; fails on Esc.
 _menu_pick() {
     local dn='transform([ -z {1} ] && echo down)' up='transform([ -z {1} ] && echo up)'
-    # a: mark every row, or unmark all when all are marked (2026-12-18, user)
-    local ak='a:transform([ "$FZF_SELECT_COUNT" -ge "$FZF_TOTAL_COUNT" ] && echo deselect-all || echo select-all)'
+    # a: mark every row, or unmark all when all are marked (2026-12-18, user). Row by row, not select-all:
+    # that also marked the headers and the RUN row (2026-12-23, user).
+    local input rows ak
+    input=$(cat)
+    rows=$(awk -F'\t' '$1 != "" && $1 != "RUN" && $1 !~ /^@/ { printf "pos(%d)+select+", NR }' <<< "$input")
+    ak="a:transform:[ \"\$FZF_SELECT_COUNT\" -ge $(grep -o select <<< "$rows" | grep -c . || true) ] && echo deselect-all || echo \"${rows}pos(\$FZF_POS)\""
     # r = the ▶ row in every picker, uninstall and save too (2026-12-21, user).
     fzf "${_MENU_FZF[@]}" --multi --height=80% --bind="$ak" \
         --header="Enter/Space/Tab: mark   a: all   r: run   q: back" \
         --bind="enter:transform([ {1} = RUN ] && echo accept || echo toggle+down)+$dn" \
         --bind="down:down+$dn,ctrl-j:down+$dn,ctrl-n:down+$dn,tab:toggle+down+$dn,space:toggle+down+$dn" \
         --bind="up:up+$up,ctrl-k:up+$up,ctrl-p:up+$up,btab:toggle+up+$up" \
-        --bind='r:pos(1)+accept,ctrl-r:pos(1)+accept' --preview="$2" --preview-window=down,4,wrap "${@:3}" \
+        --bind='r:pos(1)+accept,ctrl-r:pos(1)+accept' --preview="$2" --preview-window=down,4,wrap "${@:3}" <<< "$input" \
         | awk -F'\t' '$1 != "" && $1 != "RUN" { print $1 }'
 }
 
@@ -6908,8 +6947,8 @@ usage() {
     echo "  --desktop A[,B]     This PC's desktops: niri, kde or niri,kde (desktops/)"
     echo "  --pkg WHERE NAME...  Put packages in a list. WHERE: machine (profiles/<this>.toml),"
     echo "                      apps (this app set), all-apps (every app set), shared (every PC:"
-    echo "                      packages.toml), local (this PC only), remove (not on this PC),"
-    echo "                      ignore (stop reporting)"
+    echo "                      packages.toml), desktop (desktops/<niri or kde>.toml), local (this PC"
+    echo "                      only), remove (not on this PC), ignore (stop reporting)"
     echo "  --status            Machine, app set, desktop, features, one-time actions with dates, last check"
     echo "  --plan              Preview the resolved package, service, dotfile and repository selections"
     echo "  --skip-once ID      Mark a one-time action as skipped"

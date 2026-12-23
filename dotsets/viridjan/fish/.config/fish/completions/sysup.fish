@@ -22,7 +22,7 @@ complete -c sysup -l profile -x -a '(path basename -E .toml ~/Projects/sysup/pro
 complete -c sysup -l apps -x -a '(path basename -E .toml ~/Projects/sysup/apps/*.toml)' -d 'App set'
 complete -c sysup -l desktop -x -a '(path basename -E .toml ~/Projects/sysup/desktops/*.toml) niri,kde' -d 'Desktop(s)'
 complete -c sysup -l dotset -x -a '(path basename ~/Projects/sysup/dotsets/*) none' -d 'Dotfile set (with --profile)'
-complete -c sysup -l pkg -x -a 'shared machine apps all-apps local remove ignore' -d 'Put packages in a list'
+complete -c sysup -l pkg -x -a 'shared machine apps all-apps desktop local remove ignore' -d 'Put packages in a list'
 complete -c sysup -l status -d 'Machine, apps, desktop, one-time actions, backups'
 complete -c sysup -l plan -d 'Preview resolved selections'
 complete -c sysup -l first-run -d 'Start or resume machine setup'
