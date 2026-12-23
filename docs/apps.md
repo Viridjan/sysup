@@ -15,7 +15,7 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
 - **UE4SS mods under Proton (2026-12-22, works on vj_desktop):** Unreal games take Lua mods through UE4SS: its
   release zip (`dwmapi.dll` + `ue4ss/`) goes into `<game>/<Game>/Binaries/Win64`, the mod into `ue4ss/Mods/` (`mods.txt`
   or `enabled.txt`), and the game's launch option `WINEDLLOVERRIDES="dwmapi=n,b" %command%` loads it. Done by hand per
-  game (Queen's Domain, UE4SS v4.0.0, 2026-12-23: Autoloot and Passive Mask and Fossils; QDCompass removed, user).
+  game (Queen's Domain, UE4SS v4.0.0, 2026-12-23: Autoloot, Passive Mask and Fossils, Seekers Compass, Respawn Timer and Secret Passage Glow; QDCompass removed, user).
   Plain `.pak` mods go into `Content/Paks/~mods/` and need no loader, but a name without the `_P.pak` ending ranks below
   the game's own pak and does nothing: rename it (Lantern Range / Fog Distance, works once renamed, 2026-12-23). To remove UE4SS: delete
   `dwmapi.dll`, `ue4ss/` and the empty `Content/Paks/LogicMods/` it creates, and clear the launch option.

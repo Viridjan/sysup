@@ -258,3 +258,7 @@ unit failed; `--check` warned. The wait is now 6 h. Docs that failed when Ollama
 ## [2026-12-23] ingest | Dux Music opens on media (user)
 
 niri: window rule sends `io.github.conava.DuxMusic` to workspace 2 (media), unfocused, like Spotify.
+
+## [2026-12-23] ingest | three more Queen's Domain mods (user)
+
+apps: Seekers Compass, Respawn Timer and Secret Passage Glow (UE4SS Lua, `enabled.txt`) added to Queen's Domain.
