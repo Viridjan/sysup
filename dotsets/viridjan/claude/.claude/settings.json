@@ -32,7 +32,8 @@
     "caveman@caveman": true,
     "superpowers@claude-plugins-official": true,
     "ponytail@ponytail": true,
-    "understand-anything@understand-anything": true
+    "understand-anything@understand-anything": true,
+    "obsidian-second-brain@obsidian-second-brain": true
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -51,6 +52,12 @@
       "source": {
         "source": "github",
         "repo": "Egonex-AI/Understand-Anything"
+      }
+    },
+    "obsidian-second-brain": {
+      "source": {
+        "source": "github",
+        "repo": "eugeniughelbur/obsidian-second-brain"
       }
     }
   },
@@ -96,5 +103,8 @@
       "**Org-specific CLIs**: None configured — routine project tooling: `sysup`, `stow`, `paru`, `pacman`, `claude-science`, `shellcheck`, `checkrebuild`",
       "routine under ~/Projects/sysup/ prefix: stow, sysup, and package-list edits are routine maintenance for this repo"
     ]
+  },
+  "env": {
+    "OBSIDIAN_VAULT_PATH": "/home/viridjan/Projects/llm-wiki"
   }
 }
