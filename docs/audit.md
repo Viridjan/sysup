@@ -62,6 +62,8 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   `~/Shared`, `/mnt/data/Downloads` (`SYSUP_SCAN_DIRS`) at most every 6 days (stamp
   `clamscan`, report `$STAMP_DIR/clamscan.txt`); FOUND → warn; exit 2 without FOUND (an unreadable file) warns and still stamps. No clamd; signatures from
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
+- **App sources (2026-12-24, user):** `sysup --check --app-sources` (menu: under System check, off by default) → `report_app_sources`: installed AUR packages
+  that the pacman repos or Flathub have too, and flatpaks the repos have. It compares names (without `-bin`/`-git`), shows both versions and moves nothing.
 - **Lynis** runs only on request: `sysup --actions lynis`. No application firewall ([history](history.md#tried-or-proposed-and-turned-down)).
 
 - **What is on (2026-11-24, user):** ufw, arch-audit, ClamAV without a daemon, fail2ban for SSH only, Lynis on request, hardening files copied to

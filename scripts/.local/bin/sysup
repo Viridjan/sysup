@@ -94,6 +94,7 @@ AUDIT_PACNEW=false
 CLEAN=false       # --clean: caches and unused flatpak runtimes; never without it (2026-12-14, user)
 STOW_ADOPT=false  # --adopt: save this PC's settings into the repo before anything is linked (dotfiles_save)
 DEEP=false        # --deep: System check also runs Lynis and the unowned-files report
+APP_SOURCES=false # --app-sources: System check also looks for a safer source of AUR apps and flatpaks
 REBUILD=false     # --rebuild: an update also rebuilds the packages System check reports
 PRUNE=false       # --prune: an update first offers the unlisted apps to uninstall (2026-12-19, user)
 LAUNCHERS=false   # --launchers: an update or dotfiles run also cleans the app launchers
@@ -5061,6 +5062,39 @@ report_unowned_files() {
     fi
 }
 
+# Installed AUR apps and flatpaks that a safer source has too (--check --app-sources): pacman repo, then
+# Flathub, then AUR (2026-12-24, user). Matches names only, so it reports and never moves anything.
+report_app_sources() {
+    local aur repo hub="" apps="" n=0 name ver from to
+    aur=$(pacman -Qm 2>/dev/null || true)
+    if ! repo=$(pacman -Sl 2>/dev/null) || [[ -z "$repo" ]]; then
+        warn "app sources: pacman's package lists could not be read — skipped"; return 0
+    fi
+    info "Looking for AUR apps and flatpaks that have a safer source..."
+    if command -v flatpak &>/dev/null; then
+        apps=$(flatpak list --app --columns=application,name,version 2>/dev/null || true)
+        hub=$(_to 60 flatpak remote-ls --system flathub --app --columns=application,name,version 2>/dev/null) \
+            || hub=$(_to 60 flatpak remote-ls --user flathub --app --columns=application,name,version 2>/dev/null) || hub=""
+        [[ -n "$hub" ]] || warn "app sources: no answer from Flathub (offline?) — only the pacman repos were compared"
+    fi
+    while IFS=$'\t' read -r name ver from to; do
+        [[ -n "$name" ]] || continue
+        warn "app sources: $name $ver ($from) is also in $to — if it is the same app, change it in the package lists"; n=$((n + 1))
+    done < <(awk '
+        function base(s) { sub(/-(bin|git)$/, "", s); return s }
+        function norm(s) { s = tolower(s); gsub(/[^a-z0-9]/, "", s); return s }
+        FNR == 1 { file++ }
+        file == 1 { split($0, r, " "); b = base(r[2]); if (!(b in repo)) { repo[b] = r[1] ": " r[2] " " r[3]; rn[norm(b)] = repo[b] } next }
+        file == 2 { split($0, h, "\t"); k = split(h[1], id, "."); v = "Flathub: " h[1] " " h[3]
+                    if (h[1] != "") { hub[norm(id[k])] = v; hub[norm(h[2])] = v } next }
+        file == 3 { split($0, a, " "); if (a[1] == "") next; b = base(a[1])
+                    if (b in repo) print a[1] "\t" a[2] "\tAUR\t" repo[b]
+                    else if (norm(b) in hub) print a[1] "\t" a[2] "\tAUR\t" hub[norm(b)]; next }
+        { split($0, f, "\t"); if (f[2] != "" && norm(f[2]) in rn) print f[1] "\t" f[3] "\tflatpak\t" rn[norm(f[2])] }
+    ' <(printf '%s\n' "$repo") <(printf '%s\n' "$hub") <(printf '%s\n' "$aur") <(printf '%s\n' "$apps"))
+    (( n )) || ok "app sources: no AUR app or flatpak has a safer source"
+}
+
 # Note: process substitutions inherit the ERR trap (set -E): a grep that matches nothing
 # there must end in || true, or the trap prints a recap into the pipe.
 # Lynis hardening audit (--actions lynis): a few minutes, needs root, report only.
@@ -6446,6 +6480,7 @@ check() {
     _show_plan
     phase_audit
     ! $DEEP || { report_unowned_files; report_lynis; }
+    ! $APP_SOURCES || report_app_sources
     _show_reports
     print_recap
 }
@@ -6585,6 +6620,8 @@ _menu() {
                     "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
                     "Adds a Lynis security audit and the list of files no package owns | Report only, takes a few minutes | Asks for the sudo password" \
+                --app-sources "      [ ] App sources" \
+                    "Lists the AUR apps that the pacman repos or Flathub have too, and the flatpaks the repos have | Report only, moves nothing | Compares names: check that it is the same app" \
                 update   "[ ] Upgrade + install" \
                     "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts" \
                 --prune  "      [ ] Remove unlisted" \
@@ -6604,7 +6641,7 @@ _menu() {
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
         # r runs, like Enter on ▶ Run (2026-12-18, user).
         # Space ticks options too, but never runs or opens a screen (2026-12-18, user).
-        mode=$(fzf "${_MENU_ONE[@]}" --height=~29 --bind="start:pos($pos)" --bind='r:pos(1)+accept' --with-shell='bash -c' \
+        mode=$(fzf "${_MENU_ONE[@]}" --height=~30 --bind="start:pos($pos)" --bind='r:pos(1)+accept' --with-shell='bash -c' \
                   --bind='space:transform(case {1} in run|profile|setup|repos) ;; *) echo accept ;; esac)' --bind="$_MENU_ALL_KEY" \
                   --header='Enter: tick, open or run   Space: tick   a: all   r: run   q: quit' <<< "$rows") || return 0
         tick_all=false; [[ $mode != ALL$'\n'* ]] || { tick_all=true; mode=${mode#ALL$'\n'}; }
@@ -6613,8 +6650,8 @@ _menu() {
         # a: every activity and option ticked, or all unticked when they already are (Dotfiles keeps its pull/push choice).
         if $tick_all; then
             every=true
-            for o in check --deep update --clean --rebuild --prune --launchers; do [[ "$on" == *" $o "* ]] || every=false; done
-            for o in check --deep update --clean --rebuild --prune --launchers; do
+            for o in check --deep --app-sources update --clean --rebuild --prune --launchers; do [[ "$on" == *" $o "* ]] || every=false; done
+            for o in check --deep --app-sources update --clean --rebuild --prune --launchers; do
                 on=${on/ $o / }; $every || on+="$o "
             done
             continue
@@ -6627,13 +6664,13 @@ _menu() {
                 elif [[ "$on" == *" push "* ]]; then on=${on/ push / }
                 else on+="pull "; fi ;;
             check|update|--*)
-                case "$mode" in --deep) p=check ;; --clean|--rebuild|--prune) p=update ;; *) p="" ;; esac
+                case "$mode" in --deep|--app-sources) p=check ;; --clean|--rebuild|--prune) p=update ;; *) p="" ;; esac
                 if [[ "$on" != *" $mode "* ]]; then
                     on+="$mode "
                     [[ -z "$p" || "$on" == *" $p "* ]] || on+="$p "     # an option needs its activity
                 else
                     on=${on/ $mode / }
-                    case "$mode" in check) on=${on/ --deep / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / }; on=${on/ --prune / } ;; esac
+                    case "$mode" in check) on=${on/ --deep / }; on=${on/ --app-sources / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / }; on=${on/ --prune / } ;; esac
                 fi ;;
             profile) _menu_profile; setup=$(_py setup) || setup="" ;;   # other features, other steps
             # A run ends the menu: return its exit status.
@@ -6652,7 +6689,7 @@ _menu() {
                     r=0
                     case "$id" in
                         push)     args=(--actions dotfiles-upload); o="" ;;
-                        check)    args=(--check); o="--deep" ;;
+                        check)    args=(--check); o="--deep --app-sources" ;;
                         update)   args=(--update); o="--clean --rebuild --prune --launchers" ;;
                         # A successful update already linked and imported the same files.
                         # (its own status: a failed check must not make the pull repeat the links)
@@ -6986,6 +7023,8 @@ Modifiers (combine with the actions above):
                       copy with this PC's. The old files are copied to
                       ${STAMP_DIR/#"$HOME"/\~}/adopt-backup-<time>/
   --deep              With --check: also Lynis and files no package owns
+  --app-sources       With --check: also AUR apps and flatpaks that a safer source has
+                      (pacman repos, then Flathub, then AUR). Report only
 
 Environment:
   SKIP_PHASES="..."   With --yes: phases to skip, separated by spaces. Valid names:
@@ -7007,6 +7046,7 @@ _warn_unused_options() {
     acts=$n
     ! $CLEAN || [[ $run == @(update|full) || ( $run == actions && "$acts" == *" install "* ) ]] || bad+=(--clean)
     ! $DEEP || [[ $run == check ]] || bad+=(--deep)
+    ! $APP_SOURCES || [[ $run == check ]] || bad+=(--app-sources)
     ! $REBUILD || [[ $run == update ]] || bad+=(--rebuild)
     ! $PRUNE || [[ $run == update ]] || bad+=(--prune)
     ! $LAUNCHERS || [[ $run == @(update|full) || ( $run == actions && "$acts" == *" dotfiles "* ) ]] || bad+=(--launchers)
@@ -7057,6 +7097,7 @@ while [[ $# -gt 0 ]]; do
         --adopt)            STOW_ADOPT=true ;;
         --clean)            CLEAN=true ;;
         --deep)             DEEP=true ;;
+        --app-sources)      APP_SOURCES=true ;;
         --rebuild)          REBUILD=true ;;
         --prune)            PRUNE=true ;;
         --launchers)        LAUNCHERS=true ;;

@@ -177,6 +177,37 @@ class MalwareScanTests(ExtrasCase):
         self.assertIn("STAMP=\n", r.stdout)
 
 
+class AppSourcesTests(ExtrasCase):
+    def report(self, hub):
+        self.mock("pacman", 'case "$1" in\n'
+                  '-Qm) printf "dux-edit-bin 2.2-1\\nwhatsie 6.3-1\\nalvr-bin 20-1\\n" ;;\n'
+                  '-Sl) printf "cachyos dux-edit 2.1-1\\nextra spotifyd 0.4-1\\nextra vlc 3-1\\n" ;;\nesac')
+        self.mock("flatpak", 'case "$1" in\n'
+                  'list) printf "org.videolan.VLC\\tVLC\\t3\\ncom.spotify.Client\\tSpotify\\t1\\n" ;;\n'
+                  f'remote-ls) {hub} ;;\nesac')
+        r = self.shell("report_app_sources; printf 'W:%s\\n' \"${WARNINGS[@]}\"")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return [l for l in r.stdout.splitlines() if l.startswith("W:")]
+
+    def test_safer_sources_are_named(self):
+        # 2026-12-24, user: pacman repo before Flathub before AUR; the versions show a downgrade.
+        found = self.report('printf "com.ktechpit.whatsie\\tWhatsie\\t6.3.0\\ndev.x.edit\\tDux Edit\\t9\\n"')
+        self.assertEqual(len(found), 3, found)
+        self.assertIn("dux-edit-bin 2.2-1 (AUR) is also in cachyos: dux-edit 2.1-1", found[0])
+        self.assertIn("whatsie 6.3-1 (AUR) is also in Flathub: com.ktechpit.whatsie 6.3.0", found[1])
+        self.assertIn("org.videolan.VLC 3 (flatpak) is also in extra: vlc 3-1", found[2])
+
+    def test_offline_still_compares_the_repos(self):
+        found = self.report("exit 1")
+        self.assertIn("no answer from Flathub", found[0])
+        self.assertEqual(len(found), 3, found)
+
+    def test_only_with_its_option(self):
+        stub = "_show_plan() { :; }; phase_audit() { :; }; print_recap() { :; }; report_app_sources() { echo RAN; }; _init_runtime; "
+        self.assertNotIn("RAN", self.shell(stub + "check").stdout)
+        self.assertIn("RAN", self.shell(stub + "APP_SOURCES=true; check").stdout)
+
+
 class LynisTests(ExtrasCase):
     def test_report_copied_and_warnings_surface(self):
         self.mock("lynis", "exit 0")
@@ -824,11 +855,11 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
         r = self.shell("""_first_run_pending() { return 1; }
 fzf() { cat > "$HOME/rows"; echo "fzf $*" >> "$CALLS"; [ -e "$HOME/again" ] && return 1; : > "$HOME/again"; echo --clean; }; _menu""")
         rows = [line.split("\t")[:2] for line in (self.home / "rows").read_text().splitlines()]
-        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "--deep", "update", "--prune", "--rebuild", "--clean",
+        self.assertEqual([i for i, _ in rows], ["run", "profile", "check", "--deep", "--app-sources", "update", "--prune", "--rebuild", "--clean",
                                                 "dotfiles", "--launchers", "setup", "repos"], r.stderr)
         self.assertEqual([i for i, label in rows if "[x]" in label], ["update", "--rebuild", "--clean", "--launchers"])
-        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--deep", "--prune", "dotfiles"])
-        self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 8)
+        self.assertEqual([i for i, label in rows if "[ ]" in label], ["check", "--deep", "--app-sources", "--prune", "dotfiles"])
+        self.assertEqual(int(self.calls().split("start:pos(")[2].split(")")[0]), 9)
 
 
 class KdeThemeTests(ExtrasCase):

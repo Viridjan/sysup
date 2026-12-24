@@ -1453,7 +1453,7 @@ class ReviewFollowupTests(FixtureCase):
                          'if [ "$n" = 0 ]; then echo ALL; grep "^check\t" <<< "$in"; else grep "^run\t" <<< "$in"; fi')
         r = self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu; echo RC=$?")
         log = Path(self.env["CALLS"]).read_text()
-        self.assertIn("run --check --deep", log, r.stdout + r.stderr)
+        self.assertIn("run --check --deep --app-sources", log, r.stdout + r.stderr)
         self.assertIn("run --update --clean --rebuild --prune --launchers", log)
         first = [l for l in log.splitlines() if l.startswith("fzf ")][0]
         self.assertIn("--cycle", first)
@@ -1484,7 +1484,7 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 12), ("_menu_profile", 8)):
+        for screen, rows in (("_menu", 13), ("_menu_profile", 8)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
@@ -1606,6 +1606,8 @@ class ReviewFollowupTests(FixtureCase):
         self.assertEqual(calls, ["run --update --clean --rebuild --launchers"])
         # An option ticks its activity; unticking the activity drops its options.
         for keys, want in (("--launchers --deep run", ["--check --deep", "--update --rebuild"]),
+                           ("update --app-sources run", ["--check --app-sources"]),
+                           ("update --app-sources check --prune --prune update check run", ["--check"]),
                            ("--rebuild update run check run", ["--check"])):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])

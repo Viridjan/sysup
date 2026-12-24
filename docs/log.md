@@ -321,3 +321,7 @@ niri: `button-layout` is set to `:close` at login.
 ## [2026-12-24] ingest | eight apps leave the AUR (user)
 
 packages: seven move to the CachyOS repo, WhatSie to Flathub. apps: where WhatSie keeps its data now.
+
+## [2026-12-24] ingest | app sources check (user)
+
+audit, menu, sysup: `--app-sources`, an option of System check, off by default.

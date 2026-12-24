@@ -31,6 +31,7 @@ complete -c sysup -l skip-once -x -a '(__sysup_action_ids)' -d 'Mark one-time ac
 complete -c sysup -l restore -x -a '1 2' -d 'Restore dotset from backup'
 complete -c sysup -l adopt -d 'Stow settings first (save + report)'
 complete -c sysup -l deep -d 'With --check: Lynis + unowned files'
+complete -c sysup -l app-sources -d 'With --check: AUR apps and flatpaks a safer source has'
 complete -c sysup -l rebuild -d 'With --update: rebuild flagged packages'
 complete -c sysup -l prune -d 'With --update: offer unlisted apps to uninstall'
 complete -c sysup -l launchers -d 'Also clean app launchers'

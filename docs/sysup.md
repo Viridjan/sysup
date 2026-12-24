@@ -17,7 +17,7 @@ After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box
 Activities have a tick box: **System check**, **Upgrade + install** (the only one ticked at the start) and
 **Dotfiles**, which Enter switches between off, **pull** (latest repo from GitHub, linked and applied) and **push** (saves
 this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks before each
-step; runs before everything else). Options sit below their activity: **Deep check** (Lynis and files
+step; runs before everything else). Options sit below their activity: **App sources** (AUR apps and flatpaks that a safer source has too), **Deep check** (Lynis and files
 no package owns), **Cleanup space** (old package downloads, AUR clones of uninstalled apps, unused Flatpak runtimes, dangling Docker images), **Rebuild packages** (ticked at the start), **Clean launchers** (ticked at the start; also runs with the
 upgrade). Enter or Space ticks or unticks (Space never opens a screen or runs), a ticks everything (again: unticks), and Up on the first row jumps to the last; the **Run** row at the top, or r, starts the ticked ones one after the other, and one Report section closes them all (their online reports are sent after the last one). The first one
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.
