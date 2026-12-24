@@ -13,13 +13,11 @@
 ## Desktop
 
 - [ ] Settings of the apps whose source moved (2026-12-24, user; all eight are swapped on the desktop):
-  - [ ] WhatSie (AUR to Flatpak, new data folder): with it closed and before the Flatpak's first start, copy `~/.config/ktechpit/` to
-        `~/.var/app/com.ktechpit.whatsie/config/` and `~/.local/share/ktechpit/` to `~/.var/app/com.ktechpit.whatsie/data/`,
-        or link WhatsApp again. Then check login, zoom and spell check, and delete the two old folders
+  - [ ] WhatSie (AUR to Flatpak): link WhatsApp again by hand, then check zoom and spell check
   - [ ] PDFCraft, PhotoCraft, WordCraft, Dux Calendar, Dux Edit, Dux Search (`-bin` to the CachyOS package, same folders): open each
         once and check that its settings and accounts are there; WordCraft went back from 0.22.0 to 0.21.0
   - [ ] Log out once: the login screen's package (`dux-greeter`) was replaced; check its theme
-  - [ ] Decide whether App sources should copy settings itself when an app moves to or from a Flatpak
+  - [ ] Decide whether App sources should copy settings itself when an app moves to or from a Flatpak (never logins, user)
 - [ ] GPU (RX 6700 XT, behind riser) links at PCIe 4.0 x8, not x16 (2026-11-29). BIOS PCIE1 back to x16 (root port
       `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8, test the card
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.

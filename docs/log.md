@@ -373,3 +373,7 @@ audit, engine, TODO: chosen moves are always done and install together; restart 
 ## [2026-12-24] ingest | lists are tables (user)
 
 working-rules: every list of several items on screen is a table.
+
+## [2026-12-24] ingest | logins are never copied (user)
+
+apps, TODO: WhatSie is linked again by hand.
