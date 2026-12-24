@@ -2029,34 +2029,25 @@ _stale_table() {
         echo -e "    ${YEL}${how} (${#names[@]})${NC}"; _cols "${names[@]}"
     done
 }
-# _service_table HEADING "unit<TAB>kind<TAB>text"...: HEADING names the third column.
-_service_table() {
-    local row u k t; printf '    %-36s %-8s %s\n' "SERVICE" "KIND" "$1"; shift
-    for row in "$@"; do IFS=$'\t' read -r u k t <<< "$row"; printf '    %-36s %-8s %s\n' "$u" "$k" "$t"; done
-}
-# "kind:unit ...": one table with the reason before the question, one with the result after it (2026-12-24, user).
-# Restarted ones leave the Report's table, failed ones stay in it.
+# "kind:unit ...": a table with the reason, then the question. After it only what failed is said, as an error that is
+# also in the Report (2026-12-24, user). Restarted ones leave the Report's table.
 _fix_restart() {
-    local u row trows=() done=() left=() bad=()
+    local u row done=() left=() rc=0
     $_ASK_GONE && return 1
-    for u in $1; do trows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"replaced libraries"); done
     _q "Restart these services now:"
-    _service_table REASON "${trows[@]}"
+    printf '    %-36s %-8s %s\n' "SERVICE" "KIND" "REASON"
+    for u in $1; do printf '    %-36s %-8s %s\n' "${u#*:}" "${u%%:*}" "replaced libraries"; done
     _ask "Restart them? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
-    trows=()
     for u in $1; do
-        if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}"); row="restarted"
-        else bad+=("${u#*:}"); row="failed"; fi
-        trows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"$row")
+        if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}")
+        else rc=1; _failw "${u#*:}" "${u#*:} restart failed"; fi
     done
-    _service_table RESULT "${trows[@]}"
-    for u in "${bad[@]}"; do _failw "$u" "$u restart failed"; done
     for row in "${_STALE[@]}"; do
         [[ "$row" == *$'\t'"restart the service" && " ${done[*]} " == *" ${row%%$'\t'*} "* ]] || left+=("$row")
     done
     _STALE=("${left[@]}")
-    (( ${#bad[@]} == 0 ))
+    return "$rc"
 }
 
 # DNS check before network steps: on a flapping guest Wi-Fi every step failed
@@ -4348,18 +4339,16 @@ _unit_versions() {
 }
 _restart_unit() {
     local -a scope=(); [[ $1 == user ]] && scope=(--user)
-    _RESTARTED=false
     systemctl "${scope[@]}" is-active -q "$2" 2>/dev/null || return 0   # no sudo needed to ask
     if _sc "$1" restart "$2"; then
-        _RESTARTED=true
-        [[ -z "$3" ]] || ok "$2 restarted ($3)"
+        [[ -z "${3:-}" ]] || ok "$2 restarted ($3)"
     else
         _failw "$2" "$2 restart failed — run: systemctl ${scope[*]:-} restart $2"
     fi
 }
 _restart_changed_units() {
     local now changed kind unit pkgs p
-    local -a upd trows=()
+    local -a upd
     now=$(_unit_versions)
     [[ "$now" != "$1" ]] || return 0
     # Name of every line in only one of the two listings: upgraded, installed or removed.
@@ -4367,12 +4356,8 @@ _restart_changed_units() {
     while IFS=$'\t' read -r kind unit pkgs; do
         upd=()
         for p in $pkgs; do grep -qxF -- "$p" <<< "$changed" && upd+=("$p"); done
-        (( ${#upd[@]} )) || continue
-        _restart_unit "$kind" "$unit" "" </dev/null
-        ! $_RESTARTED || trows+=("$unit"$'\t'"$kind"$'\t'"updated: ${upd[*]}")
+        if (( ${#upd[@]} )); then _restart_unit "$kind" "$unit" </dev/null; fi   # says only failures (2026-12-24, user)
     done < "$SYSUP_PLAN_DIR/restart.list"
-    (( ${#trows[@]} )) || return 0
-    ok "services restarted (${#trows[@]}):"; _service_table REASON "${trows[@]}"
 }
 
 update_ollama() {

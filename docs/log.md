@@ -398,8 +398,8 @@ stow: `scripts/.stow-local-ignore`.
 
 packages, ai-tools, TODO: `llm-wiki` in both viridjan app sets; a missing repo or a plain folder is a warning.
 
-## [2026-12-24] ingest | service restarts: asked, with a table before and after (user)
+## [2026-12-24] ingest | service restarts: asked, with a table, then only failures (user)
 
 engine: the ones in use (docker, network, sound, keyring) are not offered, they wait for a log out or reboot.
 
-engine: units restarted because their packages changed are one table with the reason.
+engine: units restarted because their packages changed are silent too, unless one fails.

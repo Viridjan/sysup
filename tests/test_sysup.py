@@ -286,22 +286,21 @@ update
             self.assertIn("A=[y]", r.stdout, r.stdout + r.stderr)
             self.assertEqual("q \n   \x1b7" in r.stdout, own_row, (n, r.stdout))
 
-    def test_restart_fix_shows_a_table_before_and_after(self):
-        # 2026-12-24, user: the reason in the table that asks, the result in the one after; a failed one stays in the Report.
+    def test_restart_fix_shows_a_table_then_only_failures(self):
+        # 2026-12-24, user: the reason in the table that asks; after it only failures, which stay in the Report.
         body = r'''_sc() { echo "R $*" >> "$CALLS.sc"; [[ $3 != bad.service ]]; }
 for u in cups foo bad; do _STALE+=("$u.service"$'\t'system$'\t'"restart the service"); done
 _fix_restart "system:cups.service user:foo.service system:bad.service"'''
         r = self.shell("set +e; " + body + " <<< y; _stale_table")
         self.assertRegex(r.stdout, r"Restart these services now:\n    SERVICE +KIND +REASON\n    cups\.service +system +replaced libraries\n"
                                    r"    foo\.service +user +replaced libraries\n    bad\.service +system +replaced libraries\n.*Restart them\? \[y/N\]")
-        self.assertRegex(r.stdout, r"    SERVICE +KIND +RESULT\n    cups\.service +system +restarted\n    foo\.service +user +restarted\n"
-                                   r"    bad\.service +system +failed\n")
+        self.assertNotRegex(r.stdout.split("Restart them?")[1], r"SERVICE|cups|foo")   # only failures after it
         self.assertIn("bad.service restart failed", r.stdout)
         self.assertIn("restart the service (1)\n        bad\n", r.stdout)
         sc = Path(self.env["CALLS"] + ".sc")
         self.assertEqual(len(sc.read_text().splitlines()), 3)
         sc.unlink()
-        self.assertNotIn("RESULT", self.shell("set +e; " + body + " <<< n").stdout)
+        self.shell("set +e; " + body + " <<< n")
         self.assertNotIn("SERVICE", self.shell("set +e; _ASK_GONE=true; " + body).stdout)   # nobody there: no table either
         self.assertFalse(sc.exists())
 
@@ -3826,7 +3825,7 @@ _upgrade_system done upgrading''')
         calls = self.calls()
         self.assertIn("systemctl restart ollama.service", calls, r.stdout + r.stderr)
         self.assertNotIn("restart dms.service", calls)
-        self.assertRegex(r.stdout, r"SERVICE +KIND +REASON\n    ollama\.service +system +updated: ollama\n")
+        self.assertNotIn("ollama.service", r.stdout)   # restarted: only a failure is said
 
     def test_no_restart_when_unchanged(self):
         self.run_upgrade("dux-shell 1-1\\n", "dux-shell 1-1\\n")
