@@ -317,3 +317,7 @@ config, menu: three wrapped lines started with `+`, which showed as sub-bullets.
 ## [2026-12-24] ingest | no minimize and maximize buttons in niri (user)
 
 niri: `button-layout` is set to `:close` at login.
+
+## [2026-12-24] ingest | eight apps leave the AUR (user)
+
+packages: seven move to the CachyOS repo, WhatSie to Flathub. apps: where WhatSie keeps its data now.

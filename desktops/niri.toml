@@ -17,13 +17,13 @@ install = [
     "qt6-multimedia-ffmpeg",
     "cava",
     "dux-shell",  # DMS renamed by CachyOS 2026-10-30; still ships dms + dms.service
-    "dux-greeter-bin",  # Dux greeter (-git until 2026-11-10); still ships dms-greeter (install/sync/--command)
+    "dux-greeter",  # Dux greeter; still ships dms-greeter (install/sync/--command)
     "dux-shell-plugins-git",  # first-party plugins in /usr/share/quickshell/dux-shell/plugins; link the ones to enable into ~/.config/dms/plugins
     "playerctl",
     "udiskie",
     "quickshell",  # shortcut-overlay and pdf-overlay (qs)
     "dux-gop",  # dgop renamed by CachyOS 2026-10-30
-    "dux-search-bin",  # dsearch-bin renamed (2026-11-10)
+    "dux-search",  # dsearch
     "xdotool",
     "xorg-xwininfo",
 

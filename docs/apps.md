@@ -47,10 +47,10 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
 
 - **Italian spell check (2026-11-10).** `hunspell-it/en_gb/en_us` in `[paru].install`
   (wordcraft, enchant/GTK apps read `/usr/share/hunspell`; qt6-webengine's pacman
-  hook converts them to `.bdic` in `/usr/share/qt6/qtwebengine_dictionaries` for Whatsie).
+  hook converts them to `.bdic` in `/usr/share/qt6/qtwebengine_dictionaries`).
   Per-app language lists: Brave policy and Vesktop `spellCheckLanguages` (tracked); Joplin
   `spellChecker.languages`, Whatsie `[spellcheck] languages=en_GB, it_IT` in
-  `~/.config/org.keshavnrj.ubuntu/WhatSie.conf` and Telegram (Settings → Advanced → Manage
+  `~/.var/app/com.ktechpit.whatsie/config/ktechpit/whatsie.conf` and Telegram (Settings → Advanced → Manage
   dictionaries; encrypted `tdata`, not scriptable) are per machine.
 
 ## Windows VM
@@ -78,7 +78,9 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 
 ## WhatSie
 
-- **Zoom is the user's (2026-12-16):** set by hand per screen, never by sysup. It is saved in `~/.config/org.keshavnrj.ubuntu/WhatSie.conf` when the app closes.
+- **Zoom is the user's (2026-12-16):** set by hand per screen, never by sysup. It is saved in `~/.var/app/com.ktechpit.whatsie/config/ktechpit/whatsie.conf` when the app closes.
+- **Flatpak since 2026-12-24 (user), was AUR.** Its data is in `~/.var/app/com.ktechpit.whatsie/`; the AUR one used `~/.config/ktechpit/` and
+  `~/.local/share/ktechpit/`. sysup does not copy it: without a copy, WhatsApp has to be linked again.
 - **Names missing in the chat list:** first the column width (0.3 → 0.4 in niri, 2026-12-17). They were missing in a wide window too, so config and cache were
   reset on 2026-12-18 (old copy deleted 2026-12-21); whether that helped was not confirmed. Next step: reset the WebEngine profile
   too, which logs WhatsApp out. The reset also dropped the spell-check languages.

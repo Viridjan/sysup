@@ -6,7 +6,7 @@ Related: [config](config.md), [audit](audit.md), [engine](engine.md).
 
 ## Where a package goes
 
-Package install priority: **pacman > flatpak > paru**. If a package is available in official Arch/CachyOS repos, prefer pacman. Flatpak over AUR when both exist, except terminals (`kitty`: the sandbox breaks it). AUR only as last resort. Within AUR, `-bin` is fine (user, 2026-10-25: it updates through paru like
+Package install priority: **pacman > flatpak > paru**. If a package is available in official Arch/CachyOS repos, prefer pacman. Flatpak over AUR when both exist, except terminals (`kitty`: the sandbox breaks it). AUR only as last resort. Moved off the AUR on 2026-12-24 (user): the Dux calendar, editor, search and greeter, pdfcraft, photocraft and wordcraft to the CachyOS repo, WhatSie to Flathub. Within AUR, `-bin` is fine (user, 2026-10-25: it updates through paru like
 any AUR package; source builds only cost build time). Never list a package and its `-bin` together, and avoid third-party pacman repos (one that can't be avoided needs its key in `_REPO_KEYS`, [engine](engine.md)). Swapping an installed
 package for its `-bin`/source twin usually needs no entry: `--ask=4` accepts
 the conflict in the same transaction. Never install a name on the malware blocklist: install aborts if any listed package
@@ -177,7 +177,7 @@ and `scripts/.local/share/dbus-1/services/org.freedesktop.FileManager1.service` 
 `/usr`) so "show in folder" opens it. Pickers: the GNOME portal delegates
 FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback picker), so
 `config.kdl` starts `nautilus --gapplication-service` at login.
-Dux Edit (`dedit`, `dux-edit-bin`, app sets viridjan*) is the text editor since 2026-12-17 (user): `[mime]` makes it the default for every
+Dux Edit (`dedit`, `dux-edit`, app sets viridjan*) is the text editor since 2026-12-17 (user): `[mime]` makes it the default for every
 `text/*` and `application/*` type its launcher lists, `text/html` too (links stay in Brave). Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 

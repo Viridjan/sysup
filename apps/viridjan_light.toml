@@ -18,8 +18,8 @@ install = [
     "ffmpegthumbnailer",
 
     # Applications
-    "dux-calendar-bin",  # Dux calendar: local, Google, Microsoft, CalDAV
-    "dux-edit-bin",  # Dux Edit (dedit): text editor, default for every type it opens (2026-12-17, user)
+    "dux-calendar",  # Dux calendar: local, Google, Microsoft, CalDAV
+    "dux-edit",  # Dux Edit (dedit): text editor, default for every type it opens (2026-12-17, user)
     "vlc",
     "vlc-plugins-all",
     "qbittorrent",
@@ -39,7 +39,6 @@ install = [
 
     # Chat
     "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
-    "whatsie",
     "telegram-desktop",
 
     # Development
@@ -74,9 +73,9 @@ install = [
     # Office and graphics apps
     "vectorcraft-bin",
     "gridcraft-bin",
-    "pdfcraft-bin",
-    "wordcraft-bin",
-    "photocraft-bin",
+    "pdfcraft",
+    "wordcraft",
+    "photocraft",
     "designcraft-bin",
     "figcraft-bin",
     "solidcraft-bin",  # parametric 3D CAD (tangency-labs)
@@ -128,6 +127,7 @@ install = [
 install = [
     # Applications
     "com.spotify.Client",
+    "com.ktechpit.whatsie",  # WhatsApp; AUR until 2026-12-24 (user)
     "com.bambulab.BambuStudio",
 ]
 
@@ -164,10 +164,10 @@ apps = [
 [evaluator]
 # Never scored or reported unused by the System check.
 keep = [
-    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar-bin", "nicotine+",
-    "photocraft-bin", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
-    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft-bin", "wordcraft-bin", "torbrowser-launcher",
-    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "whatsie",
+    "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
+    "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 
