@@ -202,9 +202,9 @@ class AppSourcesTests(ExtrasCase):
         self.assertIn("no answer from Flathub", found[0])
         self.assertEqual(len(found), 3, found)
 
-    MOVES = ("_APP_MOVES=($'paru\\tdux-edit-bin\\tparu\\tdux-edit\\tE to R' $'paru\\twhatsie\\tflatpak\\tcom.x.whatsie\\tW to F')\n"
+    MOVES = ("_APP_MOVES=($'paru\\tdux-edit-bin\\tparu\\tdux-edit\\tE to R\\tAUR 2\\tcachyos 1' $'paru\\twhatsie\\tparu\\twhatsie-r\\tW to P\\tAUR 6\\textra 5' $'paru\\twhatsie\\tflatpak\\tcom.x.whatsie\\tW to F\\tAUR 6\\t6.3')\n"
              "WARNINGS=('app sources: dux-edit-bin 1 x' 'app sources: whatsie 1 x')\n"
-             "_ask() { FIX_REPLY=y; }; _menu_pick() { cat >/dev/null; printf '%s\\n' $PICK; }; _py() { echo \"py $*\" >> \"$CALLS\"; echo apps/a.toml; }\n"
+             "_ask() { echo ASKED; }; _review_timer() { :; }; fzf() { cat >/dev/null; local p; for p in $PICK; do _moves_set \"$f\" \"$p\" next; done; }; _py() { echo \"py $*\" >> \"$CALLS\"; echo apps/a.toml; }\n"
              "_uninstall_apps() { echo \"uninstall $*\" >> \"$CALLS\"; : > \"$HOME/gone\"; }\n"
              "_install_list() { echo \"install $(cat \"$1\")\" >> \"$CALLS\"; : > \"$HOME/new\"; }\n"
              "_pkg_has() { case $1 in dux-edit) [[ -e $HOME/new ]] ;; dux-edit-bin) [[ ! -e $HOME/new ]] ;; *) [[ ! -e $HOME/gone ]] ;; esac; }\n")
@@ -214,11 +214,12 @@ class AppSourcesTests(ExtrasCase):
         # 2026-12-24, user: App sources offers the move, the Report at the end names it.
         self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')
         self.mock("fzf", "exit 0")
-        self.env["PICK"] = "dux-edit-bin whatsie"
+        self.env["PICK"] = "dux-edit-bin whatsie whatsie"   # whatsie: past the pacman version, to Flathub
         r = self.shell(self.MOVES + "_fix_sources 2" + self.SHOW)
         self.assertEqual(self.calls().splitlines(), [
             "install dux-edit", "py move-app paru dux-edit-bin paru dux-edit",
             "flatpak install -y flathub com.x.whatsie", "uninstall paru:whatsie", "py move-app paru whatsie flatpak com.x.whatsie"], r.stdout + r.stderr)
+        self.assertNotIn("ASKED", r.stdout)   # ticking App sources was the answer
         self.assertIn("moved: E to R", r.stdout)
         self.assertIn("moved: W to F; its settings did not move along", r.stdout)
         self.assertEqual([l for l in r.stdout.splitlines() if l.startswith("W:")],
@@ -227,11 +228,36 @@ class AppSourcesTests(ExtrasCase):
     def test_failed_install_keeps_the_old_app_and_the_lists(self):
         self.mock("flatpak", "echo nope; exit 1")
         self.mock("fzf", "exit 0")
-        self.env["PICK"] = "whatsie"
+        self.env["PICK"] = "whatsie whatsie"
         r = self.shell(self.MOVES + "_fix_sources 2" + self.SHOW)
         self.assertIn("com.x.whatsie was not installed, whatsie stays (nope)", r.stdout, r.stderr)
         self.assertNotIn("uninstall", self.calls()); self.assertNotIn("move-app", self.calls())
         self.assertIn("RC=1", r.stdout)
+
+    def test_version_table(self):
+        # One row per app, ● = the chosen version; next and prev skip sources that don't have the app.
+        rows = "printf 'a-bin\\tnow\\tAUR 2\\textra 1\\t\\tA to P\\t\\nw\\tnow\\tAUR 6\\textra 5\\t6.3\\tW to P\\tW to F\\n' > $HOME/f; GRN=; NC=; "
+        def table(steps):
+            r = self.shell(rows + steps + " _moves_show $HOME/f")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return [l.split("\t") for l in r.stdout.splitlines()]
+        t = table("")
+        self.assertEqual([x[0] for x in t], ["", "RUN", "a-bin", "w"])
+        self.assertEqual(t[2][1].split(), "a-bin ● AUR 2 ○ extra 1 -".split())
+        self.assertEqual({t[0][1].index("PACMAN"), t[2][1].index("extra"), t[3][1].index("extra")}, {t[0][1].index("PACMAN")})
+        t = table("_moves_set $HOME/f a-bin next; _moves_set $HOME/f w prev;")
+        self.assertEqual(t[2][1].split(), "a-bin ○ AUR 2 ● extra 1 -".split())
+        self.assertEqual(t[3][1].split(), "w ○ AUR 6 ○ extra 5 ● 6.3".split())
+        self.assertIn("W to F | Check that it is the same app. Settings", t[3][2])
+        self.assertIn("● AUR 2", table("_moves_set $HOME/f a-bin next; _moves_set $HOME/f a-bin next;")[2][1])
+        self.assertIn("● extra 5", table("_moves_set $HOME/f all;")[3][1])
+        self.assertIn("● AUR 6", table("_moves_set $HOME/f all; _moves_set $HOME/f all;")[3][1])
+
+    def test_no_key_moves_nothing(self):
+        self.mock("fzf", "exit 0")
+        r = self.shell(self.MOVES + "fzf() { cat >/dev/null; : > \"$f.timeout\"; return 130; }; _fix_sources 2" + self.SHOW + "; echo gone=$_ASK_GONE")
+        self.assertIn("gone=true", r.stdout, r.stderr)
+        self.assertIn("RC=1", r.stdout); self.assertEqual(self.calls(), "")
 
     def test_only_with_its_option(self):
         stub = "_show_plan() { :; }; phase_audit() { :; }; print_recap() { :; }; report_app_sources() { echo RAN; }; _init_runtime; "

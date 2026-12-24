@@ -64,7 +64,8 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   `clamav-freshclam-once.timer` ([systemd].enable). No signatures yet → waits, unstamped.
 - **App sources (2026-12-24, user):** `sysup --check --app-sources` (menu: under System check, off by default) → `report_app_sources`: installed AUR packages
   that the pacman repos or Flathub have too, and flatpaks the repos have. It compares names (without `-bin`/`-git`) and shows both versions.
-  At the end of the run it asks which ones to move (`_fix_sources`, nothing marked): installs the new one, removes the old one, then renames it in the lists
+  At the end of the run a table opens without a question first (`_fix_sources`, 2026-12-24, user): one row per app, a column per version
+  (installed, pacman, Flathub), ● = chosen, everything starts on installed, no key in 15 s closes it. Move installs the new one, removes the old one, then renames it in the lists
   (`sysup.py move-app`). The Report has a `move:NAME` row for each, and names the list files to commit. Settings don't move along to or from a Flatpak. PCs with follow-repo only get the list.
 - **Lynis** runs only on request: `sysup --actions lynis`. No application firewall ([history](history.md#tried-or-proposed-and-turned-down)).
 
