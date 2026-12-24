@@ -29,11 +29,11 @@ list of every one-time step, under System, Apps and Accounts + keys headers, wit
 marks the whole category, or unmarks it when all of it is marked. r or the Run row starts the selection, as in every list.
 Questions at the end of a run count down 30 seconds: no answer skips that question and the ones after it. The app review list counts down too: no key in 30 seconds closes it, nothing saved.
 **Repos** lists
-the repositories in this PC's lists plus your GitHub account's non-archived repos; your last choice is
-pre-marked and repos added since then start marked. Without a choice, every
-repository in this PC's lists (`[[repo]]` in `system.toml` and the app set) is cloned. Save stores the marks for this
-machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
-unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop), the fingerprint (enroll, reset, delete) and the GitHub account (default: the
+the repositories in this PC's lists plus your GitHub account's non-archived repos (✓ = cloned). A mark means "clone it": the repositories in this PC's lists (`[[repo]]` in
+`system.toml` and the app set) that are not cloned yet start marked, the rest does not. Save clones the marked ones
+(`sysup --actions repos`) and remembers the choice; cloned ones stay chosen. Every `--update` clones chosen ones that
+are missing: to get rid of one, delete its folder, then open **Repos**, unmark it and save;
+unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop), the fingerprint (enroll, reset, delete) and the GitHub account (default: the
 `gh` login); a change takes effect with the next **Upgrade + install**. Esc goes back; a run
 ends sysup with that run's exit status. Outside a terminal it prints the help.
 
