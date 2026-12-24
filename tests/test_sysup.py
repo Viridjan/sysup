@@ -286,24 +286,32 @@ update
             self.assertIn("A=[y]", r.stdout, r.stdout + r.stderr)
             self.assertEqual("q \n   \x1b7" in r.stdout, own_row, (n, r.stdout))
 
-    def test_stale_services_restart_without_a_question(self):
-        # 2026-12-24, user: just restart them; a failed one stays in the Report's table.
-        r = self.shell(r'''_ask() { echo ASKED; }; _sc() { echo "R $*"; [[ $3 != bad.service ]]; }
+    def test_restart_fix_shows_a_table_before_and_after(self):
+        # 2026-12-24, user: the reason in the table that asks, the result in the one after; a failed one stays in the Report.
+        body = r'''_sc() { echo "R $*" >> "$CALLS.sc"; [[ $3 != bad.service ]]; }
 for u in cups foo bad; do _STALE+=("$u.service"$'\t'system$'\t'"restart the service"); done
-_fix_restart "system:cups.service user:foo.service system:bad.service"; _stale_table''')
-        self.assertIn("R system restart cups.service\nR user restart foo.service\n", r.stdout, r.stderr)
-        self.assertNotIn("ASKED", r.stdout)
+_fix_restart "system:cups.service user:foo.service system:bad.service"'''
+        r = self.shell("set +e; " + body + " <<< y; _stale_table")
+        self.assertRegex(r.stdout, r"Restart these services now:\n    SERVICE +KIND +REASON\n    cups\.service +system +replaced libraries\n"
+                                   r"    foo\.service +user +replaced libraries\n    bad\.service +system +replaced libraries\n.*Restart them\? \[y/N\]")
+        self.assertRegex(r.stdout, r"    SERVICE +KIND +RESULT\n    cups\.service +system +restarted\n    foo\.service +user +restarted\n"
+                                   r"    bad\.service +system +failed\n")
         self.assertIn("bad.service restart failed", r.stdout)
         self.assertIn("restart the service (1)\n        bad\n", r.stdout)
+        sc = Path(self.env["CALLS"] + ".sc")
+        self.assertEqual(len(sc.read_text().splitlines()), 3)
+        sc.unlink()
+        self.assertNotIn("RESULT", self.shell("set +e; " + body + " <<< n").stdout)
+        self.assertNotIn("SERVICE", self.shell("set +e; _ASK_GONE=true; " + body).stdout)   # nobody there: no table either
+        self.assertFalse(sc.exists())
 
-    def test_services_in_use_are_never_restarted(self):
-        for unit, how in (("docker", ""), ("NetworkManager", ""), ("proton.VPN", ""), ("wpa_supplicant", ""), ("cups", "system"),
-                          ("ollama", "system"), ("pipewire-pulse", ""), ("gnome-keyring-daemon", ""), ("app-x@autostart", ""),
-                          ("dbus-:1.2-org.x", ""), ("dcal", "user")):
-            kind = "user" if unit in ("pipewire-pulse", "gnome-keyring-daemon", "app-x@autostart", "dbus-:1.2-org.x", "dcal") else "system"
-            r = self.shell(f"python3() {{ printf '{kind}\\t{unit}.service\\t\\n'; }}; _sc() {{ echo \"R $*\"; }}; check_stale_libs restart")
-            self.assertEqual(f"R {how} restart {unit}.service" in r.stdout, bool(how), (unit, r.stdout, r.stderr))
-            self.assertEqual("R " in r.stdout, bool(how), (unit, r.stdout))
+    def test_services_in_use_are_never_offered_a_restart(self):
+        for unit, kind, offered in (("docker", "system", False), ("NetworkManager", "system", False), ("proton.VPN", "system", False),
+                                    ("wpa_supplicant", "system", False), ("cups", "system", True), ("ollama", "system", True),
+                                    ("pipewire-pulse", "user", False), ("gnome-keyring-daemon", "user", False),
+                                    ("app-x@autostart", "user", False), ("dbus-:1.2-org.x", "user", False), ("dcal", "user", True)):
+            r = self.shell(f"python3() {{ printf '{kind}\\t{unit}.service\\t\\n'; }}; check_stale_libs; echo \"FIX=${{_FIXES[*]}}\"")
+            self.assertEqual(f"FIX=restart\t{kind}:{unit}.service\n" in r.stdout, offered, (unit, r.stdout, r.stderr))
 
     def test_missing_repo_or_plain_folder_is_a_warning(self):
         # llm-wiki (2026-12-24) is listed before it exists on GitHub.
@@ -4418,7 +4426,7 @@ class MaintenanceCheckTests(FixtureCase):
         self.mock("sudo", "exit 1")
         self.env["SYSUP_PROC"] = str(proc)
         r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"; echo ==; _stale_table; '
-                       '_sc() { :; }; _fix_restart system:cups.service >/dev/null; echo ==; _stale_table')
+                       '_ask() { FIX_REPLY=y; }; _sc() { :; }; _fix_restart system:cups.service >/dev/null; echo ==; _stale_table')
         said, table, after = r.stdout.split("==\n")
         self.assertIn("4 running program(s) need a restart", said, r.stdout + r.stderr)
         self.assertNotIn("telegram", said)   # the table is in the Report, by type (2026-12-24, user)

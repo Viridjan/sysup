@@ -1953,7 +1953,7 @@ _upgrade_system() {
     fi
     # Also after a partial failure: a unit's packages may have upgraded before it.
     _restart_changed_units "$_units_before"
-    check_stale_libs restart
+    check_stale_libs
 }
 
 # Arch news before an upgrade (Arch wiki, System maintenance; 2026-12-22, user): posts since the last
@@ -1982,7 +1982,7 @@ _arch_news() {
 }
 
 # Programs still running replaced libraries after an upgrade (Arch wiki: restart after upgrades;
-# 2026-12-22, user). Services are restarted without a question (2026-12-24, user), apps only named. Root reads every process (the
+# 2026-12-22, user). Services are offered a restart, apps only named. Root reads every process (the
 # run's sudo grant); without it only this user's. Never restarted: the login and session services.
 _STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald)\.service$'
 # User units that carry the session (2026-12-22, user: niri was offered a restart, which ends the session).
@@ -1992,7 +1992,6 @@ _STALE_SESSION_RE='^(niri|dms|plasma-.*|kwin.*|gnome-shell.*|graphical-session.*
 _STALE_BUSY_SYSTEM_RE='^(docker|containerd|libvirtd|virt.*d|NetworkManager|wpa_supplicant|iwd|systemd-(networkd|resolved)|.*[vV][pP][nN].*|wg-quick@.*|tailscaled|bluetooth)\.service$'
 _STALE_BUSY_USER_RE='^(pipewire.*|wireplumber|pulseaudio|gnome-keyring.*|gvfs.*|xdg-.*|flatpak-.*|at-spi.*|app-.*|dbus-:.*)\.service$'
 _STALE=(); _STALE_RAN=false   # rows for the Report: program, kind (app, system, user), what applies the update
-# check_stale_libs [restart]: "restart" (after an upgrade) does it now; a check queues it as a fix.
 check_stale_libs() {
     local rows kind unit comm how row restart=()
     _STALE=(); _STALE_RAN=true
@@ -2015,10 +2014,7 @@ check_stale_libs() {
         [[ $'\n'"$(printf '%s\n' "${_STALE[@]}")"$'\n' == *$'\n'"$row"$'\n'* ]] || _STALE+=("$row")
     done <<< "$rows"
     if (( ${#_STALE[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
-    if (( ${#restart[@]} )); then
-        if [[ "${1:-}" == restart ]]; then _fix_restart "${restart[*]}"; else _queue_fix restart "${restart[*]}"; fi
-    fi
-    (( ${#_STALE[@]} )) || return 0
+    (( ${#restart[@]} == 0 )) || _queue_fix restart "${restart[*]}"
     note "${#_STALE[@]} running program(s) need a restart to use updated libraries: listed in the Report"
     return 0
 }
@@ -2033,18 +2029,34 @@ _stale_table() {
         echo -e "    ${YEL}${how} (${#names[@]})${NC}"; _cols "${names[@]}"
     done
 }
-# "kind:unit ...": restarted ones leave the Report's table, failed ones stay in it.
+# _service_table HEADING "unit<TAB>kind<TAB>text"...: HEADING names the third column.
+_service_table() {
+    local row u k t; printf '    %-36s %-8s %s\n' "SERVICE" "KIND" "$1"; shift
+    for row in "$@"; do IFS=$'\t' read -r u k t <<< "$row"; printf '    %-36s %-8s %s\n' "$u" "$k" "$t"; done
+}
+# "kind:unit ...": one table with the reason before the question, one with the result after it (2026-12-24, user).
+# Restarted ones leave the Report's table, failed ones stay in it.
 _fix_restart() {
-    local u row done=() left=()
+    local u row rows=() done=() left=() bad=()
+    $_ASK_GONE && return 1
+    for u in $1; do rows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"replaced libraries"); done
+    _q "Restart these services now:"
+    _service_table REASON "${rows[@]}"
+    _ask "Restart them? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 1
+    rows=()
     for u in $1; do
-        if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}")
-        else _failw "${u#*:}" "${u#*:} restart failed"; fi
+        if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}"); row="restarted"
+        else bad+=("${u#*:}"); row="failed"; fi
+        rows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"$row")
     done
+    _service_table RESULT "${rows[@]}"
+    for u in "${bad[@]}"; do _failw "$u" "$u restart failed"; done
     for row in "${_STALE[@]}"; do
         [[ "$row" == *$'\t'"restart the service" && " ${done[*]} " == *" ${row%%$'\t'*} "* ]] || left+=("$row")
     done
     _STALE=("${left[@]}")
-    _ok_items "restarted, they ran old libraries" "${done[@]}"
+    (( ${#bad[@]} == 0 ))
 }
 
 # DNS check before network steps: on a flapping guest Wi-Fi every step failed
@@ -4336,16 +4348,18 @@ _unit_versions() {
 }
 _restart_unit() {
     local -a scope=(); [[ $1 == user ]] && scope=(--user)
+    _RESTARTED=false
     systemctl "${scope[@]}" is-active -q "$2" 2>/dev/null || return 0   # no sudo needed to ask
     if _sc "$1" restart "$2"; then
-        ok "$2 restarted ($3)"
+        _RESTARTED=true
+        [[ -z "$3" ]] || ok "$2 restarted ($3)"
     else
         _failw "$2" "$2 restart failed — run: systemctl ${scope[*]:-} restart $2"
     fi
 }
 _restart_changed_units() {
     local now changed kind unit pkgs p
-    local -a upd
+    local -a upd rows=()
     now=$(_unit_versions)
     [[ "$now" != "$1" ]] || return 0
     # Name of every line in only one of the two listings: upgraded, installed or removed.
@@ -4353,8 +4367,12 @@ _restart_changed_units() {
     while IFS=$'\t' read -r kind unit pkgs; do
         upd=()
         for p in $pkgs; do grep -qxF -- "$p" <<< "$changed" && upd+=("$p"); done
-        if (( ${#upd[@]} )); then _restart_unit "$kind" "$unit" "updated: ${upd[*]}"; fi
+        (( ${#upd[@]} )) || continue
+        _restart_unit "$kind" "$unit" "" </dev/null
+        ! $_RESTARTED || rows+=("$unit"$'\t'"$kind"$'\t'"updated: ${upd[*]}")
     done < "$SYSUP_PLAN_DIR/restart.list"
+    (( ${#rows[@]} )) || return 0
+    ok "services restarted (${#rows[@]}):"; _service_table REASON "${rows[@]}"
 }
 
 update_ollama() {
