@@ -361,3 +361,7 @@ config, layout, menu, packages, setup, sysup: `projects.toml` and `all-repos` ar
 ## [2026-12-24] ingest | App sources opens a version table (user)
 
 audit: one row per app, one column per version, no question before it.
+
+## [2026-12-24] ingest | App sources asks for the password once (user)
+
+engine: `_sudo_ask` + the run's grant, only when an app moves.

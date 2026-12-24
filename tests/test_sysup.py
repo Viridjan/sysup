@@ -3130,8 +3130,8 @@ chmod +x "$(dirname "$0")/flatpak"''')
         calls = Path(self.env["CALLS"])
         self.assertTrue(calls.exists(), r.stdout + r.stderr)
         lines = calls.read_text().splitlines()
-        self.assertIn("flatpak install -y flathub org.example.App", lines)
-        self.assertLess(lines.index("flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo"), lines.index("flatpak install -y flathub org.example.App"))
+        self.assertIn("flatpak install --system -y flathub org.example.App", lines)
+        self.assertLess(lines.index("flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo"), lines.index("flatpak install --system -y flathub org.example.App"))
 
     def test_failed_npm_install_is_recorded_without_running_tools(self):
         self.plan("npm-install.list", "example-tool\n")

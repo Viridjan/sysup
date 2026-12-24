@@ -120,7 +120,7 @@ the script accepts with `--help` and the fish completion (2026-12-23).
     `_sudo_run_grant` installs `/etc/sudoers.d/zz-sysup-run` (`NOPASSWD: ALL` + `verifypw=any`: paru's SudoLoop runs `sudo -v`, which otherwise still asks, 2026-12-02; visudo-checked),
     `_cleanup` removes it, a `systemd-run` 6h timer covers a killed run (no timer → revoked at once; every run removes a stale one right after taking the lock, 2026-12-12) (user choice 2026-11-27;
     a `timestamp_type=global` drop-in would need a second password). Sudo failures are named in
-    the recap: `_syuu_fail_detail` reports paru's `sudo:` line, paccache warnings append
+    the recap (App sources takes the same grant when something is chosen to move and the run has none, 2026-12-24, user): `_syuu_fail_detail` reports paru's `sudo:` line, paccache warnings append
     `_sudo_cause` (`sudo -n true` fails = no ticket).
 
 ## Automount

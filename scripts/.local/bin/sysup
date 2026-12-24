@@ -899,18 +899,22 @@ _sudo_prime() {
         --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|cleanup|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
         *) return 0 ;;
     esac
+    if _sudo_ask; then _sudo_run_grant; fi
+}
+# The password, unless sudo still remembers it. 1 = not entered (said why).
+_sudo_ask() {
     if ! sudo -n true 2>/dev/null; then
         local err   # the prompt goes to the terminal, only sudo's errors are caught
         if err=$(sudo -v -p "    sudo password for %u: " 2>&1); then
             ok "root access granted"
         elif [[ "$err" == *"timed out reading password"* ]]; then
             # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
-            note "password not entered: root steps will ask again"; return 0
+            note "password not entered: root steps will ask again"; return 1
         else
-            warn "no sudo password given${err:+ (${err##*$'\n'})}; the steps that need administrator rights will fail."; return 0
+            warn "no sudo password given${err:+ (${err##*$'\n'})}; the steps that need administrator rights will fail."; return 1
         fi
     fi
-    _sudo_run_grant
+    return 0
 }
 
 # The ticket belongs to this terminal (timestamp_type=tty): paru in _paru's pty
@@ -2093,7 +2097,7 @@ install_all() {
                 _ok_list "already installed" "$app"
             else
                 local _t0=$SECONDS _sec
-                if _out=$(_to 600 flatpak install -y flathub "$app" 2>&1 </dev/null); then
+                if _out=$(_to 600 flatpak install --system -y flathub "$app" 2>&1 </dev/null); then
                     _sec=$(( SECONDS - _t0 ))
                     _record_time @flatpak-per-pkg "$(( _sec > 0 ? _sec : 1 ))" || true
                     ok "installed: $app"
@@ -5149,6 +5153,12 @@ _fix_sources() {
     kill "$timer" 2>/dev/null || true; wait "$timer" 2>/dev/null || true
     rm -f -- "$f" "$f".*
     [[ -n "$picks" ]] || { note "no app moved"; return 1; }
+    # One password for all of them (2026-12-24, user): App sources also runs alone or in a check, which don't take
+    # the run's sudo grant at the start. Asked only now that something moves; removed by _cleanup.
+    if ! $_SUDO_RUN_GRANTED; then
+        _sudo_ask || { note "no app moved"; return 1; }
+        _sudo_run_grant
+    fi
     for row in "${_APP_MOVES[@]}"; do
         IFS=$'\t' read -r src old dst new label now cell <<< "$row"
         grep -qxF -- "$old"$'\t'"$dst" <<< "$picks" || continue
@@ -5182,7 +5192,7 @@ _move_app() {
         _PKG_INDEX_READY=false
         rm -f -- "$f"
         _pkg_has "$new" || { warn "app sources: $new was not installed, $old stays${INSTALL_FAIL_DETAIL:+ ($INSTALL_FAIL_DETAIL)}"; return 1; }
-    elif ! out=$(_to 600 flatpak install -y flathub "$new" 2>&1 </dev/null); then
+    elif ! out=$(_to 600 flatpak install --system -y flathub "$new" 2>&1 </dev/null); then
         warn "app sources: $new was not installed, $old stays (${out##*$'\n'})"; return 1
     fi
     if [[ "$src" == flatpak ]] || _pkg_has "$old"; then _uninstall_apps "$src:$old"; fi

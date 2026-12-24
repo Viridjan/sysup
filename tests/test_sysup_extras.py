@@ -204,7 +204,7 @@ class AppSourcesTests(ExtrasCase):
 
     MOVES = ("_APP_MOVES=($'paru\\tdux-edit-bin\\tparu\\tdux-edit\\tE to R\\tAUR 2\\tcachyos 1' $'paru\\twhatsie\\tparu\\twhatsie-r\\tW to P\\tAUR 6\\textra 5' $'paru\\twhatsie\\tflatpak\\tcom.x.whatsie\\tW to F\\tAUR 6\\t6.3')\n"
              "WARNINGS=('app sources: dux-edit-bin 1 x' 'app sources: whatsie 1 x')\n"
-             "_ask() { echo ASKED; }; _review_timer() { :; }; fzf() { cat >/dev/null; local p; for p in $PICK; do _moves_set \"$f\" \"$p\" next; done; }; _py() { echo \"py $*\" >> \"$CALLS\"; echo apps/a.toml; }\n"
+             "_ask() { echo ASKED; }; _review_timer() { :; }; _sudo_ask() { echo PASSWORD; ${PW:-true}; }; _sudo_run_grant() { echo GRANT; _SUDO_RUN_GRANTED=true; }; _sudo_run_revoke() { :; }; fzf() { cat >/dev/null; local p; for p in $PICK; do _moves_set \"$f\" \"$p\" next; done; }; _py() { echo \"py $*\" >> \"$CALLS\"; echo apps/a.toml; }\n"
              "_uninstall_apps() { echo \"uninstall $*\" >> \"$CALLS\"; : > \"$HOME/gone\"; }\n"
              "_install_list() { echo \"install $(cat \"$1\")\" >> \"$CALLS\"; : > \"$HOME/new\"; }\n"
              "_pkg_has() { case $1 in dux-edit) [[ -e $HOME/new ]] ;; dux-edit-bin) [[ ! -e $HOME/new ]] ;; *) [[ ! -e $HOME/gone ]] ;; esac; }\n")
@@ -218,7 +218,8 @@ class AppSourcesTests(ExtrasCase):
         r = self.shell(self.MOVES + "_fix_sources 2" + self.SHOW)
         self.assertEqual(self.calls().splitlines(), [
             "install dux-edit", "py move-app paru dux-edit-bin paru dux-edit",
-            "flatpak install -y flathub com.x.whatsie", "uninstall paru:whatsie", "py move-app paru whatsie flatpak com.x.whatsie"], r.stdout + r.stderr)
+            "flatpak install --system -y flathub com.x.whatsie", "uninstall paru:whatsie", "py move-app paru whatsie flatpak com.x.whatsie"], r.stdout + r.stderr)
+        self.assertEqual((r.stdout.count("PASSWORD"), r.stdout.count("GRANT")), (1, 1))   # once for both apps
         self.assertNotIn("ASKED", r.stdout)   # ticking App sources was the answer
         self.assertIn("moved: E to R", r.stdout)
         self.assertIn("moved: W to F; its settings did not move along", r.stdout)
@@ -252,6 +253,18 @@ class AppSourcesTests(ExtrasCase):
         self.assertIn("● AUR 2", table("_moves_set $HOME/f a-bin next; _moves_set $HOME/f a-bin next;")[2][1])
         self.assertIn("● extra 5", table("_moves_set $HOME/f all;")[3][1])
         self.assertIn("● AUR 6", table("_moves_set $HOME/f all; _moves_set $HOME/f all;")[3][1])
+
+    def test_password_only_when_needed(self):
+        # 2026-12-24, user: App sources may run with or without Upgrade + install.
+        self.mock("fzf", "exit 0"); self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')
+        self.env["PICK"] = "dux-edit-bin"
+        r = self.shell(self.MOVES + "_SUDO_RUN_GRANTED=true; _fix_sources 2" + self.SHOW)
+        self.assertNotIn("PASSWORD", r.stdout); self.assertIn("install dux-edit", self.calls(), r.stderr)
+        Path(self.env["CALLS"]).unlink()
+        r = self.shell(self.MOVES + "PW=false; _fix_sources 2" + self.SHOW)
+        self.assertIn("RC=1", r.stdout); self.assertEqual(self.calls(), "")   # not entered: nothing moves
+        self.env["PICK"] = ""
+        self.assertNotIn("PASSWORD", self.shell(self.MOVES + "_fix_sources 2").stdout)   # nothing chosen
 
     def test_no_key_moves_nothing(self):
         self.mock("fzf", "exit 0")
