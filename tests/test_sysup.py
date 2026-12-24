@@ -3817,7 +3817,7 @@ _upgrade_system done upgrading''')
     def test_restart_after_dms_upgrade(self):
         r = self.run_upgrade("dux-shell 1-1\\nquickshell 1-1\\n", "dux-shell 2-1\\nquickshell 1-1\\n")
         self.assertIn("systemctl --user restart dms.service", self.calls(), r.stdout + r.stderr)
-        self.assertIn("updated: dux-shell", r.stdout)
+        self.assertNotIn("dms.service restarted", r.stdout)   # said only when it fails (2026-12-24, user)
 
     def test_restart_any_listed_unit_whose_package_changed(self):
         self.mock("sudo", '"$@"')
