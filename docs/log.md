@@ -403,3 +403,7 @@ packages, ai-tools, TODO: `llm-wiki` in both viridjan app sets; a missing repo o
 engine: the ones in use (docker, network, sound, keyring) are not offered, they wait for a log out or reboot.
 
 engine: units restarted because their packages changed are silent too, unless one fails.
+
+## [2026-12-24] ingest | repo menu marks (user)
+
+menu: only this PC's repos that are not cloned yet start marked.

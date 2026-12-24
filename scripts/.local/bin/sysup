@@ -7035,9 +7035,9 @@ _menu_setup() {
     printf '%s\n' "${ids//$'\n'/,}"
 }
 
-# Repo picker: this PC's [[repo]] entries + the account's repos (sysup.py repos), current
-# selection pre-marked. Saves the marks as [select] repos and every listed
-# repo as repos_seen (anything added later starts marked); fails on Esc.
+# Repo picker: this PC's [[repo]] entries + the account's repos (sysup.py repos). A mark means "clone it":
+# this PC's repos that are not cloned start marked, the rest does not (2026-12-24, user). Saves the marks plus the
+# chosen ones already cloned (k) as [select] repos, every shown repo as repos_seen; fails on Esc.
 # Unmarking never deletes a clone.
 _menu_repos() {
     local rows input marks keys seen
@@ -7053,6 +7053,7 @@ _menu_repos() {
     # Pre-mark: line numbers (fzf pos) of rows sysup.py marked x.
     marks=$(awk -F'\t' "$_MENU_POS"' $3 == "x" { printf "pos(%d)+toggle+", n }' <<< "$rows")
     keys=$(_menu_pick "Save" "[ -n {3} ] && echo {3}" --ansi --bind="load:${marks}first" <<< "$input") || return 1
+    keys+=$'\n'$(awk -F'\t' '$3 == "k" { print $1 }' <<< "$rows")
     seen=$(awk -F'\t' '$1 != "" { print $1 }' <<< "$rows")
     # shellcheck disable=SC2086 # one owner/name or [[repo]] name per word
     _py select-repos $keys --seen $seen

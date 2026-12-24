@@ -924,7 +924,7 @@ class RepoMenuTests(Tmp):
             (self.dots / f).write_text((self.dots / f).read_text().replace(old, url))
         self.repo = S.load_repo(self.dots)
         self.home = self.root / "Projects"
-        (self.home / "old").mkdir(parents=True)
+        (self.home / "old/.git").mkdir(parents=True)
         self.listing = [("Me/dots", "my dots"), ("Me/new", "fresh"), ("Me/old", "")]
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
         self.cfg_path.write_text('apps = "full"\n')
@@ -937,10 +937,10 @@ class RepoMenuTests(Tmp):
         out = S.repo_rows(self.repo, cfg, self.listing if listing is None else listing, home=self.home)
         return [r.split("\t") for r in out]
 
-    def test_default_marks_projects_toml_and_cloned_account_repos(self):
+    def test_only_uncloned_repos_of_the_lists_start_ticked(self):   # 2026-12-24, user
         rows = self.rows()
         self.assertEqual([(r[0], r[2]) for r in rows],
-                         [("sysup", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", "x")])  # Me/dots deduped
+                         [("sysup", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", "k")])  # Me/dots deduped; k: unticked, kept
         self.assertEqual(rows[2][1], "github: Me")
         self.assertEqual(rows[2][3:], ["", "new", "fresh"])   # status, name, description (2026-12-24, user)
         self.assertEqual(rows[3][3:], ["cloned", "old", ""])
@@ -995,18 +995,21 @@ class RepoMenuTests(Tmp):
         r = self.cli("repos", PATH="")   # no gh: the account row only says why
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [l.split("\t") for l in r.stdout.splitlines()]
-        self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "this PC's lists"], [("sysup", "x"), ("app", "x")])
+        self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "this PC's lists"], [("sysup", "k"), ("app", "x")])   # sysup is cloned
 
-    def test_saved_selection_drives_marks(self):
-        self.assertEqual([r[2] for r in self.rows(sel=["app", "Me/new"])], [" ", "x", "x", " "])
+    def test_a_save_keeps_only_cloned_repos_chosen_before(self):
+        (self.home / "app/.git").mkdir(parents=True)
+        (self.home / "sysup").mkdir()   # a plain folder is not a clone
+        self.assertEqual([r[2] for r in self.rows(sel=["app", "Me/new"])], ["x", "k", " ", " "])
+        self.assertEqual([r[2] for r in self.rows(sel=["Me/old"])], ["x", " ", " ", "k"])
 
-    def test_repos_added_after_save_start_ticked(self):
+    def test_listed_repos_added_after_save_are_cloned(self):
         cfg = S.load_local(self.cfg_path)
         cfg["github"] = "Me"
         cfg["select"].update(repos=["sysup"], repos_seen=["sysup", "Me/old"])  # app + Me/new are new
         rows = S.repo_rows(self.repo, cfg, self.listing, home=self.home)
         self.assertEqual([(r.split("\t")[0], r.split("\t")[2]) for r in rows],
-                         [("sysup", "x"), ("app", "x"), ("Me/new", "x"), ("Me/old", " ")])
+                         [("sysup", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", " ")])
         out = self.root / "plan"
         S.write_plan(self.repo, cfg, out, repos_selected=["sysup"], repos_seen=["sysup", "Me/old"])
         self.assertEqual((out / "projects.list").read_text().split(),

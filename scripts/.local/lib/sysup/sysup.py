@@ -1072,28 +1072,31 @@ def gh_repos(account: str) -> list:
 
 
 def repo_rows(repo: Repo, cfg: dict, listing, home: Path | None = None) -> list:
-    """TSV rows key, group, mark (x/blank), status (cloned/blank), name, GitHub's description.
+    """TSV rows key, group, mark, status (cloned/blank), name, GitHub's description. Marks (2026-12-24, user):
+    x = starts ticked, in this PC's lists and not cloned yet; k = cloned and chosen: starts unticked, a save keeps it.
     listing = gh_repos() result or a ConfigError (shown as one unselectable row)."""
     home = home or Path.home() / "Projects"
     sel, seen = cfg["select"].get("repos"), cfg["select"].get("repos_seen")
-    def new(key):  # added since the last save: ticked
-        return seen is not None and key not in seen
+    def is_cloned(name):   # a plain folder of that name is no clone
+        return (home / name / ".git").exists()
+    def kept(key, name, default):   # chosen before (or never saved: default; or added since the last save)
+        chosen = default if sel is None else key in sel or seen is not None and key not in seen
+        return "k" if is_cloned(name) and chosen else " "
     def columns(name, desc):
-        return "\t".join(("cloned" if (home / name).is_dir() else "", name, " ".join(desc.split())))
+        return "\t".join(("cloned" if is_cloned(name) else "", name, " ".join(desc.split())))
     def on_github(p):   # owner/name, lowercase
         m = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", p["url"])
         return m[1].lower() if m else ""
     about = {} if isinstance(listing, ConfigError) else {nwo.lower(): desc for nwo, desc in listing}
     mine = listed_repos(repo, cfg)
-    rows = [("\t".join((p["name"], "this PC's lists", "x" if sel is None or p["name"] in sel or new(p["name"]) else " ",
-                        columns(p["name"], about.get(on_github(p), "")))))
-            for p in mine]
+    rows = ["\t".join((p["name"], "this PC's lists", kept(p["name"], p["name"], True) if is_cloned(p["name"]) else "x",
+                       columns(p["name"], about.get(on_github(p), "")))) for p in mine]
     acct = f"github: {github_account(cfg) or '?'}"
     if isinstance(listing, ConfigError):
         return rows + ["\t".join(("", acct, " ", "", f"(not listed: {listing})", ""))]
     listed = {on_github(p) for p in mine}
-    return rows + ["\t".join((nwo, acct, "x" if nwo in (sel or []) or new(nwo) or sel is None and (home / nwo.split("/", 1)[1]).is_dir() else " ", columns(nwo.split("/", 1)[1], desc)))
-                   for nwo, desc in listing if nwo.lower() not in listed]
+    return rows + ["\t".join((nwo, acct, kept(nwo, name, True), columns(name, desc)))
+                   for nwo, desc in listing if nwo.lower() not in listed for name in [nwo.split("/", 1)[1]]]
 
 
 def select_repos(repo: Repo, keys, seen=None) -> None:

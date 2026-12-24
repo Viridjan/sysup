@@ -1680,15 +1680,15 @@ class ReviewFollowupTests(FixtureCase):
         self._menu_fzf()
         self.env.update(KEYS="repos", PICK="Me/new dots", HDR="1")
         py = ('_py() { [ "$1" != setup ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
-              "printf 'dots\\tlists\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
+              "printf 'dots\\tlists\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\nhere\\tlists\\tk\\tcloned\\there\\n'; return 0; }\n"
               '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n')
         r = self.shell(py + '_menu\necho MENU_RETURNED')
         self.assertIn("MENU_RETURNED", r.stdout, r.stderr)
         calls = Path(self.env["CALLS"]).read_text().splitlines()
         self.assertEqual([c for c in calls if not c.startswith(("fzf ", "py first-run"))],
-                         ["py repos", "py select-repos Me/new dots --seen dots Me/new", "run --actions repos"])
+                         ["py repos", "py select-repos Me/new dots here --seen dots Me/new here", "run --actions repos"])
         fzf = next(c for c in calls if "--multi" in c)
-        self.assertIn("load:pos(3)+toggle+first", fzf)  # RUN, header, dots (pre-marked)
+        self.assertIn("load:pos(3)+toggle+first", fzf)  # RUN, header, dots (pre-marked); the cloned one is not, but stays chosen
 
     def test_menu_repos_escape_saves_nothing(self):
         self._menu_fzf()
