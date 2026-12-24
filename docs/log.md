@@ -345,3 +345,7 @@ menu, setup, README: Bitwarden login and YubiKey PIN are gone; the Profile scree
 ## [2026-12-24] ingest | menu descriptions are plain text (user)
 
 menu: no bullets; a new line only for an unrelated sentence.
+
+## [2026-12-24] ingest | repo list columns (user)
+
+menu: status, name and description of each repo.

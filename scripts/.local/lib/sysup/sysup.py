@@ -30,7 +30,7 @@ Commands:
   once-done ID...                     stamp one-time actions done today
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
-  repos                               repo menu rows (TSV: key group mark label)
+  repos                               repo menu rows (TSV: key group mark status name description)
   select-repos KEY... [--seen KEY...] save the repos to clone (projects.toml names, owner/name);
                                       --seen = every repo shown, so later additions start ticked
 """
@@ -1076,24 +1076,27 @@ def gh_repos(account: str) -> list:
 
 
 def repo_rows(repo: Repo, cfg: dict, listing, home: Path | None = None) -> list:
-    """TSV rows key, group, mark (x/blank), label. listing = gh_repos() result or a
-    ConfigError (shown as one unselectable row)."""
+    """TSV rows key, group, mark (x/blank), status (cloned/blank), name, GitHub's description.
+    listing = gh_repos() result or a ConfigError (shown as one unselectable row)."""
     home = home or Path.home() / "Projects"
     sel, seen = cfg["select"].get("repos"), cfg["select"].get("repos_seen")
     def new(key):  # added since the last save: ticked
         return seen is not None and key not in seen
-    def label(name, desc):
-        return f"{name}{'  (cloned)' if (home / name).is_dir() else ''}{'  — ' + desc if desc else ''}"
+    def columns(name, desc):
+        return "\t".join(("cloned" if (home / name).is_dir() else "", name, " ".join(desc.split())))
+    def on_github(p):   # owner/name, lowercase
+        m = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", p["url"])
+        return m[1].lower() if m else ""
+    about = {} if isinstance(listing, ConfigError) else {nwo.lower(): desc for nwo, desc in listing}
     dflt = default_repos(repo, cfg)
     rows = [("\t".join((p["name"], "projects.toml", "x" if p["name"] in (sel or []) or (sel is None or new(p["name"])) and p["name"] in dflt else " ",
-                        label(p["name"], p.get("build") and "builds" or ""))))
+                        columns(p["name"], about.get(on_github(p), "")))))
             for p in repo.projects]
     acct = f"github: {github_account(cfg) or '?'}"
     if isinstance(listing, ConfigError):
-        return rows + ["\t".join(("", acct, " ", f"(not listed: {listing})"))]
-    listed = {m[1].lower() for p in repo.projects
-              if (m := re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", p["url"]))}
-    return rows + ["\t".join((nwo, acct, "x" if nwo in (sel or []) or new(nwo) or sel is None and (home / nwo.split("/", 1)[1]).is_dir() else " ", label(nwo.split("/", 1)[1], desc)))
+        return rows + ["\t".join(("", acct, " ", "", f"(not listed: {listing})", ""))]
+    listed = {on_github(p) for p in repo.projects}
+    return rows + ["\t".join((nwo, acct, "x" if nwo in (sel or []) or new(nwo) or sel is None and (home / nwo.split("/", 1)[1]).is_dir() else " ", columns(nwo.split("/", 1)[1], desc)))
                    for nwo, desc in listing if nwo.lower() not in listed]
 
 

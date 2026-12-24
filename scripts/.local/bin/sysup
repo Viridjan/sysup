@@ -6893,9 +6893,14 @@ _menu_setup() {
 _menu_repos() {
     local rows input marks keys seen
     rows=$(_py repos) || return 1
-    input=$(awk -F'\t' 'NR == 1 { printf "RUN\t▶ Save and clone marked\t\n" }
-            $2 != g { g = $2; printf "\t── %s ──\t\n", g }
-            { printf "%s\t   %s\t%s\n", $1, $4, $1 }' <<< "$rows")
+    # Columns: status, name, GitHub's description (2026-12-24, user).
+    input=$(awk -F'\t' '{ row[NR] = $0; if ($1 != "" && length($5) > w) w = length($5) }
+            END { print "RUN\t▶ Save and clone marked\t"
+                  for (i = 1; i <= NR; i++) {
+                      split(row[i], c, "\t")
+                      if (c[2] != g) { g = c[2]; printf "\t── %s ──\t\n", g }
+                      printf "%s\t   %-6s  %-" w "s  %s\t%s\n", c[1], c[4], c[5], c[6], c[1]
+                  } }' <<< "$rows")
     # Pre-mark: line numbers (fzf pos) of rows sysup.py marked x.
     marks=$(awk -F'\t' "$_MENU_POS"' $3 == "x" { printf "pos(%d)+toggle+", n }' <<< "$rows")
     keys=$(_menu_pick "Save" "[ -n {3} ] && echo {3}" --bind="load:${marks}first" <<< "$input") || return 1

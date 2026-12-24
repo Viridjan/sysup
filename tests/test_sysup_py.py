@@ -910,7 +910,7 @@ class RepoMenuTests(Tmp):
         self.repo = S.load_repo(self.dots)
         self.home = self.root / "Projects"
         (self.home / "old").mkdir(parents=True)
-        self.listing = [("Me/dots", ""), ("Me/new", "fresh"), ("Me/old", "")]
+        self.listing = [("Me/dots", "my dots"), ("Me/new", "fresh"), ("Me/old", "")]
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
         self.cfg_path.write_text('features = ["all-repos"]\n')  # desktop/surface: every projects.toml repo
 
@@ -927,8 +927,9 @@ class RepoMenuTests(Tmp):
         self.assertEqual([(r[0], r[2]) for r in rows],
                          [("sysup", "x"), ("app", "x"), ("Me/new", " "), ("Me/old", "x")])  # Me/dots deduped
         self.assertEqual(rows[2][1], "github: Me")
-        self.assertEqual(rows[2][3], "new  — fresh")
-        self.assertEqual(rows[3][3], "old  (cloned)")
+        self.assertEqual(rows[2][3:], ["", "new", "fresh"])   # status, name, description (2026-12-24, user)
+        self.assertEqual(rows[3][3:], ["cloned", "old", ""])
+        self.assertEqual(rows[0][5], "my dots")   # projects.toml entries too
 
     def test_restart_tables_become_the_restart_list(self):
         self.repo.packages["restart"] = {"user": {"a.service": ["p1"]}}
@@ -1013,7 +1014,7 @@ class RepoMenuTests(Tmp):
     def test_listing_error_is_one_unselectable_row(self):
         rows = self.rows(listing=S.ConfigError("gh down"))
         self.assertEqual(rows[-1][:2], ["", "github: Me"])
-        self.assertIn("gh down", rows[-1][3])
+        self.assertIn("gh down", rows[-1][4])
 
     def test_select_repos_validates_and_saves(self):
         r = self.cli("select-repos", "sysup", "Me/new", "Me/new")
