@@ -24,7 +24,6 @@ except `Mod+.` (expel, to undo a drag-and-drop stack). Helpers from
 [awesome-niri](https://github.com/niri-wm/awesome-niri), installed via
 `system.toml` and started in `config.kdl`:
 
-- **nirinit** — saves the window layout every 5 min and restores it at login; apps the autostart already opens are in `dotsets/viridjan/nirinit/` skip list.
 - **iio-niri** (Surface) — rotates the screen with the accelerometer.
 
 Where new apps open (`launcher-ws`, started in `config.kdl`):

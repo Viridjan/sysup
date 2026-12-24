@@ -26,9 +26,6 @@ install = [
     "dux-search",  # dsearch
     "xdotool",
     "xorg-xwininfo",
-
-    # niri helpers (from awesome-niri; started in config.kdl)
-    "nirinit",  # save/restore window layout (skip list: dotset nirinit)
 ]
 
 [systemd]

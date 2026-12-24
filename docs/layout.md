@@ -41,7 +41,6 @@ sysup/
       nicotine/       → ~/.config/nicotine/  (nicotine+; notification popups off. `.gitattributes` clean filter
                         .githooks/nicotine-clean blanks `passw` + drops [statistics] on commit — the live file
                         keeps both; registered by deploy_dotfiles. A pull that changes it blanks the local password)
-      nirinit/        → ~/.config/nirinit/  (skip list: apps the niri autostart already opens)
       torbrowser/     → Tor Browser profile user.js only (prefs.js churns; stowed --no-folding, and only once
                         ~/.local/share/torbrowser/tbb exists: a folded link would download Tor Browser into the repo).
                         Sets file-picker 0 (2026-12-12: the portal picker → Nautilus 51.2 SEGV'd on every Save)

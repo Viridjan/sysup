@@ -573,7 +573,7 @@ STOW_FEATURE = {"cave": "ollama-model"}
 # flatpak, npm, uv, Claude plugin or VSCodium extension (2026-12-22, user). No entry = every PC.
 STOW_APP = {"brave": "brave-origin-bin", "vesktop": "vesktop-bin", "VSCodium": "vscodium", "nicotine": "nicotine+",
             "torbrowser": "torbrowser-launcher", "kitty": "kitty", "fastfetch": "fastfetch", "claude": "claude-code",
-            "micro": "micro", "nirinit": "nirinit", "caveman": "caveman", "dms": "dux-shell", "fish": "fish",
+            "micro": "micro", "caveman": "caveman", "dms": "dux-shell", "fish": "fish",
             "paru": "paru"}
 # Stowed even when [select] dotfiles leaves it out: sysup's own user units (2026-12-22, user).
 STOW_ALWAYS = {"systemd-user"}

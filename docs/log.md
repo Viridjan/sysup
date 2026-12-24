@@ -419,3 +419,7 @@ apps: no way to turn zooming off in WhatSie; Ctrl+0 resets it.
 ## [2026-12-24] ingest | desktop widgets: equal gaps (user)
 
 dms: 4 px from the bar too (offset 44).
+
+## [2026-12-24] ingest | nirinit removed (user)
+
+niri, desktop, layout: windows left open at logout no longer reopen; only the autostart apps do.

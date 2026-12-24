@@ -37,14 +37,14 @@ Related: [dms](dms.md), [kde](kde.md), [desktop](desktop.md).
 
 ## Files and helpers
 
-**IPC helpers (2026-10-28, from awesome-niri):** `config.kdl` starts
-`nirinit` (niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
+**IPC helpers (2026-10-28, from awesome-niri):** no window-session
+helper runs: only the `[autostart]` apps open at login (nirinit, which reopened the windows left open at logout, dropped
+2026-12-24, user; niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
 2026-10-31 at user request). No vertical stacking: niri_tilemod (auto-stack) was
 dropped and the `consume-or-expel` binds removed; `Mod+Period` still expels. Surface
 also runs `iio-niri listen --monitor eDP-1`. Screencast uses the GNOME portal picker
 (niri-autoselect-portal dropped 2026-11-10: it closed Vesktop streams); `Mod+Ctrl+S` /
-`Mod+Ctrl+Shift+S` set niri's dynamic cast target, a picker entry. nirinit 0.1.x relaunches
-saved windows by app_id; add autostarted apps to its skip list.
+`Mod+Ctrl+Shift+S` set niri's dynamic cast target, a picker entry.
 
 ```
 niri/.config/niri/
