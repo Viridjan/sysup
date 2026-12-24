@@ -1,0 +1,2 @@
+# Python caches: crosses-zmk imports keymap-widget through ~/.local/bin, and the copies on both sides made stow stop (2026-12-24).
+__pycache__

@@ -203,3 +203,5 @@ cd ~/Projects/sysup && stow --no-folding --restow -t ~ scripts
 mv -n -- "$T"/* ~/.local/bin/ && rmdir "$T"
 EOF
 ```
+- **`scripts/.stow-local-ignore` skips `__pycache__` (2026-12-24):** Python writes one next to a script that another program imports (crosses-zmk imports
+  `keymap-widget`), in the repo and in `~/.local/bin`; stow stopped on the two copies and linked nothing.

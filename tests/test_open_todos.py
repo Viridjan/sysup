@@ -1,6 +1,7 @@
 """Claude's session-start hook and the osb launcher."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -48,6 +49,18 @@ class SessionTests(unittest.TestCase):
             (b / "osb").write_text(f'#!/bin/sh\necho {v} "$@"\n')
             (b / "osb").chmod(0o755)
         self.assertEqual(run().stdout, "0.24.1 x\n")
+
+    @unittest.skipUnless(shutil.which("stow"), "no stow")
+    def test_python_caches_do_not_stop_stow(self):
+        pkg = self.home / "repo/scripts"
+        for d in (pkg, self.home):
+            (d / ".local/bin/__pycache__").mkdir(parents=True)
+            (d / ".local/bin/__pycache__/x.pyc").write_text("x")
+        (pkg / ".local/bin/tool").write_text("x")
+        shutil.copy(ROOT / "scripts/.stow-local-ignore", pkg)
+        subprocess.run(["stow", "--restow", "--no-folding", "-t", str(self.home), "scripts"], cwd=self.home / "repo",
+                       env=self.env, check=True, capture_output=True)
+        self.assertTrue((self.home / ".local/bin/tool").is_symlink())
 
 
 if __name__ == "__main__":
