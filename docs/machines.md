@@ -21,7 +21,7 @@ Related: [setup](setup.md), [config](config.md), [engine](engine.md), [troublesh
   `$HOME/Projects/sysup/scripts/.local/bin/sysup`. Open: with LTS and a ready-made NVIDIA module it needs `linux-cachyos-lts-nvidia-open`.
 - **Surface.** Its repo had no `linux-surface-lts` on 2026-12-05, so it runs mainline `linux-surface`. Upstreams: [history](history.md#upstreams-to-look-at-again).
 - **P40S keyboard** (X.Tips, STM32F072): firmware repos live only on GitHub (`Viridjan/p40-qmk`, never compiled; `Viridjan/P40S-Keyboard`, archived, with ready-made Vial
-  files for recovery). It stays on QMK (user, 2026-11-25); don't add the repos to `projects.toml`. The vendor sells on Xianyu; upstream: github.com/X-Tips/QMK-Keyboard.
+  files for recovery). It stays on QMK (user, 2026-11-25); don't add the repos to the lists. The vendor sells on Xianyu; upstream: github.com/X-Tips/QMK-Keyboard.
 
 ## Graphical login
 

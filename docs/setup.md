@@ -16,7 +16,7 @@ What the first run does, the one-time personal steps, optional extras, KDE and f
   so niri and Plasma are the only sessions
 - replaces live config files that clash with the repo (old ones kept in
   `~/.local/state/dots/stow-replaced-<time>/`)
-- clones every `projects.toml` repo with the app sets `viridjan` and `viridjan_light`, only `sysup` elsewhere
+- clones the repositories in this PC's lists (`[[repo]]` in `system.toml` and the app set)
 - sets up Claude Code plugins
 
 ## Personal setup (after the script)

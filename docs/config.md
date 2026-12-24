@@ -80,7 +80,6 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
   there are not touched or reported; `check_local_changes` is a note; Dotfiles save/push are skipped,
   `no-secure-boot` (plancia, 2026-12-08: Secure Boot stays off — `check_firmware` drops dbx/KEK/db/UEFI CA
   updates, `check_secureboot_certs` skips),
-  `all-repos` (viridjan, viridjan_light: every projects.toml repo),
   `nvidia` (plancia; every install/--update runs `_nvidia_setup`: the niri VRAM profile + `sudo chwd -a -f` while
   mkinitcpio still has `kms` and no `10-chwd-kms.conf` drop-in, then warns "reboot needed" (2026-12-08); also the one-time
   `nvidia-niri` action — niri wiki's GLVidHeapReuseRatio=0 app profile in

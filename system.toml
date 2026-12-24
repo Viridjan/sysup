@@ -348,3 +348,10 @@ paths = [
     "~/.local/share/icons/hicolor/scalable/apps/io.github.conava.DuxPlayer.svg",
     "~/.local/share/licenses/dux-player",
 ]
+
+# Git repositories cloned into ~/Projects (2026-12-24, user: in these lists, no projects.toml). Here: every PC; the
+# others are in the app sets. Optional `build`: run in the repo by install and --update after a fast-forward pull,
+# only when HEAD changed (skipped while the tree has local changes). Optional `deps`: its build tools.
+[[repo]]
+name = "sysup"
+url = "git@github.com:Viridjan/sysup.git"

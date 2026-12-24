@@ -22,12 +22,12 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   entry — dated entries = machine set up before the stamp existed), bare `sysup` in a terminal runs it
   instead of the menu (checked before the menu/help branch); Setup resumes it only while
   pending;
-  repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: projects.toml entries + the `github`
+  repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: this PC's `[[repo]]` entries + the `github`
   account's non-archived repos (`gh repo list`), columns green tick (cloned), name, GitHub's description (2026-12-24, user; none there = left empty, never a guess), current `[select] repos` pre-marked (fzf `load:pos(N)+toggle`;
-  no selection = all of projects.toml + already-cloned account repos); Save → `sysup.py select-repos`
+  no selection = all listed ones + already-cloned account repos); Save → `sysup.py select-repos`
   (account repos stored as `owner/name`, `write_plan` turns them into `git@github.com:owner/name.git`)
   then `--actions repos` (`clone_projects`). Save also stores every listed repo as `[select] repos_seen`:
-  a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
+  a repo not in it (added to the lists or the account later) starts marked, and a new `[[repo]]`
   entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
   (`_menu_profile`, dividers Software lists / GitHub + reports / Fingerprint, 2026-12-24, user): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).

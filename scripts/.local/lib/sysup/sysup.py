@@ -31,7 +31,7 @@ Commands:
   once-skip ID                        mark a one-time action skipped
   account [NAME]                      print (or set) the GitHub account the repo menu lists
   repos                               repo menu rows (TSV: key group mark status name description)
-  select-repos KEY... [--seen KEY...] save the repos to clone (projects.toml names, owner/name);
+  select-repos KEY... [--seen KEY...] save the repos to clone (names in the lists, owner/name);
                                       --seen = every repo shown, so later additions start ticked
 """
 import copy
@@ -152,7 +152,6 @@ class Repo:
     profiles: dict = field(default_factory=dict)   # machines
     apps: dict = field(default_factory=dict)       # app sets
     desktops: dict = field(default_factory=dict)
-    projects: list = field(default_factory=list)
     dotsets: list = field(default_factory=list)
 
     def stow_pkgs(self, dotset, profile=None):
@@ -178,7 +177,6 @@ def load_repo(dots: Path = DOTS) -> Repo:
         profiles=load("profiles"),
         apps=load("apps"),
         desktops=load("desktops"),
-        projects=_toml(dots / "projects.toml").get("repo", []),
         dotsets=sorted(p.name for p in sets.iterdir() if p.is_dir()) if sets.is_dir() else [],
     )
 
@@ -467,19 +465,15 @@ def report_url(repo: Repo, cfg: dict) -> str:
     return cfg["report"].get("url", repo.packages.get("report", {}).get("ntfy", ""))
 
 
-def default_repos(repo: Repo, cfg: dict) -> set:
-    """projects.toml names cloned without a repo-menu choice: all with feature all-repos
-    (app sets viridjan, viridjan_light), else only sysup."""
-    names = {p["name"] for p in repo.projects}
-    return names if "all-repos" in features(repo, cfg) else names & {"sysup"}
+def listed_repos(repo: Repo, cfg: dict) -> list:
+    """[[repo]] entries of every layer, one per name (the later layer wins): cloned without a repo-menu choice."""
+    return list({p["name"]: p for layer in layers(repo, cfg) for p in layer.get("repo", [])}.values())
 
 
 def selected_projects(repo: Repo, cfg: dict, repos_selected, repos_seen) -> tuple:
-    # projects.toml entries added after the last repo-menu save (not in seen) count as selected.
-    dflt = default_repos(repo, cfg)
-    projects = [p for p in repo.projects if repos_selected is None and p["name"] in dflt
-                or p["name"] in (repos_selected or [])
-                or repos_seen is not None and p["name"] not in repos_seen and p["name"] in dflt]
+    # [[repo]] entries added after the last repo-menu save (not in seen) count as selected.
+    projects = [p for p in listed_repos(repo, cfg) if repos_selected is None or p["name"] in repos_selected
+                or repos_seen is not None and p["name"] not in repos_seen]
     picked = [(s.split("/", 1)[1], GH_URL.format(s)) for s in repos_selected or [] if "/" in s]
     repo_entries = [(p["name"], p["url"]) for p in projects] + picked
     clone_destinations = {}
@@ -619,7 +613,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if base(p) in stow_selected or base(p) in STOW_ALWAYS]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
-    # Build tools of the projects cloned here (projects.toml `deps`): only PCs that build them get them,
+    # Build tools of the projects cloned here ([[repo]] `deps`): only PCs that build them get them,
     # even when the app review marked one to remove (cmake, 2026-12-15).
     deps = _deps(projects)
     drop = set(cfg["declined"]["paru"]) | set(r["paru_skip"])
@@ -1045,8 +1039,8 @@ def status_lines(repo: Repo, cfg: dict, once: bool = True) -> list:
 
 
 # ─── Repo menu ───────────────────────────────────────────
-# Choices: projects.toml entries (by name) + repos of one GitHub account (by
-# owner/name), saved as [select] repos. Missing selection = all of projects.toml.
+# Choices: [[repo]] entries of this PC's lists (by name) + repos of one GitHub account (by
+# owner/name), saved as [select] repos. Missing selection = all listed ones.
 
 GH_URL = "git@github.com:{}.git"
 _ACCOUNT = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
@@ -1088,28 +1082,29 @@ def repo_rows(repo: Repo, cfg: dict, listing, home: Path | None = None) -> list:
         m = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", p["url"])
         return m[1].lower() if m else ""
     about = {} if isinstance(listing, ConfigError) else {nwo.lower(): desc for nwo, desc in listing}
-    dflt = default_repos(repo, cfg)
-    rows = [("\t".join((p["name"], "projects.toml", "x" if p["name"] in (sel or []) or (sel is None or new(p["name"])) and p["name"] in dflt else " ",
+    mine = listed_repos(repo, cfg)
+    rows = [("\t".join((p["name"], "this PC's lists", "x" if sel is None or p["name"] in sel or new(p["name"]) else " ",
                         columns(p["name"], about.get(on_github(p), "")))))
-            for p in repo.projects]
+            for p in mine]
     acct = f"github: {github_account(cfg) or '?'}"
     if isinstance(listing, ConfigError):
         return rows + ["\t".join(("", acct, " ", "", f"(not listed: {listing})", ""))]
-    listed = {on_github(p) for p in repo.projects}
+    listed = {on_github(p) for p in mine}
     return rows + ["\t".join((nwo, acct, "x" if nwo in (sel or []) or new(nwo) or sel is None and (home / nwo.split("/", 1)[1]).is_dir() else " ", columns(nwo.split("/", 1)[1], desc)))
                    for nwo, desc in listing if nwo.lower() not in listed]
 
 
 def select_repos(repo: Repo, keys, seen=None) -> None:
-    names = {p["name"] for p in repo.projects}
+    resolved = effective(repo, persist=False)
+    names = {p["name"] for p in listed_repos(repo, resolved)}
     bad = [k for k in [*keys, *(seen or [])] if k not in names and not _OWNER_NAME.fullmatch(k)]
     if bad:
-        raise ConfigError(f"not a projects.toml name or owner/name: {' '.join(bad)}")
+        raise ConfigError(f"not a listed repo or owner/name: {' '.join(bad)}")
     cfg = load_local()
     cfg["select"]["repos"] = list(dict.fromkeys(keys))
     if seen is not None:
         cfg["select"]["repos_seen"] = list(dict.fromkeys([*seen, *keys]))
-    selected_projects(repo, effective(repo, persist=False), cfg["select"]["repos"],
+    selected_projects(repo, resolved, cfg["select"]["repos"],
                       cfg["select"].get("repos_seen"))
     save_local(cfg)
 
@@ -1436,7 +1431,7 @@ def main(argv) -> int:
         print(github_account(cfg))
         return 0
     if cmd == "repos" and not args:
-        # Resolved config: the default marks come from the app set's features (all-repos).
+        # Resolved config: the listed repos depend on this PC's app set.
         repo = load_repo()
         cfg = effective(repo, persist=False)
         acct = github_account(cfg)

@@ -2,9 +2,8 @@
 description = "Everything: office, graphics, LaTeX, development, local AI, VR, Windows VM"
 # Dotfile set (dotsets/<name>/) that goes with it; each PC may pick another.
 dotset = "viridjan"
-# Switches read by sysup (_has_feature): ollama-model = local AI, windows-vm = Windows 11 VM,
-# all-repos = clone every projects.toml repo.
-features = ["ollama-model", "windows-vm", "all-repos"]
+# Switches read by sysup (_has_feature): ollama-model = local AI, windows-vm = Windows 11 VM.
+features = ["ollama-model", "windows-vm"]
 
 # A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
 [paru]
@@ -263,3 +262,32 @@ compose = ["rag"]
 # Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
 # which no list installs: Plancia reported the missing group).
 add = ["docker"]
+
+# Repositories cloned into ~/Projects (`build` and `deps`: see system.toml).
+[[repo]]
+name = "crosses-zmk"
+url = "git@github.com:Viridjan/crosses-zmk.git"
+
+[[repo]]
+name = "Tournaments"
+url = "git@github.com:Viridjan/Tournaments.git"
+
+[[repo]]
+name = "slides"
+url = "git@github.com:Viridjan/slides.git"
+
+[[repo]]
+name = "handbook"
+url = "git@github.com:Viridjan/handbook.git"
+
+[[repo]]
+name = "second_brain"
+url = "git@github.com:Viridjan/second-brain.git"
+
+[[repo]]
+name = "economy_of_fun"
+url = "git@github.com:Viridjan/economy_of_fun.git"
+
+[[repo]]
+name = "bethe-knight"
+url = "git@github.com:Viridjan/bethe-knight.git"

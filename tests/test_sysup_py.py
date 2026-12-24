@@ -26,20 +26,20 @@ def fixture_repo(root: Path) -> Path:
     (d / "system.toml").write_text(
         '[paru]\ninstall = ["fish", "git", "steam"]\nremove = ["wine"]\nhold = ["vectorcraft"]\npin = ["extra/go"]\nskip = ["git"]\n'
         '[flatpak]\ninstall = ["com.spotify.Client"]\nremove = ["org.old.App"]\n'
-        '[systemd]\nenable = ["cups", "bluetooth"]\nuser = ["mpd"]\n[npm]\ninstall = ["@x/dsh"]\n[uv]\ninstall = ["graphifyy"]\n[codium]\ninstall = ["James-Yu.latex-workshop"]\n[ufw]\nallow = ["2234/tcp"]\n')
+        '[systemd]\nenable = ["cups", "bluetooth"]\nuser = ["mpd"]\n[npm]\ninstall = ["@x/dsh"]\n[uv]\ninstall = ["graphifyy"]\n[codium]\ninstall = ["James-Yu.latex-workshop"]\n[ufw]\nallow = ["2234/tcp"]\n'
+        '[[repo]]\nname = "sysup"\nurl = "git@x:dots.git"\n')
     (d / "profiles/desktop.toml").write_text(
-        'description = "Tower"\nhostname = "desktop"\napps = "full"\nfeatures = ["amd-gpu-tuning", "all-repos"]\n'
+        'description = "Tower"\nhostname = "desktop"\napps = "full"\nfeatures = ["amd-gpu-tuning"]\n'
         '[paru]\ninstall = ["vulkan-radeon", "fish"]\n[systemd]\nenable = ["ollama", "cups"]\n[ufw]\nallow = ["from 192.168.1.0/24 to any port 22", "2234/tcp"]\n')
     (d / "profiles/surface.toml").write_text(
         'description = "Tablet"\nhostname = "surface"\napps = "light"\nfeatures = ["linux-surface"]\n')
     (d / "apps").mkdir()
-    (d / "apps/full.toml").write_text('description = "All"\ndotset = "mine"\n')
+    (d / "apps/full.toml").write_text('description = "All"\ndotset = "mine"\n'
+                                      '[[repo]]\nname = "app"\nurl = "git@x:app.git"\nbuild = "make install"\n')
     (d / "apps/light.toml").write_text('description = "Some"\ndotset = "mine"\n[paru]\ninstall = ["vlc"]\n[evaluator]\nkeep = ["vlc"]\n')
     (d / "desktops").mkdir()
     (d / "desktops/niri.toml").write_text('description = "Tiling"\n[paru]\ninstall = []\n')
     (d / "desktops/kde.toml").write_text('description = "Plasma"\nfeatures = ["kde"]\n[paru]\ninstall = ["plasma-meta"]\n')
-    (d / "projects.toml").write_text('[[repo]]\nname = "sysup"\nurl = "git@x:dots.git"\n'
-                                     '[[repo]]\nname = "app"\nurl = "git@x:app.git"\nbuild = "make install"\n')
     for p in ("alacritty", "fish", "desktop", "surface"):
         (d / "dotsets/mine" / p).mkdir(parents=True)
     return d
@@ -119,7 +119,7 @@ class ConfigTests(Tmp):
         self.assertEqual(repo.dotsets, ["mine"])
         self.assertEqual(repo.stow_pkgs("mine"), ["alacritty", "fish"])
         self.assertEqual(repo.stow_pkgs("none"), [])
-        self.assertEqual(repo.projects[0]["name"], "sysup")
+        self.assertEqual(repo.packages["repo"][0]["name"], "sysup")
         self.assertEqual(repo.packages["paru"]["hold"], ["vectorcraft"])
 
 
@@ -129,7 +129,7 @@ class ResolveTests(Tmp):
         super().setUp()
         self.repo = S.load_repo(self.dots)
         self.cfg = S.load_local(self.cfg_path)
-        self.cfg.update(profile="desktop", dotset="mine")
+        self.cfg.update(profile="desktop", apps="full", dotset="mine")
 
     def test_repo_plus_profile_minus_skip_deduped(self):
         r = S.resolve(self.repo, self.cfg)
@@ -165,7 +165,7 @@ class ResolveTests(Tmp):
             r = S.resolve(self.repo, self.cfg)
             self.assertLessEqual({"fish", "vulkan-radeon", "vlc"}, set(r["paru_install"]))
             self.assertEqual(("plasma-meta" in r["paru_install"], "kde" in S.features(self.repo, self.cfg)), (want, want))
-        self.assertEqual(S.features(self.repo, self.cfg), ["kde", "amd-gpu-tuning", "all-repos", "mine"])
+        self.assertEqual(S.features(self.repo, self.cfg), ["kde", "amd-gpu-tuning", "mine"])
         self.assertEqual(S.layered(self.repo, self.cfg, "evaluator", "keep"), ["vlc"])
 
     def test_lists_add_up_from_the_base_to_the_wishes(self):
@@ -277,7 +277,7 @@ class ResolveTests(Tmp):
                 S.review_save([["ghost", "remove"]], explicit)
 
     def test_features(self):
-        self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning", "all-repos"])
+        self.assertEqual(S.features(self.repo, self.cfg), ["amd-gpu-tuning"])
 
 
 
@@ -299,7 +299,7 @@ class ResolveTests(Tmp):
                          "2234/tcp\nfrom 192.168.1.0/24 to any port 22\n")
         env = subprocess.run(["bash", "-c", f'source "{out}/env"; echo "$SYSUP_PROFILE|$SYSUP_DOTSET|$SYSUP_DOTSET_DIR|$SYSUP_FEATURES"'],
                              capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning all-repos")
+        self.assertEqual(env, f"desktop|mine|{self.dots}/dotsets/mine|amd-gpu-tuning")
 
     def test_kde_wallpaper_later_layer_wins(self):
         self.repo.packages["kde"] = {"wallpaper": "base.svg"}
@@ -387,7 +387,7 @@ class ResolveTests(Tmp):
         self.assertEqual(rows, ["paru\tgimp", "flatpak\torg.x.App"])
 
     def test_project_deps_follow_the_clone(self):
-        app = next(p for p in self.repo.projects if p["name"] == "app")
+        app = self.repo.apps["full"]["repo"][0]
         app["deps"] = ["cmake", "fish", "gone"]
         self.cfg["paru"]["remove"] = ["gone"]  # a build tool wins over the app review's remove
         out = self.root / "plan"
@@ -401,16 +401,24 @@ class ResolveTests(Tmp):
              patch.object(S, "effective", return_value=self.cfg):
             self.assertEqual(S.project_deps(self.repo), {"cmake", "fish", "gone"})
 
-    def test_without_all_repos_only_sysup_is_cloned(self):
-        self.repo.profiles["desktop"]["features"] = ["amd-gpu-tuning"]
+    def test_each_list_brings_its_repos(self):
+        self.cfg["apps"] = "light"   # no [[repo]] there: only system.toml's (2026-12-24, user)
         out = self.root / "plan"
-        S.write_plan(self.repo, self.cfg, out)
-        self.assertEqual((out / "projects.list").read_text().split(), ["sysup", "git@x:dots.git"])
+        plan = lambda **kw: S.write_plan(self.repo, self.cfg, out, **kw) or (out / "projects.list").read_text().split()
+        self.assertEqual(plan(), ["sysup", "git@x:dots.git"])
         self.assertEqual((out / "project-builds.list").read_text(), "")
-        S.write_plan(self.repo, self.cfg, out, repos_selected=["sysup"], repos_seen=["sysup"])
-        self.assertEqual((out / "projects.list").read_text().split(), ["sysup", "git@x:dots.git"])  # new app not auto-picked
-        S.write_plan(self.repo, self.cfg, out, repos_selected=["app"])
-        self.assertEqual((out / "projects.list").read_text().split(), ["app", "git@x:app.git"])  # menu choice wins
+        self.assertEqual(plan(repos_selected=["sysup", "app"]), ["sysup", "git@x:dots.git"])  # left the lists: ignored
+        self.cfg["apps"] = "full"
+        self.assertEqual(plan(repos_selected=["sysup"], repos_seen=["sysup", "app"]), ["sysup", "git@x:dots.git"])
+        self.assertEqual(plan(repos_selected=["sysup"], repos_seen=["sysup"])[2:], ["app", "git@x:app.git"])  # new one
+
+    def test_repo_lists_have_no_duplicates_and_no_projects_file(self):
+        repo = S.load_repo(ROOT)
+        self.assertFalse((ROOT / "projects.toml").exists())
+        for apps in repo.apps:
+            names = [p["name"] for l in (repo.packages, repo.apps[apps]) for p in l.get("repo", [])]
+            self.assertEqual(len(names), len(set(names)), apps)
+            self.assertIn("sysup", names)
 
     def test_write_plan_selections(self):
         out = self.root / "plan"
@@ -904,15 +912,15 @@ class CommandTests(Tmp):
 class RepoMenuTests(Tmp):
     def setUp(self):
         super().setUp()
-        (self.dots / "projects.toml").write_text(
-            '[[repo]]\nname = "sysup"\nurl = "git@github.com:Me/dots.git"\n'
-            '[[repo]]\nname = "app"\nurl = "https://github.com/Other/app.git"\nbuild = "make"\n')
+        for f, old, url in (("system.toml", "git@x:dots.git", "git@github.com:Me/dots.git"),
+                            ("apps/full.toml", "git@x:app.git", "https://github.com/Other/app.git")):
+            (self.dots / f).write_text((self.dots / f).read_text().replace(old, url))
         self.repo = S.load_repo(self.dots)
         self.home = self.root / "Projects"
         (self.home / "old").mkdir(parents=True)
         self.listing = [("Me/dots", "my dots"), ("Me/new", "fresh"), ("Me/old", "")]
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
-        self.cfg_path.write_text('features = ["all-repos"]\n')  # desktop/surface: every projects.toml repo
+        self.cfg_path.write_text('apps = "full"\n')
 
     def rows(self, sel=None, listing=None):
         cfg = S.load_local(self.cfg_path)
@@ -929,7 +937,7 @@ class RepoMenuTests(Tmp):
         self.assertEqual(rows[2][1], "github: Me")
         self.assertEqual(rows[2][3:], ["", "new", "fresh"])   # status, name, description (2026-12-24, user)
         self.assertEqual(rows[3][3:], ["cloned", "old", ""])
-        self.assertEqual(rows[0][5], "my dots")   # projects.toml entries too
+        self.assertEqual(rows[0][5], "my dots")   # listed repos too
 
     def test_restart_tables_become_the_restart_list(self):
         self.repo.packages["restart"] = {"user": {"a.service": ["p1"]}}
@@ -974,13 +982,13 @@ class RepoMenuTests(Tmp):
             S.write_plan(self.repo, S.load_local(self.cfg_path) | {"profile": "desktop", "apps": "full"}, out)
 
     def test_repos_command_marks_from_the_resolved_layers(self):
-        # all-repos comes from the machine/app set, not the local file: the menu marked only sysup (2026-12-15).
-        (self.dots / "apps/light.toml").write_text('description = "Some"\nfeatures = ["all-repos"]\n')
+        # The app set may come from the machine, not the local file: the menu marked only sysup (2026-12-15).
+        (self.dots / "apps/light.toml").write_text((self.dots / "apps/full.toml").read_text())
         self.cfg_path.write_text('profile = "surface"\n')   # app set unset: the machine suggests light
         r = self.cli("repos", PATH="")   # no gh: the account row only says why
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [l.split("\t") for l in r.stdout.splitlines()]
-        self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "projects.toml"], [("sysup", "x"), ("app", "x")])
+        self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "this PC's lists"], [("sysup", "x"), ("app", "x")])
 
     def test_saved_selection_drives_marks(self):
         self.assertEqual([r[2] for r in self.rows(sel=["app", "Me/new"])], [" ", "x", "x", " "])

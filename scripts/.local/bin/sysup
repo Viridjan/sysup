@@ -4330,7 +4330,7 @@ update_ollama() {
     [[ " ${_RESULT_STATES[*]:$start} " == *" fail "* ]] || _mark_done ollama-models
 }
 
-# projects.toml `build`: pull each repo (fast-forward only) and rerun its build
+# [[repo]] `build`: pull each repo (fast-forward only) and rerun its build
 # when HEAD moved since the last successful build. A repo with local changes is
 # being worked on, so it is neither pulled nor rebuilt.
 update_projects() {
@@ -6886,7 +6886,7 @@ _menu_setup() {
     printf '%s\n' "${ids//$'\n'/,}"
 }
 
-# Repo picker: projects.toml + the account's repos (sysup.py repos), current
+# Repo picker: this PC's [[repo]] entries + the account's repos (sysup.py repos), current
 # selection pre-marked. Saves the marks as [select] repos and every listed
 # repo as repos_seen (anything added later starts marked); fails on Esc.
 # Unmarking never deletes a clone.
@@ -6905,7 +6905,7 @@ _menu_repos() {
     marks=$(awk -F'\t' "$_MENU_POS"' $3 == "x" { printf "pos(%d)+toggle+", n }' <<< "$rows")
     keys=$(_menu_pick "Save" "[ -n {3} ] && echo {3}" --ansi --bind="load:${marks}first" <<< "$input") || return 1
     seen=$(awk -F'\t' '$1 != "" { print $1 }' <<< "$rows")
-    # shellcheck disable=SC2086 # one owner/name or projects.toml name per word
+    # shellcheck disable=SC2086 # one owner/name or [[repo]] name per word
     _py select-repos $keys --seen $seen
 }
 

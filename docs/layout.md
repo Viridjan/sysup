@@ -8,11 +8,10 @@ Related: [stow](stow.md), [config](config.md), [packages](packages.md).
 
 ```
 sysup/
-  system.toml   ← every PC: base, snapshots, security, sysup tools; [paru] install/keep/hold/pin/skip
+  system.toml   ← every PC: base, snapshots, security, sysup tools, `[[repo]]`; [paru] install/keep/hold/pin/skip
   profiles/       ← one TOML per machine, hardware only: description, hostname match, suggested app set (`apps`), features, kernels/drivers/firmware
-  apps/           ← app sets (complete lists, user preference): viridjan, viridjan_light, plancia; description, dotset, features, login apps
+  apps/           ← app sets (complete lists, user preference): viridjan, viridjan_light, plancia; description, dotset, features, login apps, `[[repo]]` name/url cloned into ~/Projects by the repos action (first run includes it, after ssh-key)
   desktops/       ← niri.toml, kde.toml: packages, services and features of each desktop
-  projects.toml   ← [[repo]] name/url cloned into ~/Projects by the repos action (first run includes it, after ssh-key)
   build-times.tsv ← unused since 2026-12-21 (times are per PC now, [packages](packages.md)); deleted once every PC has updated (TODO.md)
   dotsets/
     viridjan/     ← my dotfile set; every subdir is a stow package except profile-named dirs:

@@ -83,8 +83,7 @@ Upkeep, in the same commit as the change it describes:
 
 ```
 system.toml        every PC            desktops/   niri.toml, kde.toml
-profiles/          one TOML per machine (hardware)     apps/   app sets (wishes); lists add up in this order
-projects.toml      repos cloned into ~/Projects
+profiles/          one TOML per machine (hardware)     apps/   app sets (wishes); lists add up in this order; `[[repo]]` = repos cloned into ~/Projects
 dotsets/<name>/    dotfile set: each subdir is a stow package, except dirs named after a profile (niri machine files)
 scripts/           ~/.local/bin + ~/.local/lib/sysup; always stowed --no-folding from the repo root
 windows/ rag/      Docker Compose projects, not stow packages

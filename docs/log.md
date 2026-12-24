@@ -353,3 +353,7 @@ menu: status, name and description of each repo.
 ## [2026-12-24] ingest | no guessed repo descriptions (user)
 
 menu: a repo without a description on GitHub shows none.
+
+## [2026-12-24] ingest | repositories live in the app sets (user)
+
+config, layout, menu, packages, setup, sysup: `projects.toml` and `all-repos` are gone; `[[repo]]` is in `system.toml` (sysup) and the app sets. `webapp_detective` and `Plancia_menu` left the lists, `economy_of_fun` and `bethe-knight` joined.

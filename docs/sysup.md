@@ -29,9 +29,9 @@ list of every one-time step, under System, Apps and Accounts + keys headers, wit
 marks the whole category, or unmarks it when all of it is marked. r or the Run row starts the selection, as in every list.
 Questions at the end of a run count down 15 seconds: no answer skips that question and the ones after it. The app review list counts down too: no key in 15 seconds closes it, nothing saved.
 **Repos** lists
-`projects.toml` plus your GitHub account's non-archived repos; your last choice is
-pre-marked and repos added since then start marked. Without a choice, the app sets
-`viridjan` and `viridjan_light` (feature `all-repos`) clone every `projects.toml` repo, other machines only `sysup`. Save stores the marks for this
+the repositories in this PC's lists plus your GitHub account's non-archived repos; your last choice is
+pre-marked and repos added since then start marked. Without a choice, every
+repository in this PC's lists (`[[repo]]` in `system.toml` and the app set) is cloned. Save stores the marks for this
 machine and clones the missing ones (`sysup --actions repos`; every `--update` does too, so
 unmark a repo before deleting its clone); unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop), the fingerprint (enroll, reset, delete) and the GitHub account (default: the
 `gh` login); a change takes effect with the next **Upgrade + install**. Esc goes back; a run
@@ -251,7 +251,7 @@ A dotset package with an `etc/` folder is linked into `/` (with sudo).
 `[paru].pin` takes `repo/name` entries (e.g. `extra/go`): that package is always
 installed and upgraded from that repo, even when another repo has a newer build.
 
-Software built from a git repo: give its `projects.toml` entry a `build` command. Install and
+Software built from a git repo: give its `[[repo]]` entry (`system.toml` or an app set) a `build` command. Install and
 `sysup --update` pull it (fast-forward only) and rerun the build when the
 commit changed; a repo with uncommitted changes is skipped. Example:
 
@@ -262,7 +262,7 @@ url = "https://github.com/me/my-app.git"
 build = "git submodule update --init --recursive && make build && make install PREFIX=\"$HOME/.local\""
 ```
 
-The tools a build needs go in the entry's `deps` in `projects.toml`: they are installed on every PC that
+The tools a build needs go in the entry's `deps`: they are installed on every PC that
 clones the repo, even if the app review marked one to remove.
 
 | Package | What it stows |

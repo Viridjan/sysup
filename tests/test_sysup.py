@@ -1650,7 +1650,7 @@ class ReviewFollowupTests(FixtureCase):
         self._menu_fzf()
         self.env.update(KEYS="repos", PICK="Me/new dots", HDR="1")
         py = ('_py() { [ "$1" != setup ] || return 1; printf "py %s\\n" "$*" >> "$CALLS"; [ "$1" = repos ] && '
-              "printf 'dots\\tprojects.toml\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
+              "printf 'dots\\tlists\\tx\\tdots\\nMe/new\\tgithub: Me\\t \\tnew\\n'; return 0; }\n"
               '_menu_run() { printf "run %s\\n" "${*:2}" >> "$CALLS"; }\n')
         r = self.shell(py + '_menu\necho MENU_RETURNED')
         self.assertIn("MENU_RETURNED", r.stdout, r.stderr)
@@ -3225,7 +3225,7 @@ install_all
 
 
 class ProjectBuildTests(FixtureCase):
-    """projects.toml `build`: pull fast-forward, rebuild only when HEAD moved."""
+    """[[repo]] `build`: pull fast-forward, rebuild only when HEAD moved."""
 
     def setUp(self):
         super().setUp()
