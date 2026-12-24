@@ -23,7 +23,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   instead of the menu (checked before the menu/help branch); Setup resumes it only while
   pending;
   repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: projects.toml entries + the `github`
-  account's non-archived repos (`gh repo list`), columns status, name, GitHub's description (2026-12-24, user), current `[select] repos` pre-marked (fzf `load:pos(N)+toggle`;
+  account's non-archived repos (`gh repo list`), columns status, name, GitHub's description (2026-12-24, user; none there = left empty, never a guess), current `[select] repos` pre-marked (fzf `load:pos(N)+toggle`;
   no selection = all of projects.toml + already-cloned account repos); Save → `sysup.py select-repos`
   (account repos stored as `owner/name`, `write_plan` turns them into `git@github.com:owner/name.git`)
   then `--actions repos` (`clone_projects`). Save also stores every listed repo as `[select] repos_seen`:

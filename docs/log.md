@@ -349,3 +349,7 @@ menu: no bullets; a new line only for an unrelated sentence.
 ## [2026-12-24] ingest | repo list columns (user)
 
 menu: status, name and description of each repo.
+
+## [2026-12-24] ingest | no guessed repo descriptions (user)
+
+menu: a repo without a description on GitHub shows none.
