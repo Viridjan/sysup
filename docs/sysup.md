@@ -30,7 +30,8 @@ marks the whole category, or unmarks it when all of it is marked. r or the Run r
 Questions at the end of a run count down 30 seconds: no answer skips that question and the ones after it. The app review list counts down too: no key in 30 seconds closes it, nothing saved.
 **Repos** lists
 the repositories in this PC's lists plus your GitHub account's non-archived repos (✓ = cloned). A mark means "clone it": the repositories in this PC's lists (`[[repo]]` in
-`system.toml` and the app set) that are not cloned yet start marked, the rest does not. Save clones the marked ones
+`system.toml` and the app set) that are not cloned yet start marked, the rest does not. Enter or Space on a
+category marks all of it, as in the one-time actions. Save clones the marked ones
 (`sysup --actions repos`) and remembers the choice; cloned ones stay chosen. Every `--update` clones chosen ones that
 are missing: to get rid of one, delete its folder, then open **Repos**, unmark it and save;
 unmarking never deletes a clone. **Profile** has the three choices of this PC (machine, apps, desktop), the fingerprint (enroll, reset, delete) and the GitHub account (default: the

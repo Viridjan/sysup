@@ -23,15 +23,16 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   instead of the menu (checked before the menu/help branch); Setup resumes it only while
   pending;
   repos (`_menu_repos`, 2026-11-26) = `sysup.py repos`: this PC's `[[repo]]` entries + the `github`
-  account's non-archived repos (`gh repo list`), columns green tick (cloned), name, GitHub's description (2026-12-24, user; none there = left empty, never a guess), a mark means "clone it": this PC's `[[repo]]` entries that are not cloned start marked, everything else unmarked (2026-12-24, user; fzf
-  `load:pos(N)+toggle`; a folder without `.git` is not a clone). Save → `sysup.py select-repos` with the marks plus the cloned repos chosen before (`k` rows), so they stay chosen
+  account's non-archived repos (`gh repo list`), columns green tick (cloned), name, GitHub's description (2026-12-24, user; none there = left empty, never a guess), a mark means "clone it": this PC's `[[repo]]` entries that are not cloned start marked, everything else unmarked (2026-12-24, user; a folder without `.git` is not a clone). Save → `sysup.py select-repos` with the marks plus the cloned repos chosen before (`k` rows), so they stay chosen
   (account repos stored as `owner/name`, `write_plan` turns them into `git@github.com:owner/name.git`)
   then `--actions repos` (`clone_projects`). Save also stores every listed repo as `[select] repos_seen`:
   a `[[repo]]`
   entry not in it (added later) is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
   (`_menu_profile`, dividers Software lists / GitHub + reports / Fingerprint, 2026-12-24, user): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
-  Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
+  One-time actions, Repos and Remove unlisted are one list, `_menu_pick` (2026-12-24, user: the same everywhere): rows `ID, display, preview, x = starts marked`,
+  an empty ID is a category. Enter/Space/Tab on a category marks all of it, or unmarks it when all of it is marked (`_MENU_GROUP_KEY`); Enter on ▶ or r runs, Space never does.
+  The main menu's rows stay independent.
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
   2026-11-10). Status waits for a keypress, then back. Sub-screens: q/Esc = back.

@@ -1482,28 +1482,28 @@ class ReviewFollowupTests(FixtureCase):
         self.assertIn("--cycle", first)
         self.assertIn("a:print(ALL)+accept", first)
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
-        # Only the rows, not the RUN row or a header: "" or "@CATEGORY" (2026-12-23, user).
-        self.shell(r'''_menu_pick Save true <<< $'RUN\tr\t\n\t-- g --\t\na\tA\t\n@S\t-- S --\t\nselect\tB\t' || true''')
+        # Only the rows, not the RUN row or a category (2026-12-23, user).
+        self.shell(r'''_menu_pick true <<< $'RUN\tr\t\n\t-- g --\t\na\tA\t\n\t-- S --\t\nselect\tB\t' || true''')
         self.assertIn('a:transform:[ "$FZF_SELECT_COUNT" -ge 2 ] && echo deselect-all || echo "pos(3)+select+pos(5)+select+pos($FZF_POS)"',
-                      Path(self.env["CALLS"]).read_text().splitlines()[-1])
+                      Path(self.env["CALLS"]).read_text())
 
     def test_space_ticks_in_every_picker(self):
         # 2026-12-18, user: Space ticks like Enter; in the main menu it never runs or opens a screen.
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
         self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu || true")
-        self.shell('_menu_pick Save true <<< "" || true')
+        self.shell('_menu_pick true <<< "" || true')
         calls = [l for l in Path(self.env["CALLS"]).read_text().splitlines() if l.startswith("fzf ")]
         self.assertIn("space:transform(case {1} in run|profile|setup|repos) ;; *) echo accept ;; esac)", calls[0])
-        self.assertIn("space:toggle+down", calls[1])
+        self.assertIn("space:transform:case {1} in\n  RUN)", Path(self.env["CALLS"]).read_text())
 
     def test_r_runs_in_every_picker(self):
         # 2026-12-21, user: r = run everywhere, uninstall and save pickers too.
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; exit 130')
         self.shell(self.MENU_PY + "_first_run_pending() { return 1; }\n_menu || true")
-        self.shell('_menu_pick Run true <<< "" || true; _menu_pick Save true <<< "" || true; _menu_pick "Uninstall marked" true <<< "" || true')
-        calls = [l for l in Path(self.env["CALLS"]).read_text().splitlines() if l.startswith("fzf ")]
+        self.shell('_menu_pick true <<< "" || true')
+        calls = Path(self.env["CALLS"]).read_text().split("fzf --no-input")[1:]
         with_r = ["--bind=r:pos(1)+accept" in c and "r: run" in c for c in calls]
-        self.assertEqual(with_r, [True] * 4, calls)
+        self.assertEqual(with_r, [True] * 2, calls)
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
@@ -1551,14 +1551,24 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_category_header_marks_or_unmarks_its_steps(self):
         # fzf fills the placeholders quoted; a category is unmarked only when all of it is marked.
-        def key(cur, selected, members="'3:a 4:b'"):
+        def key(cur, selected, members="'3:a 4:b'", pressed="enter"):
             src = self.shell('printf %s "$_MENU_GROUP_KEY"').stdout
             src = src.replace("{1}", cur).replace("{+1}", selected).replace("{4}", members)
-            return subprocess.run(["bash", "-c", src], capture_output=True, text=True).stdout.strip()
+            return subprocess.run(["bash", "-c", src], env={**os.environ, "FZF_KEY": pressed}, capture_output=True, text=True).stdout.strip()
         self.assertEqual(key("'@System'", "'a' 'b' 'c'"), "pos(3)+deselect+pos(4)+deselect+pos(2)")
         self.assertEqual(key("'@System'", "'a' 'c'"), "pos(3)+select+pos(4)+select+pos(2)")
         self.assertEqual(key("'a'", "'a'"), "toggle+down")
         self.assertEqual(key("'RUN'", "'a'"), "accept")
+        self.assertEqual(key("'RUN'", "'a'", pressed="space"), "")        # Space never runs, as in the main menu
+        self.assertEqual(key("'@9'", "'a'", members="''"), "")            # a category without rows
+
+    def test_every_list_gets_the_category_key(self):
+        # 2026-12-24, user: repos and uninstall like the one-time actions. The rows reach fzf with their category's members.
+        self.mock("fzf", 'cat > "$CALLS.in"; exit 130')
+        self.shell("_menu_pick true <<< $'RUN\\tr\\t\\n\\t-- g --\\t\\na\\tA\\t\\tx\\nb\\tB\\t\\n\\t-- h --\\t\\nc\\tC\\t' || true")
+        self.assertEqual([l.split("\t") for l in Path(self.env["CALLS"] + ".in").read_text().splitlines()],
+                         [["RUN", "r", "", ""], ["@2", "-- g --", "", "3:a 4:b"], ["a", "A", "", "x"], ["b", "B", "", ""],
+                          ["@5", "-- h --", "", "6:c"], ["c", "C", "", ""]])
 
     def test_setup_row_counts_open_steps(self):
         r = self.shell("_first_run_pending() { return 1; }; "
@@ -1688,7 +1698,7 @@ class ReviewFollowupTests(FixtureCase):
         self.assertEqual([c for c in calls if not c.startswith(("fzf ", "py first-run"))],
                          ["py repos", "py select-repos Me/new dots here --seen dots Me/new here", "run --actions repos"])
         fzf = next(c for c in calls if "--multi" in c)
-        self.assertIn("load:pos(3)+toggle+first", fzf)  # RUN, header, dots (pre-marked); the cloned one is not, but stays chosen
+        self.assertIn("load:pos(3)+select+first", fzf)  # RUN, header, dots (pre-marked); the cloned one is not, but stays chosen
 
     def test_menu_repos_escape_saves_nothing(self):
         self._menu_fzf()
@@ -2774,8 +2784,8 @@ class StowRepoWinsTests(FixtureCase):
 class PruneUnlistedTests(FixtureCase):
     def test_nothing_premarked_marked_uninstalled_unmarked_left_alone(self):
         # fzf mock: fails if anything is pre-marked, then the user marks the apps group.
-        self.mock("fzf", 'case "$*" in *toggle+first*|*load:pos*) exit 9;; esac; '
-                  'awk -F"\\t" \'$1 == "" { g++ } g == 1 && $1 != "" { print }\'')
+        self.mock("fzf", 'case "$*" in *load:pos*) exit 9;; esac; '
+                  'awk -F"\\t" \'$1 ~ /^@/ { g++; next } g == 1 { print }\'')
         self.mock("flatpak", 'printf "%s\\n" "flatpak $*" >> "$CALLS"')
         r = self.shell(
             # No second question (2026-12-21, user): a _confirm would answer no here.

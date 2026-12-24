@@ -407,3 +407,7 @@ engine: units restarted because their packages changed are silent too, unless on
 ## [2026-12-24] ingest | repo menu marks (user)
 
 menu: only this PC's repos that are not cloned yet start marked.
+
+## [2026-12-24] ingest | one picker for all lists (user)
+
+menu, sysup: categories mark all their rows in Repos and Remove unlisted too.
