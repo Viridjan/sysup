@@ -228,7 +228,7 @@ _can_ask() { $INTERACTIVE && _fix_tty; }
 # Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip). A countdown runs until the first
 # key: no answer in _ASK_SECS = empty answer, and the questions after it are skipped too (nobody there,
 # 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
-_ASK_SECS=15; _ASK_GONE=false   # 15 s (2026-12-22, user; was 30)
+_ASK_SECS=30; _ASK_GONE=false   # 30 s (2026-12-24, user; was 15)
 _ask() {
     local r="" c="" rc left=$_ASK_SECS tw col nl=""
     FIX_REPLY=""

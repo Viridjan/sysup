@@ -65,7 +65,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 - **App sources (2026-12-24, user):** `sysup --check --app-sources` (menu: under System check, off by default) → `report_app_sources`: installed AUR packages
   that the pacman repos or Flathub have too, and flatpaks the repos have. It compares names (without `-bin`/`-git`) and shows both versions.
   At the end of the run a table opens without a question first (`_fix_sources`, 2026-12-24, user): one row per app, a column per version
-  (installed, pacman, Flathub), ● = chosen, everything starts on installed, no key in 15 s closes it. Move installs the new one, removes the old one, then renames it in the lists
+  (installed, pacman, Flathub), ● = chosen, everything starts on installed, no key in 30 s closes it. Move installs the new one, removes the old one, then renames it in the lists
   (`sysup.py move-app`; this PC's own added and keep marks too). A chosen move is done even when it is a downgrade or the package is on the
   skip list (2026-12-24, user); protected packages are not offered. The pacman ones install in one transaction, failed ones again alone. The Report has a `move:NAME` row for each, and names the list files to commit. Settings don't move along to or from a Flatpak. PCs with follow-repo only get the list.
 - **Lynis** runs only on request: `sysup --actions lynis`. No application firewall ([history](history.md#tried-or-proposed-and-turned-down)).
@@ -91,7 +91,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); it has the questions' countdown (`_ASK_SECS`, 15 s, 2026-12-22,
+  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); it has the questions' countdown (`_ASK_SECS`, 30 s since 2026-12-24,
   user): the header counts down until the first key (arrows, page keys, r/k/h), at 0 `_review_timer` closes it through
   fzf's socket (`--listen`), nothing saved, the later questions skipped; the apps kept when it opens are hidden, h shows/hides them in the same list;
   the unlisted apps of the run are in it too, first, "new" (2026-12-22, user: one list instead of two): k = keep and stop

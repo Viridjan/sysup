@@ -377,3 +377,7 @@ working-rules: every list of several items on screen is a table.
 ## [2026-12-24] ingest | logins are never copied (user)
 
 apps, TODO: WhatSie is linked again by hand.
+
+## [2026-12-24] ingest | 30 s countdowns (user)
+
+sysup, audit, menu: `_ASK_SECS` 15 → 30, for the questions, the app review and the App sources table.
