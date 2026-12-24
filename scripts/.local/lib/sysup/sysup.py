@@ -118,14 +118,12 @@ ACTIONS = {
     "fingerprint": ("accounts", "enroll fingerprint", "Needs a fingerprint reader."),
     "fingerprint-delete": ("accounts", "delete fingerprint", "Deletes the saved ones."),
     "fingerprint-reset": ("accounts", "reset fingerprint", "Deletes the saved ones, then adds a new one."),
-    "bitwarden": ("accounts", "log in to Bitwarden", "Opens Bitwarden if nobody is logged in."),
-    "yubikey-pin": ("accounts", "set YubiKey FIDO PIN", "Needs the key plugged in."),
     "surface-secureboot": ("accounts", "enroll linux-surface Secure Boot key", "Lets the Surface kernel start with Secure Boot on."),
 }
 # One-time setup actions, stamped in [once].
 ONCE = ["services", "snapper", "automount", "optimize", "keyboard", "greeter", "keyring-pam",
         "nvidia-niri", "install-scripts", "fish", "claude", "caveman-code", "dms-plugins", "ollama",
-        "vms", "git-identity", "github-login", "ssh-key", "fingerprint", "bitwarden", "yubikey-pin", "surface-secureboot"]
+        "vms", "git-identity", "github-login", "ssh-key", "fingerprint", "surface-secureboot"]
 # Offered only when this PC has every feature (or desktop) named.
 ONCE_FEATURE = {"nvidia-niri": "nvidia niri", "ollama": "ollama-model", "vms": "windows-vm", "surface-secureboot": "linux-surface",
                 # The DMS greeter and shell run on niri; KDE alone has its own.

@@ -30,7 +30,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
   entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
-  (`_menu_profile`): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
+  (`_menu_profile`, dividers This PC / GitHub + reports / Fingerprint, 2026-12-24, user): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
   Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,
@@ -53,8 +53,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   `sysup.py once-done`, which stamps the one-time ones in `[once]`.
 - **One-time actions** (`sysup --status`): `git-identity` (only if unset; defaults Viridjan / noreply),
   `github-login` (2026-12-18, user: asks once, `gh auth login --web --git-protocol ssh --scopes admin:public_key` + `gh auth setup-git`; skipped with `no-dev-logins`), `ssh-key` (ssh-keygen if missing, `gh ssh-key add` if not on GitHub),
-  `fingerprint`, `bitwarden` (logged in = `global_account_activeAccountId` in
-  `~/.config/Bitwarden/data.json`; else opens the app), `yubikey-pin`,
+  `fingerprint` (Bitwarden login and YubiKey PIN removed 2026-12-24, user: nothing needs them; GitHub stays, `ssh-key` and pushes use it),
   `surface-secureboot` (feature `linux-surface`; only with Secure Boot on:
   installs `linux-surface-secureboot-mok`). Each is ok when already done, and
   warns (so it is not stamped) when it needs a terminal or a device. The DMS

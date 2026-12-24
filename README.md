@@ -46,7 +46,7 @@ only if missing (with a full upgrade, never a partial one). Safe to re-run.
 ### When it's done
 
 - Reboot, then log in at the greeter.
-- `sysup --status` lists the one-time actions still open (SSH key, fingerprint, Bitwarden…).
+- `sysup --status` lists the one-time actions still open (SSH key, fingerprint…).
 - If GitHub access needs manual setup, finish that step and resume setup or select **Repos**.
 - To push this repo, switch it to SSH:
   `git -C ~/Projects/sysup remote set-url origin git@github.com:Viridjan/sysup.git`.

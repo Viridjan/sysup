@@ -3621,37 +3621,6 @@ reset_fingerprint() {
     fprintd-enroll && ok "fingerprint enrolled" || _failw fingerprint-reset "fprintd-enroll failed"
 }
 
-setup_bitwarden() {
-    command -v bitwarden-desktop &>/dev/null || { ok "Bitwarden not installed — nothing to do"; return 0; }
-    local data="$HOME/.config/Bitwarden/data.json"
-    if jq -e '.global_account_activeAccountId | select(. != null and . != false and . != "" and . != 0)' \
-            "$data" >/dev/null 2>&1; then
-        ok "Bitwarden: logged in"
-        return 0
-    fi
-    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
-        ( _drop_lock; setsid -f bitwarden-desktop >/dev/null 2>&1 ) || true
-        warn "Bitwarden opened — log in there; this step is marked done once you have"
-    else
-        warn "Bitwarden: not logged in — open the app (or browser extension) and log in"
-    fi
-}
-
-setup_yubikey_pin() {
-    command -v ykman &>/dev/null || { ok "ykman not installed — nothing to do"; return 0; }
-    local out
-    out=$(ykman fido info 2>&1 || true)
-    if [[ "$out" == *"PIN:"* && "$out" != *"Not set"* && "$out" != *"not set"* ]]; then
-        ok "YubiKey FIDO PIN is set"
-    elif [[ "$out" != *"PIN:"* ]]; then
-        warn "no YubiKey found — plug it in and re-run: sysup --actions yubikey-pin"
-    elif $INTERACTIVE; then
-        ykman fido access change-pin && ok "YubiKey PIN set" || _failw yubikey-pin "ykman could not set the PIN"
-    else
-        warn "YubiKey has no FIDO PIN — needs a terminal: sysup --actions yubikey-pin"
-    fi
-}
-
 # linux-surface kernels are signed with the project's key; with Secure Boot on,
 # the firmware needs it enrolled (MOK). The package queues the enrolment and
 # the MOK manager asks for it on the next boot (password: surface).
@@ -5988,7 +5957,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis app-sources cleanup dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis app-sources cleanup dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import
@@ -6204,8 +6173,6 @@ phase_configure() {
     _sel "fingerprint"     && _act fingerprint setup_fingerprint
     _sel "fingerprint-delete" && _act fingerprint-delete delete_fingerprint
     _sel "fingerprint-reset" && _act fingerprint-reset reset_fingerprint
-    _sel "bitwarden"       && _act bitwarden setup_bitwarden
-    _sel "yubikey-pin"     && _act yubikey-pin setup_yubikey_pin
     _sel "surface-secureboot" && _act surface-secureboot setup_surface_secureboot
     # Audit-dependent actions are resolved in bootstrap() from the AUDIT_ACTIONS
     # table (which also enables the audit phase); nothing to set here.
@@ -6939,6 +6906,8 @@ _menu_repos() {
 # Profile screen: status, and the GitHub account the repo list shows. q: back.
 _menu_profile() {
     local acct pick new line machine apps desk rurl
+    # Dividers have no ID: the cursor steps over them, as in _menu_pick (2026-12-24, user).
+    local dn='down+transform([ -z {1} ] && echo down)' up='up+transform([ -z {1} ] && echo up)'
     while :; do
         acct=$(_py account) || acct=""
         rurl=$(_py report-url) || rurl=""
@@ -6946,19 +6915,23 @@ _menu_profile() {
         line=$(_py choices apps) || line="";     apps=$(_menu_current <<< "$line")
         line=$(_py choices desktops) || line=""; desk=$(_menu_current <<< "$line")
         pick=$(printf '%s\t%s\t%s\n' \
+                "" "── This PC ──" "" \
                 machines "Machine: ${machine:-not chosen}" \
-                    "What this PC's hardware needs | Applied by the next Upgrade + install" \
+                    "What this PC's hardware needs" \
                 apps    "Apps: ${apps:-not chosen}" \
-                    "The apps you want | Applied by the next Upgrade + install" \
+                    "The apps you want" \
                 desktops "Desktop: ${desk:-niri}" \
-                    "niri, or niri + KDE Plasma | Applied by the next Upgrade + install" \
+                    "niri, or niri + KDE Plasma" \
+                "" "── GitHub + reports ──" "" \
                 account "GitHub account: ${acct:-none}" "Whose repositories the Repos list shows" \
                 report-url "Report address: ${rurl:-off}" \
                     "Where reports are sent; use the same address on every PC | new: private random address, off: no reports | default: the shared address, which anyone can read" \
+                "" "── Fingerprint ──" "" \
                 fingerprint "Enroll fingerprint" "Adds a fingerprint if none is saved" \
                 fingerprint-reset "Reset fingerprint" "Deletes the saved ones, then adds a new one" \
                 fingerprint-delete "Delete fingerprint" "Deletes the saved ones" \
-            | fzf "${_MENU_ONE[@]}" --height=~18 --header='Enter: choose   q: back') || return 0
+            | fzf "${_MENU_ONE[@]}" --height=~21 --with-shell='bash -c' --bind='start:pos(2)' \
+                --bind="down:$dn,ctrl-j:$dn,ctrl-n:$dn,up:$up,ctrl-k:$up,ctrl-p:$up" --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
             machines) _menu_choice machines choose "$machine" ;;
             apps)     _menu_choice apps choose-apps "$apps" ;;

@@ -32,8 +32,6 @@ entry checks first and does nothing when already done; one that needs you
 | Enroll fingerprint | `fprintd-enroll` if there is a reader and nothing enrolled |
 | Delete fingerprint | deletes your enrolled fingerprints |
 | Reset fingerprint | deletes your enrolled fingerprints, then enrolls again (terminal only) |
-| Log in to Bitwarden | opens the app until it is logged in |
-| Set YubiKey FIDO PIN | `ykman fido access change-pin` if the key has no PIN |
 | Enroll linux-surface Secure Boot key | Surface only, only with Secure Boot on (password `surface` at the next boot) |
 
 **Wi-Fi** by hand: `nmcli --ask device wifi connect

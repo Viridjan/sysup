@@ -763,13 +763,6 @@ print_recap
         r = self.shell('exec {_LOCK_FD}>"$HOME/sysup.lock"\n( _sudo_keepalive "$$" ) || true')
         self.assert_lock_dropped()
 
-    def test_bitwarden_launch_does_not_hold_lock(self):
-        self.mock("bitwarden-desktop", "exit 0")
-        self.mock("setsid", self.FD_DUMP)
-        r = self.shell('exec {_LOCK_FD}>"$HOME/sysup.lock"\nWAYLAND_DISPLAY=w setup_bitwarden')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assert_lock_dropped()
-
     def test_stow_23_conflict_format(self):
         # Ubuntu (CI) ships Stow 2.3, which words the conflict line differently.
         repo = self.fixture_repo()
@@ -1484,13 +1477,15 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_every_single_choice_row_has_a_description(self):
         self.mock("fzf", 'echo "fzf $*" >> "$CALLS"; cat >> "$CALLS.rows"; exit 130')
-        for screen, rows in (("_menu", 13), ("_menu_profile", 8)):
+        for screen, rows in (("_menu", 13), ("_menu_profile", 11)):
             r = self.shell(self.MENU_PY + "_first_run_pending() { return 0; }\n" + screen + " || true")
             out = Path(self.env["CALLS"] + ".rows")
             got = [l.split("\t") for l in out.read_text().splitlines()]
             out.unlink()
             self.assertEqual(len(got), rows, screen + r.stderr)
-            for row in got:
+            self.assertEqual([r[1] for r in got if not r[0]], [] if screen == "_menu" else
+                             ["── This PC ──", "── GitHub + reports ──", "── Fingerprint ──"])   # dividers, 2026-12-24, user
+            for row in (r for r in got if r[0]):
                 self.assertTrue(len(row) == 3 and row[2], row)
                 self.assertLessEqual(len(row[2].split(" | ")), 6, row)     # box height
             if screen == "_menu":
@@ -1845,16 +1840,12 @@ class RunPlanTests(FixtureCase):
 
     def test_personal_steps_without_terminal_warn_instead_of_prompting(self):
         self.mock("fprintd-list", 'echo "Fingerprints for user x on Goodix:"; echo " - #0: right-index-finger"')
-        self.mock("ykman", 'echo "PIN: Not set"')
-        r = self.shell('INTERACTIVE=false; setup_fingerprint; setup_yubikey_pin')
+        r = self.shell('INTERACTIVE=false; setup_fingerprint')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("fingerprint already enrolled", r.stdout)
-        self.assertIn("YubiKey has no FIDO PIN — needs a terminal", r.stdout)
         self.mock("fprintd-list", 'echo "No devices available"')
-        self.mock("ykman", 'echo "PIN: 8 attempt(s) remaining"')
-        r = self.shell('INTERACTIVE=false; setup_fingerprint; setup_yubikey_pin')
+        r = self.shell('INTERACTIVE=false; setup_fingerprint')
         self.assertIn("no fingerprint reader", r.stdout)
-        self.assertIn("FIDO PIN is set", r.stdout)
 
     def test_fingerprint_reset_deletes_then_enrolls(self):
         log = self.home / "fp.log"
@@ -4480,7 +4471,7 @@ _offer_fixes; _offer_app_review''')
         r = self.shell(f'''
 _offer_app_review() {{ :; }}; _warn_to_remove() {{ :; }}; _warn_reboot() {{ :; }}; _can_ask() {{ return 0; }}
 _py() {{ case $1 in
-    setup) printf 'ssh-key\tA\tL\tdone 2026-11-10\td\ngithub-login\tA\tL\tnever run\td\nyubikey-pin\tA\tL\tnever run\td\n' ;;
+    setup) printf 'ssh-key\tA\tL\tdone 2026-11-10\td\ngithub-login\tA\tL\tnever run\td\nfish\tA\tL\tnever run\td\n' ;;
     status) echo "STATUS TABLE $*" ;;
     report-rows) printf 'L\tcheck\t\tSystem check\nO\tgithub-login\tnever run\tLog in to GitHub\nO\tssh-key\tdone 2026-11-10\tCreate SSH key\n' ;;
 esac; }}
