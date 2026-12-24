@@ -2017,24 +2017,13 @@ check_stale_libs() {
 # The Report's table of them (2026-12-24, user: at the end, by type), the least disturbing action first.
 _stale_table() {
     (( ${#_STALE[@]} )) || return 0
-    echo "still running with old libraries:"
-    printf '%s\n' "${_STALE[@]}" | sort -f | awk -F'\t' -v tw="$(_term_w)" '
-        BEGIN {
-            n = split("restart the app\trestart the service\tits next start\tlog out and in\treboot", how, "\t")
-            fmt = "  %-21s%-9s%s\n"; printf fmt, "TO APPLY THE UPDATE", "KIND", "PROGRAMS"
-        }
-        { name = $1; sub(/\.service$/, "", name); kind[$3] = $2 == "app" ? "app" : "service"; c[$3]++; list[$3, c[$3]] = name }
-        END {
-            for (h = 1; h <= n; h++) {
-                a = how[h]; k = kind[a]; line = ""; t = a
-                for (i = 1; i <= c[a]; i++) {
-                    item = list[a, i] (i < c[a] ? "," : "")
-                    if (line != "" && length(line) + length(item) + 33 > tw) { printf fmt, t, k, line; t = k = line = "" }
-                    line = line (line == "" ? "" : " ") item
-                }
-                if (line != "") printf fmt, t, k, line
-            }
-        }'
+    local how names
+    echo "still running with old libraries (${#_STALE[@]}):"
+    for how in "restart the app" "restart the service" "its next start" "log out and in" "reboot"; do
+        mapfile -t names < <(printf '%s\n' "${_STALE[@]}" | awk -F'\t' -v how="$how" '$3 == how { sub(/\.service$/, "", $1); print $1 }' | sort -f)
+        (( ${#names[@]} )) || continue
+        echo -e "    ${YEL}${how} (${#names[@]})${NC}"; _cols "${names[@]}"
+    done
 }
 _fix_restart() {
     local u

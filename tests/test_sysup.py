@@ -4398,11 +4398,11 @@ class MaintenanceCheckTests(FixtureCase):
         said, table, after = r.stdout.split("==\n")
         self.assertIn("4 running program(s) need a restart", said, r.stdout + r.stderr)
         self.assertNotIn("telegram", said)   # the table is in the Report, by type (2026-12-24, user)
-        self.assertEqual([re.split(r"  +", l.strip()) for l in table.splitlines()[1:]],
-                         [["TO APPLY THE UPDATE", "KIND", "PROGRAMS"], ["restart the app", "app", "telegram"],
-                          ["restart the service", "service", "cups"],
-                          ["log out and in", "service", "niri"],   # restarting it ends the session
-                          ["reboot", "service", "greetd"]])
+        self.assertEqual([l.strip() for l in table.splitlines()],
+                         ["still running with old libraries (4):", "restart the app (1)", "telegram",
+                          "restart the service (1)", "cups",
+                          "log out and in (1)", "niri",   # restarting it ends the session
+                          "reboot (1)", "greetd"])
         self.assertNotIn("cups", after); self.assertIn("greetd", after)   # restarted: gone
         self.assertIn("FIX:restart\tsystem:cups.service\n", r.stdout)       # the only one offered
         for name in ("fine", "memfd"):
@@ -4413,10 +4413,10 @@ class MaintenanceCheckTests(FixtureCase):
         r = self.shell(f'''COLUMNS=60; for s in one two; do ( _STALE_RAN=true; _offer_app_review() {{ :; }}
 for i in 1 2 3 4 5 6; do _STALE+=("$s-app$i"$'\\t'app$'\\t'"restart the app"); done; SYSUP_RECAP_FILE="{f}"; print_recap ); done
 _menu_recap "{f}"''')
-        rows = r.stdout.split("PROGRAMS\n")[1].splitlines()
+        rows = r.stdout.split("restart the app (6)\n")[1].splitlines()
         self.assertNotIn("one-app", r.stdout, r.stderr)
         self.assertEqual(r.stdout.count("two-app"), 6)
-        self.assertTrue(rows[1].startswith(" " * 32 + "two-app") and all(len(l) <= 60 for l in rows[:3]), rows)
+        self.assertTrue(rows[1].startswith(" " * 8 + "two-app") and all(len(l) <= 60 for l in rows[:3]), rows)
 
     def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):
         self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down"')
