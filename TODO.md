@@ -2,6 +2,7 @@
 
 ## Surface and Plancia
 
+- [ ] Surface: `sysup --update` clones the Obsidian vault into `~/Projects/llm-wiki` (the private repo exists since 2026-12-24).
 - [ ] Plancia: the git history was replaced (2026-12-21; the Surface updated 2026-12-23): run `sysup --update` in a terminal and accept the forced pull; don't
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
@@ -12,8 +13,6 @@
 
 ## Desktop
 
-- [ ] Obsidian vault for the Surface (2026-12-24, user): create the private repo `llm-wiki`; the steps are in `~/Projects/llm-wiki/TODO.md`. Until then an
-      update warns about it on both PCs.
 - [ ] Settings of the apps whose source moved (2026-12-24, user; all eight are swapped on the desktop):
   - [ ] WhatSie (AUR to Flatpak): link WhatsApp again by hand, then check zoom and spell check
   - [ ] PDFCraft, PhotoCraft, WordCraft, Dux Calendar, Dux Edit, Dux Search (`-bin` to the CachyOS package, same folders): open each
