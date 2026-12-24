@@ -28,7 +28,9 @@ note()    { echo -e "${BBLU}  ->${NC} $*${NC}"; }
 # "task: items": the task green, what it acted on in the normal colour (2026-12-18, user).
 ok()      { local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
 warn()    { echo -e "${BYEL}==> WARNING:${NC} $*${NC}"; WARNINGS+=("$*"); }
-die()     { echo -e "${BRED}==> ERROR:${NC} $*${NC}" >&2; exit 1; }
+_err()    { echo -e "${BRED}==> ERROR:${NC} $*${NC}"; }
+die()     { _err "$@" >&2; exit 1; }
+_q()      { echo -e "${BBLU}::${NC} $*${NC}"; }   # a question, also as the prompt of `read -rp "$(_q "Name:") "`
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
 # section, the recap or the exit (2026-12-18, user: fewer lines).
 _OKL_KEYS=(); declare -A _OKL=()
@@ -38,12 +40,17 @@ _ok_flush() {
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"; _ok_items "$k" "${items[@]}"; done
     _OKL_KEYS=(); _OKL=()
 }
+# The terminal's width (stdout goes to the log tee, so ask the tty); 100 without one.
+_term_w() {
+    local tw=${COLUMNS:-$( { stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true )}
+    [[ $tw =~ ^[1-9][0-9]*$ ]] || tw=100
+    printf '%s' "$tw"
+}
 # _ok_items LABEL ITEM...: one green line when it fits, else the label and the items in columns
 # (2026-12-18, user: 25 stowed packages made one long wrapped line).
 _ok_items() {
     local label=$1 line w=0 i n cols row tw; shift
-    # The terminal's width (stdout goes to the log tee, so ask the tty); 100 without one.
-    tw=${COLUMNS:-$( { stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true )}; [[ $tw =~ ^[0-9]+$ ]] || tw=100
+    tw=$(_term_w)
     (( $# )) || return 0
     line="$label: $(printf '%s, ' "$@")"; line=${line%, }
     if (( ${#line} + 4 <= tw )); then ok "$line"; return 0; fi
@@ -66,12 +73,12 @@ _banner() {
 }
 
 # Prompt yes/no; returns 0 only on y/Y. Usage: _confirm "Question? [y/N]" && ...
-_confirm() { local _r; read -rp "$(echo -e "${BBLU}::${NC} $1${NC} ")" _r; [[ "$_r" =~ ^[Yy]$ ]]; }
+_confirm() { local _r; read -rp "$(_q "$1") " _r; [[ "$_r" =~ ^[Yy]$ ]]; }
 
 # Print infected-package list (red, stderr) and abort. Usage: _die_infected "<header>" "${pkgs[@]}"
 _die_infected() {
     local _hdr="$1"; shift
-    echo -e "${BRED}==> ERROR:${NC} MALWARE GATE: $_hdr:${NC}" >&2
+    _err "MALWARE GATE: $_hdr:" >&2
     for _p in "$@"; do echo -e "${RED}    - $_p${NC}" >&2; done
     die "Remove infected packages from list files before proceeding"
 }
@@ -198,7 +205,7 @@ _record() {
 # A command the user asked for failed: record it (nonzero recap) and warn.
 # Plain warn is for intentional skips (tool missing, profile, declined).
 # A failure is red, and the recap shows it once, on its row (it was a yellow warning too, so twice).
-_failw() { _record "$1" fail "$2"; echo -e "${BRED}==> ERROR:${NC} $2${NC}"; }
+_failw() { _record "$1" fail "$2"; _err "$2"; }
 
 # ─── Post-run fixes ──────────────────────────────────────
 # Problems with a known fix are queued while the run goes; before the recap,
@@ -220,7 +227,7 @@ _ask() {
     $_ASK_GONE && return 0
     # No room for "(15s) " on the question's last row: it gets its own row. Wrapping on the bottom row
     # scrolled the screen at every tick, one new row each (2026-12-23, user).
-    tw=${COLUMNS:-$( { stty size </dev/tty | cut -d' ' -f2; } 2>/dev/null || true )}; [[ $tw =~ ^[1-9][0-9]*$ ]] || tw=100
+    tw=$(_term_w)
     col=$(( (${#1} + 4) % tw )); (( col > 0 && col + 6 < tw )) || nl=$'\n   '
     printf '%b::%b %s %s\0337' "$BBLU" "$NC" "$1" "$nl"
     while :; do
@@ -251,7 +258,7 @@ _strip_ver() {
 _offer_fixes() {
     (( ${#_FIXES[@]} )) || return 0
     _can_ask || return 0
-    _banner "$CYN" "Fixes (${#_FIXES[@]}) — Enter skips"
+    _banner "$CYN" "Fixes (${#_FIXES[@]})"
     local f fixed=0 left=0 p src
     local -A seen=()
     # Unlisted apps go into the app review, one list for keep or uninstall (2026-12-22, user: two lists
@@ -405,7 +412,7 @@ _fix_reinstall() {
     local pk=() x
     for x in $1; do _pkg_has "$x" && pk+=("$x"); done
     (( ${#pk[@]} )) || return 1
-    _ask "reinstall ${pk[*]} to restore their files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
+    _ask "Reinstall ${pk[*]} to restore their files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     if sudo pacman -S --noconfirm -- "${pk[@]}"; then ok "reinstalled: ${pk[*]}"; else warn "reinstall failed: ${pk[*]}"; return 1; fi
 }
@@ -414,7 +421,7 @@ _fix_reinstall() {
 _fix_conflict() {
     local p="$1"
     _is_protected "$p" && return 1
-    _ask "install conflict: remove installed $p (pacman -Rdd) and retry the package install? [y/N]"
+    _ask "Install conflict: remove installed $p (pacman -Rdd) and retry the package install? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     sudo pacman -Rdd --noconfirm -- "$p" || { warn "could not remove $p"; return 1; }
     _PKG_INDEX_READY=false
@@ -431,7 +438,7 @@ _fix_aur() {
     if [[ "$FIX_REPLY" == l ]]; then
         tail -n 40 -- "$log" 2>/dev/null || echo "    (no log)"
         echo "    full log: $log"
-        _ask "retry $p? [y/N]"
+        _ask "Retry $p? [y/N]"
         [[ "$FIX_REPLY" == y ]] && FIX_REPLY=r
     fi
     [[ "$FIX_REPLY" == r ]] || return 1
@@ -446,7 +453,7 @@ _fix_pacnew() {
 }
 
 _fix_firmware() {
-    _ask "firmware updates: $1. Install now (some apply at the next reboot)? [y/N]"
+    _ask "Firmware updates: $1. Install now (some apply at the next reboot)? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     fwupdmgr update -y --no-reboot-check && ok "firmware updated — reboot if fwupd asked for it" \
         || { warn "fwupdmgr update failed — run it by hand to see why"; return 1; }
@@ -1400,7 +1407,8 @@ _paru() {
 _clean_log() {
     [[ -f "$1" ]] || return 0
     # \e7/\e8 and the "(30s) (29s)…" of _ask's countdown (2026-12-22: they filled the reports).
-    sed -i -E -e 's/\x1b8\x1b\[K\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
+    # OSC (title, link and 3008 context marks) ends with BEL or ESC \: before the shorter escapes (2026-12-24).
+    sed -i -E -e 's/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g' -e 's/\x1b8\x1b\[K\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
         -e 's/\r$//' -e 's/.*\r//' -- "$1"
 }
 
@@ -1625,7 +1633,7 @@ _install_list() {
     _init_pkg_index || return 1
     while IFS= read -r pkg; do
         [[ -n "$pkg" ]] || continue
-        if [[ -v _SKIPPED_PKGS["$pkg"] ]]; then
+        if [[ -v _SKIPPED_PKGS["$pkg"] ]] && ! ${_INSTALL_ASKED:-false}; then
             ok "skipped (skip list): $pkg"
             continue
         fi
@@ -1968,8 +1976,10 @@ _arch_news() {
 _STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald)\.service$'
 # User units that carry the session (2026-12-22, user: niri was offered a restart, which ends the session).
 _STALE_SESSION_RE='^(niri|dms|plasma-.*|kwin.*|gnome-shell.*|graphical-session.*)\.service$'
+_STALE=(); _STALE_RAN=false   # rows for the Report: program, kind (app, system, user), what applies the update
 check_stale_libs() {
-    local rows kind unit comm how n=0 restart=() table=""
+    local rows kind unit comm how row restart=()
+    _STALE=(); _STALE_RAN=true
     if ${_SUDO_RUN_GRANTED:-false} || { [[ -t 0 ]] && sudo -n true 2>/dev/null; }; then
         rows=$(sudo -n SYSUP_PROC="${SYSUP_PROC:-/proc}" python3 -B -I "$SYSUP_LIB/sysup.py" stale-libs 2>/dev/null) || rows=""
     else
@@ -1977,40 +1987,57 @@ check_stale_libs() {
     fi
     while IFS=$'\t' read -r kind unit comm; do
         case "$kind" in
-            app) [[ "$table" != *$'\n'"$comm"$'\t'* ]] || continue
-                 unit=$comm; how="restart the app" ;;
+            app) unit=$comm; how="restart the app" ;;
             system|user)
                 if [[ "$unit" == sysup-* ]]; then how="its next start"   # restarting may stop this very run
                 elif [[ "$unit" =~ $_STALE_KEEP_RE ]]; then how="reboot"
                 elif [[ "$kind" == user && "$unit" =~ $_STALE_SESSION_RE ]]; then how="log out and in"
-                else how="restart (offered at the end)"; restart+=("$kind:$unit"); fi ;;
+                else how="restart the service"; restart+=("$kind:$unit"); fi ;;
             *) continue ;;
         esac
-        table+=$'\n'"$unit"$'\t'"$kind"$'\t'"$how"; n=$((n + 1))
+        row="$unit"$'\t'"$kind"$'\t'"$how"
+        [[ $'\n'"$(printf '%s\n' "${_STALE[@]}")"$'\n' == *$'\n'"$row"$'\n'* ]] || _STALE+=("$row")
     done <<< "$rows"
-    if (( n == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
-    # One short line (2026-12-23, user): the table above says what each program needs.
-    local svc=${#restart[@]} msg
-    msg="$n running program(s) still use the old version of libraries this upgrade replaced; the update reaches them only after a restart."
-    printf '    %-36s %-7s %s\n' "PROGRAM" "KIND" "TO APPLY THE UPDATE"
-    sort -t$'\t' -k3,3 -k1,1 <<< "${table#$'\n'}" | awk -F'\t' '{ printf "    %-36s %-7s %s\n", $1, $2, $3 }'
-    if (( svc )); then
-        warn "$msg"
-        _queue_fix restart "${restart[*]}"
-    else
-        note "$msg"
-    fi
+    if (( ${#_STALE[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
+    note "${#_STALE[@]} running program(s) need a restart to use updated libraries: listed in the Report"
+    (( ${#restart[@]} == 0 )) || _queue_fix restart "${restart[*]}"
     return 0
+}
+# The Report's table of them (2026-12-24, user: at the end, by type), the least disturbing action first.
+_stale_table() {
+    (( ${#_STALE[@]} )) || return 0
+    echo "still running with old libraries:"
+    printf '%s\n' "${_STALE[@]}" | sort -f | awk -F'\t' -v tw="$(_term_w)" '
+        BEGIN {
+            n = split("restart the app\trestart the service\tits next start\tlog out and in\treboot", how, "\t")
+            fmt = "  %-21s%-9s%s\n"; printf fmt, "TO APPLY THE UPDATE", "KIND", "PROGRAMS"
+        }
+        { name = $1; sub(/\.service$/, "", name); kind[$3] = $2 == "app" ? "app" : "service"; c[$3]++; list[$3, c[$3]] = name }
+        END {
+            for (h = 1; h <= n; h++) {
+                a = how[h]; k = kind[a]; line = ""; t = a
+                for (i = 1; i <= c[a]; i++) {
+                    item = list[a, i] (i < c[a] ? "," : "")
+                    if (line != "" && length(line) + length(item) + 33 > tw) { printf fmt, t, k, line; t = k = line = "" }
+                    line = line (line == "" ? "" : " ") item
+                }
+                if (line != "") printf fmt, t, k, line
+            }
+        }'
 }
 _fix_restart() {
     local u
     $_ASK_GONE && return 1
-    echo -e "${BBLU}::${NC} restart these services now:"
+    _q "Restart these services now:"
     printf '    %-36s %s\n' "SERVICE" "KIND"
     for u in $1; do printf '    %-36s %s\n' "${u#*:}" "${u%%:*}"; done
-    _ask "restart them? [y/N]"
+    _ask "Restart them? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     for u in $1; do _restart_unit "${u%%:*}" "${u#*:}" "replaced libraries"; done
+    # Restarted: out of the Report's table.
+    local row left=()
+    for row in "${_STALE[@]}"; do [[ "$row" == *$'\t'"restart the service" ]] || left+=("$row"); done
+    _STALE=("${left[@]}")
 }
 
 # DNS check before network steps: on a flapping guest Wi-Fi every step failed
@@ -3516,8 +3543,8 @@ setup_git_identity() {
     local dname="" dmail=""
     if [[ "${SYSUP_APPS:-}" == viridjan* ]]; then dname=$GIT_DEFAULT_NAME dmail=$GIT_DEFAULT_EMAIL; fi
     if $INTERACTIVE; then
-        [[ -n "$name" ]] || read -rp "$(echo -e "${BBLU}::${NC} git user.name${dname:+ [$dname]}: ")" name || true
-        [[ -n "$email" ]] || read -rp "$(echo -e "${BBLU}::${NC} git user.email${dmail:+ [$dmail]}: ")" email || true
+        [[ -n "$name" ]] || read -rp "$(_q "Git name${dname:+ [$dname]}:") " name || true
+        [[ -n "$email" ]] || read -rp "$(_q "Git email${dmail:+ [$dmail]}:") " email || true
     fi
     name=${name:-$dname}; email=${email:-$dmail}
     if [[ -z "$name" || -z "$email" ]]; then
@@ -4076,8 +4103,9 @@ _update_dms_plugins() {
         p=${p%/}; id=${p##*/}
         # The folder is a link into this repo: a plugin without its own clone would answer with sysup's.
         top=$(git -C "$p" rev-parse --show-toplevel 2>/dev/null) && [[ "$top" == */plugins/* ]] || continue
-        if ! _to 120 git -C "$p" fetch -q </dev/null 2>/dev/null; then
-            warn "DMS plugin $id: could not check for updates"; continue
+        # Codeberg sometimes refuses the first try (mediaFrame, 2026-12-24).
+        if ! out=$(_to 60 git -C "$p" fetch -q 2>&1 </dev/null) && ! { sleep 3; out=$(_to 60 git -C "$p" fetch -q 2>&1 </dev/null); }; then
+            warn "DMS plugin $id: could not check for updates${out:+ (${out##*$'\n'})}"; continue
         fi
         if [[ "$(git -C "$p" rev-parse HEAD)" == "$(git -C "$p" rev-parse '@{u}' 2>/dev/null)" ]]; then
             _ok_list "up to date" "$id (DMS plugin)"; continue
@@ -4896,7 +4924,7 @@ _review_timer() {   # FILE HEADER
     base=0
     while (( secs > 0 )); do
         if (( $(_keys "$1") > base )); then _fzf_post "$1" "change-header@$2@"; return 0; fi
-        _fzf_post "$1" "change-header@$2   ·   closes in ${secs}s without a key@"
+        _fzf_post "$1" "change-header@$2   ·   closes in ${secs}s@"
         sleep 1; secs=$((secs - 1))
     done
     (( $(_keys "$1") > base )) && return 0
@@ -4924,7 +4952,7 @@ _offer_app_review() {
     local head timer nkept
     nkept=$(grep -c . <<< "$kept" || true)
     head="App review: $todo to review, $nkept kept and hidden
-r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   Enter: save   q: cancel"
+r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   Enter: save   q: back"
     # The same countdown as the questions (2026-12-22, user): no key in _ASK_SECS closes it, nothing saved.
     _review_timer "$f" "$head" & timer=$!
     if ! ( export -f _review_show _review_mark _review_toggle
@@ -5053,7 +5081,7 @@ report_app_sources() {
         [[ -n "$hub" ]] || warn "app sources: no answer from Flathub (offline?) — only the pacman repos were compared"
     fi
     while IFS=$'\t' read -r name ver src dst new to; do
-        [[ -n "$name" ]] || continue
+        [[ -n "$name" ]] && ! _is_protected "$name" || continue   # never removed, so never offered
         from=AUR; [[ "$src" == paru ]] || from=flatpak
         if [[ "$name" != "$last" ]]; then   # the safest source comes first; the table has the others too
             warn "app sources: $name $ver ($from) is also in $to — if it is the same app, move it: sysup --actions app-sources"; n=$((n + 1))
@@ -5065,7 +5093,7 @@ report_app_sources() {
         function base(s) { sub(/-(bin|git)$/, "", s); return s }
         function norm(s) { s = tolower(s); gsub(/[^a-z0-9]/, "", s); return s }
         FNR == 1 { file++ }
-        file == 1 { split($0, r, " "); b = base(r[2]); if (!(b in repo)) { repo[b] = "paru\t" r[2] "\t" r[1] ": " r[2] " " r[3]; rn[norm(b)] = repo[b] } next }
+        file == 1 { split($0, r, " "); b = base(r[2]); if (!(b in repo) || (r[2] == b && !(b in exact))) { if (r[2] == b) exact[b] = 1;  repo[b] = "paru\t" r[2] "\t" r[1] ": " r[2] " " r[3]; rn[norm(b)] = repo[b] } next }
         file == 2 { split($0, h, "\t"); k = split(h[1], id, "."); v = "flatpak\t" h[1] "\tFlathub: " h[1] " " (h[3] == "" ? "?" : h[3])
                     if (h[1] != "") { hub[norm(id[k])] = v; hub[norm(h[2])] = v } next }
         file == 3 { split($0, a, " "); if (a[1] == "") next; b = base(a[1])
@@ -5133,7 +5161,7 @@ _fix_sources() {
         { cell[$2, $3] = $7; text[$2, $3] = $5 }
         END { for (i = 1; i <= n; i++) { a = app[i]
                   print a, "now", now[a], cell[a, "paru"], cell[a, "flatpak"], text[a, "paru"], text[a, "flatpak"] } }' > "$f"
-    local head="Enter/←→: version  a: all  r: move  q: back"
+    local head="Enter/←→: version   a: all   r: move   q: back"
     key="execute-silent(echo >> '$f.key')" show="reload-sync(_moves_show '$f')"
     set="execute-silent(echo >> '$f.key'; _moves_set '$f' {1}"
     _review_timer "$f" "$head" & timer=$!
@@ -5159,6 +5187,13 @@ _fix_sources() {
         _sudo_ask || { note "no app moved"; return 1; }
         _sudo_run_grant
     fi
+    # The pacman ones in one go (one install each took 15 s an app, 2026-12-24); _move_app retries alone what failed.
+    local batch=()
+    for row in "${_APP_MOVES[@]}"; do
+        IFS=$'\t' read -r src old dst new label now cell <<< "$row"
+        [[ "$dst" == paru ]] && grep -qxF -- "$old"$'\t'"$dst" <<< "$picks" && batch+=("$new")
+    done
+    if (( ${#batch[@]} > 1 )); then info "Installing ${batch[*]}..."; _install_asked "${batch[@]}"; fi
     for row in "${_APP_MOVES[@]}"; do
         IFS=$'\t' read -r src old dst new label now cell <<< "$row"
         grep -qxF -- "$old"$'\t'"$dst" <<< "$picks" || continue
@@ -5179,18 +5214,22 @@ _fix_sources() {
     return $rc
 }
 
+# Packages the user chose: installed even when they are on the skip list or older than what they replace.
+_install_asked() {
+    local f; f=$(mktemp) || return 0
+    printf '%s\n' "$@" > "$f"
+    _PKG_INDEX_READY=false
+    _INSTALL_ASKED=true _install_list "$f" || true   # the caller looks at what is there
+    _PKG_INDEX_READY=false
+    rm -f -- "$f"
+}
 # SRC OLD DST NEW: install NEW, and only when it is there remove OLD (a pacman conflict swaps them in one step).
 _move_app() {
-    local src=$1 old=$2 dst=$3 new=$4 f out
+    local src=$1 old=$2 dst=$3 new=$4 out
     if _is_protected "$old"; then warn "app sources: $old is part of the system, not moved"; return 1; fi
     info "Moving $old to $new..."
     if [[ "$dst" == paru ]]; then
-        f=$(mktemp) || return 1
-        printf '%s\n' "$new" > "$f"
-        _PKG_INDEX_READY=false
-        _install_list "$f" || true
-        _PKG_INDEX_READY=false
-        rm -f -- "$f"
+        _pkg_has "$new" || _install_asked "$new"
         _pkg_has "$new" || { warn "app sources: $new was not installed, $old stays${INSTALL_FAIL_DETAIL:+ ($INSTALL_FAIL_DETAIL)}"; return 1; }
     elif ! out=$(_to 600 flatpak install --system -y flathub "$new" 2>&1 </dev/null); then
         warn "app sources: $new was not installed, $old stays (${out##*$'\n'})"; return 1
@@ -5703,7 +5742,7 @@ check_home_cache() {
 }
 _fix_cache() {
     local d
-    _ask "delete these caches from ~/.cache (they rebuild when needed): $1? [y/N]"
+    _ask "Delete these caches from ~/.cache (they rebuild when needed): $1? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     for d in $1; do
         [[ " ${_CACHE_SAFE[*]} " == *" $d "* ]] || continue
@@ -5903,6 +5942,7 @@ print_recap() {
         done >> "$SYSUP_RECAP_FILE"
         printf 'S\t%s\n' "sysup ${_ARGS:-}" >> "$SYSUP_RECAP_FILE"   # which step the warnings below came from
         for j in "${WARNINGS[@]}"; do printf 'W\t%s\n' "${j//$'\n'/ }"; done >> "$SYSUP_RECAP_FILE"
+        ! $_STALE_RAN || { echo "C"; for j in "${_STALE[@]}"; do printf 'L\t%s\n' "$j"; done; } >> "$SYSUP_RECAP_FILE"
         return $_FAILED
     fi
     _recap_table
@@ -5928,6 +5968,7 @@ _recap_table() {
     local rows
     rows=$(_report_rows "$status")
     echo "${rows:-  (nothing to do)}"
+    _stale_table
     # After a menu run of several steps, the warnings under the step they came from (2026-12-22, user:
     # 5 in the check's report, 10 on screen, with no way to tell).
     local k last="" many=false
@@ -5955,6 +5996,8 @@ _menu_recap() {
             R) _RESULT_NAMES+=("$a"); _RESULT_STATES+=("$b"); _RESULT_NOTES+=("$c") ;;
             S) step=$a ;;
             T) _RECAP_STATUS=true ;;
+            C) _STALE=() ;;   # a later step looked again
+            L) _STALE+=("$a"$'\t'"$b"$'\t'"$c") ;;
             W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); _WARN_STEP+=("$step"); } ;;
         esac
     done < "$1"
@@ -6152,7 +6195,7 @@ dotfiles_upload() {
         git -C "$DOTS_DIR" --no-pager diff --cached --stat
         git -C "$DOTS_DIR" --no-pager diff --cached --no-ext-diff --no-textconv
         echo "Existing local commits will also be pushed. Cancelled reviews leave files staged."
-        if ! read -rp "$(echo -e "${BBLU}::${NC} Commit message (empty cancels): ")" message || [[ -z "${message//[[:space:]]/}" ]]; then
+        if ! read -rp "$(_q "Commit message (empty cancels):") " message || [[ -z "${message//[[:space:]]/}" ]]; then
             _record "dotfiles-upload" skip "review cancelled; changes remain staged"
             return 0
         fi
@@ -6439,7 +6482,7 @@ _pkg_cmd() {
         to=${SYSUP_DESKTOPS:-niri}
         if [[ "$to" == *" "* ]]; then
             _fix_tty || die "this PC has several desktops ($to): run it in a terminal, it asks which one"
-            read -rp "$(echo -e "${BBLU}::${NC}") Which desktop's list (${to// /, })? " d || d=""
+            read -rp "$(_q "Which desktop's list (${to// /, })?") " d || d=""
             [[ -n "$d" && " $to " == *" $d "* ]] || die "not one of this PC's desktops: ${d:-no answer}"
             to=$d
         fi
@@ -6470,18 +6513,18 @@ _pkg_known() {   # SRC NAME
     if [[ "$1" == flatpak ]]; then
         for s in --system --user; do
             if out=$(LC_ALL=C _to 30 flatpak remote-info "$s" flathub "$2" 2>&1 </dev/null); then return 0; fi
-            [[ "$out" != *"Can't find ref"* ]] || { echo -e "${BRED}==> ERROR:${NC} $2: not on Flathub, not added" >&2; return 1; }
+            [[ "$out" != *"Can't find ref"* ]] || { _err "$2: not on Flathub, not added" >&2; return 1; }
         done
     else
         _update_malware_defs || true   # offline: the last copy
         defs=("$HOME"/.local/share/aur-malware-check/data/campaigns/*/packages*.txt)
         if [[ ! -e "${defs[0]}" ]]; then warn "$2: the malware blocklist could not be read, not checked"
         elif [[ -n "$(_infected_packages "${defs[@]}" <<< "$2")" ]]; then
-            echo -e "${BRED}==> ERROR:${NC} $2: on the malware blocklist, not added" >&2; return 1
+            _err "$2: on the malware blocklist, not added" >&2; return 1
         fi
         ! LC_ALL=C pacman -Si -- "$2" &>/dev/null || return 0
         if out=$(LC_ALL=C _to 30 paru -Si -- "$2" 2>&1 </dev/null); then return 0; fi
-        [[ "$out" != *"was not found"* ]] || { echo -e "${BRED}==> ERROR:${NC} $2: not in the repos or the AUR, not added" >&2; return 1; }
+        [[ "$out" != *"was not found"* ]] || { _err "$2: not in the repos or the AUR, not added" >&2; return 1; }
     fi
     warn "$2: could not be looked up, added unchecked"
 }
@@ -6537,7 +6580,7 @@ _prune_before_update() {
     local rows
     rows=$(_py unlisted "$SYSUP_PLAN_DIR" 2>/dev/null) || return 0
     [[ -n "$rows" ]] || return 0
-    _banner "$CYN" "Unlisted apps — mark the ones to uninstall, Esc skips"
+    _banner "$CYN" "Unlisted apps — mark the ones to uninstall, q skips"
     prune_unlisted "$rows"
 }
 
@@ -6727,7 +6770,7 @@ _menu() {
                 --deep   "      [ ] Deep check" \
                     "Lynis security audit, and files no package owns. | Takes a few minutes and asks for the sudo password." \
                 --app-sources "      [ ] App sources" \
-                    "Finds AUR apps and flatpaks that have a safer source, and asks which ones to move." \
+                    "Finds AUR apps and flatpaks that have a safer source, and opens a table to choose each version." \
                 update   "[ ] Upgrade + install" \
                     "Upgrades the system, installs missing apps, links the dotfiles and applies settings." \
                 --prune  "      [ ] Remove unlisted" \
@@ -6859,7 +6902,7 @@ _machine_ok() {
 _pick_choice() {
     local rows names=() def="" n=0 name desc mark ans _
     rows=$(_py choices "$1") && [[ -n "$rows" ]] || die "cannot read $1/"
-    info "$2"
+    _q "$2"
     while IFS=$'\x1f' read -r name desc mark _; do
         n=$((n + 1)); names+=("$name"); [[ -n "$mark" ]] && def=$name
         printf '  %d) %-14s %s\n' "$n" "$name" "$desc"
@@ -6886,7 +6929,7 @@ _first_run_setup() {
     _pick_choice apps "Which apps?"
     _py choose-apps "$PICKED" >/dev/null || die "could not save the app set '$PICKED'"
     ok "apps: $PICKED"
-    info "Which desktop? KDE Plasma gets a Windows 11 look."
+    _q "Which desktop? KDE Plasma gets a Windows 11 look."
     printf '  1) niri\n  2) niri + KDE Plasma (you choose on the login screen)\n'
     read -rp "  Choice [1]: " ans || ans=""
     case "$ans" in 2) ans="niri kde" ;; *) ans="niri" ;; esac
@@ -7020,17 +7063,17 @@ _menu_profile() {
             desktops) _menu_desktops ;;
             fingerprint*) _menu_run "${BASH_SOURCE[0]}" --actions "${pick%%$'\t'*}" || true; _menu_pause ;;
             report-url)
-                read -rp "$(echo -e "${BBLU}::${NC}") Report address [${rurl:-off}] (address, new, off, default; empty keeps it): " new < /dev/tty || new=""
+                read -rp "$(_q "Report address [${rurl:-off}] (address, new, off, default; empty keeps it):") " new < /dev/tty || new=""
                 [[ -n "$new" ]] || continue
                 if new=$(_py report-url "$new"); then
-                    ok "Report address: ${new:-off}"
+                    ok "report address: ${new:-off}"
                     # The old topic's resume id means nothing to the new one: ntfy then sends no backlog.
                     rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports/.last"
                     systemctl --user try-restart sysup-reports.service 2>/dev/null || true
                 fi
                 _menu_pause ;;
             account)
-                read -rp "$(echo -e "${BBLU}::${NC}") GitHub account [${acct:-none}] (empty keeps it): " new < /dev/tty || new=""
+                read -rp "$(_q "GitHub account [${acct:-none}] (empty keeps it):") " new < /dev/tty || new=""
                 [[ -n "$new" ]] && { _py account "$new" >/dev/null && ok "GitHub account: $new" || _menu_pause; } ;;
         esac
     done
@@ -7085,7 +7128,7 @@ _menu_run() {
     else
         bash "$@" || rc=$?
     fi
-    (( rc == 0 )) && ok "done" || echo -e "${BRED}==> ERROR:${NC} sysup exited with status $rc${NC}"
+    (( rc == 0 )) && ok "done" || _err "sysup exited with status $rc"
     return "$rc"
 }
 
@@ -7149,7 +7192,7 @@ Modifiers (combine with the actions above):
                       ${STAMP_DIR/#"$HOME"/\~}/adopt-backup-<time>/
   --deep              With --check: also Lynis and files no package owns
   --app-sources       With --check: also AUR apps and flatpaks that a safer source has
-                      (pacman repos, then Flathub, then AUR); asks which to move
+                      (pacman repos, then Flathub, then AUR), in a table to choose from
 
 Environment:
   SKIP_PHASES="..."   With --yes: phases to skip, separated by spaces. Valid names:

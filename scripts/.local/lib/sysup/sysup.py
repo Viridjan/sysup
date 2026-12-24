@@ -101,7 +101,7 @@ ACTIONS = {
     "launchers": ("launchers", "maintain application launchers", "Removes launchers of Steam games and uninstalled apps."),
     "lostfiles": ("health", "report files owned by no package", "About a minute, report only."),
     "lynis": ("health", "run a Lynis security audit", "A few minutes, report only."),
-    "app-sources": ("health", "look for safer app sources", "Finds AUR apps and flatpaks that have a safer source, and asks which to move."),
+    "app-sources": ("health", "look for safer app sources", "Finds AUR apps and flatpaks that have a safer source, and opens a table to choose each version."),
     "cleanup": ("packages", "clean up space", "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images."),
     "dotfiles-save": ("dotfiles", "save dotfiles", "Saves this PC's settings into the repo and reports the changes online."),
     "dotfiles-upload": ("dotfiles", "upload dotfiles to GitHub", "Commits and pushes the repo, asking before each step."),
@@ -1155,10 +1155,20 @@ def move_app(src: str, old: str, dst: str, new: str) -> list:
             os.replace(tmp, path)
         if after != before:
             changed.append(str(path.relative_to(DOTS)))
+    # This PC's own choices too: the added apps, and the keep marks (else the moved app was offered for uninstall).
     cfg = load_local()
-    if old in cfg[src]["add"]:
-        cfg[src]["add"].remove(old)
-        cfg[dst]["add"] = _uniq(cfg[dst]["add"] + [new])
+    before_cfg = dumps(cfg)
+    for a, b in ((cfg[src], cfg[dst]), (cfg["evaluator"], cfg["evaluator"])):
+        k = "ignore" if a is cfg["evaluator"] else "add"
+        if old in a[k]:
+            a[k].remove(old)
+            b[k] = _uniq(b[k] + [new])
+    if old in cfg["ignored"][src]:
+        cfg["ignored"][src].remove(old)
+        cfg["ignored"][dst] = _uniq(cfg["ignored"][dst] + [new])
+    for d, k in ((cfg[dst], "remove"), (cfg["declined"], dst)):   # chosen now, whatever was said before
+        d[k] = [x for x in d[k] if x != new]
+    if dumps(cfg) != before_cfg:
         save_local(cfg)
     return changed
 

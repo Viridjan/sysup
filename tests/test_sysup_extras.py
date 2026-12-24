@@ -254,6 +254,23 @@ class AppSourcesTests(ExtrasCase):
         self.assertIn("● extra 5", table("_moves_set $HOME/f all;")[3][1])
         self.assertIn("● AUR 6", table("_moves_set $HOME/f all; _moves_set $HOME/f all;")[3][1])
 
+    def test_pacman_moves_install_together_even_from_the_skip_list(self):
+        # 2026-12-24, user: a chosen move is done, downgrade or not; one install for all of them.
+        self.mock("fzf", "exit 0")
+        moves = self.MOVES.replace("_APP_MOVES=(", "_APP_MOVES=($'paru\\ta-bin\\tparu\\ta\\tA\\tAUR 2\\textra 1' ")
+        self.env["PICK"] = "a-bin dux-edit-bin"
+        r = self.shell(moves + "_pkg_has() { case $1 in *-bin) [[ ! -e $HOME/new ]] ;; *) [[ -e $HOME/new ]] ;; esac; }; _fix_sources 3" + self.SHOW)
+        self.assertTrue(self.calls().startswith("install a\ndux-edit\n") and self.calls().count("install ") == 1, r.stdout + r.stderr)
+        self.assertEqual(self.calls().count("py move-app"), 2)
+        self.assertEqual(self.shell('_init_pkg_index() { _SKIPPED_PKGS=([x]=1); _INSTALLED_PKGS=(); }; _protected_conflicts() { :; }; _paru_log() { shift; echo "P $*"; }\n'
+                                    'echo x > $HOME/l; _install_list $HOME/l; _INSTALL_ASKED=true _install_list $HOME/l').stdout.count("P -S"), 1)
+
+    def test_system_packages_are_not_offered(self):
+        self.mock("pacman", 'case "$1" in -Qm) echo "niri-git 2-1" ;; -Sl) echo "extra niri-bin 1-1" ;; esac')
+        self.assertNotIn("is also in", self.shell("_PROTECTED_PKG_RE='^niri'; report_app_sources").stdout)
+        self.mock("pacman", 'case "$1" in -Qm) echo "foo-bin 2-1" ;; -Sl) printf "cachyos foo-git 9-1\\nextra foo 1-1\\n" ;; esac')
+        self.assertIn("also in extra: foo 1-1", self.shell("report_app_sources").stdout)   # not the -git one
+
     def test_password_only_when_needed(self):
         # 2026-12-24, user: App sources may run with or without Upgrade + install.
         self.mock("fzf", "exit 0"); self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')

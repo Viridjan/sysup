@@ -290,8 +290,8 @@ update
     def test_restart_fix_lists_services_in_a_table(self):
         body = '_restart_unit() { echo "R $1 $2"; }; _fix_restart "system:cups.service user:foo.service"'
         r = self.shell(body + " <<< y")
-        self.assertRegex(r.stdout, r"restart these services now:\n    SERVICE +KIND\n    cups\.service +system\n"
-                                   r"    foo\.service +user\n.*restart them\? \[y/N\]")
+        self.assertRegex(r.stdout, r"Restart these services now:\n    SERVICE +KIND\n    cups\.service +system\n"
+                                   r"    foo\.service +user\n.*Restart them\? \[y/N\]")
         self.assertIn("R system cups.service\nR user foo.service\n", r.stdout)
         self.assertNotIn("R ", self.shell(body + " <<< n").stdout)
         self.assertNotIn("SERVICE", self.shell("_ASK_GONE=true; " + body).stdout)   # nobody there: no table either
@@ -4394,17 +4394,30 @@ class MaintenanceCheckTests(FixtureCase):
             (proc / pid / "comm").write_text(comm + "\n")
         self.mock("sudo", "exit 1")
         self.env["SYSUP_PROC"] = str(proc)
-        r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"')
-        rows = {l.split()[0]: l.split(None, 2)[1:] for l in r.stdout.splitlines() if l.startswith("    ") and len(l.split()) > 2}
-        self.assertIn("4 running program(s) still use the old version of libraries this upgrade replaced; the update "
-                      "reaches them only after a restart.\n", r.stdout, r.stdout + r.stderr)   # one short line (2026-12-23)
-        self.assertEqual(rows["cups.service"], ["system", "restart (offered at the end)"])
-        self.assertEqual(rows["greetd.service"], ["system", "reboot"])
-        self.assertEqual(rows["niri.service"], ["user", "log out and in"])   # restarting it ends the session
-        self.assertEqual(rows["telegram"], ["app", "restart the app"])
+        r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"; echo ==; _stale_table; '
+                       '_ask() { FIX_REPLY=y; }; _restart_unit() { :; }; _fix_restart system:cups.service >/dev/null; echo ==; _stale_table')
+        said, table, after = r.stdout.split("==\n")
+        self.assertIn("4 running program(s) need a restart", said, r.stdout + r.stderr)
+        self.assertNotIn("telegram", said)   # the table is in the Report, by type (2026-12-24, user)
+        self.assertEqual([re.split(r"  +", l.strip()) for l in table.splitlines()[1:]],
+                         [["TO APPLY THE UPDATE", "KIND", "PROGRAMS"], ["restart the app", "app", "telegram"],
+                          ["restart the service", "service", "cups"],
+                          ["log out and in", "service", "niri"],   # restarting it ends the session
+                          ["reboot", "service", "greetd"]])
+        self.assertNotIn("cups", after); self.assertIn("greetd", after)   # restarted: gone
         self.assertIn("FIX:restart\tsystem:cups.service\n", r.stdout)       # the only one offered
         for name in ("fine", "memfd"):
             self.assertNotIn(name, r.stdout)
+
+    def test_stale_table_wraps_and_the_last_step_wins(self):
+        f = self.root / "recap"
+        r = self.shell(f'''COLUMNS=60; for s in one two; do ( _STALE_RAN=true; _offer_app_review() {{ :; }}
+for i in 1 2 3 4 5 6; do _STALE+=("$s-app$i"$'\\t'app$'\\t'"restart the app"); done; SYSUP_RECAP_FILE="{f}"; print_recap ); done
+_menu_recap "{f}"''')
+        rows = r.stdout.split("PROGRAMS\n")[1].splitlines()
+        self.assertNotIn("one-app", r.stdout, r.stderr)
+        self.assertEqual(r.stdout.count("two-app"), 6)
+        self.assertTrue(rows[1].startswith(" " * 32 + "two-app") and all(len(l) <= 60 for l in rows[:3]), rows)
 
     def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):
         self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down"')

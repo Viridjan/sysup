@@ -856,14 +856,21 @@ class CommandTests(Tmp):
                      '[autostart]\napps = ["chat", "x-bin"]\n\n[evaluator]\nkeep = ["vlc", "x-bin", "chat"]\n')
         local = S.load_local
         self.addCleanup(setattr, S, "load_local", local)
-        S.load_local = lambda: {"paru": {"add": []}, "flatpak": {"add": []}}
+        cfg = S._merge_defaults({"ignored": {"paru": ["chat"]}, "evaluator": {"ignore": ["x-bin"]}, "declined": {"flatpak": ["org.z.Chat"]}})
+        saved = []
+        self.addCleanup(setattr, S, "save_local", S.save_local)
+        S.load_local, S.save_local = lambda: cfg, saved.append
         self.assertEqual(S.move_app("paru", "x-bin", "paru", "x"), ["apps/a.toml"])
         self.assertIn('    "x",  # why\n', a.read_text())
         self.assertEqual(S.move_app("paru", "chat", "flatpak", "org.z.Chat"), ["apps/a.toml"])
         d = S.tomllib.loads(a.read_text())
         self.assertEqual((d["paru"]["install"], d["flatpak"]["install"]), (["x"], ["com.b.C", "org.z.Chat"]))
         self.assertEqual((d["autostart"]["apps"], d["evaluator"]["keep"]), (["flatpak run org.z.Chat", "x-bin"], ["vlc", "x", "org.z.Chat"]))
+        # This PC's keep marks follow the app; an older "no" to the new one is dropped (2026-12-24).
+        self.assertEqual((cfg["evaluator"]["ignore"], cfg["ignored"], cfg["declined"]["flatpak"], len(saved)),
+                         (["x"], {"paru": [], "flatpak": ["org.z.Chat"]}, [], 2))
         self.assertEqual(S.move_app("paru", "x-bin", "paru", "x"), [])   # the lists already say so
+        self.assertEqual(len(saved), 2)
 
     def test_migrates_old_config_once(self):
         xdg = self.root / "xdg"

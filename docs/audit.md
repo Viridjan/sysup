@@ -66,7 +66,8 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
   that the pacman repos or Flathub have too, and flatpaks the repos have. It compares names (without `-bin`/`-git`) and shows both versions.
   At the end of the run a table opens without a question first (`_fix_sources`, 2026-12-24, user): one row per app, a column per version
   (installed, pacman, Flathub), ● = chosen, everything starts on installed, no key in 15 s closes it. Move installs the new one, removes the old one, then renames it in the lists
-  (`sysup.py move-app`). The Report has a `move:NAME` row for each, and names the list files to commit. Settings don't move along to or from a Flatpak. PCs with follow-repo only get the list.
+  (`sysup.py move-app`; this PC's own added and keep marks too). A chosen move is done even when it is a downgrade or the package is on the
+  skip list (2026-12-24, user); protected packages are not offered. The pacman ones install in one transaction, failed ones again alone. The Report has a `move:NAME` row for each, and names the list files to commit. Settings don't move along to or from a Flatpak. PCs with follow-repo only get the list.
 - **Lynis** runs only on request: `sysup --actions lynis`. No application firewall ([history](history.md#tried-or-proposed-and-turned-down)).
 
 - **What is on (2026-11-24, user):** ufw, arch-audit, ClamAV without a daemon, fail2ban for SSH only, Lynis on request, hardening files copied to
