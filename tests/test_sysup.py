@@ -3826,7 +3826,7 @@ _upgrade_system done upgrading''')
         calls = self.calls()
         self.assertIn("systemctl restart ollama.service", calls, r.stdout + r.stderr)
         self.assertNotIn("restart dms.service", calls)
-        self.assertIn("ollama.service restarted (updated: ollama)", r.stdout)
+        self.assertRegex(r.stdout, r"SERVICE +KIND +REASON\n    ollama\.service +system +updated: ollama\n")
 
     def test_no_restart_when_unchanged(self):
         self.run_upgrade("dux-shell 1-1\\n", "dux-shell 1-1\\n")

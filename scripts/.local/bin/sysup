@@ -2037,20 +2037,20 @@ _service_table() {
 # "kind:unit ...": one table with the reason before the question, one with the result after it (2026-12-24, user).
 # Restarted ones leave the Report's table, failed ones stay in it.
 _fix_restart() {
-    local u row rows=() done=() left=() bad=()
+    local u row trows=() done=() left=() bad=()
     $_ASK_GONE && return 1
-    for u in $1; do rows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"replaced libraries"); done
+    for u in $1; do trows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"replaced libraries"); done
     _q "Restart these services now:"
-    _service_table REASON "${rows[@]}"
+    _service_table REASON "${trows[@]}"
     _ask "Restart them? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
-    rows=()
+    trows=()
     for u in $1; do
         if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}"); row="restarted"
         else bad+=("${u#*:}"); row="failed"; fi
-        rows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"$row")
+        trows+=("${u#*:}"$'\t'"${u%%:*}"$'\t'"$row")
     done
-    _service_table RESULT "${rows[@]}"
+    _service_table RESULT "${trows[@]}"
     for u in "${bad[@]}"; do _failw "$u" "$u restart failed"; done
     for row in "${_STALE[@]}"; do
         [[ "$row" == *$'\t'"restart the service" && " ${done[*]} " == *" ${row%%$'\t'*} "* ]] || left+=("$row")
@@ -4359,7 +4359,7 @@ _restart_unit() {
 }
 _restart_changed_units() {
     local now changed kind unit pkgs p
-    local -a upd rows=()
+    local -a upd trows=()
     now=$(_unit_versions)
     [[ "$now" != "$1" ]] || return 0
     # Name of every line in only one of the two listings: upgraded, installed or removed.
@@ -4369,10 +4369,10 @@ _restart_changed_units() {
         for p in $pkgs; do grep -qxF -- "$p" <<< "$changed" && upd+=("$p"); done
         (( ${#upd[@]} )) || continue
         _restart_unit "$kind" "$unit" "" </dev/null
-        ! $_RESTARTED || rows+=("$unit"$'\t'"$kind"$'\t'"updated: ${upd[*]}")
+        ! $_RESTARTED || trows+=("$unit"$'\t'"$kind"$'\t'"updated: ${upd[*]}")
     done < "$SYSUP_PLAN_DIR/restart.list"
-    (( ${#rows[@]} )) || return 0
-    ok "services restarted (${#rows[@]}):"; _service_table REASON "${rows[@]}"
+    (( ${#trows[@]} )) || return 0
+    ok "services restarted (${#trows[@]}):"; _service_table REASON "${trows[@]}"
 }
 
 update_ollama() {
