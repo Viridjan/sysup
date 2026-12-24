@@ -8,9 +8,13 @@
       `dcal account list` shows `ok`.
 - [ ] Set the report address on the Surface and on Plancia: menu Profile > Report address, the desktop's address
       (`python3 -B ~/.local/lib/sysup/sysup.py report-url` there). Until then they send no reports (2026-12-23).
+- [ ] Both: link WhatsApp again after the update that replaces WhatSie with its Flatpak (2026-12-24).
 
 ## Desktop
 
+- [ ] Swap the eight apps that left the AUR (2026-12-24): `sysup --update --prune`, mark the old `whatsie` for removal.
+  - [ ] WhatSie: with it closed, copy the login and settings to the Flatpak before its first start, or link WhatsApp again
+  - [ ] Log out once: the login screen's package (`dux-greeter`) was replaced
 - [ ] GPU (RX 6700 XT, behind riser) links at PCIe 4.0 x8, not x16 (2026-11-29). BIOS PCIE1 back to x16 (root port
       `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8, test the card
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.

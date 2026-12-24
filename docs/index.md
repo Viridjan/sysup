@@ -36,7 +36,7 @@ works" holds the details and past decisions needed when changing the repo. [log]
 - [dms](dms.md): DMS (Dux Shell) overrides, generated files, IPC, plugins
 - [kde](kde.md): Plasma next to niri, Windows 11 look, shortcuts, GTK
 - [machines](machines.md): the PCs and what is special about each, greeter, greetd, `vjsurface`
-- [apps](apps.md): Steam, Brave policy, spell check, Windows VM, Vesktop, WhatSie, kitty, Dux Music
+- [apps](apps.md): Steam, Brave policy, spell check, Windows VM, Vesktop, Obsidian, WhatSie, kitty, Dux Music
 - [ai-tools](ai-tools.md): Claude plugins, Codex skills, MCP servers, ollama, statusline
 
 ## About

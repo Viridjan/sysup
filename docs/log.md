@@ -325,3 +325,7 @@ packages: seven move to the CachyOS repo, WhatSie to Flathub. apps: where WhatSi
 ## [2026-12-24] ingest | app sources check (user)
 
 audit, menu, sysup: `--app-sources`, an option of System check, off by default.
+
+## [2026-12-24] lint | session sync
+
+apps: Obsidian (this wiki as a vault, its settings, the wrapped-line trap).

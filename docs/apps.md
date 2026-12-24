@@ -76,6 +76,14 @@ and turning hardware acceleration off changed nothing. Fixed with a local patch 
 (`this.d` also defines the plain values; the file is not in git, its folder holds the Discord token). A Vencord update overwrites the patch: when the window is
 blank again, look first whether upstream fixed it. Debug with `--remote-debugging-port`.
 
+## Obsidian
+
+- **This wiki as a vault (2026-12-24, user, desktop only):** `docs/` itself is the vault `docs`, not a copy: an edit there changes the repo.
+  Open it with `obsidian 'obsidian://open?vault=docs&file=index'`. `docs/.obsidian/` stays out of git through `.git/info/exclude`.
+- Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
+  at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
+- A wrapped line must not start with `+`, `-` or `*` and a space: Markdown makes it a bullet, on GitHub too.
+
 ## WhatSie
 
 - **Zoom is the user's (2026-12-16):** set by hand per screen, never by sysup. It is saved in `~/.var/app/com.ktechpit.whatsie/config/ktechpit/whatsie.conf` when the app closes.
