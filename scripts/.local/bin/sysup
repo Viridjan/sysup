@@ -6915,7 +6915,7 @@ _menu_profile() {
         line=$(_py choices apps) || line="";     apps=$(_menu_current <<< "$line")
         line=$(_py choices desktops) || line=""; desk=$(_menu_current <<< "$line")
         pick=$(printf '%s\t%s\t%s\n' \
-                "" "── This PC ──" "" \
+                "" "── Software lists ──" "" \
                 machines "Machine: ${machine:-not chosen}" \
                     "What this PC's hardware needs" \
                 apps    "Apps: ${apps:-not chosen}" \

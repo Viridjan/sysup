@@ -30,7 +30,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   a repo not in it (added to projects.toml or the account later) starts marked, and a new projects.toml
   entry is cloned by `sources`/`repos` without a menu visit (new account repos need the menu: the plan
   never calls gh). Unmarking never deletes a clone. Profile screen
-  (`_menu_profile`, dividers This PC / GitHub + reports / Fingerprint, 2026-12-24, user): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
+  (`_menu_profile`, dividers Software lists / GitHub + reports / Fingerprint, 2026-12-24, user): machine, apps (`_menu_choice`), desktop ticks (`_menu_desktops`, the last one stays) + change the GitHub account (`sysup.py account NAME`).
   Both pickers share `_menu_pick` (grouped multi-select, header-skipping cursor).
   each choice runs as a child `bash sysup <args>` (`_menu_run`: own lock, recap,
   self-update); sysup then exits with that run's status (no return to the menu,

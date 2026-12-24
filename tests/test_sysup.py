@@ -1484,7 +1484,7 @@ class ReviewFollowupTests(FixtureCase):
             out.unlink()
             self.assertEqual(len(got), rows, screen + r.stderr)
             self.assertEqual([r[1] for r in got if not r[0]], [] if screen == "_menu" else
-                             ["── This PC ──", "── GitHub + reports ──", "── Fingerprint ──"])   # dividers, 2026-12-24, user
+                             ["── Software lists ──", "── GitHub + reports ──", "── Fingerprint ──"])   # dividers, 2026-12-24, user
             for row in (r for r in got if r[0]):
                 self.assertTrue(len(row) == 3 and row[2], row)
                 self.assertLessEqual(len(row[2].split(" | ")), 6, row)     # box height
