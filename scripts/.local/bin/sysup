@@ -4134,7 +4134,7 @@ _update_dms_plugins() {
 }
 
 # Dux puts a widget it has no position for in the middle of the screen, and positions are per PC (session.json, not
-# in git). The weather widget goes top right, 4 px from the windows' edge and the 38 px bar, on every monitor where it
+# in git). The weather widget goes top right, 4 px from the top and from the 40 px bar (2026-12-24, user: the same gap), on every monitor where it
 # was never moved (2026-12-21, user). DMS rewrites the file from memory, so it is stopped for the edit.
 _place_desktop_widgets() {
     local f="$HOME/.local/state/dms/session.json" outs new
@@ -4156,13 +4156,13 @@ _widget_positions() {
 import json, sys
 d = json.load(open(sys.argv[1]))
 at = d.setdefault("desktopWidgetInstancePositions", {}).setdefault("dw_weather", {})
-# Our earlier sizes (heights 320 and 380, 2026-12-22: 5 days cramped)
-OLD = [{"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": h} for h in (320, 380)]
-def untouched(p):   # none, Dux's own default (exactly centred) or one of our old sizes
+# Our earlier places (heights 320 and 380, 2026-12-22: 5 days cramped; x 42, 2026-12-24: 2 px from the bar)
+OLD = [{"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": h} for h in (320, 380, 440)]
+def untouched(p):   # none, Dux's own default (exactly centred) or one of our old places
     return "x" not in p or p in OLD or all(p.get(a) == "center" and abs(p.get(k, 0)) <= 1 for a, k in (("anchorX", "x"), ("anchorY", "y")))
 new = [o for o, v in json.loads(sys.argv[2]).items() if v.get("logical") and untouched(at.get(o, {}))]
 for o in new:
-    at[o] = {"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": 440}
+    at[o] = {"anchorX": "end", "x": 44, "anchorY": "start", "y": 4, "width": 578, "height": 440}
 if not new:
     sys.exit(1)
 print(json.dumps(d, indent=2, ensure_ascii=False))

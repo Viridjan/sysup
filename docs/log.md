@@ -415,3 +415,7 @@ menu, sysup: categories mark all their rows in Repos and Remove unlisted too.
 ## [2026-12-24] ingest | WhatSie zoom
 
 apps: no way to turn zooming off in WhatSie; Ctrl+0 resets it.
+
+## [2026-12-24] ingest | desktop widgets: equal gaps (user)
+
+dms: 4 px from the bar too (offset 44).

@@ -1085,7 +1085,8 @@ class PluginUpdateTests(ExtrasCase):
         f.parent.mkdir(parents=True)
         centre = {"anchorX": "center", "x": 0, "anchorY": "center", "y": 0, "width": 280, "height": 180}
         f.write_text(json.dumps({"keep": 1, "desktopWidgetInstancePositions": {"dw_weather": {
-            "DP-1": {"x": 5, "y": 9}, "DP-2": centre}}}))
+            "DP-1": {"x": 5, "y": 9}, "DP-2": centre,
+            "eDP-1": {"anchorX": "end", "x": 42, "anchorY": "start", "y": 4, "width": 578, "height": 440}}}}))   # our old place
         self.link("chmod")
         self.recorder("systemctl")
         self.recorder("niri", """printf '{"DP-1":{"logical":{}},"DP-2":{"logical":{"x":0}},"eDP-1":{"logical":{"x":0}},"OFF":{"logical":null}}'""")
@@ -1093,7 +1094,7 @@ class PluginUpdateTests(ExtrasCase):
         d = json.loads(f.read_text())
         at = d["desktopWidgetInstancePositions"]["dw_weather"]
         self.assertEqual((d["keep"], at["DP-1"], set(at)), (1, {"x": 5, "y": 9}, {"DP-1", "DP-2", "eDP-1"}), r.stdout + r.stderr)
-        self.assertEqual((at["eDP-1"]["anchorX"], at["DP-2"]["x"]), ("end", 42))
+        self.assertEqual((at["eDP-1"]["x"], at["DP-2"]["x"]), (44, 44))
         self.assertEqual(self.calls().count("stop dms.service"), 1)   # the second run changes nothing
         self.assertEqual(self.calls().count("start dms.service"), 1)
 

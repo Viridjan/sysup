@@ -51,7 +51,8 @@ WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
 - `settings.json` `desktopWidgetInstances` (shared): `dw_weather` on every PC, `dw_keymap` on `DP-1` (the desktop's
   monitor). Positions are per PC and monitor, in `session.json` `desktopWidgetInstancePositions`. Dux centres a widget it
   has no position for, so every `--update` runs `_place_desktop_widgets`: weather top right where it was never moved.
-  The offset 42 is the 38 px bar + niri's 4 px gap: widgets ignore the bar's reserved space.
+  The offset 44 is the bar's 40 px panel (measured on a screenshot; its setting says 38) + 4 px, the same gap as at the top and bottom
+  (2026-12-24, user; 42 before, moved by the next update, a place changed by hand stays): widgets ignore the bar's reserved space.
 - **Weather** is `plugins/terminalWeather`, our recoloured copy of Dux's DankDesktopWeather (MIT) and the one plugin
   folder in git (`.gitignore` there). The colours are fixed values (kitty's Nord) and it does not follow upstream: when a
   Dux update breaks it, compare it with `/usr/share/quickshell/dux-shell/plugins/DankDesktopWeather`. It shows 7 hours and 5 days
