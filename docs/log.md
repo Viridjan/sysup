@@ -411,3 +411,7 @@ menu: only this PC's repos that are not cloned yet start marked.
 ## [2026-12-24] ingest | one picker for all lists (user)
 
 menu, sysup: categories mark all their rows in Repos and Remove unlisted too.
+
+## [2026-12-24] ingest | WhatSie zoom
+
+apps: no way to turn zooming off in WhatSie; Ctrl+0 resets it.
