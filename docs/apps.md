@@ -88,6 +88,7 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 
 - **Zoom is the user's (2026-12-16):** set by hand per screen, never by sysup. It is saved in `~/.var/app/com.ktechpit.whatsie/config/ktechpit/whatsie.conf` when the app closes.
   Zooming can't be turned off (6.3.0, source read 2026-12-24): Ctrl+wheel and Ctrl +/- are fixed in the code, no setting or option. Ctrl+0 is 100 %.
+  A preloaded library that ignores zoom changes was offered and declined (2026-12-24, user).
 - **Flatpak since 2026-12-24 (user), was AUR.** Its data is in `~/.var/app/com.ktechpit.whatsie/`; the AUR one used `~/.config/ktechpit/` and
   `~/.local/share/ktechpit/`. sysup never copies logins (2026-12-24, user): link WhatsApp again by hand.
 - **Names missing in the chat list:** first the column width (0.3 → 0.4 in niri, 2026-12-17). They were missing in a wide window too, so config and cache were
