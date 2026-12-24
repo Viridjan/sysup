@@ -64,6 +64,8 @@ apps = [
     "/usr/lib/polkit-kde-authentication-agent-1",
     "wl-paste --watch cliphist store",
     "udiskie",
+    # niri cannot minimize: only a close button in title bars (KDE sets its own buttons at login)
+    "gsettings set org.gnome.desktop.wm.preferences button-layout :close",
 ]
 
 [evaluator]

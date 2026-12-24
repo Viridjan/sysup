@@ -313,3 +313,7 @@ README, layout, sysup, desktop: gaming is in the app sets, the lists' order, fir
 ## [2026-12-24] lint | wrapped lines read as bullets
 
 config, menu: three wrapped lines started with `+`, which showed as sub-bullets.
+
+## [2026-12-24] ingest | no minimize and maximize buttons in niri (user)
+
+niri: `button-layout` is set to `:close` at login.
