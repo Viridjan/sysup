@@ -165,7 +165,7 @@ kicad-library, goverlay, protonup-qt, meld, gwenview,
 zathura(-pdf-poppler), btop, unsloth, nicotine+ (re-added 2026-11-03), kolourpaint, firefox, geany,
 vial-appimage, flatpaks xemu/Supermodel/melonDS/RetroArch/PPSSPP/ScummVM/
 protonmail-bridge/xclicker (+ unlisted OrcaSlicer). Kept on purpose:
-pavucontrol, the `*craft-bin` suite. Dropped 2026-12-14 after the app review: gparted, kid3, yad, cmake, ghidra, flatpaks Dolphin/nomacs/Craft Anything (images open in Brave: `mimeapps`). **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
+pavucontrol, the `*craft-bin` suite. Dropped 2026-12-24 (user): rofi-ykman-git, stale recipe (2023) and near-dead project; nothing used it. Dropped 2026-12-14 after the app review: gparted, kid3, yad, cmake, ghidra, flatpaks Dolphin/nomacs/Craft Anything (images open in Brave: `mimeapps`). **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
 chromium (start-windows uses `brave-origin --app`), dux-files-bin (Nautilus), thunderbird
 (MailCraft), shelly + cachy-update + cachyos-hello/-kernel-manager/-packageinstaller (sysup),
 emudeck-bin + PrimeHack, rmpc + mpd + hand-installed cliamp (Dux Player; mpv stays as

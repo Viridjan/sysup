@@ -423,3 +423,7 @@ dms: 4 px from the bar too (offset 44).
 ## [2026-12-24] ingest | nirinit removed (user)
 
 niri, desktop, layout: windows left open at logout no longer reopen; only the autostart apps do. Alternatives checked, none wanted.
+
+## [2026-12-24] ingest | rofi-ykman-git removed (user)
+
+packages: poorly maintained packages checked; this one dropped from the three app sets.

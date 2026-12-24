@@ -43,7 +43,6 @@ install = [
     "rust",
 
     # CLI tools
-    "rofi-ykman-git",
     "duf",
     "glances",
     "fastfetch",
