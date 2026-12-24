@@ -215,3 +215,8 @@ url = "git@github.com:Viridjan/economy_of_fun.git"
 [[repo]]
 name = "bethe-knight"
 url = "git@github.com:Viridjan/bethe-knight.git"
+
+# The Obsidian vault: personal notes, private repo only (2026-12-24, user: shared with the Surface).
+[[repo]]
+name = "llm-wiki"
+url = "git@github.com:Viridjan/llm-wiki.git"

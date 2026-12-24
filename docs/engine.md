@@ -60,10 +60,11 @@ the script accepts with `--help` and the fish completion (2026-12-23).
   - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
     process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
     `/usr/bin`. The Report has one table per action, with its count and the programs in columns (restart the app, the service, log out, reboot; `_stale_table`, 2026-12-24, user); during the run
-    only a note. In a menu run the last step's list counts. Services get a restart offer (fix `restart`: a table of service and kind, then one short question; restarted ones leave the table),
+    only a note. In a menu run the last step's list counts. Services are restarted without a question (2026-12-24, user: after an upgrade at once, in a `--check` on a terminal at its end, `_fix_restart`; failed ones stay in the table),
     apps "restart the app". Never restarted: `_STALE_KEEP_RE` (login manager, logind, dbus, polkit, `user@`, journald:
     "reboot"), `_STALE_SESSION_RE` user units (niri, dms, Plasma: "log out and in"; 2026-12-22, user: restarting niri ends
-    the session) and sysup's own units ("its next start"). A replaced kernel is `_warn_reboot`.
+    the session), sysup's own units ("its next start") and what would cut something in use: `_STALE_BUSY_SYSTEM_RE` (docker and VMs, network, VPN,
+    Bluetooth: "reboot") and `_STALE_BUSY_USER_RE` (sound, the keyring, mounts, portals, apps running as units: "log out and in"). A replaced kernel is `_warn_reboot`.
   - *Journal errors* (`check_journal_errors`, `--check`): `journalctl -b -p 3`, the count and the 5 most frequent
     messages (numbers masked). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
     lines can hold network and device names.

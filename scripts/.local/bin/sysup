@@ -1953,7 +1953,7 @@ _upgrade_system() {
     fi
     # Also after a partial failure: a unit's packages may have upgraded before it.
     _restart_changed_units "$_units_before"
-    check_stale_libs
+    check_stale_libs restart
 }
 
 # Arch news before an upgrade (Arch wiki, System maintenance; 2026-12-22, user): posts since the last
@@ -1982,12 +1982,17 @@ _arch_news() {
 }
 
 # Programs still running replaced libraries after an upgrade (Arch wiki: restart after upgrades;
-# 2026-12-22, user). Services are offered a restart, apps only named. Root reads every process (the
+# 2026-12-22, user). Services are restarted without a question (2026-12-24, user), apps only named. Root reads every process (the
 # run's sudo grant); without it only this user's. Never restarted: the login and session services.
 _STALE_KEEP_RE='^(greetd|display-manager|sddm|gdm|lightdm|plasmalogin|systemd-logind|dbus|dbus-broker|polkit|user@[0-9]+|getty@.*|systemd-journald)\.service$'
 # User units that carry the session (2026-12-22, user: niri was offered a restart, which ends the session).
 _STALE_SESSION_RE='^(niri|dms|plasma-.*|kwin.*|gnome-shell.*|graphical-session.*)\.service$'
+# Restarting these cuts something in use, so they wait: containers and VMs (the Windows VM), network and VPN,
+# Bluetooth; in the session sound, the keyring (it would lock), mounts, portals and apps started as units.
+_STALE_BUSY_SYSTEM_RE='^(docker|containerd|libvirtd|virt.*d|NetworkManager|wpa_supplicant|iwd|systemd-(networkd|resolved)|.*[vV][pP][nN].*|wg-quick@.*|tailscaled|bluetooth)\.service$'
+_STALE_BUSY_USER_RE='^(pipewire.*|wireplumber|pulseaudio|gnome-keyring.*|gvfs.*|xdg-.*|flatpak-.*|at-spi.*|app-.*|dbus-:.*)\.service$'
 _STALE=(); _STALE_RAN=false   # rows for the Report: program, kind (app, system, user), what applies the update
+# check_stale_libs [restart]: "restart" (after an upgrade) does it now; a check queues it as a fix.
 check_stale_libs() {
     local rows kind unit comm how row restart=()
     _STALE=(); _STALE_RAN=true
@@ -2001,8 +2006,8 @@ check_stale_libs() {
             app) unit=$comm; how="restart the app" ;;
             system|user)
                 if [[ "$unit" == sysup-* ]]; then how="its next start"   # restarting may stop this very run
-                elif [[ "$unit" =~ $_STALE_KEEP_RE ]]; then how="reboot"
-                elif [[ "$kind" == user && "$unit" =~ $_STALE_SESSION_RE ]]; then how="log out and in"
+                elif [[ "$unit" =~ $_STALE_KEEP_RE ]] || [[ "$kind" == system && "$unit" =~ $_STALE_BUSY_SYSTEM_RE ]]; then how="reboot"
+                elif [[ "$kind" == user && ( "$unit" =~ $_STALE_SESSION_RE || "$unit" =~ $_STALE_BUSY_USER_RE ) ]]; then how="log out and in"
                 else how="restart the service"; restart+=("$kind:$unit"); fi ;;
             *) continue ;;
         esac
@@ -2010,8 +2015,11 @@ check_stale_libs() {
         [[ $'\n'"$(printf '%s\n' "${_STALE[@]}")"$'\n' == *$'\n'"$row"$'\n'* ]] || _STALE+=("$row")
     done <<< "$rows"
     if (( ${#_STALE[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
+    if (( ${#restart[@]} )); then
+        if [[ "${1:-}" == restart ]]; then _fix_restart "${restart[*]}"; else _queue_fix restart "${restart[*]}"; fi
+    fi
+    (( ${#_STALE[@]} )) || return 0
     note "${#_STALE[@]} running program(s) need a restart to use updated libraries: listed in the Report"
-    (( ${#restart[@]} == 0 )) || _queue_fix restart "${restart[*]}"
     return 0
 }
 # The Report's table of them (2026-12-24, user: at the end, by type), the least disturbing action first.
@@ -2025,19 +2033,18 @@ _stale_table() {
         echo -e "    ${YEL}${how} (${#names[@]})${NC}"; _cols "${names[@]}"
     done
 }
+# "kind:unit ...": restarted ones leave the Report's table, failed ones stay in it.
 _fix_restart() {
-    local u
-    $_ASK_GONE && return 1
-    _q "Restart these services now:"
-    printf '    %-36s %s\n' "SERVICE" "KIND"
-    for u in $1; do printf '    %-36s %s\n' "${u#*:}" "${u%%:*}"; done
-    _ask "Restart them? [y/N]"
-    [[ "$FIX_REPLY" == y ]] || return 1
-    for u in $1; do _restart_unit "${u%%:*}" "${u#*:}" "replaced libraries"; done
-    # Restarted: out of the Report's table.
-    local row left=()
-    for row in "${_STALE[@]}"; do [[ "$row" == *$'\t'"restart the service" ]] || left+=("$row"); done
+    local u row done=() left=()
+    for u in $1; do
+        if _sc "${u%%:*}" restart "${u#*:}" </dev/null; then done+=("${u#*:}")
+        else _failw "${u#*:}" "${u#*:} restart failed"; fi
+    done
+    for row in "${_STALE[@]}"; do
+        [[ "$row" == *$'\t'"restart the service" && " ${done[*]} " == *" ${row%%$'\t'*} "* ]] || left+=("$row")
+    done
     _STALE=("${left[@]}")
+    _ok_items "restarted, they ran old libraries" "${done[@]}"
 }
 
 # DNS check before network steps: on a flapping guest Wi-Fi every step failed
@@ -4665,7 +4672,7 @@ setup_caveman_code() {
 # ─── Phase 8: Projects ───────────────────────────────────
 # clone_projects [missing]: with "missing" (every --update) repos already here print nothing.
 clone_projects() {
-    local list="$SYSUP_PLAN_DIR/projects.list" name repo target only_missing=${1:-}
+    local list="$SYSUP_PLAN_DIR/projects.list" name repo target out only_missing=${1:-}
     [[ -f "$list" ]] || { warn "projects.list not in run plan — skipping"; return; }
 
     [[ -n "$only_missing" ]] || info "Cloning projects into ~/Projects/..."
@@ -4682,10 +4689,14 @@ clone_projects() {
             [[ -n "$only_missing" ]] || ok "already exists: $name ($DOTS_DIR)"
         elif [[ -e "$target/.git" ]]; then
             [[ -n "$only_missing" ]] || ok "already exists: $name"
-        elif GIT_TERMINAL_PROMPT=0 _to 600 git clone -- "$repo" "$target" </dev/null; then
+        elif [[ -d "$target" ]] && compgen -G "$target/*" >/dev/null; then
+            warn "$name: ~/Projects/$name is a plain folder, not a git repo: left as it is"
+        elif out=$(LC_ALL=C GIT_TERMINAL_PROMPT=0 _to 600 git clone -- "$repo" "$target" 2>&1 </dev/null); then
             ok "cloned: $name"
+        elif [[ "$out" == *"Repository not found"* ]]; then   # listed before it was created (llm-wiki, 2026-12-24)
+            warn "$name: not on GitHub yet, or this PC may not read it: $repo"
         else
-            _failw "repo:$name" "clone failed: $repo"
+            _fail_out "repo:$name" "clone failed: $repo" "$out"
         fi
     done < "$list"
 }

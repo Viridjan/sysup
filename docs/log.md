@@ -393,3 +393,11 @@ niri, machines, ai-tools, layout, TODO: the keymap widget shows crosses-zmk's co
 ## [2026-12-24] ingest | stow skips Python caches
 
 stow: `scripts/.stow-local-ignore`.
+
+## [2026-12-24] ingest | the Obsidian vault is shared with the Surface (user)
+
+packages, ai-tools, TODO: `llm-wiki` in both viridjan app sets; a missing repo or a plain folder is a warning.
+
+## [2026-12-24] ingest | services restart without a question (user)
+
+engine: after an upgrade; the ones in use (docker, network, sound, keyring) wait for a log out or reboot.

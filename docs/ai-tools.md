@@ -12,7 +12,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   plugin. Keep installation error output visible. Empty `[once]` history does
   not prove that a system feature is unconfigured.
 - **Claude plugins (2026-12-15).** `system.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`. App sets add theirs:
-  `obsidian-second-brain` for viridjan and viridjan_light (2026-12-24, user: not Plancia; no API keys). Its vault is `~/Projects/llm-wiki`
+  `obsidian-second-brain` for viridjan and viridjan_light (2026-12-24, user: not Plancia; no API keys). Its vault is `~/Projects/llm-wiki`, a private `[[repo]]` of both sets (user; sysup only clones it, it never commits or pulls notes)
   (`OBSIDIAN_VAULT_PATH` in the stowed `settings.json`; without that folder it uses the working directory). `osb` (scripts) opens Claude in the vault with the newest installed version.
 - **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
   understand-anything (marketplace `Egonex-AI/Understand-Anything`);
