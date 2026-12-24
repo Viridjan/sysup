@@ -188,7 +188,7 @@ echo RC=$rc''')
         self.mock("paccheck", "printf '%s\\n' \"texlive-basic: '/etc/texmf/tex/generic/config/language.def' sha256sum mismatch (expected c3)\" "
                               "\"zlib: '/usr/lib/libz.so' sha256sum mismatch (expected aa)\" >&2; exit 1")
         r = self.shell('rm -f "$STAMP_DIR/paccheck"; check_package_files; echo "FIXES ${_FIXES[*]}"')
-        self.assertIn("package files: 1 changed or unreadable in zlib", r.stdout, r.stdout + r.stderr)
+        self.assertIn("paccheck.txt): zlib\n", r.stdout, r.stdout + r.stderr)
         self.assertIn("FIXES reinstall\tzlib", r.stdout)
         self.assertNotIn("check failed", r.stdout)
 

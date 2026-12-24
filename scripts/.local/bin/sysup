@@ -27,7 +27,16 @@ info()    { echo -e "${BGRN}==>${NC} $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo 
 note()    { echo -e "${BBLU}  ->${NC} $*${NC}"; }
 # "task: items": the task green, what it acted on in the normal colour (2026-12-18, user).
 ok()      { local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
-warn()    { echo -e "${BYEL}==> WARNING:${NC} $*${NC}"; WARNINGS+=("$*"); }
+warn()    { WARNINGS+=("$*"); _show_warn "$*"; }
+# A warning about several items is stored as "text US item US item" (US = \x1f) and shown as a table.
+_show_warn() {
+    local a; IFS=$'\x1f' read -rd '' -a a <<< "$1" || true
+    if (( ${#a[@]} < 2 )); then echo -e "${BYEL}==> WARNING:${NC} $1${NC}"; return 0; fi
+    a[-1]=${a[-1]%$'\n'}
+    echo -e "${BYEL}==> WARNING:${NC} ${a[0]}:${NC}"; _cols "${a[@]:1}"
+}
+_warn_items() { local t=$1; shift; if (( $# == 1 )); then warn "$t: $1"; else warn "$t$(printf '\x1f%s' "$@")"; fi; }
+_note_items() { local t=$1; shift; if (( $# == 1 )); then note "$t: $1"; else note "$t ($#):"; _cols "$@"; fi; }
 _err()    { echo -e "${BRED}==> ERROR:${NC} $*${NC}"; }
 die()     { _err "$@" >&2; exit 1; }
 _q()      { echo -e "${BBLU}::${NC} $*${NC}"; }   # a question, also as the prompt of `read -rp "$(_q "Name:") "`
@@ -46,22 +55,21 @@ _term_w() {
     [[ $tw =~ ^[1-9][0-9]*$ ]] || tw=100
     printf '%s' "$tw"
 }
-# _ok_items LABEL ITEM...: one green line when it fits, else the label and the items in columns
-# (2026-12-18, user: 25 stowed packages made one long wrapped line).
-_ok_items() {
-    local label=$1 line w=0 i n cols row tw; shift
-    tw=$(_term_w)
-    (( $# )) || return 0
-    line="$label: $(printf '%s, ' "$@")"; line=${line%, }
-    if (( ${#line} + 4 <= tw )); then ok "$line"; return 0; fi
+# ITEM...: a table in as many columns as fit (every list of more than one item, 2026-12-24, user: no commas).
+_cols() {
+    local w=0 i n cols row
     for i in "$@"; do (( ${#i} > w )) && w=${#i}; done
-    cols=$(( (tw - 8) / (w + 2) )); (( cols >= 1 )) || cols=1
-    ok "$label ($#):"
+    cols=$(( ($(_term_w) - 8) / (w + 2) )); (( cols >= 1 )) || cols=1
     for (( n = 0; n < $#; n += cols )); do
         row=""
         for i in "${@:n+1:cols}"; do row+="$i$(printf '%*s' $(( w - ${#i} + 2 )) '')"; done   # printf pads bytes, not → chars
         echo "        ${row%"${row##*[! ]}"}"
     done
+}
+# _ok_items LABEL ITEM...: "label: item", or the label with the count and the table.
+_ok_items() {
+    local label=$1; shift
+    case $# in 0) ;; 1) ok "$label: $1" ;; *) ok "$label ($#):"; _cols "$@" ;; esac
 }
 section() { _ok_flush; _banner "$CYN" "$1"; }
 
@@ -412,9 +420,10 @@ _fix_reinstall() {
     local pk=() x
     for x in $1; do _pkg_has "$x" && pk+=("$x"); done
     (( ${#pk[@]} )) || return 1
-    _ask "Reinstall ${pk[*]} to restore their files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
+    _note_items "packages with changed files" "${pk[@]}"
+    _ask "Reinstall to restore the files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
-    if sudo pacman -S --noconfirm -- "${pk[@]}"; then ok "reinstalled: ${pk[*]}"; else warn "reinstall failed: ${pk[*]}"; return 1; fi
+    if sudo pacman -S --noconfirm -- "${pk[@]}"; then _ok_items "reinstalled" "${pk[@]}"; else _warn_items "reinstall failed" "${pk[@]}"; return 1; fi
 }
 
 # Payload: the installed package the install transaction conflicted with.
@@ -453,7 +462,9 @@ _fix_pacnew() {
 }
 
 _fix_firmware() {
-    _ask "Firmware updates: $1. Install now (some apply at the next reboot)? [y/N]"
+    local fw; mapfile -t fw <<< "${1//; /$'\n'}"
+    _note_items "firmware updates" "${fw[@]}"
+    _ask "Install now (some apply at the next reboot)? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     fwupdmgr update -y --no-reboot-check && ok "firmware updated — reboot if fwupd asked for it" \
         || { warn "fwupdmgr update failed — run it by hand to see why"; return 1; }
@@ -477,10 +488,10 @@ _remove_orphans() {
     done
     (( ${#keep[@]} )) || return 0
     if sudo pacman -Rns --noconfirm -- "${keep[@]}"; then
-        ok "removed orphans: ${keep[*]}"
+        _ok_items "removed orphans" "${keep[@]}"
     else
         _record "orphans" fail "pacman -Rns failed: ${keep[*]}"
-        warn "orphan removal failed (upgrade continues): ${keep[*]}"
+        _warn_items "orphan removal failed (upgrade continues)" "${keep[@]}"
     fi
     return 0
 }
@@ -796,7 +807,7 @@ _send_report() {
         for i in "${!_RESULT_NAMES[@]}"; do
             [[ "${_RESULT_STATES[$i]}" == fail ]] && echo "${_RESULT_NAMES[$i]}: ${_RESULT_NOTES[$i]}"
         done
-        echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}"
+        echo; echo "== Warnings"; printf '%s\n' "${WARNINGS[@]}" | sed 's/\x1f/: /; s/\x1f/, /g'
         if [[ -s "${_LOCAL_DIFF:-}" ]]; then echo; echo "== Local repo changes (git diff against upstream)"; cat "$_LOCAL_DIFF"; fi
         echo; echo "== Last 200 log lines"
         # The topic is public: app usage, the plan (private repository names) and the status stay here.
@@ -1364,21 +1375,21 @@ _aur_estimate_text() {
     awk -F'\t' -v times="$BUILD_TIMES" '
         BEGIN { while ((getline line < times) > 0) { split(line, f, "\t"); t[f[1]] = f[2] } }
         NF { n++; k = "aur:" $1
-             if (k in t) { sum += t[k]; parts = parts sprintf("%s %dm, ", $1, (t[k] + 30) / 60) }
-             else unknown = unknown " " $1 }
+             if (k in t) { sum += t[k]; row[n] = sprintf("%s %d min", $1, (t[k] + 30) / 60) }
+             else row[n] = $1 " (no history)" }
         END {
             msg = sprintf("%d AUR build%s pending", n, n == 1 ? "" : "s")
             if (sum) msg = msg sprintf(" — est. ~%d min", (sum + 30) / 60)
-            if (parts) { sub(/, $/, "", parts); msg = msg " (" parts ")" }
-            if (unknown) msg = msg "; no history:" unknown
             print msg
+            for (i = 1; i <= n; i++) print row[i]
         }' <<< "$pending"
 }
 
 _estimate_aur_builds() {
-    local msg
-    msg=$(_aur_estimate_text)
-    [[ -z "$msg" ]] || note "$msg"
+    local -a msg
+    mapfile -t msg < <(_aur_estimate_text)
+    (( ${#msg[@]} )) || return 0
+    note "${msg[0]}:"; _cols "${msg[@]:1}"
 }
 
 # Run paru (and the makepkg/compiler tree under it) at the lowest CPU priority
@@ -1442,7 +1453,7 @@ _drop_failed_mirrors() {
         ! $hit || dropped+=("$host")
     done
     ((${#dropped[@]})) || return 1
-    warn "dropped failing mirror(s) from the mirrorlists: ${dropped[*]}"
+    _warn_items "dropped failing mirror(s) from the mirrorlists" "${dropped[@]}"
 }
 
 # paru -Syuu wrapper: auto-recovers from untrusted-signature errors and a failing mirror once.
@@ -1880,8 +1891,8 @@ _ensure_locales() {
         fi
     done
     (( ${#enabled[@]} )) || return 0
-    sudo locale-gen >/dev/null && ok "generated missing locales: ${enabled[*]}" \
-        || warn "locale-gen failed — missing locales: ${enabled[*]}"
+    sudo locale-gen >/dev/null && _ok_items "generated missing locales" "${enabled[@]}" \
+        || _warn_items "locale-gen failed — missing locales" "${enabled[@]}"
 }
 
 # DisableDownloadTimeout (CachyOS default) lets a stalled download wait forever: on a
@@ -2178,10 +2189,10 @@ _demote_packages() {
         [[ "$(pacman -Qqe "$pkg" 2>/dev/null)" == "$pkg" ]] && pkgs+=("$pkg")
     done <<< "$contents"
     (( ${#pkgs[@]} )) || return 0
-    info "Demoting to dependencies: ${pkgs[*]}"
+    info "Demoting ${#pkgs[@]} package(s) to dependencies..."
     if ! sudo pacman -D --asdeps "${pkgs[@]}" >/dev/null; then
         _record "demote" fail "pacman -D --asdeps failed"
-        warn "demote failed: ${pkgs[*]}"
+        _warn_items "demote failed" "${pkgs[@]}"
         return 0
     fi
     local orphans=() all
@@ -2192,10 +2203,10 @@ _demote_packages() {
     done
     if (( ${#orphans[@]} )); then
         if sudo pacman -Rns --noconfirm "${orphans[@]}"; then
-            ok "removed: ${orphans[*]}"
+            _ok_items "removed" "${orphans[@]}"
         else
             _record "demote" fail "pacman -Rns failed"
-            warn "removal failed: ${orphans[*]}"
+            _warn_items "removal failed" "${orphans[@]}"
             return 0
         fi
     fi
@@ -2287,11 +2298,12 @@ _review_aur_updates() {
         done < <(_aur_maint_changes "$(_aur_info "${names[@]}")")
     fi
     (( ${#flagged[@]} )) || return 0
-    if _can_ask && _confirm "Upgrade flagged AUR packages (${flagged[*]}) anyway? [y/N]"; then
-        return 0
+    if _can_ask; then
+        _note_items "flagged AUR packages" "${flagged[@]}"
+        ! _confirm "Upgrade them anyway? [y/N]" || return 0
     fi
     _AUR_FLAGGED+=("${flagged[@]}")
-    warn "left out of this upgrade: ${flagged[*]} (after reading the diff: paru -S ${flagged[*]})"
+    _warn_items "left out of this upgrade (after reading the diff: paru -S NAME)" "${flagged[@]}"
 }
 
 # _aur_info PKG... → "name<TAB>maintainer<TAB>out-of-date" per package the AUR
@@ -2901,7 +2913,7 @@ deploy_dotfiles() {
 
     _ok_items stowed "${_stowed[@]}"
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
-        warn "stow conflicts left untouched: ${_conflicts[*]}"
+        _warn_items "stow conflicts left untouched" "${_conflicts[@]}"
     fi
     # Deliberately returns 0 even with conflicts. A conflict is the EXPECTED,
     # recoverable outcome of not passing --adopt, and each one is already
@@ -3881,7 +3893,7 @@ _limine_update() {
         if sudo mv -- "$c" "$c.sysup-old"; then moved+=("$c"); fi
     done < <(grep -oE 'conflicting config: /[^ ]+' <<< "$out" | sed 's/^conflicting config: //' || true)
     if (( ${#moved[@]} )); then
-        ok "limine: old config moved aside (only ${esp:-/boot}/limine.conf is used now): ${moved[*]/%/ → .sysup-old}"
+        _ok_items "limine: old config moved aside (only ${esp:-/boot}/limine.conf is used now)" "${moved[@]/%/ → .sysup-old}"
         rc=0; out=$(sudo limine-update 2>&1) || rc=$?
         out=$(_limine_clean <<< "$out")
     fi
@@ -4016,7 +4028,7 @@ dms_export() {
         if cat "$new" > "$repo"; then ok "saved: $f"; n=$((n + 1)); else _failw dms-export "could not write $f"; fi
     done
     rm -f "$new"
-    note "skipped (auto-generated, repo copy is authoritative): ${DMS_AUTO[*]}"
+    _note_items "skipped (auto-generated, repo copy is authoritative)" "${DMS_AUTO[@]}"
     if (( n )); then ok "DMS config: $n file(s) saved into the repo (commit niri/dms/)"; else ok "DMS config: nothing new here"; fi
 }
 
@@ -4743,7 +4755,7 @@ _prune_aur_clones() {
         rm -rf -- "$d" && pruned+=("${d##*/}") && kb=$((kb + ${s:-0}))
     done
     (( ${#pruned[@]} )) || return 0
-    ok "removed AUR clones of uninstalled packages ($((kb / 1024)) MiB): ${pruned[*]}"
+    _ok_items "removed AUR clones of uninstalled packages, $((kb / 1024)) MiB" "${pruned[@]}"
 }
 
 clean_caches() {
@@ -4814,7 +4826,11 @@ check_unused_apps() {
             *"installed but in no package list"*)
                 local p
                 for p in ${line##*: }; do _queue_fix unlisted "$p"; done
-                warn "$line" ;;
+                # shellcheck disable=SC2086 # one app per word
+                _warn_items "${line%%: *}" ${line##*: } ;;
+            "Not used in "*": "*)
+                local idle; mapfile -t idle <<< "$(sed 's/), /)\n/g' <<< "${line#*: }")"
+                _warn_items "${line%%: *}" "${idle[@]}" ;;
             *) warn "$line" ;;
         esac
     done <<< "$out"
@@ -4826,14 +4842,17 @@ check_unused_apps() {
 # state dir as the baseline.
 check_modified_configs() {
     info "Checking modified package config files..."
-    local now prev="$STAMP_DIR/modified-configs.txt" new
+    local now prev="$STAMP_DIR/modified-configs.txt"; local -a new
     mkdir -p "$STAMP_DIR"
     now=$(pacman -Qii 2>/dev/null | grep -oE '/[^ ]+ \[modified\]' | sed 's/ \[modified\]$//' | sort -u || true)
     if [[ -z "$now" ]]; then ok "no modified package config files"; return 0; fi
     if [[ -f "$prev" ]]; then
         new=$(comm -13 "$prev" - <<< "$now" || true)
+        # shellcheck disable=SC2128 # still one string here
         if [[ -n "$new" ]]; then
-            warn "package config files modified since last audit: $(tr '\n' ' ' <<< "$new")(baseline: $prev)"
+            # shellcheck disable=SC2128
+            mapfile -t new <<< "$new"
+            _warn_items "package config files modified since last audit" "${new[@]}"
         else
             ok "no new config changes ($(wc -l <<< "$now") modified overall, see $prev)"
         fi
@@ -4977,7 +4996,11 @@ r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   
             _review_mark "$f" "$app" keep
         done < <(awk -F'\t' '$2 != ""' "$f")
         if _py review-save < "$f"; then
-            ok "app review saved"; _py review-list
+            ok "app review saved"
+            while IFS= read -r label; do
+                # shellcheck disable=SC2086 # one app per word
+                [[ -z "$label" ]] || _ok_items "${label%%: *}" ${label#*: }
+            done < <(_py review-list || true)
         else
             warn "app review: could not save the choices"
         fi
@@ -4992,7 +5015,7 @@ r: uninstall   k: keep (stop asking)   (again: clear)   h: show/hide the kept   
             esac
         done
         (( ${#gone[@]} == 0 )) || _uninstall_apps "${gone[@]}"
-        (( ${#new[@]} == 0 )) || note "marked to uninstall, done by the next Upgrade + install: ${new[*]}"
+        (( ${#new[@]} == 0 )) || _note_items "marked to uninstall, done by the next Upgrade + install" "${new[@]}"
     fi
     _UNLISTED_NEW=()
     rm -f "$f" "$f.new" "$f.hidden" "$f.hidden.off" "$f.sock" "$f.key" "$f.timeout"
@@ -5193,7 +5216,7 @@ _fix_sources() {
         IFS=$'\t' read -r src old dst new label now cell <<< "$row"
         [[ "$dst" == paru ]] && grep -qxF -- "$old"$'\t'"$dst" <<< "$picks" && batch+=("$new")
     done
-    if (( ${#batch[@]} > 1 )); then info "Installing ${batch[*]}..."; _install_asked "${batch[@]}"; fi
+    if (( ${#batch[@]} > 1 )); then info "Installing ${#batch[@]} apps together..."; _cols "${batch[@]}"; _install_asked "${batch[@]}"; fi
     for row in "${_APP_MOVES[@]}"; do
         IFS=$'\t' read -r src old dst new label now cell <<< "$row"
         grep -qxF -- "$old"$'\t'"$dst" <<< "$picks" || continue
@@ -5314,8 +5337,9 @@ check_foreign_orphans() {
 # Tail of both rebuild checks: without --rebuild only name the packages, else rebuild them.
 # $1 = headline, $2 = "" or "python " (result wording), $3 = space-separated packages.
 _rebuild_or_warn() {
-    if ! $AUDIT_REBUILD; then warn "$1: $3 — sysup --update --rebuild"; return 0; fi
     # shellcheck disable=SC2086  # word-split intended: multiple package args
+    if ! $AUDIT_REBUILD; then _warn_items "$1 (sysup --update --rebuild)" $3; return 0; fi
+    # shellcheck disable=SC2086
     if _paru -S --rebuild --noconfirm $3; then ok "${2}packages rebuilt"
     else _failw rebuild "${2}rebuild failed: $3"; fi
 }
@@ -5609,7 +5633,8 @@ check_firmware() {
                 list=$(grep -viE 'dbx|kek|uefi ca|secure ?boot|^UEFI db ' <<< "$list" || true)
             fi
             if [[ -n "$list" ]]; then
-                warn "firmware updates available: ${list//$'\n'/; } — review with fwupdmgr get-updates"
+                local fw; mapfile -t fw <<< "$list"
+                _warn_items "firmware updates available (review: fwupdmgr get-updates)" "${fw[@]}"
                 _queue_fix firmware "${list//$'\n'/; }"
             else
                 ok "no firmware updates"
@@ -5678,10 +5703,10 @@ check_aur_health() {
         warn "AUR: $p changed maintainer since it was built ($o → $m); check it before upgrading."; n=$((n + 1))
     done < <(_aur_maint_changes "$aur")
     if (( ${#gone[@]} )); then
-        warn "AUR: installed but no longer on the AUR (deleted or renamed — investigate): ${gone[*]}"; n=$((n + 1))
+        _warn_items "AUR: installed but no longer on the AUR (deleted or renamed — investigate)" "${gone[@]}"; n=$((n + 1))
     fi
-    (( ${#orphan[@]} == 0 )) || echo "    orphaned on the AUR: ${orphan[*]}"
-    (( ${#ood[@]} == 0 )) || echo "    flagged out-of-date on the AUR: ${ood[*]}"
+    (( ${#orphan[@]} == 0 )) || _note_items "orphaned on the AUR" "${orphan[@]}"
+    (( ${#ood[@]} == 0 )) || _note_items "flagged out-of-date on the AUR" "${ood[@]}"
     (( n )) || ok "AUR health: no maintainer changes, bad accounts or removed packages"
 }
 
@@ -5727,11 +5752,12 @@ check_journal_errors() {
 # to drop (winetricks' downloaded installers, Go's build cache) are offered as a fix from 200 MB.
 _CACHE_SAFE=(winetricks go-build)
 check_home_cache() {
-    local c="$HOME/.cache" d mb big=() top
+    local c="$HOME/.cache" d mb big=(); local -a top
     [[ -d "$c" ]] || return 0
     top=$(du -xsm -- "$c"/*/ 2>/dev/null | sort -rn | head -n 5 \
-          | awk '{ n = $2; sub(/\/$/, "", n); sub(/.*\//, "", n); printf "%s%s %d MB", (NR > 1 ? ", " : ""), n, $1 }')
-    note "home cache ($c): $(du -xsh -- "$c" 2>/dev/null | cut -f1); biggest: ${top:-none}"
+          | awk '{ n = $2; sub(/\/$/, "", n); sub(/.*\//, "", n); printf "%s %d MB\n", n, $1 }')
+    note "home cache ($c): $(du -xsh -- "$c" 2>/dev/null | cut -f1)"
+    [[ -z "$top" ]] || { mapfile -t top <<< "$top"; _note_items "biggest" "${top[@]}"; }
     for d in "${_CACHE_SAFE[@]}"; do
         [[ -d "$c/$d" ]] || continue
         mb=$(du -xsm -- "$c/$d" 2>/dev/null | cut -f1)
@@ -5742,7 +5768,9 @@ check_home_cache() {
 }
 _fix_cache() {
     local d
-    _ask "Delete these caches from ~/.cache (they rebuild when needed): $1? [y/N]"
+    # shellcheck disable=SC2086 # one folder per word
+    _note_items "big caches in ~/.cache (they rebuild when needed)" $1
+    _ask "Delete them? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     for d in $1; do
         [[ " ${_CACHE_SAFE[*]} " == *" $d "* ]] || continue
@@ -5809,9 +5837,9 @@ check_package_files() {
         warn "package file check failed (exit $rc): $(grep . "$err" | tail -n 1 || true); it runs again next time."
         return 0
     elif (( n )); then
-        local pkgs; pkgs=$(sed -E "s/^(warning: )?([^ :]+): .*/\2/" "$out" | sort -u | tr '\n' ' ')
-        warn "package files: $n changed or unreadable in ${pkgs% } (list: $out); a reinstall puts them back."
-        _queue_fix reinstall "${pkgs% }"
+        local pkgs; mapfile -t pkgs < <(sed -E "s/^(warning: )?([^ :]+): .*/\2/" "$out" | sort -u)
+        _warn_items "package files: $n changed or unreadable, a reinstall puts them back (list: $out)" "${pkgs[@]}"
+        _queue_fix reinstall "${pkgs[*]}"
     else
         ok "package files match their sha256 sums"
     fi
@@ -5976,7 +6004,7 @@ _recap_table() {
     last=""
     for k in "${!WARNINGS[@]}"; do
         if $many && [[ "${_WARN_STEP[$k]:-}" != "$last" ]]; then last=${_WARN_STEP[$k]:-}; echo "  from ${last}:"; fi
-        echo -e "${BYEL}==> WARNING:${NC} ${WARNINGS[$k]}${NC}"
+        _show_warn "${WARNINGS[$k]}"
     done
     local todo
     ! $status || { echo ""; return 0; }   # the table already shows them
@@ -6334,7 +6362,7 @@ _run_audit_checks() {
 # shortcut: capped at 3000 lines and new text files under 64 KiB; bigger changes need git on that machine.
 _LOCAL_DIFF=""
 check_local_changes() {
-    local base files=() names
+    local base files=() n
     [[ -e "$DOTS_DIR/.git" ]] || return 0
     base=$(git -C "$DOTS_DIR" rev-parse -q --verify '@{u}' 2>/dev/null) || base=HEAD
     [[ -z "$_LOCAL_DIFF" ]] || rm -f "$_LOCAL_DIFF"
@@ -6357,10 +6385,9 @@ check_local_changes() {
         return 0
     fi
     if (( ${#files[@]} )); then
-        printf '    %s\n' "${files[@]}"
-        names=$(printf '%s, ' "${files[@]:0:5}"); names=${names%, }
-        (( ${#files[@]} > 5 )) && names+=" and $(( ${#files[@]} - 5 )) more"
-        warn "repo: ${#files[@]} file(s) changed here and not on GitHub: $names"
+        n=${#files[@]}
+        (( n <= 20 )) || files=("${files[@]:0:20}" "... and $(( n - 20 )) more")
+        _warn_items "repo: $n file(s) changed here and not on GitHub" "${files[@]}"
     else
         ok "repo: no local changes"; rm -f "$_LOCAL_DIFF"; _LOCAL_DIFF=""
     fi

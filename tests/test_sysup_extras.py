@@ -271,6 +271,18 @@ class AppSourcesTests(ExtrasCase):
         self.mock("pacman", 'case "$1" in -Qm) echo "foo-bin 2-1" ;; -Sl) printf "cachyos foo-git 9-1\\nextra foo 1-1\\n" ;; esac')
         self.assertIn("also in extra: foo 1-1", self.shell("report_app_sources").stdout)   # not the -git one
 
+    def test_warning_about_several_items_is_a_table_everywhere(self):
+        # 2026-12-24, user: no comma lists. On screen, in the menu's recap and after it; plain text in the online report.
+        f = self.root / "recap"
+        r = self.shell('_offer_app_review() { :; }; _warn_items "left out" one; _warn_items "left out" one two; '
+                       f'SYSUP_RECAP_FILE="{f}"; print_recap; echo ==; unset SYSUP_RECAP_FILE; _menu_recap "{f}"')
+        live, recap = r.stdout.split("==\n", 1)
+        for shown in (live, recap):
+            self.assertIn("left out: one\n", shown, r.stderr)
+            self.assertIn("left out:\n        one  two\n", shown)
+        self.assertNotIn("\x1f", r.stdout)
+        self.assertIn("sed 's/\\x1f/: /; s/\\x1f/, /g'", Path(__file__).parents[1].joinpath("scripts/.local/bin/sysup").read_text())
+
     def test_password_only_when_needed(self):
         # 2026-12-24, user: App sources may run with or without Upgrade + install.
         self.mock("fzf", "exit 0"); self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')
@@ -443,7 +455,7 @@ exit 0''')
         self.plan("systemd-user.list", "mpd\n")
         r = self.shell("enable_services; _ok_flush")
         self.assertNotIn("enable --now", self.calls())
-        self.assertIn("already enabled: cups, mpd (user)", r.stdout)
+        self.assertIn("already enabled (2):\n        cups        mpd (user)\n", r.stdout)
 
     def test_enables_lists_and_disables_dropped_units_after_first_run(self):
         self.recorder("systemctl", 'case "$*" in *is-enabled*) exit 1;; esac')
@@ -1392,7 +1404,7 @@ else exit 1; fi
         self.assertNotIn('marketplace add', Path(self.env['CALLS']).read_text())
         self.assertNotIn('BAD_REINSTALL', r.stdout)
         self.assertIn('graphify (Claude skill)', r.stdout)
-        self.assertEqual(r.stdout.count('already installed:'), 1)   # one line (2026-12-18)
+        self.assertEqual(r.stdout.count('already installed ('), 1)   # one line (2026-12-18)
 
     def test_missing_graphify_uses_cli_skill_installer(self):
         self.mock('claude', '[[ "$*" == "plugin list --json" ]] && echo "[]"; exit 0')

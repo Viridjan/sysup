@@ -261,14 +261,13 @@ update
         self.assertNotIn("\033[1m", r.stdout.replace("\033[1m▶", ""))   # bold: only the banner
 
     def test_long_lists_become_columns(self):
-        # 2026-12-18, user: one line when it fits, else label + columns.
+        # 2026-12-24, user: more than one item is always a table (one line when it fit before).
         self.env.pop("NO_COLOR")
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
         # 2026-12-18, user: the task green, the items in the normal colour
-        self.assertIn("\033[0;32m    stowed:\033[0m a, b", r.stdout)
+        self.assertIn("\033[0;32m    stowed (2):\033[0m\n        a  b\n", r.stdout)
         self.assertIn("\n        alpha    beta", r.stdout)
         out = r.stdout.replace("\033[0;32m", "").replace("\033[0m", "")
-        self.assertIn("    stowed: a, b\n", out)
         self.assertIn("    stowed (6):\n        alpha    beta     gamma\n        delta    epsilon  zeta\n", out)
 
     def test_question_times_out_and_skips_the_rest(self):
@@ -1027,7 +1026,7 @@ class BuildTimeEstimateTests(FixtureCase):
         self.mock("paru", 'printf "foo 1 -> 2\nbar 1 -> 2\nnew 0 -> 1\nheld 1 -> 2\n"')
         r = self.shell('_estimate_aur_builds')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("3 AUR builds pending — est. ~7 min (foo 6m, bar 1m); no history: new",
+        self.assertIn("3 AUR builds pending — est. ~7 min:\n        foo 6 min         bar 1 min         new (no history)\n",
                       r.stdout)
 
     def test_record_time_merges_and_sorts(self):
@@ -1340,7 +1339,7 @@ fi
         self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then exit 0; fi\n'
                   'echo \'{"Devices":[{"Name":"System Firmware","Version":"1.0","Releases":[{"Version":"1.2"}]}]}\'; exit 0')
         r = self.shell('_init_runtime\ncheck_firmware; printf "%s\\n" "${_FIXES[@]}"')
-        self.assertIn("firmware updates available: System Firmware 1.0 → 1.2", r.stdout + r.stderr)
+        self.assertIn("firmware updates available (review: fwupdmgr get-updates): System Firmware 1.0 → 1.2", r.stdout + r.stderr)
         self.assertIn("firmware\tSystem Firmware 1.0 → 1.2", r.stdout)
 
     def test_no_secure_boot_skips_key_database_updates(self):
@@ -2898,7 +2897,7 @@ class LocalChangesTests(FixtureCase):
         self.env.update(GIT_CONFIG_GLOBAL="/dev/null")
         self.mock("curl", 'while [ $# -gt 0 ]; do [ "$1" = -T ] && cp "$2" "$CALLS.body"; shift; done')
         r = self.shell('SYSUP_REPORT_URL=https://ntfy.sh/t; check_local_changes; echo "WARN ${WARNINGS[*]}"; set +e; _send_report 0')
-        self.assertRegex(r.stdout, r'WARN repo: \d+ file\(s\) changed here and not on GitHub: \S')
+        self.assertRegex(r.stdout, r'WARN repo: \d+ file\(s\) changed here and not on GitHub\x1f\S')
         self.assertIn("3 file(s) changed here", r.stdout + r.stderr, r.stdout + r.stderr)
         self.assertTrue(Path(self.env["CALLS"] + ".body").exists(), r.stdout + r.stderr)
         body = Path(self.env["CALLS"] + ".body").read_text()
@@ -4105,7 +4104,7 @@ class AurClonePruneTests(FixtureCase):
         r = self.shell(f'_prune_aur_clones "{clone}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(sorted(p.name for p in clone.iterdir()), ["kept-split", "no-srcinfo-kept"])
-        self.assertIn("gone no-srcinfo-gone", r.stdout)
+        self.assertIn("gone             no-srcinfo-gone", r.stdout)
 
     def test_listed_but_uninstalled_clone_is_kept(self):
         """A failed first build is listed, not installed: its sources wait for the retry."""

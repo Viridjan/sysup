@@ -109,3 +109,5 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 - **Review agents (2026-12-06), when the user asks for them:** cheaper read-only reviewers per slice of the script, each claim checked against the code, then
   one reviewer on the fix. They must not edit shared files, use sudo or run the real `notify-send`, `xdg-open` or `niri`.
   Design trade-offs go to the user, not into a fix.
+- **Lists are tables (2026-12-24, user):** more than one item is never printed with commas or one per line: `_ok_items`, `_note_items`,
+  `_warn_items` (one item stays on its line, more go into `_cols`' columns). A warning keeps its items apart with `\x1f`; the online report gets commas.

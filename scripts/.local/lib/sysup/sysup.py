@@ -44,7 +44,6 @@ import shlex
 import shutil
 import socket
 import subprocess
-import textwrap
 import sys
 import tempfile
 import time
@@ -489,13 +488,15 @@ def _grid(title: str, names: list, width: int) -> list:
     """One table: a title rule with the count, then the names in as many columns as fit."""
     if not names:
         return []
+    return [f"── {title} ({len(names)}) " + "─" * max(0, width - len(title) - len(str(len(names))) - 7),
+            *("  " + line for line in _columns(names, width - 2)), ""]
+
+
+def _columns(names: list, width: int) -> list:
+    """The names in as many columns as fit."""
     col = max(map(len, names)) + 2
-    ncols = max(1, (width - 2) // col)
-    nrows = -(-len(names) // ncols)
-    out = [f"── {title} ({len(names)}) " + "─" * max(0, width - len(title) - len(str(len(names))) - 7)]
-    for r in range(nrows):
-        out.append("  " + "".join(n.ljust(col) for n in names[r::nrows]).rstrip())
-    return out + [""]
+    nrows = -(-len(names) // max(1, width // col))
+    return ["".join(n.ljust(col) for n in names[r::nrows]).rstrip() for r in range(nrows)]
 
 
 def _table(title: str, header: tuple, rows: list, width: int) -> list:
@@ -922,7 +923,8 @@ def review_save(rows: list, explicit: dict, shared=()) -> None:
     cfg = load_local()
     cleared = [app for app, mark in rows if app in shared and not mark]
     if cleared:
-        print(f"still kept, on every machine (system.toml [evaluator] keep): {' '.join(cleared)}")
+        print("still kept, on every machine (system.toml [evaluator] keep):",
+              *("  " + line for line in _columns(cleared, 78)), sep="\n")
     rows = [(app, "" if mark == "keep" and app in shared else mark) for app, mark in rows]
     for app, mark in rows:
         if app not in explicit:
@@ -1021,7 +1023,7 @@ def status_lines(repo: Repo, cfg: dict, once: bool = True) -> list:
             ("desktop", " + ".join(desks), ", ".join(f"desktops/{x}.toml" for x in desks)),
             ("dotfiles", d, f"the config files: dotsets/{d}/" if d not in (None, "none") else "no dotfile set")]
     w = max(len(str(v)) for _, v, _ in rows)
-    feats = textwrap.wrap(", ".join(features(repo, cfg)) or "-", 88)
+    feats = _columns(features(repo, cfg) or ["-"], 68)
     out = ["this PC:", *(f"  {k.ljust(8)}  {str(v).ljust(w)}  {m}" for k, v, m in rows),
            "  features  extra steps the files above switch on:", *(f"            {f}" for f in feats),
            "", "dotset backups (sysup --restore 1|2):", *backup_lines(repo)]

@@ -369,3 +369,7 @@ engine: `_sudo_ask` + the run's grant, only when an app moves.
 ## [2026-12-24] ingest | review of the script (user)
 
 audit, engine, TODO: chosen moves are always done and install together; restart table in the Report; one helper each for errors (`_err`), questions (`_q`) and the terminal width (`_term_w`); questions start with a capital, `q: back` everywhere.
+
+## [2026-12-24] ingest | lists are tables (user)
+
+working-rules: every list of several items on screen is a table.
