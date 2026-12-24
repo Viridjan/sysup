@@ -39,7 +39,8 @@ Related: [dms](dms.md), [kde](kde.md), [desktop](desktop.md).
 
 **IPC helpers (2026-10-28, from awesome-niri):** no window-session
 helper runs: only the `[autostart]` apps open at login (nirinit, which reopened the windows left open at logout, dropped
-2026-12-24, user; niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
+2026-12-24, user, who chose to stay without one: only its AUR package is stale (0.1.4), upstream is at 0.3.1 with a static
+binary, the alternatives are stale or brand new; niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
 2026-10-31 at user request). No vertical stacking: niri_tilemod (auto-stack) was
 dropped and the `consume-or-expel` binds removed; `Mod+Period` still expels. Surface
 also runs `iio-niri listen --monitor eDP-1`. Screencast uses the GNOME portal picker
