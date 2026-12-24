@@ -42,14 +42,14 @@ enable = ["limine-snapper-sync.service"]
 # Login commands on niri (see desktops/niri.toml).
 apps = [
     # Keyboard map in the bottom-right corner (2026-12-20, user: this desktop only): crosses-zmk's checked-out branch (HEAD,
-    # committed only; was main until the user asked), the three everyday layers.
-    "keymap-widget ~/Projects/crosses-zmk HEAD config/crosses.keymap qwerty -1 +1",
+    # committed only; was main until the user asked), its own picture of the three everyday layers (2026-12-24, user).
+    "keymap-widget ~/Projects/crosses-zmk HEAD wiki/img/main.svg",
     # DMS can push its own VRR IPC; this monitor flickers under VRR (cfg/display.kdl, 2026-08-25).
     "sleep 2 && niri msg output DP-1 vrr off",
 ]
 
 [uv]
-install = ["keymap-drawer"]  # keymap-widget draws the keyboard's layers with it
+install = ["keymap-drawer"]  # crosses-zmk's scripts/draw-wiki.py draws the keyboard's layers with it
 
 [input]
 # USB devices that register as joysticks but aren't (_fake_joysticks_off: udev rule, every upgrade).

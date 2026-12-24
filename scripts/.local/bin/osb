@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# osb: open Claude Code in the Obsidian vault (the obsidian-second-brain plugin's launcher). The plugin's folder
+# is named after its version, so a plain link would break at an update: run the newest one.
+shopt -s nullglob
+bins=("${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/obsidian-second-brain/obsidian-second-brain/*/bin/osb)
+(( ${#bins[@]} )) || { echo "osb: the obsidian-second-brain Claude plugin is not installed (sysup --update)" >&2; exit 1; }
+exec "$(printf '%s\n' "${bins[@]}" | sort -V | tail -n 1)" "$@"

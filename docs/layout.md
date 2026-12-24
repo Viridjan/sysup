@@ -65,7 +65,7 @@ relative to `dotsets/viridjan/` (moved there 2026-10-21).
 
 ## TODO.md
 
-Pending work: checklists for other PCs, package changes to come. `claude/.claude/open-todos.sh` lists its open `- [ ]` items when Claude starts,
+Pending work: checklists for other PCs, package changes to come. `claude/.claude/open-todos.sh` lists its open `- [ ]` items, and the titles in `SUGGESTIONS.md` (notes left by sessions in other repos: apply, then delete the file, never commit it; 2026-12-24, user), when Claude starts,
 grouped by `## ` section: put items for one PC under a heading for it.
 
 ## npm global prefix

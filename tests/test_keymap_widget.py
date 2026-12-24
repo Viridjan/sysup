@@ -16,7 +16,8 @@ class RenderTests(unittest.TestCase):
         repo = t / "kb"
         (repo / "config").mkdir(parents=True)
         (repo / "config/kb.keymap").write_text("/ { keymap { compatible = \"zmk,keymap\"; }; };\n")
-        (repo / "config/info.json").write_text("{}")
+        (repo / "wiki/img").mkdir(parents=True)
+        (repo / "wiki/img/main.svg").write_text('<svg><svg id="mdi:x"><svg viewBox="0 0 1 1"><path/></svg></svg></svg>')
         (repo / "config/west.yml").write_text("manifest:\n  remotes:\n    - name: urob\n      url-base: https://example.invalid/urob\n"
                                               "  projects:\n    - name: zmk-helpers\n      remote: urob\n      revision: v0.3\n")
         git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
@@ -25,10 +26,8 @@ class RenderTests(unittest.TestCase):
         subprocess.run([*git, "commit", "-qm", "kb"], check=True)
         bin_ = t / "bin"
         bin_.mkdir()
-        # keymap parse prints raw bindings; draw records its arguments; rsvg-convert writes the -o file.
-        (bin_ / "keymap").write_text('#!/bin/sh\necho "$@" >> "$CALLS"\ncase " $* " in *" parse "*) printf "a:\\n  - \'&td_shift\'\\n  - {t: \'&mkp LCLK\', h: X}\\n";;'
-                                     ' *) cat "$4" >> "$CALLS"; echo "<svg/>";; esac\n')
-        (bin_ / "rsvg-convert").write_text('#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done; echo png > "$2"\n')
+        # rsvg-convert writes what it reads to the -o file.
+        (bin_ / "rsvg-convert").write_text('#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done; cat > "$2"\n')
         for f in bin_.iterdir():
             f.chmod(0o755)
         self.env = patch.dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", CALLS=str(t / "calls"))
@@ -46,15 +45,15 @@ class RenderTests(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def test_draws_the_chosen_layers_from_the_ref_with_tidy_labels(self):
-        self.kw["render"](str(self.repo), "main", "config/kb.keymap", ["qwerty", "-1"])
-        calls = (self.root / "calls").read_text()
-        self.assertIn("-j", calls)
-        self.assertIn("info.json -s qwerty\n", calls)
-        self.assertIn("'$$mdi:apple-keyboard-shift$$'", calls)   # key names become symbols
-        self.assertIn("'$$mdi:mouse-left-click-outline$$'", calls)
-        self.assertNotIn("&td_", calls)
-        self.assertEqual(self.kw["OUT"].read_text(), "png\n")
+    def test_shows_the_committed_picture(self):
+        # 2026-12-24, user: crosses-zmk draws it, the widget only converts it.
+        (self.repo / "wiki/img/main.svg").write_text("not committed")
+        self.kw["render"](str(self.repo), "main", "wiki/img/main.svg")
+        self.assertEqual(self.kw["OUT"].read_text(), '<svg><symbol id="mdi:x" viewBox="0 0 1 1"><path/></symbol></svg>')
+
+    def test_helpers_crosses_zmk_imports_are_here(self):
+        for name in ("run", "symbols", "layer_holds", "overlay", "close_split", "helpers_include", "card", "css"):
+            self.assertIn(name, self.kw)
         self.assertIn("zmk-helpers-v0.3/include", self.kw["helpers_include"](self.repo / "config")[0])
 
     def test_colours_come_from_the_terminal(self):
@@ -79,9 +78,13 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(xs, [0, 1, 2, 3.5, 4.5])
 
     def test_state_follows_the_ref_not_the_working_tree(self):
-        before = self.kw["state"](str(self.repo), "main", "config")
-        (self.repo / "config/kb.keymap").write_text("changed, not committed\n")
-        self.assertEqual(self.kw["state"](str(self.repo), "main", "config"), before)
+        image = self.repo / "wiki/img/main.svg"
+        state = lambda: self.kw["state"](str(self.repo), "main", "wiki/img/main.svg")
+        before = state()
+        image.write_text("<svg/>")
+        self.assertEqual(state(), before)
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "new"], check=True)
+        self.assertNotEqual(state(), before)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@
 
 ## Desktop
 
+- [ ] Decide how the Surface gets the Obsidian vault `~/Projects/llm-wiki` (2026-12-24): it is not a git repo and holds personal notes, so only a
+      private one; then add it to both app sets' `[[repo]]`. Until then the plugin there uses the folder Claude starts in.
 - [ ] Settings of the apps whose source moved (2026-12-24, user; all eight are swapped on the desktop):
   - [ ] WhatSie (AUR to Flatpak): link WhatsApp again by hand, then check zoom and spell check
   - [ ] PDFCraft, PhotoCraft, WordCraft, Dux Calendar, Dux Edit, Dux Search (`-bin` to the CachyOS package, same folders): open each

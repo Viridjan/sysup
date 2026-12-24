@@ -13,7 +13,7 @@ Related: [setup](setup.md), [config](config.md), [engine](engine.md), [troublesh
 | `plancia` | tower: Ryzen 9 7900X (+ its iGPU), GeForce RTX 4070 SUPER | `plancia` | office and design (documents, graphics, CAD): Italian keyboard, NVIDIA setup; can't push to GitHub |
 
 - **Desktop.** ROCm doesn't list its GPU (gfx1031): tools need `HSA_OVERRIDE_GFX_VERSION=10.3.0`; ollama's drop-in sets it ([ai-tools](ai-tools.md)). VRR stays off,
-  it makes this monitor flicker ([niri](niri.md)). Webcam: Elgato Facecam (`uvcvideo`). Keyboard: the Crosses split (ZMK, repo `crosses-zmk`), drawn on the
+  it makes this monitor flicker ([niri](niri.md)). Webcam: Elgato Facecam (`uvcvideo`). Keyboard: the Crosses split (ZMK, repo `crosses-zmk`), shown on the
   desktop by `keymap-widget`; that repo has its own rule "work only inside this repo": read it, never commit there from here.
 - **Plancia (user).** Never logged in to GitHub or Claude (`no-dev-logins`) and Secure Boot stays off (`no-secure-boot`): suggest neither. Codex stays, Vesktop
   isn't wanted. Its settings come back as the diff in its report and are committed on the desktop, usually as `<pkg>@plancia`. It was the first PC

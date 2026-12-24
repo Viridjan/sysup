@@ -91,7 +91,7 @@ tests/ .githooks/ .github/ docs/ TODO.md
 ```
 
 Paths like `niri/.config/niri/…` or `claude/…` in the docs are relative to `dotsets/viridjan/`.
-`TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section — put machine-specific items under a machine heading).
+`TODO.md` — pending work tracked in the repo (manual-confirm checklists for other-machine work, pending package migrations); `claude/.claude/open-todos.sh` (SessionStart hook) lists open `- [ ]` items grouped by `## ` section and the titles in an uncommitted `SUGGESTIONS.md` — put machine-specific items under a machine heading).
 
 ## Traps
 

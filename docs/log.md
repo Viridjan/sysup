@@ -385,3 +385,7 @@ sysup, audit, menu: `_ASK_SECS` 15 → 30, for the questions, the app review and
 ## [2026-12-24] ingest | restart list: one table per action (user)
 
 engine: the Report groups the programs by what to do, with counts, in columns.
+
+## [2026-12-24] ingest | SUGGESTIONS.md applied (user)
+
+niri, machines, ai-tools, layout, TODO: the keymap widget shows crosses-zmk's committed picture; Obsidian plugin in both viridjan app sets, `osb`; the session-start hook lists suggestions too.

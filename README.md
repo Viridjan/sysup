@@ -58,8 +58,8 @@ Dux draws them (its desktop widgets, on every PC with niri), in the terminal's c
 
 - **Weather**, top right: now, the next 7 hours, the next 3 days. It uses the city from Dux's weather settings, which
   each PC keeps for itself. sysup puts it in the corner on a monitor where it was never moved.
-- **Keymap**, bottom right, `vj_desktop` only: the keyboard's three layers (qwerty, -1, +1) on one drawing, made by
-  `keymap-widget` from the branch checked out in crosses-zmk (committed changes only) and redrawn when it changes.
+- **Keymap**, bottom right, `vj_desktop` only: the keyboard's three layers (qwerty, -1, +1) on one drawing: crosses-zmk's own
+  picture (`wiki/img/main.svg`, as committed on its checked-out branch), shown by `keymap-widget` and updated when it changes.
 
 Move, resize or turn them off in Dux's settings (Desktop Widgets).
 

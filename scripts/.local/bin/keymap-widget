@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""keymap-widget REPO REF KEYMAP LAYER...
+"""keymap-widget REPO REF IMAGE
 
-Draws LAYERs of a ZMK keymap (KEYMAP path inside the git REPO, as committed on REF) with keymap-drawer,
-in the terminal's colours, into ~/.cache/keymap-widget/keymap.png; Dux's Media Frame plugin shows it.
-Redraws when REF's keymap, kitty.conf or the Dux font changes; one instance per user.
-Started by the vj_desktop profile's [autostart] (2026-12-20).
+Shows IMAGE (an SVG path inside the git REPO, as committed on REF) on the desktop: converted into
+~/.cache/keymap-widget/keymap.png, which Dux's Media Frame plugin shows. Redrawn when the committed picture
+changes; one instance per user. Started by the vj_desktop profile's [autostart] (2026-12-20).
+The picture is drawn by crosses-zmk's scripts/draw-wiki.py (2026-12-24, user), which imports this file for its
+style: run, symbols, layer_holds, overlay, close_split, helpers_include, card and css stay here for it.
 """
 import fcntl
 import json
@@ -12,7 +13,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -113,11 +113,9 @@ def run(*cmd, **kw):
     return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
 
 
-def state(repo, ref, kdir):
-    """What the picture depends on: the keymap dir's tree on REF, the font and the terminal's colours."""
-    tree = run("git", "-C", repo, "rev-parse", f"{ref}:{kdir}").strip()
-    themes = [str(p.stat().st_mtime_ns) if p.exists() else "-" for p in (DMS / "dms-typography.json", KITTY)]
-    return " ".join([tree, *themes])
+def state(repo, ref, image):
+    """What the picture depends on: the committed file (its colours are baked in)."""
+    return run("git", "-C", repo, "rev-parse", f"{ref}:{image}").strip()
 
 
 def helpers_include(cfg):
@@ -170,40 +168,20 @@ text.tr, use.tr, text.to-tr.hold {{ fill: {c.get("color3", "#EBCB8B")}; }}
 """
 
 
-def render(repo, ref, keymap, layers):
-    kdir = str(Path(keymap).parent)
-    with tempfile.TemporaryDirectory() as tmp:
-        t = Path(tmp)
-        archive = subprocess.run(["git", "-C", repo, "archive", ref, kdir], check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
-        cfg = t / kdir
-        conf = t / "config.json"   # JSON is YAML: keymap-drawer reads it as its config
-        conf.write_text(json.dumps({"parse_config": {"zmk_additional_includes": helpers_include(cfg)},
-                                    # No layer names (2026-12-20, user): less room between the layers.
-                                    "draw_config": {"svg_extra_style": css(), "outer_pad_h": 24, "outer_pad_w": 20,
-                                                    "glyph_tap_size": 20, "glyph_hold_size": 15, "glyph_shifted_size": 13}}))
-        parsed = run("keymap", "-c", str(conf), "parse", "-z", str(t / keymap))
-        # Bindings keymap-drawer doesn't know stay raw: "&td_shift" -> "shift", "&mkp LCLK" -> "LCLK".
-        parsed = overlay(symbols(layer_holds(re.sub(r"&(?:td_|mkp |kp_)(\w+)", r"\1", parsed))), layers)
-        (t / "km.yaml").write_text(parsed)
-        info = []
-        if (cfg / "info.json").exists():
-            (t / "info.json").write_text(json.dumps(close_split(json.loads((cfg / "info.json").read_text()))))
-            info = ["-j", str(t / "info.json")]
-        (t / "km.svg").write_text(card(rsvg_glyphs(run("keymap", "-c", str(conf), "draw", str(t / "km.yaml"), *info, "-s", layers[0]))))
-        OUT.parent.mkdir(parents=True, exist_ok=True)
-        new = OUT.with_suffix(".new.png")
-        run("rsvg-convert", "-w", str(WIDTH), "-o", str(new), str(t / "km.svg"))
-        new.replace(OUT)   # atomic: the widget never reads half a file
+def render(repo, ref, image):
+    svg = rsvg_glyphs(run("git", "-C", repo, "show", f"{ref}:{image}"))
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    new = OUT.with_suffix(".new.png")
+    run("rsvg-convert", "-w", str(WIDTH), "-o", str(new), input=svg)
+    new.replace(OUT)   # atomic: the widget never reads half a file
     # Dux's Media Frame doesn't watch its file.
     subprocess.run(["sh", "-c", "dms ipc call mediaFrame_keymap reload"], capture_output=True)
 
 
 def main(argv):
-    if len(argv) < 4:
+    if len(argv) != 3:
         sys.exit(__doc__)
-    repo, ref, keymap, layers = os.path.expanduser(argv[0]), argv[1], argv[2], argv[3:]
-    kdir = str(Path(keymap).parent)
+    repo, ref, image = os.path.expanduser(argv[0]), argv[1], argv[2]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     lock = open(OUT.parent / "lock", "w")
     try:
@@ -213,10 +191,10 @@ def main(argv):
     last = None
     while True:
         try:
-            now = state(repo, ref, kdir)
+            now = state(repo, ref, image)
             if now != last:
                 last = now   # a failed render is retried at the next change, not every minute
-                render(repo, ref, keymap, layers)
+                render(repo, ref, image)
         except (subprocess.CalledProcessError, OSError) as e:
             err = getattr(e, "stderr", "") or str(e)
             err = err.decode(errors="replace") if isinstance(err, bytes) else err
