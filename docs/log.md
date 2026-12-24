@@ -341,3 +341,7 @@ audit: the question at the end of the run, what a move does, the Report rows.
 ## [2026-12-24] ingest | fewer one-time steps, Profile dividers (user)
 
 menu, setup, README: Bitwarden login and YubiKey PIN are gone; the Profile screen has three groups.
+
+## [2026-12-24] ingest | menu descriptions are plain text (user)
+
+menu: no bullets; a new line only for an unrelated sentence.

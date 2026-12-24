@@ -1489,7 +1489,7 @@ class ReviewFollowupTests(FixtureCase):
                 self.assertTrue(len(row) == 3 and row[2], row)
                 self.assertLessEqual(len(row[2].split(" | ")), 6, row)     # box height
             if screen == "_menu":
-                self.assertIn("Upgrades the system | Installs", dict((r[0], r[2]) for r in got)["update"])  # shown as bullets
+                self.assertIn("activities. | It is suggested", dict((r[0], r[2]) for r in got)["run"])  # " | " = a new line
         self.assertEqual(Path(self.env["CALLS"]).read_text().count("--preview="), 2)
 
     def test_menu_ticks_desktops_and_keeps_one(self):

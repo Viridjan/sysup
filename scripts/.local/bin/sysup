@@ -6630,8 +6630,9 @@ _MENU_FZF=(--no-input --bind=q:abort --reverse --cycle --delimiter='\t' --with-n
 # a on a single-choice screen: fzf prints ALL above the row, the screen ticks everything (again: unticks).
 _MENU_ALL_KEY='a:print(ALL)+accept'
 # Single-choice screens: rows are ID, label, description; the description of the selected
-# row shows in a box below the list, one bullet per " | "-separated point (at most 6).
-_MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/^/• /; s/ | /\n• /g"' --preview-window='down,6,wrap,noinfo')
+# row shows in a box below the list as plain text; " | " starts a new line, for a sentence on another
+# subject (2026-12-24, user; bullets before). At most 6.
+_MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/ | /\n/g"' --preview-window='down,6,wrap,noinfo')
 _menu() {
     local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0 tick_all every
     setup=$(_py setup) || setup=""
@@ -6641,32 +6642,32 @@ _menu() {
         # One Dotfiles row (2026-12-15, user): Enter cycles off, pull, push.
         dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[pull] Dotfiles"; [[ "$on" != *" push "* ]] || dl="[push] Dotfiles"
         rows=$(printf '%s\t%s\t%s\n' run "▶ Run" \
-                "Runs the ticked activities | It is suggested to run subcategories alongside their main category"
+                "Runs the ticked activities. | It is suggested to run subcategories alongside their main category."
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "This PC's machine, apps and desktop | GitHub account, report address, fingerprint" \
+                    "Software lists, GitHub account, report address and fingerprint." \
                 check    "[ ] System check" \
-                    "Checks packages, updates, security, firmware and disks | Shows what an update would do | Uninstalls nothing" \
+                    "Checks packages, updates, security, firmware and disks, and shows what an update would do. Uninstalls nothing." \
                 --deep   "      [ ] Deep check" \
-                    "Lynis security audit, and files no package owns | Takes a few minutes, asks for the sudo password" \
+                    "Lynis security audit, and files no package owns. | Takes a few minutes and asks for the sudo password." \
                 --app-sources "      [ ] App sources" \
-                    "Finds AUR apps and flatpaks that have a safer source | Asks which ones to move" \
+                    "Finds AUR apps and flatpaks that have a safer source, and asks which ones to move." \
                 update   "[ ] Upgrade + install" \
-                    "Upgrades the system | Installs missing apps, links the dotfiles, applies settings" \
+                    "Upgrades the system, installs missing apps, links the dotfiles and applies settings." \
                 --prune  "      [ ] Remove unlisted" \
-                    "Choose which apps in no list to uninstall" \
+                    "Choose which apps in no list to uninstall." \
                 --rebuild "      [ ] Rebuild packages" \
-                    "Reinstalls packages that need a rebuild | AUR ones compile again, which can take long" \
+                    "Reinstalls packages that need a rebuild. AUR ones compile again, which can take long." \
                 --clean  "      [ ] Cleanup space" \
-                    "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images" \
+                    "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images." \
                 dotfiles "$dl" \
-                    "Enter switches: off, pull, push | Pull: GitHub's settings replace this PC's (backed up) | Push: this PC's settings go to GitHub, before anything else runs | Push also sends a report anyone can read, passwords masked" \
+                    "Enter switches between off, pull and push. | Pull: GitHub's settings replace this PC's, which are backed up. | Push: this PC's settings go to GitHub, before anything else runs. It also sends a report anyone can read, with passwords masked." \
                 --launchers "      [ ] Clean launchers" \
-                    "Removes launchers of Steam games and uninstalled apps" \
+                    "Removes launchers of Steam games and uninstalled apps." \
                 setup    "Setup ($(_menu_setup_todo "$setup")) >" \
-                    "Steps needed once per PC | Finished ones start unmarked" \
+                    "Steps needed once per PC. Finished ones start unmarked." \
                 repos    "Repos >" \
-                    "Choose the repositories kept in ~/Projects | Unmarking never deletes a clone")
+                    "Choose the repositories kept in ~/Projects. Unmarking one never deletes its clone.")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
         # r runs, like Enter on ▶ Run (2026-12-18, user).
         # Space ticks options too, but never runs or opens a screen (2026-12-18, user).
@@ -6917,19 +6918,19 @@ _menu_profile() {
         pick=$(printf '%s\t%s\t%s\n' \
                 "" "── Software lists ──" "" \
                 machines "Machine: ${machine:-not chosen}" \
-                    "What this PC's hardware needs" \
+                    "What this PC's hardware needs." \
                 apps    "Apps: ${apps:-not chosen}" \
-                    "The apps you want" \
+                    "The apps you want." \
                 desktops "Desktop: ${desk:-niri}" \
-                    "niri, or niri + KDE Plasma" \
+                    "niri, or niri + KDE Plasma." \
                 "" "── GitHub + reports ──" "" \
-                account "GitHub account: ${acct:-none}" "Whose repositories the Repos list shows" \
+                account "GitHub account: ${acct:-none}" "Whose repositories the Repos list shows." \
                 report-url "Report address: ${rurl:-off}" \
-                    "Where reports are sent; use the same address on every PC | new: private random address, off: no reports | default: the shared address, which anyone can read" \
+                    "Where reports are sent. Use the same address on every PC. | Type new for a private random address, off for no reports, or default for the shared address, which anyone can read." \
                 "" "── Fingerprint ──" "" \
-                fingerprint "Enroll fingerprint" "Adds a fingerprint if none is saved" \
-                fingerprint-reset "Reset fingerprint" "Deletes the saved ones, then adds a new one" \
-                fingerprint-delete "Delete fingerprint" "Deletes the saved ones" \
+                fingerprint "Enroll fingerprint" "Adds a fingerprint if none is saved." \
+                fingerprint-reset "Reset fingerprint" "Deletes the saved ones, then adds a new one." \
+                fingerprint-delete "Delete fingerprint" "Deletes the saved ones." \
             | fzf "${_MENU_ONE[@]}" --height=~21 --with-shell='bash -c' --bind='start:pos(2)' \
                 --bind="down:$dn,ctrl-j:$dn,ctrl-n:$dn,up:$up,ctrl-k:$up,ctrl-p:$up" --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
@@ -6974,7 +6975,7 @@ _menu_desktops() {
     local rows pick pos=1 names
     while :; do
         rows=$(_py choices desktops) || { _menu_pause; return 0; }
-        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | niri always stays" }' <<< "$rows" \
+        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 ". niri always stays." }' <<< "$rows" \
             | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --bind=space:accept --bind="$_MENU_ALL_KEY" \
                   --header='Enter/Space: tick   a: all   q: back') || return 0
         if [[ $pick == ALL$'\n'* ]]; then

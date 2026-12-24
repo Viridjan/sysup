@@ -12,7 +12,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   one recap for all children of ▶ Run (2026-12-18, user): each child's `print_recap` asks its questions, then appends rows + warnings to `SYSUP_RECAP_FILE` instead of printing; `_menu_recap` prints them once (shared warnings once);
   the first `_menu_run` child of a choice runs with `SYSUP_SELF_UPDATED` cleared, so it fetches and pulls again (at most once a minute, 2026-12-15); a failed one does not stop the next, the worst status is returned (q or Esc quits;
   no search line: `_MENU_FZF` = `--no-input --bind=q:abort`, 2026-11-25; single-choice screens use `_MENU_ONE`:
-  rows are ID, label, description, shown in a box below for the selected row as bullets (points split by ` | `, max 6), 2026-12-14 — a new row needs all three);
+  rows are ID, label, description, shown in a box below for the selected row as plain text (` | ` = a new line, only for a sentence on another subject; 2026-12-24, user: no bullets) — a new row needs all three);
   first run (`_first_run_ids`) = `--actions sources,install,dotfiles,services,repos` (`dotfiles` = the
   phase, accepted by `--actions` though not in `MENU_ORDER`; also the menu's Dotfiles row on pull) +
   every one-time action whose `[once]` state is "never run" (feature-gated). 2026-12-06: `--first-run`
