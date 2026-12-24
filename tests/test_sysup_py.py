@@ -832,9 +832,30 @@ class CommandTests(Tmp):
         self.assertTrue({g for g, _, _ in S.ACTIONS.values()} <= set(S.GROUPS))
         # Every step is a one-time one (a setup row lists it) or part of a row of the main menu.
         main_menu = {"sources", "install", "audit", "orphan-removal", "prune-unlisted", "pacnew-merge", "rebuild",  # check, update
-                     "lostfiles", "lynis", "launchers", "dotfiles-save", "dotfiles-upload", "export", "stow-symlinks", "dms-import", "repos",
+                     "lostfiles", "lynis", "app-sources", "cleanup", "launchers", "dotfiles-save", "dotfiles-upload", "export", "stow-symlinks", "dms-import", "repos",
                      "fingerprint-delete", "fingerprint-reset"}  # Profile
         self.assertEqual(set(ids) - set(S.ONCE), main_menu)
+
+    def test_move_app_renames_it_in_every_list(self):
+        old = S.DOTS
+        self.addCleanup(setattr, S, "DOTS", old)
+        S.DOTS = self.root / "lists"
+        for d in ("apps", "profiles", "desktops"):
+            (S.DOTS / d).mkdir(parents=True)
+        (S.DOTS / "system.toml").write_text('[paru]\ninstall = ["vim"]\n')
+        a = S.DOTS / "apps/a.toml"
+        a.write_text('[paru]\ninstall = [\n    "x-bin",  # why\n    "chat",\n]\n\n[flatpak]\ninstall = [\n    "com.b.C",\n]\n\n'
+                     '[autostart]\napps = ["chat", "x-bin"]\n\n[evaluator]\nkeep = ["vlc", "x-bin", "chat"]\n')
+        local = S.load_local
+        self.addCleanup(setattr, S, "load_local", local)
+        S.load_local = lambda: {"paru": {"add": []}, "flatpak": {"add": []}}
+        self.assertEqual(S.move_app("paru", "x-bin", "paru", "x"), ["apps/a.toml"])
+        self.assertIn('    "x",  # why\n', a.read_text())
+        self.assertEqual(S.move_app("paru", "chat", "flatpak", "org.z.Chat"), ["apps/a.toml"])
+        d = S.tomllib.loads(a.read_text())
+        self.assertEqual((d["paru"]["install"], d["flatpak"]["install"]), (["x"], ["com.b.C", "org.z.Chat"]))
+        self.assertEqual((d["autostart"]["apps"], d["evaluator"]["keep"]), (["flatpak run org.z.Chat", "x-bin"], ["vlc", "x", "org.z.Chat"]))
+        self.assertEqual(S.move_app("paru", "x-bin", "paru", "x"), [])   # the lists already say so
 
     def test_migrates_old_config_once(self):
         xdg = self.root / "xdg"

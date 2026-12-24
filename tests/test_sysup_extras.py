@@ -202,6 +202,37 @@ class AppSourcesTests(ExtrasCase):
         self.assertIn("no answer from Flathub", found[0])
         self.assertEqual(len(found), 3, found)
 
+    MOVES = ("_APP_MOVES=($'paru\\tdux-edit-bin\\tparu\\tdux-edit\\tE to R' $'paru\\twhatsie\\tflatpak\\tcom.x.whatsie\\tW to F')\n"
+             "WARNINGS=('app sources: dux-edit-bin 1 x' 'app sources: whatsie 1 x')\n"
+             "_ask() { FIX_REPLY=y; }; _menu_pick() { cat >/dev/null; printf '%s\\n' $PICK; }; _py() { echo \"py $*\" >> \"$CALLS\"; echo apps/a.toml; }\n"
+             "_uninstall_apps() { echo \"uninstall $*\" >> \"$CALLS\"; : > \"$HOME/gone\"; }\n"
+             "_install_list() { echo \"install $(cat \"$1\")\" >> \"$CALLS\"; : > \"$HOME/new\"; }\n"
+             "_pkg_has() { case $1 in dux-edit) [[ -e $HOME/new ]] ;; dux-edit-bin) [[ ! -e $HOME/new ]] ;; *) [[ ! -e $HOME/gone ]] ;; esac; }\n")
+    SHOW = " || echo RC=$?; printf 'W:%s\\n' \"${WARNINGS[@]}\"; printf 'R:%s\\n' \"${_RESULT_NAMES[@]/%/ }${_RESULT_STATES[*]} ${_RESULT_NOTES[*]}\""
+
+    def test_marked_apps_move_and_show_in_the_report(self):
+        # 2026-12-24, user: App sources offers the move, the Report at the end names it.
+        self.mock("flatpak", 'echo "flatpak $*" >> "$CALLS"')
+        self.mock("fzf", "exit 0")
+        self.env["PICK"] = "dux-edit-bin whatsie"
+        r = self.shell(self.MOVES + "_fix_sources 2" + self.SHOW)
+        self.assertEqual(self.calls().splitlines(), [
+            "install dux-edit", "py move-app paru dux-edit-bin paru dux-edit",
+            "flatpak install -y flathub com.x.whatsie", "uninstall paru:whatsie", "py move-app paru whatsie flatpak com.x.whatsie"], r.stdout + r.stderr)
+        self.assertIn("moved: E to R", r.stdout)
+        self.assertIn("moved: W to F; its settings did not move along", r.stdout)
+        self.assertEqual([l for l in r.stdout.splitlines() if l.startswith("W:")],
+                         ["W:app sources: package lists changed, commit them: apps/a.toml"])
+
+    def test_failed_install_keeps_the_old_app_and_the_lists(self):
+        self.mock("flatpak", "echo nope; exit 1")
+        self.mock("fzf", "exit 0")
+        self.env["PICK"] = "whatsie"
+        r = self.shell(self.MOVES + "_fix_sources 2" + self.SHOW)
+        self.assertIn("com.x.whatsie was not installed, whatsie stays (nope)", r.stdout, r.stderr)
+        self.assertNotIn("uninstall", self.calls()); self.assertNotIn("move-app", self.calls())
+        self.assertIn("RC=1", r.stdout)
+
     def test_only_with_its_option(self):
         stub = "_show_plan() { :; }; phase_audit() { :; }; print_recap() { :; }; report_app_sources() { echo RAN; }; _init_runtime; "
         self.assertNotIn("RAN", self.shell(stub + "check").stdout)

@@ -1522,7 +1522,7 @@ class ReviewFollowupTests(FixtureCase):
         calls = self.menu("setup check ESC", pick="sources fish")
         self.assertEqual(calls, ["run --actions sources,fish"])  # no return to the menu
         fzf = next(l for l in Path(self.env["CALLS"]).read_text().splitlines() if "--multi" in l)
-        self.assertIn("load:pos(3)+select+pos(5)+select+first", fzf)  # RUN, header, sources, header, fish: all marked
+        self.assertIn("load:pos(5)+select+first", fzf)  # RUN, header, sources, header, fish: only the one never run (2026-12-24, user)
 
     def test_category_header_marks_or_unmarks_its_steps(self):
         # fzf fills the placeholders quoted; a category is unmarked only when all of it is marked.
@@ -1573,7 +1573,7 @@ class ReviewFollowupTests(FixtureCase):
     def test_menu_runs_ticked_activities_in_order(self):
         for keys, want in (("run", ["--update --rebuild --launchers"]),             # what starts ticked
                            ("dotfiles check run", ["--check", "--update --rebuild --launchers"]),  # the update pulled already
-                           ("update run check run", ["--check"])):       # nothing ticked: stays in the menu
+                           ("--rebuild --launchers update run check run", ["--check"])):       # nothing ticked: stays in the menu
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
 
@@ -1604,11 +1604,17 @@ class ReviewFollowupTests(FixtureCase):
         # on the main screen: dotfiles to pull, clean on, push, off again, update
         calls = self.menu("dotfiles --clean dotfiles dotfiles run")
         self.assertEqual(calls, ["run --update --clean --rebuild --launchers"])
-        # An option ticks its activity; unticking the activity drops its options.
-        for keys, want in (("--launchers --deep run", ["--check --deep", "--update --rebuild"]),
-                           ("update --app-sources run", ["--check --app-sources"]),
-                           ("update --app-sources check --prune --prune update check run", ["--check"]),
-                           ("--rebuild update run check run", ["--check"])):
+        # 2026-12-24, user: every row on its own. An option without its activity runs by itself.
+        alone = "--rebuild --launchers update"   # unticks what starts ticked
+        for keys, want in (("--launchers --deep run", ["--actions lostfiles,lynis", "--update --rebuild"]),
+                           ("update run", ["--actions rebuild", "--actions launchers"]),
+                           (alone + " run check run", ["--check"]),
+                           (alone + " --app-sources run", ["--actions app-sources"]),
+                           (alone + " --app-sources check run", ["--check --app-sources"]),
+                           (alone + " --app-sources check check --deep run", ["--actions lostfiles,lynis,app-sources"]),
+                           (alone + " --clean --prune run", ["--actions prune-unlisted,cleanup"]),
+                           (alone + " --clean update run", ["--update --clean"]),
+                           ("--rebuild update dotfiles run", ["--actions dotfiles-pull --launchers"])):
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
 
@@ -1620,9 +1626,9 @@ class ReviewFollowupTests(FixtureCase):
 
     def test_menu_dotfiles_cycles_off_pull_push(self):
         # One row, Enter cycles off, pull, push, off (2026-12-15): never both.
-        for keys, want in (("update dotfiles run", ["--actions dotfiles-pull --launchers"]),
-                           ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"]),
-                           ("update dotfiles dotfiles dotfiles run check run", ["--check"]),
+        for keys, want in (("--rebuild update dotfiles run", ["--actions dotfiles-pull --launchers"]),
+                           ("--rebuild --launchers update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"]),
+                           ("--rebuild --launchers update dotfiles dotfiles dotfiles run check run", ["--check"]),
                            ("check dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
                                                             "--update --rebuild --launchers"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
@@ -1632,7 +1638,7 @@ class ReviewFollowupTests(FixtureCase):
         # Push runs first, then the upload; alone it runs alone.
         for keys, want in (("dotfiles dotfiles check run", ["--actions dotfiles-save", "--actions dotfiles-upload", "--check",
                                                             "--update --rebuild --launchers"]),
-                           ("update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"])):
+                           ("--rebuild --launchers update dotfiles dotfiles run", ["--actions dotfiles-save", "--actions dotfiles-upload"])):
             self.assertEqual(self.menu(keys), [f"run {w}" for w in want])
             Path(self.env["CALLS"]).unlink(); Path(self.env["CALLS"] + ".n").unlink()
         # A failed save stops the update that would replace the settings.

@@ -329,3 +329,11 @@ audit, menu, sysup: `--app-sources`, an option of System check, off by default.
 ## [2026-12-24] lint | session sync
 
 apps: Obsidian (this wiki as a vault, its settings, the wrapped-line trap).
+
+## [2026-12-24] ingest | menu rows are independent (user)
+
+menu, sysup: ticking a row never changes another; options run alone too. Shorter descriptions; finished one-time steps start unmarked. New action IDs `app-sources` and `cleanup`.
+
+## [2026-12-24] ingest | App sources can move apps (user)
+
+audit: the question at the end of the run, what a move does, the Report rows.

@@ -18,6 +18,7 @@ Commands:
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
   add WHERE SRC NAME [TARGET]         WHERE: shared machine apps all-apps desktop local remove ignore;
                                       SRC: paru flatpak; TARGET: the machine or app set name
+  move-app SRC OLD DST NEW            rename an app in every list that has it (prints the files changed)
   choose MACHINE [DOTSET]             set this PC's machine profile (and dotfile set)
   choose-apps SET                     set this PC's app set (and its dotfile set, unless another was picked)
   choose-desktops NAME...             set this PC's desktops (niri kde)
@@ -78,46 +79,48 @@ DEFAULTS = {
 GROUPS = ["packages", "health", "dotfiles", "launchers", "system", "apps", "accounts"]
 # Every ID in sysup's MENU_ORDER: (group, label, description) for the menu and --status.
 ACTIONS = {
-    "sources": ("packages", "refresh package sources", "Prepare paru, keys and package mirrors."),
-    "install": ("packages", "upgrade and install packages", "Upgrade packages, install configured lists. Cleans caches only with --clean."),
-    "services": ("system", "enable system services", "Enable configured system/user services and ufw rules; may ask for sudo."),
-    "snapper": ("system", "configure filesystem snapshots", "Create the root Snapper configuration if absent."),
-    "automount": ("system", "configure disk automounting", "Choose partitions and confirm /etc/fstab changes; a backup is kept."),
-    "optimize": ("system", "apply system tuning", "Tune CPU/GPU performance, system services and the mirror timer."),
-    "keyboard": ("system", "configure keyboard layout", "Set the X11/XWayland keyboard to the machine's layout (profile keyboard, default US international); KDE too."),
-    "greeter": ("system", "configure login screen", "Install and synchronize the DMS greeter configuration."),
-    "keyring-pam": ("system", "configure login keyring", "Add gnome-keyring integration to the greetd PAM configuration."),
-    "nvidia-niri": ("system", "apply niri NVIDIA VRAM fix", "Install the GLVidHeapReuseRatio=0 NVIDIA application profile for niri."),
-    "install-scripts": ("apps", "run custom installers", "Execute commands in .install-scripts.list; installers may download and run code."),
-    "fish": ("apps", "configure fish and tide", "Install tide and apply the configured shell theme."),
-    "dms-plugins": ("apps", "install DMS plugins", "Install plugins from the repository plugin list."),
-    "export": ("dotfiles", "save live settings to repository", "Copy live DMS overrides (not colors) into the repo; commit after."),
-    "claude": ("apps", "install Claude Code plugins", "Install Claude Code plugins, skills and MCP setup."),
-    "caveman-code": ("apps", "install caveman-code", "Install the npm command and refresh its local links."),
-    "ollama": ("apps", "download Ollama model", "Pull the [ollama] models and rebuild the Modelfile models (ollama-model feature)."),
-    "repos": ("apps", "clone selected repos", "Clone the repos chosen in the menu's repo list (projects.toml by default) into ~/Projects."),
-    "vms": ("apps", "prepare Windows virtual machine", "Create VM storage directories and download the Windows container image."),
-    "launchers": ("launchers", "maintain application launchers", "Remove Steam game launchers (Big Picture off) and stale app launchers."),
-    "lostfiles": ("health", "report files owned by no package", "Run pacreport --unowned-files (about a minute, report only)."),
-    "lynis": ("health", "run a Lynis security audit", "sudo lynis audit system: hardening index, warnings, suggestions (a few minutes, report only)."),
-    "dotfiles-save": ("dotfiles", "save dotfiles", "Save this PC's config files and live DMS settings into the repo, then report the changes online. Runs before any other step."),
-    "dotfiles-upload": ("dotfiles", "upload dotfiles to GitHub", "Review, stage, commit and push repo changes; each step asks for confirmation."),
-    "stow-symlinks": ("dotfiles", "refresh configuration links", "Refresh Stow/niri links. Conflicts stay unless --adopt was passed."),
-    "dms-import": ("dotfiles", "apply repository DMS settings", "Overwrite the live DMS overrides, including colors. No Git pull."),
-    "audit": ("health", "system check (without the plan)", "Inspect packages, firmware, malware and database integrity; score apps by use."),
-    "prune-unlisted": ("packages", "uninstall unlisted apps", "Pick from every installed app no package list knows; nothing starts marked; marked ones are uninstalled (only if nothing needs them), the rest are offered again next time."),
-    "orphan-removal": ("packages", "remove orphan packages", "Remove unused dependencies. Also runs the system health check."),
-    "rebuild": ("packages", "rebuild affected packages", "Reinstall packages flagged by rebuild-detector or built for an old Python; holds excluded."),
-    "pacnew-merge": ("health", "merge pending configuration files", "Review .pacnew files interactively with pacdiff. Runs the health check."),
-    "git-identity": ("accounts", "set Git name and email", "Set git user.name/email if unset."),
-    "github-login": ("accounts", "log in to GitHub", "Asks once; gh auth login in the browser, so this PC can push its settings and add its SSH key."),
-    "ssh-key": ("accounts", "create SSH key and add it to GitHub", "ssh-keygen if missing, then gh ssh-key add if GitHub lacks it."),
-    "fingerprint": ("accounts", "enroll fingerprint", "Enroll a fingerprint with fprintd (needs the device)."),
-    "fingerprint-delete": ("accounts", "delete fingerprint", "Delete your enrolled fingerprints (needs the device)."),
-    "fingerprint-reset": ("accounts", "reset fingerprint", "Delete your enrolled fingerprints, then enroll again (needs the device and a terminal)."),
-    "bitwarden": ("accounts", "log in to Bitwarden", "Open Bitwarden if no account is logged in."),
-    "yubikey-pin": ("accounts", "set YubiKey FIDO PIN", "Set the YubiKey FIDO2 PIN (needs the key)."),
-    "surface-secureboot": ("accounts", "enroll linux-surface Secure Boot key", "Install linux-surface-secureboot-mok when Secure Boot is on."),
+    "sources": ("packages", "refresh package sources", "Package keys, mirrors and paru."),
+    "install": ("packages", "upgrade and install packages", "Upgrades packages and installs the listed ones."),
+    "services": ("system", "enable system services", "Turns on the listed services and firewall rules."),
+    "snapper": ("system", "configure filesystem snapshots", "Snapshots of the system disk, to go back after a bad upgrade."),
+    "automount": ("system", "configure disk automounting", "Choose which disks mount at startup."),
+    "optimize": ("system", "apply system tuning", "CPU, GPU and system performance settings."),
+    "keyboard": ("system", "configure keyboard layout", "This machine's keyboard layout."),
+    "greeter": ("system", "configure login screen", "Installs and themes the login screen."),
+    "keyring-pam": ("system", "configure login keyring", "Unlocks saved passwords at login."),
+    "nvidia-niri": ("system", "apply niri NVIDIA VRAM fix", "Lowers niri's graphics memory use on NVIDIA."),
+    "install-scripts": ("apps", "run custom installers", "Runs the listed installers; they may download and run code."),
+    "fish": ("apps", "configure fish and tide", "The shell's prompt and theme."),
+    "dms-plugins": ("apps", "install DMS plugins", "The listed plugins of the desktop shell."),
+    "export": ("dotfiles", "save live settings to repository", "Copies live DMS settings (not colors) into the repo."),
+    "claude": ("apps", "install Claude Code plugins", "Plugins, skills and MCP servers."),
+    "caveman-code": ("apps", "install caveman-code", "Installs the caveman-code command."),
+    "ollama": ("apps", "download Ollama model", "Downloads the local AI models."),
+    "repos": ("apps", "clone selected repos", "Clones the chosen repos into ~/Projects."),
+    "vms": ("apps", "prepare Windows virtual machine", "Downloads the Windows virtual machine."),
+    "launchers": ("launchers", "maintain application launchers", "Removes launchers of Steam games and uninstalled apps."),
+    "lostfiles": ("health", "report files owned by no package", "About a minute, report only."),
+    "lynis": ("health", "run a Lynis security audit", "A few minutes, report only."),
+    "app-sources": ("health", "look for safer app sources", "Finds AUR apps and flatpaks that have a safer source, and asks which to move."),
+    "cleanup": ("packages", "clean up space", "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images."),
+    "dotfiles-save": ("dotfiles", "save dotfiles", "Saves this PC's settings into the repo and reports the changes online."),
+    "dotfiles-upload": ("dotfiles", "upload dotfiles to GitHub", "Commits and pushes the repo, asking before each step."),
+    "stow-symlinks": ("dotfiles", "refresh configuration links", "Links the config files again."),
+    "dms-import": ("dotfiles", "apply repository DMS settings", "The repo's DMS settings replace the live ones."),
+    "audit": ("health", "system check (without the plan)", "Packages, firmware, malware, unused apps."),
+    "prune-unlisted": ("packages", "uninstall unlisted apps", "Choose which apps in no list to uninstall."),
+    "orphan-removal": ("packages", "remove orphan packages", "Removes dependencies nothing needs; runs the system check too."),
+    "rebuild": ("packages", "rebuild affected packages", "Reinstalls packages that need a rebuild."),
+    "pacnew-merge": ("health", "merge pending configuration files", "Compare new config files with yours; runs the system check too."),
+    "git-identity": ("accounts", "set Git name and email", "The name and email on your commits."),
+    "github-login": ("accounts", "log in to GitHub", "Lets this PC push to GitHub; opens the browser."),
+    "ssh-key": ("accounts", "create SSH key and add it to GitHub", "Creates a key if missing and adds it to GitHub."),
+    "fingerprint": ("accounts", "enroll fingerprint", "Needs a fingerprint reader."),
+    "fingerprint-delete": ("accounts", "delete fingerprint", "Deletes the saved ones."),
+    "fingerprint-reset": ("accounts", "reset fingerprint", "Deletes the saved ones, then adds a new one."),
+    "bitwarden": ("accounts", "log in to Bitwarden", "Opens Bitwarden if nobody is logged in."),
+    "yubikey-pin": ("accounts", "set YubiKey FIDO PIN", "Needs the key plugged in."),
+    "surface-secureboot": ("accounts", "enroll linux-surface Secure Boot key", "Lets the Surface kernel start with Secure Boot on."),
 }
 # One-time setup actions, stamped in [once].
 ONCE = ["services", "snapper", "automount", "optimize", "keyboard", "greeter", "keyring-pam",
@@ -1122,6 +1125,48 @@ def _known(what: str, name: str, names) -> None:
         raise ConfigError(f"unknown {what} '{name}' — choose one of: {', '.join(names)}")
 
 
+def move_app(src: str, old: str, dst: str, new: str) -> list:
+    """An app changed source: name it NEW in [DST] in every list that has OLD in [SRC]. Files changed."""
+    if not {src, dst} <= {"paru", "flatpak"}:
+        raise ConfigError("source must be paru or flatpak")
+    changed, was = [], re.escape(json.dumps(old))
+    for path in [DOTS / "system.toml", *(p for d in ("desktops", "profiles", "apps") for p in sorted((DOTS / d).glob("*.toml")))]:
+        before = path.read_text()
+        listed = tomllib.loads(before).get(src, {}).get("install", [])
+        if old in listed and new not in tomllib.loads(before).get(dst, {}).get("install", []) and src != dst:
+            add_to_list(path, dst, new)
+        drop = src != dst or new in listed
+        section, out = "", []
+        for line in path.read_text().splitlines(keepends=True):
+            if head := re.match(r"\[+([^\]]+)\]+", line):
+                section = head[1]
+            if section == src and drop:
+                if re.match(rf"\s*{was},?\s*(#.*)?$", line):
+                    continue
+                line = re.sub(rf"{was},?[ \t]*", "", line)
+            elif section in (src, "evaluator") or section.startswith("restart"):
+                line = re.sub(was, lambda _: json.dumps(new), line)
+            elif section == "autostart" and dst == "flatpak":
+                line = re.sub(was, lambda _: json.dumps(f"flatpak run {new}"), line)
+            out.append(line)
+        after = "".join(out)
+        data = tomllib.loads(after)
+        if old in data.get(src, {}).get("install", []) or old in listed and new not in data.get(dst, {}).get("install", []):
+            raise ConfigError(f"{path}: could not rename {old} to {new} — edit it by hand")
+        if after != path.read_text():
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(after)
+            os.replace(tmp, path)
+        if after != before:
+            changed.append(str(path.relative_to(DOTS)))
+    cfg = load_local()
+    if old in cfg[src]["add"]:
+        cfg[src]["add"].remove(old)
+        cfg[dst]["add"] = _uniq(cfg[dst]["add"] + [new])
+        save_local(cfg)
+    return changed
+
+
 def cmd_add(where: str, src: str, name: str, to: str = "") -> None:
     if src not in ("paru", "flatpak"):
         raise ConfigError(f"source must be paru or flatpak, not '{src}'")
@@ -1276,6 +1321,9 @@ def main(argv) -> int:
         return 0
     if cmd == "add" and len(args) in (3, 4):
         cmd_add(*args)
+        return 0
+    if cmd == "move-app" and len(args) == 4:
+        print("\n".join(move_app(*args)))
         return 0
     if cmd == "choose" and len(args) in (1, 2):
         repo, cfg = load_repo(), load_local()

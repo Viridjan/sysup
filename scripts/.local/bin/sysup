@@ -896,7 +896,7 @@ _sudo_prime() {
         --update|-u|--yes|-y) ;;
         # The first run too: these call paru, whose pty asks again for every call.
         # Links: root packages (any with an etc/ dir) stow to / with sudo, which otherwise asked mid-run (2026-12-15).
-        --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
+        --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|cleanup|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
         *) return 0 ;;
     esac
     if ! sudo -n true 2>/dev/null; then
@@ -5063,9 +5063,11 @@ report_unowned_files() {
 }
 
 # Installed AUR apps and flatpaks that a safer source has too (--check --app-sources): pacman repo, then
-# Flathub, then AUR (2026-12-24, user). Matches names only, so it reports and never moves anything.
+# Flathub, then AUR (2026-12-24, user). Matches names only, so nothing moves unless it is marked (_fix_sources).
+_APP_MOVES=()   # SRC<TAB>OLD<TAB>DST<TAB>NEW<TAB>what the user reads
 report_app_sources() {
-    local aur repo hub="" apps="" n=0 name ver from to
+    local aur repo hub="" apps="" n=0 name ver src dst new to from
+    _APP_MOVES=()
     aur=$(pacman -Qm 2>/dev/null || true)
     if ! repo=$(pacman -Sl 2>/dev/null) || [[ -z "$repo" ]]; then
         warn "app sources: pacman's package lists could not be read — skipped"; return 0
@@ -5077,22 +5079,80 @@ report_app_sources() {
             || hub=$(_to 60 flatpak remote-ls --user flathub --app --columns=application,name,version 2>/dev/null) || hub=""
         [[ -n "$hub" ]] || warn "app sources: no answer from Flathub (offline?) — only the pacman repos were compared"
     fi
-    while IFS=$'\t' read -r name ver from to; do
+    while IFS=$'\t' read -r name ver src dst new to; do
         [[ -n "$name" ]] || continue
-        warn "app sources: $name $ver ($from) is also in $to — if it is the same app, change it in the package lists"; n=$((n + 1))
+        from=AUR; [[ "$src" == paru ]] || from=flatpak
+        warn "app sources: $name $ver ($from) is also in $to — if it is the same app, move it: sysup --actions app-sources"; n=$((n + 1))
+        _APP_MOVES+=("$src"$'\t'"$name"$'\t'"$dst"$'\t'"$new"$'\t'"$name $ver ($from) to $to")
     done < <(awk '
         function base(s) { sub(/-(bin|git)$/, "", s); return s }
         function norm(s) { s = tolower(s); gsub(/[^a-z0-9]/, "", s); return s }
         FNR == 1 { file++ }
-        file == 1 { split($0, r, " "); b = base(r[2]); if (!(b in repo)) { repo[b] = r[1] ": " r[2] " " r[3]; rn[norm(b)] = repo[b] } next }
-        file == 2 { split($0, h, "\t"); k = split(h[1], id, "."); v = "Flathub: " h[1] " " h[3]
+        file == 1 { split($0, r, " "); b = base(r[2]); if (!(b in repo)) { repo[b] = "paru\t" r[2] "\t" r[1] ": " r[2] " " r[3]; rn[norm(b)] = repo[b] } next }
+        file == 2 { split($0, h, "\t"); k = split(h[1], id, "."); v = "flatpak\t" h[1] "\tFlathub: " h[1] " " h[3]
                     if (h[1] != "") { hub[norm(id[k])] = v; hub[norm(h[2])] = v } next }
         file == 3 { split($0, a, " "); if (a[1] == "") next; b = base(a[1])
-                    if (b in repo) print a[1] "\t" a[2] "\tAUR\t" repo[b]
-                    else if (norm(b) in hub) print a[1] "\t" a[2] "\tAUR\t" hub[norm(b)]; next }
+                    if (b in repo) print a[1] "\t" a[2] "\tparu\t" repo[b]
+                    else if (norm(b) in hub) print a[1] "\t" a[2] "\tparu\t" hub[norm(b)]; next }
         { split($0, f, "\t"); if (f[2] != "" && norm(f[2]) in rn) print f[1] "\t" f[3] "\tflatpak\t" rn[norm(f[2])] }
     ' <(printf '%s\n' "$repo") <(printf '%s\n' "$hub") <(printf '%s\n' "$aur") <(printf '%s\n' "$apps"))
-    (( n )) || ok "app sources: no AUR app or flatpak has a safer source"
+    if (( n == 0 )); then ok "app sources: no AUR app or flatpak has a safer source"
+    elif _has_feature follow-repo; then note "this PC follows the repo: move the apps on the PC that edits its lists"
+    else _queue_fix sources "$n"; fi
+}
+
+# After the run: mark which of them to move (2026-12-24, user). Nothing starts marked.
+_fix_sources() {
+    command -v fzf &>/dev/null || return 1
+    _ask "$1 app(s) have a safer source. Choose which ones to move? [y/N]"
+    [[ "$FIX_REPLY" == y ]] || return 1
+    local row src old dst new label picks lists=" " out rc=0
+    picks=$({ printf 'RUN\t▶ Move marked\t\n'
+              for row in "${_APP_MOVES[@]}"; do
+                  IFS=$'\t' read -r src old dst new label <<< "$row"
+                  printf '%s\t   %s\t%s\n' "$old" "$label" \
+                      "Check that it is the same app.$([[ "$src" == "$dst" ]] || echo " Settings and logins do not move along.")"
+              done; } | _menu_pick "Move" "echo {3}") || picks=""
+    [[ -n "$picks" ]] || { note "no app moved"; return 1; }
+    for row in "${_APP_MOVES[@]}"; do
+        IFS=$'\t' read -r src old dst new label <<< "$row"
+        grep -qxF -- "$old" <<< "$picks" || continue
+        if ! _move_app "$src" "$old" "$dst" "$new"; then
+            _record "move:$old" fail "not moved: $label"; rc=1; continue
+        fi
+        # The lists last: a move that failed must not change them.
+        if out=$(_py move-app "$src" "$old" "$dst" "$new" 2>&1); then
+            for out in $out; do [[ "$lists" == *" $out "* ]] || lists+="$out "; done
+        else warn "app sources: $old moved, but the package lists could not be changed: $out"; fi
+        _record "move:$old" ok "moved: $label$([[ "$src" == "$dst" ]] || echo "; its settings did not move along")"
+        # Its warning is settled.
+        local k keep=()
+        for k in "${WARNINGS[@]}"; do [[ "$k" == "app sources: $old "* ]] || keep+=("$k"); done
+        WARNINGS=("${keep[@]}")
+    done
+    [[ "$lists" == " " ]] || { lists=${lists% }; warn "app sources: package lists changed, commit them:$lists"; }
+    return $rc
+}
+
+# SRC OLD DST NEW: install NEW, and only when it is there remove OLD (a pacman conflict swaps them in one step).
+_move_app() {
+    local src=$1 old=$2 dst=$3 new=$4 f out
+    if _is_protected "$old"; then warn "app sources: $old is part of the system, not moved"; return 1; fi
+    info "Moving $old to $new..."
+    if [[ "$dst" == paru ]]; then
+        f=$(mktemp) || return 1
+        printf '%s\n' "$new" > "$f"
+        _PKG_INDEX_READY=false
+        _install_list "$f" || true
+        _PKG_INDEX_READY=false
+        rm -f -- "$f"
+        _pkg_has "$new" || { warn "app sources: $new was not installed, $old stays${INSTALL_FAIL_DETAIL:+ ($INSTALL_FAIL_DETAIL)}"; return 1; }
+    elif ! out=$(_to 600 flatpak install -y flathub "$new" 2>&1 </dev/null); then
+        warn "app sources: $new was not installed, $old stays (${out##*$'\n'})"; return 1
+    fi
+    if [[ "$src" == flatpak ]] || _pkg_has "$old"; then _uninstall_apps "$src:$old"; fi
+    if [[ "$src" == paru ]] && _pkg_has "$old"; then warn "app sources: $new is installed, but $old could not be removed"; fi
+    ok "moved: $old → $new"
 }
 
 # Note: process substitutions inherit the ERR trap (set -E): a grep that matches nothing
@@ -5928,7 +5988,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis app-sources cleanup dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset bitwarden yubikey-pin surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import
@@ -6153,7 +6213,9 @@ phase_configure() {
     _sel "prune-unlisted"  && _act prune-unlisted prune_unlisted
     _sel "lostfiles"       && _act lostfiles report_unowned_files
     _sel "lynis"           && _act lynis report_lynis
+    _sel "app-sources"     && _act app-sources report_app_sources
     _sel "rebuild"         && _act rebuild rebuild_packages
+    _sel "cleanup"         && _act cleanup clean_caches
 
     return 0
 }
@@ -6611,33 +6673,33 @@ _menu() {
         # starts the ticked activities top to bottom. ">" marks a submenu.
         # One Dotfiles row (2026-12-15, user): Enter cycles off, pull, push.
         dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[pull] Dotfiles"; [[ "$on" != *" push "* ]] || dl="[push] Dotfiles"
-        rows=$(printf '%s\t%s\t%s\n' run "▶ Run what is ticked" \
-                "Starts the ticked activities, from top to bottom, except Dotfiles push: it goes first | The first one checks GitHub for a newer sysup | Then the menu closes"
+        rows=$(printf '%s\t%s\t%s\n' run "▶ Run" \
+                "Runs the ticked activities | It is suggested to run subcategories alongside their main category"
             printf '%s\t%s\t%s\n' \
                 profile  "Profile >" \
-                    "Machine: what this PC's hardware needs | Apps: the set of apps you want | Desktop: niri, or niri + KDE | GitHub account | Fingerprint: enroll, reset or delete" \
+                    "This PC's machine, apps and desktop | GitHub account, report address, fingerprint" \
                 check    "[ ] System check" \
-                    "Lists what an update would install, link and enable on this PC | Packages: orphans, rebuilds, config files to merge | Firmware updates | Malware and security fixes | Scores your apps, then offers to mark them to remove or to keep | Ends with this PC's status and the warnings; uninstalls nothing" \
+                    "Checks packages, updates, security, firmware and disks | Shows what an update would do | Uninstalls nothing" \
                 --deep   "      [ ] Deep check" \
-                    "Adds a Lynis security audit and the list of files no package owns | Report only, takes a few minutes | Asks for the sudo password" \
+                    "Lynis security audit, and files no package owns | Takes a few minutes, asks for the sudo password" \
                 --app-sources "      [ ] App sources" \
-                    "Lists the AUR apps that the pacman repos or Flathub have too, and the flatpaks the repos have | Report only, moves nothing | Compares names: check that it is the same app" \
+                    "Finds AUR apps and flatpaks that have a safer source | Asks which ones to move" \
                 update   "[ ] Upgrade + install" \
-                    "Upgrades the system | Installs every listed app that is missing | Links the dotfiles | Applies the niri shortcuts" \
+                    "Upgrades the system | Installs missing apps, links the dotfiles, applies settings" \
                 --prune  "      [ ] Remove unlisted" \
-                    "Before installing, lists the apps installed here that no list names | Nothing is ticked: only the ticked ones are uninstalled | Skipped when nothing is unlisted" \
+                    "Choose which apps in no list to uninstall" \
                 --rebuild "      [ ] Rebuild packages" \
-                    "Reinstalls the packages System check lists as needing a rebuild | AUR packages are compiled again, which can take long" \
+                    "Reinstalls packages that need a rebuild | AUR ones compile again, which can take long" \
                 --clean  "      [ ] Cleanup space" \
-                    "Deletes old package downloads (keeps the last 2 versions) | Deletes the AUR downloads of uninstalled apps | Removes unused Flatpak runtimes | Deletes unnamed Docker images left behind by image updates (named images, containers and their data are kept)" \
+                    "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images" \
                 dotfiles "$dl" \
-                    "Enter switches: off, pull, push, off | Pull: gets the latest repository from GitHub, links the configuration files and applies the DMS settings; the repository's version wins, this PC's one is backed up | Push: saves this PC's settings into the repository and sends them as an online report (anyone can read it, passwords are masked), then pushes to GitHub, asking before each step | Push runs before everything else; if saving fails, nothing else starts | Upgrade + install pulls too | Push needs a GitHub login on this PC" \
+                    "Enter switches: off, pull, push | Pull: GitHub's settings replace this PC's (backed up) | Push: this PC's settings go to GitHub, before anything else runs | Push also sends a report anyone can read, passwords masked" \
                 --launchers "      [ ] Clean launchers" \
-                    "Removes the launchers of Steam games (start them from Steam) and of uninstalled apps | Runs at the end of Upgrade + install or a Dotfiles pull" \
+                    "Removes launchers of Steam games and uninstalled apps" \
                 setup    "Setup ($(_menu_setup_todo "$setup")) >" \
-                    "One-time steps by category: system, apps, accounts and keys | Every step starts marked; Enter on a category marks or unmarks all of it | Done steps run again too | While the first run is not finished, it resumes it instead" \
+                    "Steps needed once per PC | Finished ones start unmarked" \
                 repos    "Repos >" \
-                    "Mark the git repositories this PC keeps in ~/Projects | Unmarking never deletes a clone")
+                    "Choose the repositories kept in ~/Projects | Unmarking never deletes a clone")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
         # r runs, like Enter on ▶ Run (2026-12-18, user).
         # Space ticks options too, but never runs or opens a screen (2026-12-18, user).
@@ -6664,14 +6726,8 @@ _menu() {
                 elif [[ "$on" == *" push "* ]]; then on=${on/ push / }
                 else on+="pull "; fi ;;
             check|update|--*)
-                case "$mode" in --deep|--app-sources) p=check ;; --clean|--rebuild|--prune) p=update ;; *) p="" ;; esac
-                if [[ "$on" != *" $mode "* ]]; then
-                    on+="$mode "
-                    [[ -z "$p" || "$on" == *" $p "* ]] || on+="$p "     # an option needs its activity
-                else
-                    on=${on/ $mode / }
-                    case "$mode" in check) on=${on/ --deep / }; on=${on/ --app-sources / } ;; update) on=${on/ --clean / }; on=${on/ --rebuild / }; on=${on/ --prune / } ;; esac
-                fi ;;
+                # Every row on its own: ticking one never changes another (2026-12-24, user).
+                if [[ "$on" != *" $mode "* ]]; then on+="$mode "; else on=${on/ $mode / }; fi ;;
             profile) _menu_profile; setup=$(_py setup) || setup="" ;;   # other features, other steps
             # A run ends the menu: return its exit status.
             run)
@@ -6683,11 +6739,25 @@ _menu() {
                     _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }
                     rc=0
                 fi
-                for id in push check update pull; do
-                    [[ "$on" == *" $id "* ]] || continue
+                for id in push check update pull launchers; do
+                    # Options whose activity is not ticked run by themselves, in its place.
+                    args=()
+                    if [[ "$on" != *" $id "* ]]; then
+                        case "$id" in
+                            check)  o="--deep=lostfiles,lynis --app-sources=app-sources" ;;
+                            update) o="--prune=prune-unlisted --rebuild=rebuild --clean=cleanup" ;;
+                            # The update and the pull take --launchers along.
+                            launchers) o=""; [[ "$on" == *" update "* || "$on" == *" pull "* ]] || o="--launchers=launchers" ;;
+                            *)      o="" ;;
+                        esac
+                        ids=""
+                        for p in $o; do [[ "$on" != *" ${p%%=*} "* ]] || ids+="${ids:+,}${p#*=}"; done
+                        [[ -n "$ids" ]] || continue
+                        args=(--actions "$ids")
+                    fi
                     (( rc >= 0 )) || rc=0
                     r=0
-                    case "$id" in
+                    (( ${#args[@]} )) || case "$id" in
                         push)     args=(--actions dotfiles-upload); o="" ;;
                         check)    args=(--check); o="--deep --app-sources" ;;
                         update)   args=(--update); o="--clean --rebuild --prune --launchers" ;;
@@ -6696,7 +6766,7 @@ _menu() {
                         pull)     if [[ "$on" != *" update "* ]] || (( urc )); then args=(--actions dotfiles-pull); else continue; fi
                                   o="--launchers" ;;
                     esac
-                    for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
+                    [[ "$on" != *" $id "* ]] || for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
                     _menu_run "$self" "${args[@]}" || r=$?
                     [[ "$id" != update ]] || urc=$r
                     (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }    # Ctrl-C: the rest too
@@ -6814,8 +6884,8 @@ _menu_pick() {
 # awk: n = fzf line of a row, after the RUN row and a header per group (field 2).
 _MENU_POS='NR == 1 { n = 1 } $2 != g { g = $2; n++ } { n++ }'
 
-# One-time steps (`sysup.py setup` rows) under a header per category, every step marked
-# (2026-12-15, user). Enter on a header marks its whole category, or unmarks it when all
+# One-time steps (`sysup.py setup` rows) under a header per category, the ones never run marked
+# (2026-12-24, user: finished ones start unmarked; skipped ones were declined, so they do too). Enter on a header marks its whole category, or unmarks it when all
 # of it is marked. Prints the marked IDs comma-separated; fails on Esc or no marks.
 # Header rows: id "@CATEGORY", field 4 = "LINE:ID ..." of its steps (fzf line numbers).
 _MENU_GROUP_KEY='case {1} in
@@ -6833,13 +6903,13 @@ _menu_setup() {
         END {
             line = 1
             for (i = 1; i <= NR; i++) { if (grp[i] != g) { g = grp[i]; line++ } line++; m[g] = m[g] " " line ":" id[i] }
-            print "RUN\t▶ Run marked steps\t"; g = ""
+            print "RUN\t▶ Run\t"; g = ""
             for (i = 1; i <= NR; i++) {
                 if (grp[i] != g) { g = grp[i]; printf "@%s\t── %s ──\t\t%s\n", g, g, substr(m[g], 2) }
                 printf "%s\t   %-38s %s\t%s\n", id[i], lab[i], st[i], ds[i]
             }
         }' <<< "$rows")
-    marks=$(awk -F'\t' 'NR > 1 && $1 !~ /^@/ { printf "pos(%d)+select+", NR }' <<< "$input")
+    marks=$(awk -F'\t' '$2 ~ / never run$/ { printf "pos(%d)+select+", NR }' <<< "$input")
     ids=$(_menu_pick "Run" "[ -n {3} ] && printf '%s\n\nsysup --actions %s\n' {3} {1}" --bind="load:${marks}first" \
             --with-shell='bash -c' --bind="enter:transform:$_MENU_GROUP_KEY" --bind="tab:transform:$_MENU_GROUP_KEY" \
             --bind="space:transform:$_MENU_GROUP_KEY" \
@@ -6877,17 +6947,17 @@ _menu_profile() {
         line=$(_py choices desktops) || line=""; desk=$(_menu_current <<< "$line")
         pick=$(printf '%s\t%s\t%s\n' \
                 machines "Machine: ${machine:-not chosen}" \
-                    "The kernels, drivers and services this PC's hardware needs | Takes effect with the next Upgrade + install" \
+                    "What this PC's hardware needs | Applied by the next Upgrade + install" \
                 apps    "Apps: ${apps:-not chosen}" \
-                    "The set of apps you want on this PC | The next Upgrade + install adds the missing ones and offers the others to uninstall" \
+                    "The apps you want | Applied by the next Upgrade + install" \
                 desktops "Desktop: ${desk:-niri}" \
-                    "niri, KDE Plasma (with a Windows 11 look) or both | With both you choose on the login screen | Takes effect with the next Upgrade + install" \
-                account "GitHub account: ${acct:-none}" "The repository list shows this account's repositories | Enter changes it" \
+                    "niri, or niri + KDE Plasma | Applied by the next Upgrade + install" \
+                account "GitHub account: ${acct:-none}" "Whose repositories the Repos list shows" \
                 report-url "Report address: ${rurl:-off}" \
-                    "Where failed runs and System checks send their report | The shared address is in the public repo: anyone can read it | new = a private random address, off = no reports, default = the shared one | Enter the same address on every PC, the desktop listens to it" \
-                fingerprint "Enroll fingerprint" "Adds your fingerprint when none is saved yet | Needs a fingerprint reader" \
-                fingerprint-reset "Reset fingerprint" "Deletes your saved fingerprints, then adds a new one | Needs a fingerprint reader" \
-                fingerprint-delete "Delete fingerprint" "Deletes your saved fingerprints" \
+                    "Where reports are sent; use the same address on every PC | new: private random address, off: no reports | default: the shared address, which anyone can read" \
+                fingerprint "Enroll fingerprint" "Adds a fingerprint if none is saved" \
+                fingerprint-reset "Reset fingerprint" "Deletes the saved ones, then adds a new one" \
+                fingerprint-delete "Delete fingerprint" "Deletes the saved ones" \
             | fzf "${_MENU_ONE[@]}" --height=~18 --header='Enter: choose   q: back') || return 0
         case "${pick%%$'\t'*}" in
             machines) _menu_choice machines choose "$machine" ;;
@@ -6931,7 +7001,7 @@ _menu_desktops() {
     local rows pick pos=1 names
     while :; do
         rows=$(_py choices desktops) || { _menu_pause; return 0; }
-        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | niri always stays: KDE only comes next to it" }' <<< "$rows" \
+        pick=$(awk -F'\t' -v OFS='\t' '{ print $1, ($3 == "*" ? "[x] " : "[ ] ") $1, $2 " | niri always stays" }' <<< "$rows" \
             | fzf "${_MENU_ONE[@]}" --height=~11 --bind="start:pos($pos)" --bind=space:accept --bind="$_MENU_ALL_KEY" \
                   --header='Enter/Space: tick   a: all   q: back') || return 0
         if [[ $pick == ALL$'\n'* ]]; then
@@ -7024,7 +7094,7 @@ Modifiers (combine with the actions above):
                       ${STAMP_DIR/#"$HOME"/\~}/adopt-backup-<time>/
   --deep              With --check: also Lynis and files no package owns
   --app-sources       With --check: also AUR apps and flatpaks that a safer source has
-                      (pacman repos, then Flathub, then AUR). Report only
+                      (pacman repos, then Flathub, then AUR); asks which to move
 
 Environment:
   SKIP_PHASES="..."   With --yes: phases to skip, separated by spaces. Valid names:
