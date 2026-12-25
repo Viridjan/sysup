@@ -117,7 +117,7 @@ install = [
     "gnuplot",
 
     # Supernote tablet
-    "imagemagick",  # montage: page sheets for second_brain's /supernote skill
+    "imagemagick",  # montage: page sheets for supersystem's /supernote skill
 ]
 
 [flatpak]
@@ -142,7 +142,7 @@ plugins = ["eugeniughelbur/obsidian-second-brain obsidian-second-brain@obsidian-
 [uv]
 install = [
     "graphifyy",  # /graphify knowledge-graph skill
-    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for second_brain's /supernote skill
+    "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for supersystem's /supernote skill
 ]
 
 [codium]
@@ -204,8 +204,8 @@ name = "handbook"
 url = "git@github.com:Viridjan/handbook.git"
 
 [[repo]]
-name = "second_brain"
-url = "git@github.com:Viridjan/second-brain.git"
+name = "supersystem"
+url = "git@github.com:Viridjan/supersystem.git"
 
 [[repo]]
 name = "economy_of_fun"

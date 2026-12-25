@@ -451,3 +451,7 @@ desktop, app-shortcuts: how rows are shown; irregular rows split into one key ea
 ## [2026-12-25] ingest | shortcut overlay back on Mod+Alt+K (user)
 
 desktop, layout, TODO: Mod+K lasted a few hours.
+
+## [2026-12-25] ingest | second_brain renamed supersystem (user)
+
+claude-code, ai-tools, app sets, TODO: new repo name and address; the Surface's old clone is a TODO row.

@@ -22,10 +22,10 @@ Context); for LightRAG upload docs at http://127.0.0.1:9621 or drop them in
 `~/.local/share/lightrag/summit/inputs/` and scan.
 
 **Supernote tablet** (app sets `viridjan` and `viridjan_light`): `supernotelib` (uv, command
-`supernote-tool`) converts `.note` notebooks for the `/supernote` skill in the second_brain
+`supernote-tool`) converts `.note` notebooks for the `/supernote` skill in the supersystem
 repo, and setup registers the `supernote` MCP server (`supernote-mcp`, npm) for Claude Code.
 The MCP needs Screen Mirroring or Browse & Access open on the tablet, same Wi-Fi, no VPN.
-`sysup --update` installs the tools, registers the MCP and clones second_brain. The skill copies notebooks with the rclone `gdrive` remote: run `rclone config` once on each
+`sysup --update` installs the tools, registers the MCP and clones supersystem. The skill copies notebooks with the rclone `gdrive` remote: run `rclone config` once on each
 machine (its token is not in this repo). The Joplin plugin "Supernote Sync" goes on the
 desktop only: on two machines it would create every note twice.
 

@@ -29,7 +29,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   command is installed (one registered with another command, e.g. an old `npx …@latest`, is replaced, 2026-12-16), `codex mcp add` too with `codex`.
 - **Supernote (2026-12-13, user: desktop + Surface only).** `supernote-mcp` (`[npm]`), `supernotelib` (`[uv]`) and
   `imagemagick` in `viridjan` + `viridjan_light`; `[mcp.supernote]` registers the MCP (`_setup_mcps`; claude action and, after the npm tools, every `--update`). The `/supernote` skill
-  is in the second_brain repo (`.claude/skills/`). See `docs/claude-code.md`.
+  is in the supersystem repo (`.claude/skills/`). See `docs/claude-code.md`.
 
 ## Local AI
 
