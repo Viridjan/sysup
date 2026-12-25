@@ -113,7 +113,7 @@ Source: /usr/bin/pdfcraft strings only (no `commands` CLI; in-app Help > Keyboar
 | `Ctrl+Shift+U` `Ctrl+Shift+B` `Ctrl+Shift+I` `Ctrl+Shift+/` | text editor: underline / faux bold / faux italic / strikethrough | Yes |
 | `Ctrl+Shift+K` | text editor: all caps | Yes |
 | `Ctrl+Alt+Shift+H` | text editor: hyphenate | Yes |
-| `Alt+Up/Down` | leading less/more (text editor); with Ctrl more | Yes |
+| `Alt+Up/Down` | leading less/more (text editor, bigger steps with Ctrl) | Yes |
 | `Alt+Left/Right` | tracking less/more (text editor) | Yes |
 | `Ctrl+Enter` | text editor commit | Yes |
 | `Ctrl+.` | text editor cancel | Yes |
@@ -782,7 +782,7 @@ Also: Space/arrows/F are ignored while typing in a text field, and Space/Left/Ri
 |---|---|---|
 | Space | Play / pause | No |
 | Ctrl+Space | Play / pause (works even from a text field) | No |
-| Left / Right | Seek -5 s / +5 s | No |
+| Left / Right | Seek -5 s / seek +5 s | No |
 | Ctrl+Left / Ctrl+Right | Previous / next track | No |
 | F | Open or close full Now Playing view | No |
 | Esc | Close the last-opened dialog/view/layer | No |
@@ -791,9 +791,13 @@ Also: Space/arrows/F are ignored while typing in a text field, and Space/Left/Ri
 | Ctrl+Shift+F (rebindable "searchAll") | Search everything | Yes |
 | Ctrl+, / Preferences key | Settings | No |
 | Ctrl+A | Select all (track list, queue, search) | No |
-| Seekbar focused: Left/Right = -/+5 s, PgUp/PgDn = +/-10%, Home/End = start/end | Seekbar | No |
-| Lyrics view: Up/Down scroll, PgUp/PgDn page | Lyrics | No |
-| Queue: Del / Backspace remove entry, Menu = context menu | Queue | No |
+| Left / Right | Seek -5 s (seekbar) / seek +5 s (seekbar) | No |
+| PgUp / PgDn | Seek +10% (seekbar) / seek -10% (seekbar) | No |
+| Home / End | Go to start (seekbar) / go to end (seekbar) | No |
+| Up / Down | Scroll up (lyrics) / scroll down (lyrics) | No |
+| PgUp / PgDn | Page up (lyrics) / page down (lyrics) | No |
+| Del / Backspace | Remove entry (queue) | No |
+| Menu | Context menu (queue) | No |
 | Menu key, Shift+F10 | Context menu on rows/bars | No |
 CLI for global keybinds: `dmusic play|next|...` (README).
 
@@ -816,7 +820,7 @@ Single keys with no modifier: `O`, `G`, Enter, Esc, Home, arrows, PgUp, PgDn.  �
 | Ctrl+PgUp / Ctrl+PgDn | Previous / next tab | Yes |
 | Ctrl+Up / Ctrl+Down | Previous / next letter or page in library | Yes |
 | Menu key | Context menu on focused item | Yes |
-| Esc in dialogs | Close | Yes |
+| Esc (in dialogs) | Close | Yes |
 Bindings are remappable in Settings. Text fields keep their own keys. Gamepad bindings also exist.
 
 
@@ -875,7 +879,7 @@ Source: `/usr/lib/bitwarden/app.asar` `main.js` (menu accelerators, read by extr
 | Ctrl+T | Copy verification code (TOTP) | No |
 | Ctrl+Shift+M | Hide to tray | No |
 | Ctrl+Shift+T | Always on top | No |
-| Ctrl+Z / Ctrl+Shift+Z / Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Edit roles | No |
+| Ctrl+Z / Ctrl+Shift+Z / Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Undo / redo / cut / copy / paste / select all | No |
 | F11 | Toggle fullscreen (Electron role, from memory) | No |
 | Ctrl+Shift+R | Force reload (Electron role, from memory) | No |
 | Ctrl+Shift+I | Toggle dev tools (Electron role, from memory; clashes in name with New identity item) | No |
@@ -915,7 +919,7 @@ Important: typing any letter/digit with no modifier starts type-ahead search in 
 | Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste | No |
 | F2 | Rename | No |
 | Delete / Shift+Delete | Trash / delete permanently | No |
-| Ctrl+M / Ctrl+Shift+M | Create link to copied / selected item | No |
+| Ctrl+M / Ctrl+Shift+M | Create link to copied item / create link to selected item | No |
 | Ctrl+I or Alt+Enter | Properties | No |
 | Ctrl+D | Bookmark location | No |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / reset | No |
@@ -927,7 +931,7 @@ Important: typing any letter/digit with no modifier starts type-ahead search in 
 | Alt+Left / Alt+Right | Back / forward | No |
 | Alt+Up / Alt+Down / Alt+Home | Parent / child / home | No |
 | Ctrl+L | Enter location | No |
-| / and ~ | Location bar with / or ~ | No |
+| / and ~ | Location bar at the root / location bar at home | No |
 | Ctrl+F / Ctrl+Shift+F | Search current folder / search everywhere | No |
 | Ctrl+T (action win.new-tab, key from memory, unverified) / Ctrl+N | New tab / new window | No |
 | Ctrl+W | Close tab/window | No |
@@ -986,7 +990,8 @@ Source: upstream src/slic3r/GUI/KBShortcutsDialog.cpp (github bambulab/BambuStud
 | Ctrl+K | Clone selected (object list) | No |
 | Space | Rename selected in object list | No |
 | Alt+Left mouse | Select a part; Ctrl+Left = multi-select; Shift+Left drag = rectangle select | No |
-| Preview: arrows move slider thumbs, L one-layer mode, Shift/Ctrl+arrow or wheel = 5x faster | | No |
+| Arrow keys | Move the slider thumbs (preview; 5x faster with Shift or Ctrl) | No |
+| L | One-layer mode (preview) | No |
 
 
 
@@ -1011,7 +1016,7 @@ Source: /usr/lib/python3.14/site-packages/pynicotine/gtkgui/application.py and w
 | Ctrl+W or Ctrl+F4 | Close tab | No |
 | Ctrl+Tab / Ctrl+Shift+Tab | Cycle tabs | No |
 | Ctrl+1..9 or Alt+1..9 | Go to primary tab N | No |
-| Ctrl+X/C/V, Ctrl+A | Cut/copy/paste/select all | No |
+| Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Cut / copy / paste / select all | No |
 | Ctrl+. | Insert emoji | No |
 | Ctrl+F / Ctrl+G / Ctrl+Shift+G (F3/Shift+F3) | Find / next / previous | No |
 | Ctrl+R or F5 | Refresh | No |
@@ -1073,7 +1078,7 @@ Source: upstream src/Win_GParted.cc (Gtk::AccelKey lines) + menu mnemonics (unde
 | Insert | New partition | No |
 | Delete | Delete partition | No |
 | Ctrl+C / Ctrl+V | Copy / paste partition (menu stock accelerators) | No |
-| Alt+G / Alt+E / Alt+V / Alt+D / **Alt+P** / Alt+H | Menus GParted / Edit / View / Device / Partition ⚠ / Help (mnemonics) | No |
+| Alt+G / Alt+E / Alt+V / Alt+D / **Alt+P** / Alt+H | GParted menu / Edit menu / View menu / Device menu / Partition menu ⚠ / Help menu | No |
 | Partition menu mnemonics (after opening it): N new, R resize/move, F format to, M mount, A/N name partition, L label ... (from source labels, `_N`ew, `_Resize/Move`, `_Format to`, `_Mount on`) | | No |
 
 ### Volume Control (pavucontrol 6.2)
@@ -1085,7 +1090,7 @@ Source: upstream pavucontrol master src/mainwindow.cc `on_key_press_event` + mai
 |---|---|---|
 | Ctrl+1 .. Ctrl+5 (or numpad) | Switch tab: Playback, Recording, Output Devices, Input Devices, Configuration | No |
 | Ctrl+Q or Ctrl+W | Close | No |
-| Alt+P / Alt+R / Alt+O / Alt+I / Alt+C | Tab mnemonics: Playback ⚠(P) / Recording / Output Devices ⚠(O) / Input Devices / Configuration | No |
+| Alt+P / Alt+R / Alt+O / Alt+I / Alt+C | Playback tab / Recording tab / Output devices tab / Input devices tab / Configuration tab | No |
 No single-key bindings.
 
 ### Kid3 3.10.2
@@ -1158,16 +1163,18 @@ Source: (from memory, unverified) Chromium/Brave standard shortcuts. No user ove
 | Ctrl+U | view source | No |
 | F12, Ctrl+Shift+I | devtools | No |
 | F11 | fullscreen | No |
-| Ctrl++ / Ctrl+- / Ctrl+0 | zoom | No |
+| Ctrl++ / Ctrl+- / Ctrl+0 | zoom in / out / reset | No |
 | Ctrl+Shift+B | toggle bookmarks bar | No |
 | Ctrl+Shift+A | tab search | No |
 | Ctrl+P | print (⚠ P/O) | No |
 | Ctrl+O | open file (⚠ P/O) | No |
 | Ctrl+Shift+O | bookmark manager (⚠ P/O) | No |
 | Ctrl+S | save page | No |
-| Single-key (page-level): Space / Shift+Space | scroll page down/up | No |
-| Single-key: Home / End / PgUp / PgDn / arrows | scroll | No |
-| Built-in video/PDF viewer (unverified): Space play/pause, arrows seek/volume, M mute (video), F fullscreen (video) | media | No |
+| Space / Shift+Space | Scroll page down / scroll page up | No |
+| Home / End / PgUp / PgDn | Scroll | No |
+| Space | Play/pause (video viewer, unverified) | No |
+| M | Mute (video viewer, unverified) | No |
+| F | Fullscreen (video viewer, unverified) | No |
 | Brave Reader mode, Brave Talk etc. | no single-letter shortcut known | No |
 
 No bare P or O browser shortcut known (browser-level). Page JS (YouTube etc.) may bind P/O/K/J/L/F/M.
@@ -1194,11 +1201,11 @@ Source: (from memory, unverified) Discord desktop shortcuts (Ctrl+/ opens the in
 | Ctrl+U | upload file | No |
 | Ctrl+I | inbox | No |
 | Ctrl+P | pinned messages toggle (⚠ P/O) | No |
-| Ctrl+Shift+I / Ctrl+Shift+E? | devtools (Electron, Ctrl+Shift+I) | No |
+| Ctrl+Shift+I / Ctrl+Shift+E? | devtools | No |
 | Ctrl+F | search | No |
 | Ctrl+, | user settings | No |
-| Ctrl++ / Ctrl+- / Ctrl+0 | zoom | No |
-| Message edit: Up (empty box) | edit last message | No |
+| Ctrl++ / Ctrl+- / Ctrl+0 | zoom in / out / reset | No |
+| Up | Edit last message (empty message box) | No |
 | (any letter) | Typing any letter focuses the message box; no bare P/O binding known | No |
 
 ### Whatsie (WhatsApp Web wrapper, Qt WebEngine)
@@ -1211,7 +1218,7 @@ Whatsie (verified text): `Ctrl+,` opens Settings; `F11` or `Esc` exits full scre
 | Ctrl+, | Whatsie settings (verified) | No |
 | F5 | reload (verified from string) | No |
 | F11 / Esc | full screen / exit (verified from string) | No |
-| Ctrl+= / Ctrl+- / Ctrl+0 | zoom in/out/reset (guess, unverified) | No |
+| Ctrl+= / Ctrl+- / Ctrl+0 | zoom in / out / reset | No |
 | Ctrl+Alt+N | WhatsApp: new chat (unverified) | No |
 | Ctrl+Alt+/ | search chats (unverified) | No |
 | Ctrl+Alt+Shift+F | search in chat (unverified) | No |
@@ -1255,7 +1262,9 @@ Source: ~/.local/share/TelegramDesktop/tdata/shortcuts-default.json (verified, v
 | Ctrl+Shift+W | close other windows | Yes |
 | Media keys | play/stop/prev/next/pause | Yes |
 | Unbound by default: account1-6, message send variants, silent/scheduled send, toggle webpage preview, show scheduled, archive chat, record round, rich editor, AI compose, media viewer video fullscreen | | Yes |
-| Hard-coded (from memory, unverified): Ctrl+B/I/U/Shift+X/Shift+M/Shift+K/Ctrl+K formatting in input; Up edit last message; Esc close; media viewer: arrows, Space, F? | | Yes |
+| Ctrl+B / Ctrl+I / Ctrl+U / Ctrl+K / Ctrl+Shift+X / Ctrl+Shift+M / Ctrl+Shift+K | Text formatting (unverified) | No |
+| Up | Edit last message (unverified) | No |
+| Esc | Close (unverified) | No |
 Bare P/O: none in default file. ⚠ P/O: none found.
 
 ### Joplin desktop
@@ -1329,8 +1338,8 @@ Source: default hotkeys in the code of Obsidian 1.16.2 (/usr/lib/obsidian/obsidi
 | Ctrl+W | close tab | Yes |
 | Ctrl+Shift+T | reopen closed tab | Yes |
 | Ctrl+Shift+W | close window | Yes |
-| Ctrl+Tab | next tab (also Ctrl+PageDown) | Yes |
-| Ctrl+Shift+Tab | previous tab (also Ctrl+PageUp) | Yes |
+| Ctrl+Tab | next tab (also Ctrl+PgDn) | Yes |
+| Ctrl+Shift+Tab | previous tab (also Ctrl+PgUp) | Yes |
 | Ctrl+1…8 | go to tab 1 to 8 | Yes |
 | Ctrl+9 | go to last tab | Yes |
 | Alt+Enter | follow link under cursor | Yes |

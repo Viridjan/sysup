@@ -105,7 +105,7 @@ ShellRoot {
                         }
                     }
                     Text {
-                        text: "⌘⌥←/→"; color: "#777777"; font.pixelSize: 14
+                        text: "Cmd+Alt+Left/Right"; color: "#777777"; font.pixelSize: 16
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
@@ -135,16 +135,16 @@ ShellRoot {
                         Text {
                             width: 56; horizontalAlignment: Text.AlignRight
                             text: modelData[2] === "Yes" ? "edit" : modelData[2] === "No" ? "fixed" : ""
-                            color: modelData[2] === "Yes" ? "#8fd18f" : "#888888"; font.pixelSize: 14
+                            color: modelData[2] === "Yes" ? "#8fd18f" : "#888888"; font.pixelSize: 16
                         }
                     }
                 }
                 Text {
                     visible: root.current.rows.length > root.maxRows
                     text: root.offset + root.maxRows < root.current.rows.length
-                          ? "+" + (root.current.rows.length - root.offset - root.maxRows) + " more  ·  ⌘⌥↓ scroll"
-                          : "end  ·  ⌘⌥↑ back"
-                    color: "#999999"; font.pixelSize: 15; topPadding: 4
+                          ? "+" + (root.current.rows.length - root.offset - root.maxRows) + " more  ·  Cmd+Alt+Down"
+                          : "End  ·  Cmd+Alt+Up"
+                    color: "#999999"; font.pixelSize: 16; topPadding: 4
                 }
             }
         }

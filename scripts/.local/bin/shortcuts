@@ -142,7 +142,20 @@ APP_DIRS = [HOME / ".local/share/applications", HOME / ".local/share/flatpak/exp
 
 
 def cells(line):
-    return [c.strip().strip("`").strip() for c in line.strip().strip("|").split("|")]
+    # one wrapping pair of backticks goes; "Ctrl+`" and "`A` / `B`" keep theirs for split_keys
+    return [re.sub(r"^`([^`]+`?)`$", r"\1", c.strip()).strip() for c in line.strip().strip("|").split("|")]
+
+
+def share_words(acts):
+    """["Previous", "next tab"] -> "Previous tab"; ["Zoom in", "out"] -> "Zoom out"."""
+    last = re.sub(r"\s*\(.*", "", acts[-1]).split()
+    first = acts[0].split()
+    for i, a in enumerate(acts):
+        if i < len(acts) - 1 and len(last) > 1 and re.fullmatch(r"previous|prev|next|new|increase|decrease|top|reset", a.strip(), re.I):
+            acts[i] = " ".join([a.strip()] + last[1:])
+        elif i and len(first) == 2 and re.fullmatch(r"in|out|up|down|reset", a.strip(), re.I):
+            acts[i] = f"{first[0]} {a.strip()}"
+    return acts
 
 
 def split_keys(key, action):
@@ -154,15 +167,15 @@ def split_keys(key, action):
     tail = "".join(f" ({n})" for n in notes)
     tokens = key.split()
     if len(tokens) > 2 and all("+" in t for t in tokens):
-        parts = tokens  # `Ctrl+Shift+U` `Ctrl+Shift+B` … written side by side (a chord has two)
+        parts = [t.rstrip(",") if len(t) > 2 and t[-2] != "+" else t for t in tokens]  # `Ctrl+Shift+U` `Ctrl+Shift+B` … written side by side (a chord has two)
     else:
-        parts = [p.strip() for p in re.split(r" / |, | or | and ", key) if p.strip()]
+        parts = [p.strip() for p in re.split(r" / |(?<!\+), | or | and ", key) if p.strip()]
     if len(parts) < 2 or ":" in key or any(len(p.split()) > 3 for p in parts):
         return [(key, action + tail)]  # one key, or a prose note
-    acts = action.split(" / ")
+    acts = share_words(action.split(" / "))
     out, prev = [], ""
     for i, p in enumerate(parts):
-        if "+" in prev and (len(p) == 1 or p in ("Up", "Down", "Left", "Right")):
+        if "+" in prev and (len(p) == 1 or p in ("Up", "Down", "Left", "Right", "PgUp", "PgDn", "Home", "End")):
             p = prev.rsplit("+", 1)[0] + "+" + p  # shorthand: same modifiers as the one before
         prev = p
         out.append((p, (acts[i].strip() if len(acts) == len(parts) else action) + tail))
@@ -240,8 +253,8 @@ def as_json():
     # the overlay's own keys (show, scroll, tabs) are not listed in it
     system = [[k, a, "Yes"] for src, k, a in ROWS if src.startswith("niri") and "shortcut-overlay" not in a]
     for sec in sections:
-        sec["rows"] = group_by_command_id(sec["rows"])
-    print(json.dumps({"system": group_niri(system), "apps": sections}))
+        sec["rows"] = tidy(group_by_command_id(sec["rows"]), title_case=sec["title"].endswith("Craft"))
+    print(json.dumps({"system": tidy(group_niri(system), "Cmd", True), "apps": sections}))
 
 
 SPOTIFY = [("play-pause", "Play / pause"), ("next", "Next track"), ("previous", "Previous track"),
@@ -297,6 +310,93 @@ def group_by_command_id(rows):
         return rows
     groups = with_headers(rows, prefix)
     return groups
+
+
+# One look for every row of the overlay (2026-12-25, user), whatever the source writes:
+# keys "Ctrl+Alt+Shift+Key", actions in sentence case without command ids or marks.
+MODS = ["Cmd", "Ctrl", "Alt", "Shift"]
+KEY_NAMES = {"return": "Enter", "escape": "Esc", "delete": "Del", "insert": "Ins", "backspace": "Backspace", "tab": "Tab",
+             "page_up": "PgUp", "pageup": "PgUp", "page up": "PgUp", "page_down": "PgDn", "pagedown": "PgDn", "page down": "PgDn",
+             "arrowup": "Up", "arrowdown": "Down", "arrowleft": "Left", "arrowright": "Right", "down arrow": "Down",
+             "right arrow": "Right", "left/right arrows": "Left/Right", "arrows": "Arrow keys", "arrow keys": "Arrow keys",
+             "equal": "=", "minus": "-", "plus": "+", "period": ".", "print": "Print", "menu key": "Menu",
+             "preferences key": "Preferences", "media keys": "Media keys", "mouse back": "Mouse back", "mouse forward": "Mouse forward",
+             "left mouse": "Left click", "wheelscrollup": "Wheel up", "wheelscrolldown": "Wheel down",
+             "wheelscrollleft": "Wheel left", "wheelscrollright": "Wheel right", "xf86audioplay": "Play", "xf86audiopause": "Pause",
+             "xf86audioprev": "Previous", "xf86audionext": "Next", "xf86audioraisevolume": "Volume up",
+             "xf86audiolowervolume": "Volume down", "xf86audiomute": "Mute", "xf86audiomicmute": "Mic mute",
+             "xf86monbrightnessup": "Brightness up", "xf86monbrightnessdown": "Brightness down", "xf86display": "Display"}
+PLAIN_KEYS = {"up", "down", "left", "right", "home", "end", "space", "enter", "esc", "del", "ins", "menu", "click",
+              "pgup", "pgdn", "up/down", "left/right"}
+NIRI_ACTIONS = {"screenshot": "Screenshot of an area", "screenshot-screen": "Screenshot of the screen",
+                "screenshot-window": "Screenshot of the window", "show-hotkey-overlay": "Show niri's shortcuts",
+                'spawn "mirror-screen"': "Mirror screen to projector"}
+
+
+def tidy_key(key, mod="Ctrl"):
+    """Key as shown, or "" for prose and guesses ("Ctrl+B?"). mod: what Mod/Cmd/Super stand for."""
+    key = re.sub(r"(\d) ?(?:\.\.|…|-) ?(?:\w+\+)?(\d)", r"\1–\2", key.strip())
+    key = re.sub(r"\b(\d)(?:/\d)*/(\d)\b", r"\1–\2", key)
+    if key.lower() not in KEY_NAMES and " " in key and all("+" in c or len(c) == 1 for c in key.split()):
+        chords = [tidy_key(c, mod) for c in key.split()]  # "Ctrl+K Ctrl+O"
+        return " ".join(chords) if all(chords) else ""
+    mods, rest = set(), key
+    while m := re.match(r"(mod|cmd|super|meta|ctrl|control|alt|shift)\+(?=.)", rest, re.I):
+        name = m.group(1).capitalize()
+        mods.add({"Mod": mod, "Cmd": mod, "Super": mod, "Meta": mod, "Control": "Ctrl"}.get(name, name))
+        rest = rest[m.end():]
+    low = rest.lower()
+    if low in KEY_NAMES:
+        rest = KEY_NAMES[low]
+    elif low in PLAIN_KEYS:
+        rest = "/".join({"pgup": "PgUp", "pgdn": "PgDn"}.get(k, k.capitalize()) for k in low.split("/"))
+    elif len(rest) == 1 or re.fullmatch(r"f\d+|\d–\d", low):
+        rest = rest.upper()
+    else:
+        return ""
+    return "+".join([m for m in MODS if m in mods] + [rest])
+
+
+def tidy_action(action, title_case=False):
+    action = NIRI_ACTIONS.get(action, action).replace("**", "").replace("`", "")
+    if re.search(r"none known|not a default|no single-letter|no bare P/O", action):
+        return ""
+    if re.fullmatch(r"[a-z]+(-[a-z]+)+( .*)?", action):  # niri: set-column-width "-10%"
+        name, _, arg = re.sub(r'^set-|\bscope="[^"]*"|"', "", action).partition(" ")
+        action = name.replace("-", " ") + " " + arg
+    elif re.fullmatch(r"[a-z]+\.[a-zA-Z]+", action):  # a bare command id
+        action = re.sub(r"([A-Z])", r" \1", action.split(".")[1]).lower()
+
+    def note(m):  # command ids, P/O marks and "verified" go, every kind of doubt reads "(unverified)"
+        parts = [p.strip() for p in re.split(r"[;,] ", m.group(1))]
+        doubt = any(re.search(r"unverified|guess|from memory|^\?$", p) for p in parts)
+        keep = [p for p in parts if not re.search(r"⚠|P/O|verified|guess|from memory|^\?$|^P$|^O$|[Ee]lectron role|fetched page|page lists it"
+                                               r"|list navigation|Windows/Linux|not in dialog|^(action )?[a-zA-Z]+(\.[\w/ -]+)+$", p)]
+        keep += ["unverified"] if doubt else []
+        return f" ({', '.join(keep)})" if keep else ""
+    action = re.sub(r": Toggle$", "", action)  # "Power Menu: Toggle"
+    action = re.sub(r"\s*⚠\s*(P/O)?", "", action.replace("(⚠ P/O", "(P/O"))
+    action = re.sub(r"\s*\(([^()]*)\)", note, action)
+    action = " ".join(re.sub(r"…|\.\.\.(?!\d)", "", action).replace(" / ", "/").split())
+    if title_case and "+" not in action:
+        action = re.sub(r"(?<=.)\b(?!Unicode|Ctrl|Alt)[A-Z][a-z]+\b", lambda m: m.group().lower(), action)
+    return action[:1].upper() + action[1:]
+
+
+def tidy(rows, mod="Ctrl", title_case=False):
+    out = []
+    for key, action, kind in rows:
+        if kind == "header":
+            action = {"Ui": "Interface", "Para": "Paragraph", "Livepaint": "Live paint"}.get(action, action)
+        else:
+            ids = re.search(r"\(`?[a-z]+\.[\w.]+`?\)", action)  # Craft command titles are In Title Case
+            key, action = tidy_key(key, mod), tidy_action(action, title_case or bool(ids))
+            if not key or not action:
+                continue
+        if [key, action, kind] not in out:
+            out.append([key, action, kind])
+    return out
+
 
 def main():
     if sys.argv[1:] == ["--json"]:

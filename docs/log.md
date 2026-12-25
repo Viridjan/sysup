@@ -443,3 +443,7 @@ desktop, layout: was Mod+Alt+K; the scroll and tab keys stay on Mod+Alt+arrows.
 ## [2026-12-25] ingest | Obsidian shortcuts (user)
 
 app-shortcuts: new section, shown by the overlay when Obsidian has the focus.
+
+## [2026-12-25] ingest | one style in the shortcut overlay (user)
+
+desktop, app-shortcuts: how rows are shown; irregular rows split into one key each.

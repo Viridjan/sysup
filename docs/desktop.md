@@ -42,6 +42,9 @@ Where new apps open (`launcher-ws`, started in `config.kdl`):
   [app-shortcuts.md](app-shortcuts.md), with "edit"/"fixed" for whether the app lets you change
   each one; niri's own shortcuts when the app isn't listed. It follows focus;
   ⌘⌥↓ / ⌘⌥↑ scroll a long list a page at a time; ⌘⌥← / ⌘⌥→ switch between the app and niri tabs.
+  One style for every row (2026-12-25, user): keys as `Ctrl+Alt+Shift+Key` (Cmd = the niri key; the Craft apps' Mod/Cmd is Ctrl), actions
+  in sentence case, bold only for titles, doubtful ones marked "(unverified)". `shortcuts` does it (`tidy`), so the page may write them
+  freely; it leaves out prose rows and guessed keys (`Ctrl+B?`).
 - `pdf-overlay FILE.pdf [--opacity 0.85] [--size 1000] [--corner tr|tl|br|bl]`, then
   `pdf-overlay next | prev | goto N | opacity X | toggle | close`.
 - `shortcuts [REGEX]` lists every configured shortcut (niri, fish, app key configs).

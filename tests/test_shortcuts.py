@@ -100,6 +100,27 @@ class GroupTests(unittest.TestCase):
         plain = [["Ctrl+Z", "Undo", "Yes"], ["Ctrl+O", "Open (`file.open`)", "Yes"]]
         self.assertEqual(self.mod.group_by_command_id(plain), plain)
 
+    def test_one_style_for_keys_and_actions(self):
+        key, act = self.mod.tidy_key, self.mod.tidy_action
+        for raw, shown in {"Shift+Alt+Mod+ArrowUp": "Ctrl+Alt+Shift+Up", "Cmd+n": "Ctrl+N", "Page Up": "PgUp", "Escape": "Esc", "Ctrl+Plus": "Ctrl++",
+                           "Ctrl+-": "Ctrl+-", "Ctrl+`": "Ctrl+`", "Ctrl+1 .. Ctrl+5": "Ctrl+1–5", "Ctrl+Alt+1/2/3": "Ctrl+Alt+1–3",
+                           "Ctrl+K Ctrl+O": "Ctrl+K Ctrl+O", "Ctrl+B?": "", "Big Picture: B back": ""}.items():
+            self.assertEqual(key(raw), shown, raw)
+        self.assertEqual(key("Mod+Page_Down", "Cmd"), "Cmd+PgDn")
+        for raw, shown in {"print (⚠ P/O)": "Print", "**Options** ⚠ P/O": "Options", "Close All (`file.closeAll`)": "Close All", "Play / pause": "Play/pause",
+                           "reload (verified from string)": "Reload", "quit (Electron roles, from memory)": "Quit (unverified)",
+                           "Copy code (TOTP)": "Copy code (TOTP)", 'set-column-width "-10%"': "Column width -10%", "none known": "",
+                           'next-window scope="output"': "Next window"}.items():
+            self.assertEqual(act(raw), shown, raw)
+        self.assertEqual(act("Quit VectorCraft Now", True), "Quit VectorCraft now")
+
+    def test_shared_words_and_awkward_keys(self):
+        sk = self.mod.split_keys
+        self.assertEqual(sk("[ / ]", "previous / next tab"), [("[", "previous tab"), ("]", "next tab")])
+        self.assertEqual(sk("Ctrl+= / Ctrl+-", "Zoom in / out"), [("Ctrl+=", "Zoom in"), ("Ctrl+-", "Zoom out")])
+        self.assertEqual(sk("Ctrl+, / F1", "Settings"), [("Ctrl+,", "Settings"), ("F1", "Settings")])
+        self.assertEqual(self.mod.cells("| `Ctrl+`` | x |"), ["Ctrl+`", "x"])
+
 
 if __name__ == "__main__":
     unittest.main()
