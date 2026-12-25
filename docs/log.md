@@ -467,3 +467,7 @@ reports: `_hw_specs` adds one line to every report's header.
 ## [2026-12-25] ingest | shared report address back in the repo (user)
 
 reports, setup, TODO: `system.toml` `[report] ntfy` is set again; no PC needs its own address.
+
+## [2026-12-25] ingest | Remote Control by itself in three projects (user)
+
+claude-code: the fish `claude` function adds the flag in supersystem, sysup and llm-wiki.

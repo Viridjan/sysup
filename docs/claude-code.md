@@ -45,7 +45,10 @@ System flatpaks do uninstall without sudo (`flatpak uninstall --system --noninte
 The fish `claude` function launches the Claude Code binary directly and passes
 all arguments through. The former `claude-auto-retry` wrapper built a POSIX shell
 command for tmux that fish rejected (`rc=$?`), causing an immediate `[exited]`.
-Existing fish sessions can reload the fix with:
+In `supersystem`, `sysup` and `llm-wiki` (subfolders too) it adds `--remote-control=<project>`, so the session can be
+followed and steered from the Claude mobile app (2026-12-25, user). Not for subcommands (`claude mcp …`) or `-p`; a one-word
+prompt (`claude hello`) counts as a subcommand. It is here because a project's own settings can only turn Remote Control off.
+Existing fish sessions can reload the function with:
 
 ```fish
 source ~/Projects/sysup/dotsets/viridjan/fish/.config/fish/functions/claude.fish
