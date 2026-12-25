@@ -21,7 +21,7 @@ ShellRoot {
         return app ? [app].concat(t) : t
     }
     readonly property var current: tabs[Math.min(tab, tabs.length - 1)]
-    readonly property int maxRows: Math.floor(((Quickshell.screens.length ? Quickshell.screens[0].height : 1080) * 0.85 - 60) / 19)
+    readonly property int maxRows: Math.floor(((Quickshell.screens.length ? Quickshell.screens[0].height : 1080) * 0.85 - 70) / 22)
 
     function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9.+]/g, "") }
     function pick(id) {
@@ -69,7 +69,7 @@ ShellRoot {
         color: "transparent"
         anchors { top: true; right: true }
         margins { top: 16; right: 16 }
-        implicitWidth: 560
+        implicitWidth: 650
         implicitHeight: box.height
         mask: Region {}
 
@@ -100,12 +100,12 @@ ShellRoot {
                             Text {
                                 id: label; anchors.centerIn: parent
                                 text: modelData.title
-                                color: parent.on ? "#1d1b20" : "#cccccc"; font.pixelSize: 12; font.bold: parent.on
+                                color: parent.on ? "#1d1b20" : "#cccccc"; font.pixelSize: 14; font.bold: parent.on
                             }
                         }
                     }
                     Text {
-                        text: "⌘⌥←/→"; color: "#777777"; font.pixelSize: 10
+                        text: "⌘⌥←/→"; color: "#777777"; font.pixelSize: 12
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
@@ -113,7 +113,7 @@ ShellRoot {
                     text: root.current.title + "  ·  " + root.current.rows.length + " shortcuts"
                           + (root.current.rows.length > root.maxRows
                              ? "  ·  " + (root.offset + 1) + "–" + Math.min(root.offset + root.maxRows, root.current.rows.length) : "")
-                    color: "#d0bcff"; font.pixelSize: 15; font.bold: true
+                    color: "#d0bcff"; font.pixelSize: 17; font.bold: true
                     bottomPadding: 6
                 }
                 Repeater {
@@ -122,20 +122,20 @@ ShellRoot {
                         required property var modelData
                         spacing: 10
                         Text {
-                            width: 170; elide: Text.ElideRight
+                            width: 198; elide: Text.ElideRight
                             text: modelData[0]; color: "#ffffff"
-                            font.family: "monospace"; font.pixelSize: 12
+                            font.family: "monospace"; font.pixelSize: 14
                         }
                         Text {
                             readonly property bool header: modelData[2] === "header"  // group title, e.g. Spotify
-                            width: col.width - 170 - 40 - 20; elide: Text.ElideRight
+                            width: col.width - 198 - 48 - 20; elide: Text.ElideRight
                             text: modelData[1]; color: header ? "#d0bcff" : "#dddddd"
-                            font.pixelSize: 12; font.bold: header
+                            font.pixelSize: 14; font.bold: header
                         }
                         Text {
-                            width: 40; horizontalAlignment: Text.AlignRight
+                            width: 48; horizontalAlignment: Text.AlignRight
                             text: modelData[2] === "Yes" ? "edit" : modelData[2] === "No" ? "fixed" : ""
-                            color: modelData[2] === "Yes" ? "#8fd18f" : "#888888"; font.pixelSize: 10
+                            color: modelData[2] === "Yes" ? "#8fd18f" : "#888888"; font.pixelSize: 12
                         }
                     }
                 }
@@ -144,7 +144,7 @@ ShellRoot {
                     text: root.offset + root.maxRows < root.current.rows.length
                           ? "+" + (root.current.rows.length - root.offset - root.maxRows) + " more  ·  ⌘⌥↓ scroll"
                           : "end  ·  ⌘⌥↑ back"
-                    color: "#999999"; font.pixelSize: 11; topPadding: 4
+                    color: "#999999"; font.pixelSize: 13; topPadding: 4
                 }
             }
         }
