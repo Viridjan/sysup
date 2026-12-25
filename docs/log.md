@@ -459,3 +459,7 @@ claude-code, ai-tools, app sets, TODO: new repo name and address; the Surface's 
 ## [2026-12-25] ingest | tests keep off /etc/pacman.conf
 
 scripting, TODO: the linux-surface repo test used the PC's own pacman.conf; the Surface's finished rows removed.
+
+## [2026-12-25] ingest | hardware specs in the reports (user)
+
+reports: `_hw_specs` adds one line to every report's header.

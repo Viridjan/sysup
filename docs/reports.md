@@ -9,6 +9,8 @@ Related: [audit](audit.md), [menu](menu.md).
 - **Report identity (2026-12-08).** Anonymous: `_redact` also masks the host name (`<host>`), the header
   says `from: anonymous`; `sysup --report-name NAME` (local `[report] name`, plan env `SYSUP_REPORT_NAME`)
   adds it to the header and title (`… on <profile> (NAME)`).
+- **Hardware line (2026-12-25, user).** `_hw_specs`: model, firmware version, CPU, RAM and GPU in the header of every
+  report; never serial numbers.
 - **Failure reports (2026-12-06).** `_cleanup` → `_send_report` when a run exits nonzero (not 130/143), and
   after every audit (`check()`/`phase_audit` set `_REPORT_AUDIT`, 2026-12-08: title `sysup audit on …: N failed, N warnings`,
   tag `white_check_mark` when clean → the listener notifies at normal urgency):

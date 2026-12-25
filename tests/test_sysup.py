@@ -3767,6 +3767,13 @@ class FailureReportTests(FixtureCase):
         self.assertNotIn("ghp_", body)
         self.assertNotIn(str(self.home), body)
 
+    def test_report_names_the_hardware(self):
+        # 2026-12-25, user
+        self.mock("lspci", 'echo "00:02.0 VGA compatible controller: Intel Iris (rev 1)"; echo "00:1f.0 ISA bridge: X"; echo "01:00.0 3D controller: NVIDIA Y"')
+        self.send()
+        body = Path(self.env["CALLS"] + ".body").read_text()
+        self.assertRegex(body, r"(?m)^hardware: .* firmware: .* cpu: .* ram: \d+ GiB   gpu: Intel Iris \(rev 1\) \+ NVIDIA Y$")
+
     def test_anonymous_by_default_named_when_set(self):
         host = subprocess.run(["uname", "-n"], capture_output=True, text=True).stdout.strip()
         self.log.write_text(f"connected from {host}\n")

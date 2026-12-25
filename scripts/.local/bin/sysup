@@ -786,6 +786,15 @@ _redact() {
         -e "s#(${name}[\"']?[[:space:]]*[:=>][[:space:]]*)[^[:space:]\x01].*#\1\x01#I" \
         -e "s#((--|set -[a-z]+ )${name} +)[^[:space:]\x01].*#\1\x01#I" -e 's#\x01#[redacted]#g'
 }
+# This PC's model, firmware, CPU, RAM and GPU on one line for the reports (2026-12-25, user). Never serial numbers.
+_hw_specs() {
+    local d=/sys/class/dmi/id vendor="" model="" bios="" cpu="" ram="" gpu=""
+    { read -r vendor < $d/sys_vendor; read -r model < $d/product_name; read -r bios < $d/bios_version; } 2>/dev/null || true
+    cpu=$(sed -n 's/^model name[[:space:]]*: //p;T;q' /proc/cpuinfo 2>/dev/null)
+    ram=$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\) kB/\1/p' /proc/meminfo 2>/dev/null)
+    gpu=$(lspci 2>/dev/null | sed -nE 's/^[^ ]+ (VGA compatible|3D|Display) controller: //p' | sed ':a;N;$!ba;s/\n/ + /g')
+    echo "${vendor:-?} ${model:-?}   firmware: ${bios:-?}   cpu: ${cpu:-?}   ram: $(( (${ram:-0} + 524288) / 1048576 )) GiB   gpu: ${gpu:-?}"
+}
 _send_report() {
     local rc=$1 url=${SYSUP_REPORT_URL:-} i fails=() body who reviewed
     [[ -n "$url" ]] && command -v curl &>/dev/null || return 0
@@ -799,6 +808,7 @@ _send_report() {
     {
         if (( rc )); then echo "sysup failed (exit $rc): sysup ${_ARGS:-}"; elif ${_REPORT_STOW:-false}; then echo "sysup settings of this PC: sysup ${_ARGS:-}"; else echo "sysup audit: sysup ${_ARGS:-}"; fi
         echo "from: $who   profile: ${SYSUP_PROFILE:-?}   apps: ${SYSUP_APPS:-?}   desktop: ${SYSUP_DESKTOPS:-?}   features: ${SYSUP_FEATURES:-none}   kernel: $(uname -r)"
+        echo "hardware: $(_hw_specs)"
         echo "repo: $(git -C "$DOTS_DIR" log -1 --format='%h %cs %s' 2>/dev/null)"
         # Near the top and in every report: the profile lists are edited from it.
         reviewed=$(_py review-list) || reviewed=""
