@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Toggle the click-through shortcut overlay (top-right): shortcuts of the focused
-# app, niri's when it has none. Bound to Mod+Alt+K in dms/binds.kdl.
+# app, niri's when it has none. Bound to Mod+K in dms/binds.kdl.
 #   shortcut-overlay [up|down]     scroll a page (Mod+Alt+Up / Mod+Alt+Down)
 #   shortcut-overlay [left|right]  switch tab: app, niri (Mod+Alt+Left / Mod+Alt+Right)
 QML="${XDG_DATA_HOME:-$HOME/.local/share}/shortcut-overlay/shell.qml"

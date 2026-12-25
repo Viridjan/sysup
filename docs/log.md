@@ -435,3 +435,7 @@ apps: the `bigger-ui` snippet.
 ## [2026-12-25] ingest | Obsidian opens at 50 % width (user)
 
 apps: the niri width rule.
+
+## [2026-12-25] ingest | shortcut overlay on Mod+K (user)
+
+desktop, layout: was Mod+Alt+K; the scroll and tab keys stay on Mod+Alt+arrows.
