@@ -1305,6 +1305,56 @@ Source: default keymap extracted from /usr/lib/joplin-desktop/app.asar (main-htm
 | Ctrl+W / Ctrl+Q | close window / quit | Yes |
 Bare P/O: none (note list: Space toggles to-do, Enter opens, Delete trashes; unverified).
 
+### Obsidian
+
+Changeable: **Yes** — Settings → Hotkeys (saved per vault in `.obsidian/hotkeys.json`; neither vault has one, so all are defaults).
+Source: default hotkeys in the code of Obsidian 1.16.2 (/usr/lib/obsidian/obsidian.asar, app.js), Linux variants, 2026-12-25. Core plugins only.
+| Key | Action | Changeable |
+|---|---|---|
+| Ctrl+P | command palette (⚠ P/O) | Yes |
+| Ctrl+O | quick switcher: open a note (⚠ P/O) | Yes |
+| `Ctrl+Shift+\` | search the current file's menu | Yes |
+| Ctrl+N | new note | Yes |
+| Ctrl+Shift+N | new note to the right | Yes |
+| F2 | rename note | Yes |
+| Ctrl+S | save | Yes |
+| Ctrl+E | toggle reading / editing view | Yes |
+| Ctrl+F | find in note | Yes |
+| Ctrl+H | find and replace in note | Yes |
+| Ctrl+Shift+F | search in all notes | Yes |
+| Ctrl+G | graph view | Yes |
+| Ctrl+Alt+Left | back | Yes |
+| Ctrl+Alt+Right | forward | Yes |
+| Ctrl+T | new tab | Yes |
+| Ctrl+W | close tab | Yes |
+| Ctrl+Shift+T | reopen closed tab | Yes |
+| Ctrl+Shift+W | close window | Yes |
+| Ctrl+Tab | next tab (also Ctrl+PageDown) | Yes |
+| Ctrl+Shift+Tab | previous tab (also Ctrl+PageUp) | Yes |
+| Ctrl+1…8 | go to tab 1 to 8 | Yes |
+| Ctrl+9 | go to last tab | Yes |
+| Alt+Enter | follow link under cursor | Yes |
+| Ctrl+Enter | open link in new tab | Yes |
+| Ctrl+Alt+Enter | open link to the right | Yes |
+| Ctrl+Alt+Shift+Enter | open link in new window | Yes |
+| Ctrl+B | bold | Yes |
+| Ctrl+I | italic | Yes |
+| Ctrl+K | insert link | Yes |
+| Ctrl+L | toggle checkbox | Yes |
+| Ctrl+/ | toggle comment | Yes |
+| Ctrl+D | delete paragraph | Yes |
+| Ctrl+; | add property | Yes |
+| Ctrl+] | indent | No |
+| Ctrl+[ | unindent | No |
+| Ctrl+Z | undo | No |
+| Ctrl+Y | redo (also Ctrl+Shift+Z) | No |
+| Ctrl+Shift+V | paste as plain text | No |
+| Ctrl+= | zoom in | No |
+| Ctrl+- | zoom out | No |
+| Ctrl+0 | actual size | No |
+| Ctrl+, | settings | Yes |
+| F1 | help | Yes |
+
 ### VSCodium
 
 Changeable: **Yes** — Ctrl+K Ctrl+S / keybindings.json.

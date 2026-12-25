@@ -439,3 +439,7 @@ apps: the niri width rule.
 ## [2026-12-25] ingest | shortcut overlay on Mod+K (user)
 
 desktop, layout: was Mod+Alt+K; the scroll and tab keys stay on Mod+Alt+arrows.
+
+## [2026-12-25] ingest | Obsidian shortcuts (user)
+
+app-shortcuts: new section, shown by the overlay when Obsidian has the focus.
