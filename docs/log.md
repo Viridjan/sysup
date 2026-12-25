@@ -431,3 +431,7 @@ packages: poorly maintained packages checked; this one dropped from the three ap
 ## [2026-12-25] ingest | Obsidian: bigger interface text (user)
 
 apps: the `bigger-ui` snippet.
+
+## [2026-12-25] ingest | Obsidian opens at 50 % width (user)
+
+apps: the niri width rule.
