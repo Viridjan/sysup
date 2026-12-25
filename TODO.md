@@ -2,12 +2,8 @@
 
 ## Surface and Plancia
 
-- [ ] Surface: `sysup --update` clones the Obsidian vault into `~/Projects/llm-wiki` (the private repo exists since 2026-12-24).
 - [ ] Surface: after its next `sysup --update`, press ⌘⌥K and check that the shortcut panel (2026-12-25: 16 px text, 740 px wide) fits the
       screen; if not, make it narrower there.
-- [ ] Surface: the `second_brain` repo is now `supersystem` (2026-12-25, user). After `sysup --update` has cloned `~/Projects/supersystem`:
-  - [ ] Delete `~/Projects/second_brain` if it is still there: nothing in it to save (user, 2026-12-25).
-  - [ ] If it exists, move `~/.claude/projects/-home-viridjan-Projects-second-brain/memory/` to `~/.claude/projects/-home-viridjan-Projects-supersystem/memory/`.
 - [ ] Plancia: the git history was replaced (2026-12-21; the Surface updated 2026-12-23): run `sysup --update` in a terminal and accept the forced pull; don't
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
