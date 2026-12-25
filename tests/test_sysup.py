@@ -4318,6 +4318,9 @@ class ScriptReviewTests(FixtureCase):
 
     def test_surface_repo_waits_for_its_key(self):
         """A keyrings step younger than 48 h skipped the key: the repo's packages were refused."""
+        conf = self.root / "pacman.conf"   # not /etc/pacman.conf: on the Surface it has the repo already
+        conf.write_text("[core]\n")
+        self.env["SYSUP_PACMAN_CONF"] = str(conf)
         # A key is listed once --add got one.
         self.mock("sudo", '''printf "%s\\n" "sudo $*" >> "$CALLS"
 [[ "$*" == *--add* ]] && { [[ -n "$(cat)" ]] && : > "$CALLS.added"; exit 0; }
@@ -4329,7 +4332,7 @@ exit 0''')
         r = self.shell(body)
         calls = Path(self.env["CALLS"]).read_text()
         self.assertIn("--lsign-key 56C464BAAC421453", calls, r.stdout + r.stderr + calls)
-        self.assertLess(calls.index("--lsign-key 56C464BAAC421453"), calls.index("tee -a /etc/pacman.conf"))
+        self.assertLess(calls.index("--lsign-key 56C464BAAC421453"), calls.index(f"tee -a {conf}"))
         self.assertIn("NEXT", r.stdout, r.stderr)
         Path(self.env["CALLS"]).unlink()
         Path(self.env["CALLS"] + ".added").unlink()
