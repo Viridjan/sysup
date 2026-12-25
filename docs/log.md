@@ -455,3 +455,7 @@ desktop, layout, TODO: Mod+K lasted a few hours.
 ## [2026-12-25] ingest | second_brain renamed supersystem (user)
 
 claude-code, ai-tools, app sets, TODO: new repo name and address; the Surface's old clone is a TODO row.
+
+## [2026-12-25] ingest | tests keep off /etc/pacman.conf
+
+scripting, TODO: the linux-surface repo test used the PC's own pacman.conf; the Surface's finished rows removed.

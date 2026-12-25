@@ -50,6 +50,8 @@ class on half the cores. Skip once: `git push --no-verify`.
 - A new regression test must fail on the old script: `SYSUP_SCRIPT=/path/to/snapshot` pointing at
   `git show HEAD:scripts/.local/bin/sysup`. Keep system-changing commands mocked and fixtures temporary.
 - Tests must never call the real `notify-send`, `xdg-open` or `niri`.
+- Tests never read this PC's system files: point `SYSUP_PACMAN_CONF` at a temp file. One that read `/etc/pacman.conf`
+  passed on the desktop and failed only on the Surface, whose file has `[linux-surface]` (2026-12-25).
 - `tests/test_build_wiki.py` checks this wiki: links, and every page in the [index](index.md).
 
 ## What git holds
