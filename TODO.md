@@ -26,16 +26,6 @@
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.
       x8 costs ~1-2%, fine to leave.
 
-## Illustrator files to VectorCraft
-
-- [ ] Stop depending on Adobe Illustrator: move the projects that matter (2026-12-25, user; taken over from `second_brain`). Done when one real
-      project is fully editable in VectorCraft (`vectorcraft-bin`, already in the three app sets).
-  - [ ] Try three `.ai` files of different complexity: check text, gradients, effects and artboards. It imports PDF-compatible `.ai` files; if one
-        fails, export SVG or PDF from Illustrator. Expect some not to survive
-  - [ ] Learn the app on one real project, not on tutorials
-  - [ ] List what to migrate: everything in development, plus the old work worth keeping
-  - [ ] Migrate into one new project (waits for the book tracked in `economy_of_fun`)
-
 ## Once Plancia has run `sysup --update` too (the Surface did, 2026-12-23)
 
 - [ ] Remove the one-time moves from `scripts/.local/bin/sysup`. Not before: an older sysup stops at a pull that deletes
