@@ -3,7 +3,7 @@
 ## Surface and Plancia
 
 - [ ] Surface: `sysup --update` clones the Obsidian vault into `~/Projects/llm-wiki` (the private repo exists since 2026-12-24).
-- [ ] Surface: after its next `sysup --update`, press ⌘K and check that the shortcut panel (2026-12-25: 16 px text, 740 px wide) fits the
+- [ ] Surface: after its next `sysup --update`, press ⌘⌥K and check that the shortcut panel (2026-12-25: 16 px text, 740 px wide) fits the
       screen; if not, make it narrower there.
 - [ ] Plancia: the git history was replaced (2026-12-21; the Surface updated 2026-12-23): run `sysup --update` in a terminal and accept the forced pull; don't
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.

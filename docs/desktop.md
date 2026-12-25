@@ -38,7 +38,7 @@ Where new apps open (`launcher-ws`, started in `config.kdl`):
 
 **Shortcut and PDF overlays** (top-right, above every window, clicks and keys pass through):
 
-- **⌘K** toggles `shortcut-overlay`: the shortcuts of the focused app from
+- **⌘⌥K** toggles `shortcut-overlay`: the shortcuts of the focused app from
   [app-shortcuts.md](app-shortcuts.md), with "edit"/"fixed" for whether the app lets you change
   each one; niri's own shortcuts when the app isn't listed. It follows focus;
   ⌘⌥↓ / ⌘⌥↑ scroll a long list a page at a time; ⌘⌥← / ⌘⌥→ switch between the app and niri tabs.

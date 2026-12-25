@@ -447,3 +447,7 @@ app-shortcuts: new section, shown by the overlay when Obsidian has the focus.
 ## [2026-12-25] ingest | one style in the shortcut overlay (user)
 
 desktop, app-shortcuts: how rows are shown; irregular rows split into one key each.
+
+## [2026-12-25] ingest | shortcut overlay back on Mod+Alt+K (user)
+
+desktop, layout, TODO: Mod+K lasted a few hours.
