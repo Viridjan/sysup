@@ -427,3 +427,7 @@ niri, desktop, layout: windows left open at logout no longer reopen; only the au
 ## [2026-12-24] ingest | rofi-ykman-git removed (user)
 
 packages: poorly maintained packages checked; this one dropped from the three app sets.
+
+## [2026-12-25] ingest | Obsidian: bigger interface text (user)
+
+apps: the `bigger-ui` snippet.

@@ -80,6 +80,8 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 
 - **This wiki as a vault (2026-12-24, user, desktop only):** `docs/` itself is the vault `docs`, not a copy: an edit there changes the repo.
   Open it with `obsidian 'obsidian://open?vault=docs&file=index'`. `docs/.obsidian/` stays out of git through `.git/info/exclude`.
+  Bigger menus, sidebars and tabs (2026-12-25, user): snippet `.obsidian/snippets/bigger-ui.css` in this vault and in `llm-wiki`
+  (`--font-ui-smaller/small/medium` 14/16/17 px instead of 12/13/15), switched on in `appearance.json`.
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
   at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
 - A wrapped line must not start with `+`, `-` or `*` and a space: Markdown makes it a bullet, on GitHub too.
