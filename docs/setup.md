@@ -89,14 +89,14 @@ with the failing step (the failure report below has it).
 ## Failure reports
 
 When a `sysup` run fails, it sends a short report (failed steps, warnings, last 200 log lines)
-to this PC's report address (an ntfy.sh topic, no account; without one nothing is sent). Every audit (`sysup --check`,
+to the shared report address in `system.toml` (an ntfy.sh topic, no account, nothing to set up). Every audit (`sysup --check`,
 the weekly check, the audit action) sends one too, failed or not, so its warnings reach you. An audit also
 adds the repo changes that machine has and GitHub doesn't (edited dotfiles, new files), as a diff:
 changes made on a machine that can't push still reach the repo that way. **Stow settings** (`sysup --actions dotfiles-save`) saves that PC's settings first, then sends the same diff. Same masking applies, and
 the topic is public, so don't keep private notes in tracked config files. Reports are anonymous (home path, user
-name and host name masked; add a name with `sysup --report-name NAME`), and values are masked when they look like a key or belong to a setting named like password, token, secret or API key; a password under another name is not recognised. The repo holds no report address (2026-12-23, user):
-every PC sets the same private one (menu: Profile > Report address, `new` makes a random one on the first PC, then
-type that address on the others); a PC without one sends no reports. Anyone who has the address can read them. Receive them on the desktop (`sysup-reports` user service: saves to
+name and host name masked; add a name with `sysup --report-name NAME`), and values are masked when they look like a key or belong to a setting named like password, token, secret or API key; a password under another name is not recognised. Every PC uses the same address
+(2026-12-25, user) and it is in this public repo, so anyone can read the reports. To send none, or to use your own address:
+menu Profile > Report address (`off`, `new` for a random one, `default` for the shared one). Receive them on the desktop (`sysup-reports` user service: saves to
 `~/.local/state/dots/reports/` and shows a notification), in the ntfy phone app, or at
 https://ntfy.sh/app (subscribe to the topic). In `~/.config/sysup/config.toml`, `[report]`:
 

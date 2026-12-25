@@ -463,3 +463,7 @@ scripting, TODO: the linux-surface repo test used the PC's own pacman.conf; the 
 ## [2026-12-25] ingest | hardware specs in the reports (user)
 
 reports: `_hw_specs` adds one line to every report's header.
+
+## [2026-12-25] ingest | shared report address back in the repo (user)
+
+reports, setup, TODO: `system.toml` `[report] ntfy` is set again; no PC needs its own address.

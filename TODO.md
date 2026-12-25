@@ -6,8 +6,6 @@
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
       `dcal account list` shows `ok`.
-- [ ] Set the report address on the Surface and on Plancia: menu Profile > Report address, the desktop's address
-      (`python3 -B ~/.local/lib/sysup/sysup.py report-url` there). Until then they send no reports (2026-12-23).
 - [ ] Plancia: link WhatsApp again after the update that replaces WhatSie with its Flatpak (2026-12-24; the Surface did, 2026-12-25).
 
 ## Desktop

@@ -766,8 +766,8 @@ _pull_rebase() {
 # call exit: returning lets bash propagate the original status untouched.
 _TEE_PID=""
 # Failure reports (2026-12-06): a failed run posts a redacted summary + log tail to
-# the ntfy topic in SYSUP_REPORT_URL (plan env: local `[report] url`, the same private
-# address on every PC; none = off; 2026-12-23, the shared default left the public repo). No account: one HTTPS PUT; the desktop's
+# the ntfy topic in SYSUP_REPORT_URL (plan env: system.toml `[report] ntfy`, shared by
+# every PC, 2026-12-25, user; local `[report] url` replaces it, "" = off). No account: one HTTPS PUT; the desktop's
 # sysup-reports listener (or the ntfy app) receives it. The topic is public, so
 # home path, user name, host name and secret-looking strings (secrets.sh) are masked.
 # Anonymous unless the machine sets a name: local `[report] name = "..."` (plan env
