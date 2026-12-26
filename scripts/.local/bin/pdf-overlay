@@ -5,7 +5,7 @@
 set -euo pipefail
 QML="${XDG_DATA_HOME:-$HOME/.local/share}/pdf-overlay/shell.qml"
 DIR="${XDG_RUNTIME_DIR:-/tmp}/pdf-overlay"
-ipc() { qs ipc -p "$QML" call pdf "$@"; }
+ipc() { dms qs ipc -p "$QML" call pdf "$@"; }
 
 case "${1:-}" in
     next|prev|toggle) ipc "$1"; exit ;;
@@ -35,4 +35,4 @@ pages=$(pdfinfo "$pdf" 2>/dev/null | awk '/^Pages:/{print $2}')
 pdftoppm -png -scale-to "$size" -singlefile -f 1 -l 1 "$pdf" "$DIR/p-1"
 (( pages < 2 )) || setsid -f pdftoppm -png -scale-to "$size" -f 2 "$pdf" "$DIR/r" >/dev/null 2>&1
 PDF_OVERLAY_DIR=$DIR PDF_OVERLAY_PAGES=$pages PDF_OVERLAY_OPACITY=$opacity PDF_OVERLAY_CORNER=$corner \
-    setsid -f qs -p "$QML" >/dev/null 2>&1
+    setsid -f dms qs -p "$QML" >/dev/null 2>&1

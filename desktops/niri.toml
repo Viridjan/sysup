@@ -21,7 +21,6 @@ install = [
     "dux-shell-plugins-git",  # first-party plugins in /usr/share/quickshell/dux-shell/plugins; link the ones to enable into ~/.config/dms/plugins
     "playerctl",
     "udiskie",
-    "quickshell",  # shortcut-overlay and pdf-overlay (qs)
     "dux-search",  # dsearch
     "xdotool",
     "xorg-xwininfo",
@@ -50,7 +49,7 @@ hide_in_niri = [
 
 [restart.user]
 # Restarted after an upgrade that changed one of these packages (only while running).
-"dms.service" = ["dux-shell", "quickshell", "dux-shell-plugins-git", "dux-shell-plugin-hass-git"]
+"dms.service" = ["dux-shell", "dux-qt-runtime", "dux-shell-plugins-git", "dux-shell-plugin-hass-git"]
 
 [autostart]
 # Login commands (niri spawn-sh-at-startup, generated into ~/.config/niri/cfg/autostart.kdl).

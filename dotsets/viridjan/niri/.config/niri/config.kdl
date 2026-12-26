@@ -366,11 +366,6 @@ window-rule {
     border { off; }
 }
 
-// Open dms windows as floating by default
-window-rule {
-    match app-id=r#"com.danklinux.dms$"#
-    open-floating true
-}
 debug {
     honor-xdg-activation-with-invalid-serial
 }

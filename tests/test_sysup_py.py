@@ -332,7 +332,9 @@ class ResolveTests(Tmp):
                        desktops=["niri"], dotset="viridjan")
             plan = S.resolve(repo, cfg)
             self.assertFalse([a for a in plan["autostart"] if "widgets.qml" in a], name)
-            self.assertIn("quickshell", plan["paru_install"])   # shortcut-overlay, pdf-overlay
+            self.assertNotIn("quickshell", plan["paru_install"])   # the overlays run on dms qs (2026-12-26)
+            dms = next(r for r in plan["restart"] if "dms.service" in r)
+            self.assertIn("dux-qt-runtime", dms.split("\t")[2].split())
 
     def test_the_real_lists_fit_together(self):
         repo = S.load_repo(Path(__file__).resolve().parents[1])

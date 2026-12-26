@@ -70,6 +70,13 @@ WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
   A PC with several monitors and none of these names has no bar: add its monitor. Picking monitors in Dux's settings
   replaces the list.
 
+## Runtime and plugin copies
+
+- Since 2.2 (2026-12) Dux runs on `dux-qt-runtime`, not Quickshell; it stays compatible. Our own QML (`shortcut-overlay`, `pdf-overlay`)
+  runs with `dms qs -p FILE` and `dms qs ipc -p FILE call …`, so `quickshell` left the niri list (2026-12-26, user).
+- `dms plugins restore` puts back the plugins of `plugins.lock.json` at their recorded commits: for when the untracked
+  `plugins/` folder is lost (2026-12-26, the repo folder was deleted by accident).
+
 ## Known bugs
 
 - **The Wi-Fi password box opened from the bar or island takes no typing** (dux-shell 2.1.2, 2026-11-27): island and box are both exclusive

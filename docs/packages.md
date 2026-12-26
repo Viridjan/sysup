@@ -73,7 +73,7 @@ remove (the app review had marked cmake), which `review-pending` then skips.
 - **Unit restart after upgrades (2026-11-08 DMS, any unit 2026-12-15).** Layers' `[restart.user]` / `[restart.system]`
   `"unit" = [packages]` → plan `restart.list`; `_upgrade_system` snapshots `pacman -Q` of those packages before `_syuu`
   and restarts each running unit whose packages changed (also after a partial failure). `desktops/niri.toml`: dms.service
-  ← dux-shell, quickshell. New DMS plugins restart it too.
+  ← dux-shell, dux-qt-runtime (what the shell runs on since 2.2). New DMS plugins restart it too.
 
 ## Failures and recovery
 

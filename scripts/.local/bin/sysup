@@ -4405,7 +4405,7 @@ update_claude_plugins() {
 }
 
 # DMS runs the shell it loaded at login: an upgrade of the shell, its system
-# monitor or quickshell (or a new DMS plugin) only applies after a restart.
+# monitor or dux-qt-runtime (or a new DMS plugin) only applies after a restart.
 # Units restarted when one of their packages changed in an upgrade (also removed): the layers'
 # [restart.user] / [restart.system] "unit" = [packages] → plan restart.list (kind, unit, packages).
 # Only a running unit is restarted. Was DMS only (2026-12-15).
@@ -4992,7 +4992,7 @@ check_dms_owner() {
     command -v dms &>/dev/null || return 0
     systemctl --user is-enabled --quiet dms.service 2>/dev/null || return 0
     local spawn
-    # DMS = `dms run` or `qs -c dms`; other Quickshell configs (qs -p FILE, 2026-12-18) are not DMS.
+    # DMS = `dms run` or `qs -c dms`; other Quickshell configs (dms qs -p FILE) are not DMS.
     spawn=$(grep -RhsE '^[[:space:]]*spawn(-sh)?-at-startup.*(\bdms\b|\bqs\b.*-c[ "]*dms\b)' --include='*.kdl' "$HOME/.config/niri" | head -1 || true)
     if [[ -n "$spawn" ]]; then
         warn "DMS is started twice: dms.service is enabled and niri runs '${spawn#"${spawn%%[![:space:]]*}"}' — keep one"

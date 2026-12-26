@@ -547,3 +547,7 @@ engine: pacman's row moves in the logs and in the window's Details.
 ## [2026-12-26] ingest | The window has the whole menu (user)
 
 engine, sysup: check boxes, Profile, Setup and Repos pages, green Run; `--menu-rows`, `--menu-run`, `--report-url`.
+
+## [2026-12-26] ingest | Dux 2.2 release notes checked (user)
+
+dms, packages: overlays run on `dms qs`, `quickshell` off the niri list, dms.service restarts with `dux-qt-runtime`, `dms plugins restore`.
