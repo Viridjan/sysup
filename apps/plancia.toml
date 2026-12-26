@@ -5,6 +5,15 @@ dotset = "viridjan"
 # no-dev-logins: no GitHub/Claude login on this PC; the audit stops asking for them.
 features = ["no-dev-logins"]
 
+# The sysup window opens at login (2026-12-26, user). An XDG autostart entry, not [autostart]: Plasma starts it too.
+# sh -c: systemd looks the command up before ~/.local/bin is on its PATH.
+ini = [
+    { file = "~/.config/autostart/sysup-gui.desktop", section = "Desktop Entry", key = "Type", value = "Application" },
+    { file = "~/.config/autostart/sysup-gui.desktop", section = "Desktop Entry", key = "Name", value = "sysup" },
+    { file = "~/.config/autostart/sysup-gui.desktop", section = "Desktop Entry", key = "Exec", value = "sh -c sysup-gui" },
+    { file = "~/.config/autostart/sysup-gui.desktop", section = "Desktop Entry", key = "Icon", value = "system-software-update" },
+]
+
 # A complete list: an app wanted in every set is written in every set (sysup --pkg all-apps NAME).
 [paru]
 install = [

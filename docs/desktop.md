@@ -16,6 +16,8 @@ order on the monitor). `niri-ws-order` (run at login) moves them back into that 
 after a config reload shuffled them. Which apps open at login: `[autostart] apps` in
 the app set (`apps/<set>.toml`), the machine (`profiles/`), `desktops/niri.toml`, and local `~/.config/sysup/config.toml` `[autostart]`
 `add`/`remove`; sysup writes them to `~/.config/niri/cfg/autostart.kdl` (`sysup --actions stow-symlinks`).
+The sysup window opens at login in `viridjan_light` and `plancia` (2026-12-26, user), in niri and Plasma: their `ini` entries write
+`~/.config/autostart/sysup-gui.desktop`. Dropping the entries leaves that file: delete it too.
 
 New windows never take focus (a global `open-focused false` rule; click or
 use a keybind to focus them), except kitty and Brave opened from ⌘Space or ⌘⏎, and password prompts (polkit, gcr, pinentry).

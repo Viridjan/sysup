@@ -583,3 +583,7 @@ ai-tools: `specify-cli` on the desktop and Surface lists.
 ## [2026-12-26] ingest | Sherlock (user)
 
 apps: `sherlock-project` on the desktop and Surface lists.
+
+## [2026-12-26] ingest | The sysup window at login (user)
+
+desktop: an XDG autostart entry for the Surface and Plancia app sets.
