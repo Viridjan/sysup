@@ -1,6 +1,6 @@
 ---
 name: sync
-description: "Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, pushes to remote, and asks llm-wiki to update its info about the repo. Trigger: /sync"
+description: "Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits the session's changes, pushes to remote, and asks llm-wiki to update its info about the repo. Trigger: /sync"
 trigger: /sync
 ---
 
@@ -48,15 +48,15 @@ Review the conversation and save anything worth keeping across sessions:
 
 Use the memory types `user`, `feedback`, `project`, `reference`, in the memory directory of
 this session. Skip ephemeral task details. If that directory is a link into a git repo (e.g.
-the dots repo's `claude` stow package), write the file there and follow that repo's rules
-(dots: `stow --restow -t ~ claude` afterwards).
+the sysup repo's `claude` stow package), write the file there and follow that repo's rules
+(sysup: `stow --restow -t ~ claude` afterwards).
 
 ### 5. Commit
 ```bash
 cd "$ROOT"
-git add -A          # review first: never stage secrets or files .gitignore should cover
-git reset -q -- SUGGESTIONS.md 2>/dev/null || true   # notes for this repo, never committed
-git status --short  # confirm what's staged
+git status --short  # read it first: other sessions and apps may have changed files too
+git add -- <paths this session changed>   # never secrets, files .gitignore should cover, or SUGGESTIONS.md
+git diff --cached --stat                  # confirm what's staged
 git commit -m "$(cat <<'EOF'
 <type>(<scope>): <summary of session changes>
 
@@ -98,5 +98,5 @@ changed and pushed, whether in step 6 or earlier, leave a request in `~/Projects
 
 ## Notes
 - If nothing changed (`git status` clean) and nothing is unpushed, skip commit/push and say so
-- If the memory lives in another repo (dots), commit and push that repo too
+- If the memory lives in another repo (sysup), commit and push that repo too
 - Confirm the push succeeded (`git status -sb` shows no `ahead`) before reporting done

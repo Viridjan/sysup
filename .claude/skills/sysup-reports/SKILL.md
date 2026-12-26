@@ -44,7 +44,7 @@ only needs `sysup --update` on that machine.
 
 - **Bug in sysup**: fix it (step 4).
 - **Expected, nothing to do**: say why in one line (e.g. mirrorlists rewritten by mirror
-  ranking, unlisted apps the menu already offers to remove, the 4 VSCodium state files).
+  ranking, unlisted apps the menu already offers to remove).
 - **Machine state only the user can change** (login, hardware, a cable, a password): give
   the exact `sysup` command or step for that machine. Other machines pull by themselves
   in a terminal: give only the `sysup` command, never `git pull`.
@@ -62,7 +62,7 @@ Follow CLAUDE.md and the `docs/` pages it names for the area (update them with t
 - A regression test that fails on the old script (`SYSUP_SCRIPT=<copy of HEAD>`) and
   passes on the new one; system commands mocked.
 - `python3 -B -m unittest discover -s tests`, `bash -n`, `shellcheck -S warning`.
-- Commit named paths only (the repo is public; never the VSCodium state files), push,
+- Commit named paths only (the repo is public), push,
   watch CI (`gh run watch`).
 
 ## 5. Finish

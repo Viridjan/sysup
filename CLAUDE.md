@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 GNU Stow dotfiles for CachyOS + niri. All config files live here and are
 symlinked into `$HOME` via stow. `sysup` (bash, `scripts/.local/bin/sysup`)
 does everything; its TOML side is one stdlib helper,
-`scripts/.local/lib/sysup/sysup.py`. No TUI (vj was removed 2026-11-08). A PC = machine (`profiles/*.toml`) + app set (`apps/*.toml`) + desktop(s) (`desktops/*.toml`), configs are
+`scripts/.local/lib/sysup/sysup.py`. No TUI; `sysup-gui` is a window for people who don't use the terminal. A PC = machine (`profiles/*.toml`) + app set (`apps/*.toml`) + desktop(s) (`desktops/*.toml`), configs are
 **dotfile sets** (`dotsets/<name>/`), per-machine choices live in
 `~/.config/sysup/config.toml` (not in git). Original plan:
 `docs/design-2026-11.md`.
