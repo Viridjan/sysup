@@ -2,6 +2,7 @@
 
 ## Surface and Plancia
 
+- [ ] Both: uninstall the Dux plugins dropped 2026-12-26 (user): `for p in chineseCalendar amdGpuMonitor systemMonitorPlus claudeCodeUsage niriDS; do dms plugins uninstall $p; done`
 - [ ] Plancia: the git history was replaced (2026-12-21; the Surface updated 2026-12-23): run `sysup --update` in a terminal and accept the forced pull; don't
       push from there before. Then `git -C ~/Projects/sysup config user.email viridjan@users.noreply.github.com`.
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
@@ -12,6 +13,11 @@
 
 ## Desktop
 
+- [ ] New on 2026-12-26 (user):
+  - [ ] `sysup --update` installs `translate-shell` and Whisper; then try `>it good morning` in the launcher and `whisper --help`
+  - [ ] DankChat: link Telegram and WhatsApp by QR under **Accounts** ([dms](docs/dms.md))
+  - [ ] Aquilum, Spotifast, Dux Music, GridCraft: change one setting in each and check that it stays and `git diff` shows it
+  - [ ] Delete `~/.local/state/dots/stow-new-apps-20261226` (their folders before the move) once that works
 - [ ] Settings of the apps whose source moved (2026-12-24, user; all eight are swapped on the desktop):
   - [ ] WhatSie (AUR to Flatpak): link WhatsApp again by hand, then check zoom and spell check
   - [ ] PDFCraft, PhotoCraft, WordCraft, Dux Calendar, Dux Edit, Dux Search (`-bin` to the CachyOS package, same folders): open each
