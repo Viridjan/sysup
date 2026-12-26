@@ -503,3 +503,7 @@ packages: duf off every app set, profile-sync-daemon and its `psd` unit off `sys
 ## [2026-12-26] ingest | Folders of uninstalled apps in "Cleanup space" (user)
 
 packages, sysup, stow: `_ask_leftovers` asks about each folder; how it knows what was removed.
+
+## [2026-12-26] ingest | /sync asks llm-wiki to update (user)
+
+The `sync` skill ends by adding "Update the info about <repo>" to `~/Projects/llm-wiki/SUGGESTIONS.md`, one open entry per repo.

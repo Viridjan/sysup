@@ -1,6 +1,6 @@
 ---
 name: sync
-description: "Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, and pushes to remote. Trigger: /sync"
+description: "Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, pushes to remote, and asks llm-wiki to update its info about the repo. Trigger: /sync"
 trigger: /sync
 ---
 
@@ -55,6 +55,7 @@ the dots repo's `claude` stow package), write the file there and follow that rep
 ```bash
 cd "$ROOT"
 git add -A          # review first: never stage secrets or files .gitignore should cover
+git reset -q -- SUGGESTIONS.md 2>/dev/null || true   # notes for this repo, never committed
 git status --short  # confirm what's staged
 git commit -m "$(cat <<'EOF'
 <type>(<scope>): <summary of session changes>
@@ -71,6 +72,29 @@ git push            # current branch to its upstream
 ```
 No upstream → `git push -u origin "$(git branch --show-current)"`. On the default branch
 of a repo that works through pull requests, ask before pushing.
+
+### 7. Ask llm-wiki to update its info
+`~/Projects/llm-wiki` (the Obsidian vault) describes the user's repos. For each repo this session
+changed and pushed, whether in step 6 or earlier, leave a request in `~/Projects/llm-wiki/SUGGESTIONS.md`:
+
+```markdown
+## <YYYY-MM-DD> from <repo> (/sync)
+
+### Update the info about <repo>
+- What: update the vault's notes about `~/Projects/<repo>` (<note paths, usually `Projects/Repos/<repo>.md` and `Projects/Projects Inventory.md`>).
+- Changed: <one line per change that makes a note wrong or incomplete, with its commit>
+- Read: <the repo's own pages that hold the details>
+- Done when: the notes match the repo at `<short hash>`.
+```
+
+- Read the file first. If it already has an open `### Update the info about <repo>`, add to that
+  entry and refresh its date and hash; never add a second one. Leave the other entries alone.
+- No file: create it, starting with `# Suggestions` and the line "Apply what fits, then delete this
+  file. Do not commit it."
+- Only write the request: do not edit the vault's notes, and do not commit or push llm-wiki for it.
+- No secrets or private data in it.
+- Skip when the repo is llm-wiki itself, llm-wiki is not on this PC, or nothing the vault could
+  describe changed (typos, formatting, tests only).
 
 ## Notes
 - If nothing changed (`git status` clean) and nothing is unpushed, skip commit/push and say so
