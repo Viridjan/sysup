@@ -45,6 +45,13 @@ dotsets/*/VSCodium/.config/VSCodium/User/History/
 # store access tokens in here (caused a leaked-secret incident 2026-07-28)
 dotsets/*/VSCodium/.config/VSCodium/User/workspaceStorage/
 
+# Spotifast, Aquilum: only settings.json. The rest is the search index (text of private notes), device id,
+# window state and stock themes (2026-12-26)
+dotsets/*/spotifast/.config/spotifast/*
+!dotsets/*/spotifast/.config/spotifast/settings.json
+dotsets/*/aquilum/.local/share/com.dmitriy.aquilum-app/*
+!dotsets/*/aquilum/.local/share/com.dmitriy.aquilum-app/settings.json
+
 # Shell history — may contain secrets typed at the prompt
 dotsets/*/fish/.config/fish/fish_history
 

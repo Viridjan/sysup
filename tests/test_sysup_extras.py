@@ -1668,6 +1668,27 @@ class SecretHookTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+class AppJsonFilterTests(unittest.TestCase):
+    FILTER = Path(__file__).resolve().parents[1] / ".githooks/app-json-clean"
+    ID = '"web_client' + '_id": '   # split: the commit hook blocks the whole string
+
+    def clean(self, text):
+        return subprocess.run([str(self.FILTER)], input=text, text=True, capture_output=True, check=True).stdout
+
+    def test_drops_private_fields_and_keeps_the_rest(self):
+        out = self.clean('{"theme": "system", ' + self.ID + '"abc", "search_history": ["x"], '
+                         '"mcp": {"port": 1, "token": "t"}, "bands": [0.0, 1.5]}')
+        self.assertEqual(json.loads(out), {"theme": "system", "mcp": {"port": 1}, "bands": [0.0, 1.5]})
+
+    def test_unreadable_file_never_goes_through_raw(self):
+        self.assertEqual(self.clean("{" + self.ID + '"abc"').strip(), "{}")
+
+    def test_hook_blocks_unfiltered_settings(self):
+        hook = SecretHookTests()
+        self.assertEqual(hook.run_hook("settings.json", "{" + self.ID + '"abc"}\n').returncode, 1)
+        self.assertEqual(hook.run_hook("settings.json", "{" + self.ID + 'null}\n').returncode, 0)
+
+
 class NicotineFilterTests(unittest.TestCase):
     FILTER = Path(__file__).resolve().parents[1] / ".githooks/nicotine-clean"
 

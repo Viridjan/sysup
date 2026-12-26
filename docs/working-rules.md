@@ -40,7 +40,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
   nearly published private drafts. Read `git status` first; never `commit -a`.
 - **No personal info in the repo (2026-12-23, user).** Before committing a dotfile, read it for personal data: emails,
   account names, IPs, home paths of other users, device or machine ids, tokens. Leave it out, ignore it or blank it with a
-  clean filter (like `.githooks/nicotine-clean`). The Soulseek login already committed stays (user, 2026-12-23).
+  clean filter (like `.githooks/nicotine-clean`; `app-json-clean` for JSON settings). The Soulseek login already committed stays (user, 2026-12-23).
 - **Scripts never abort halfway (2026-11-01).** Repair helpers such as `vjsurface` check state first, warn and go on after a
   failed step, exit 0 with a summary. sysup itself stops on unexpected failures ([menu](menu.md)).
 

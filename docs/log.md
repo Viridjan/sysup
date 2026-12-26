@@ -555,3 +555,7 @@ dms, packages: overlays run on `dms qs`, `quickshell` off the niri list, dms.ser
 ## [2026-12-26] ingest | Dux plugins reviewed (user)
 
 dms: five plugins dropped, dankTranslate gets `translate-shell`, dankChat's setup and why it has no bar icon.
+
+## [2026-12-26] ingest | Spotifast and Aquilum settings stowed (user)
+
+layout, working-rules: two new packages, only `settings.json` in git, filtered by `.githooks/app-json-clean`.

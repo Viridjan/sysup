@@ -9,6 +9,7 @@ SECRET_RE+='|npm_[A-Za-z0-9]{36}|glpat-[A-Za-z0-9_-]{20,}|sk_(live|test)_[A-Za-z
 SECRET_RE+='|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}'
 SECRET_RE+='|^passw = [^[:space:]]'  # nicotine+ password (clean filter missing)
 SECRET_RE+='|"(access_?token|refresh_?token|api_?key|client_secret|password)"[[:space:]]*:[[:space:]]*"[^"]{16,}"'
+SECRET_RE+='|"web_client_id"[[:space:]]*:[[:space:]]*"[^"]'  # Spotifast (clean filter missing)
 # Setting names whose value never goes into a report, short or not. A plain "key" is left out:
 # keyboard shortcuts must stay readable.
 # shellcheck disable=SC2034

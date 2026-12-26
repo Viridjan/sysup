@@ -1,0 +1,87 @@
+{
+  "analysis": {
+    "enableBm25f": true,
+    "enableAdamicAdar": true,
+    "enableWikixiv": true,
+    "bm25fParams": {
+      "k1": 1.2,
+      "k3": 8.0,
+      "bTitle": 0.3,
+      "bBody": 0.75,
+      "titleWeight": 2.5
+    }
+  },
+  "mcp": {
+    "enabled": false,
+    "port": 8787,
+    "allowWrite": true,
+    "apps": false
+  },
+  "trash": {
+    "retentionDays": 30
+  },
+  "history": {
+    "retentionDays": 90
+  },
+  "search": {
+    "candidatePoolSize": 256,
+    "maxQueryTerms": 64
+  },
+  "editor": {
+    "lineHeight": 1.8,
+    "maxWidthCh": 65,
+    "smartDashes": true,
+    "listCallouts": true,
+    "coloredTags": true,
+    "codeLineNumbers": true,
+    "codeWrap": false,
+    "selectionMatches": false,
+    "autoLinkTitle": true,
+    "pasteFormatting": true,
+    "linkSuggest": true,
+    "linkSuggestMinChars": 2,
+    "fontFamily": "iA Writer Mono",
+    "fontWeight": 400,
+    "fontSizeBase": 16
+  },
+  "spelling": {
+    "check": true,
+    "dictionaries": {}
+  },
+  "reader": {
+    "lineHeight": 1.6,
+    "maxWidthCh": 65,
+    "marginPx": 48,
+    "justify": true,
+    "hyphenate": true,
+    "flow": "paginated",
+    "fontFamily": "iA Writer Quattro",
+    "fontWeight": 400,
+    "fontSizeBase": 18
+  },
+  "ui": {
+    "theme": "system",
+    "night": "red",
+    "language": "",
+    "primaryColor": "#1471eb",
+    "animations": true,
+    "noteStats": true,
+    "fontFamily": "Inter",
+    "fontWeight": 400,
+    "fontSizeBase": 14
+  },
+  "templates": {
+    "folder": "Templates"
+  },
+  "files": {
+    "folder": "Files"
+  },
+  "updates": {
+    "auto": true
+  },
+  "dictation": {
+    "model": "accurate",
+    "source": "microphone",
+    "showButton": true
+  }
+}

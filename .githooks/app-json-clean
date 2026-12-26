@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""git clean filter for apps' settings.json (see .gitattributes): drops the fields with private data (search
+history, client IDs, device names, file paths, tokens) and those the app rewrites by itself. Both apps fill a
+missing field with its default. Only the committed blob changes; the live file keeps everything."""
+import json
+import sys
+
+DROP = {
+    # Spotifast
+    "search_history", "web_client_id", "device_name", "audio_device", "local_files_folder", "playback_authorized",
+    "pinned_contexts", "sidebar_order", "library_sort", "proxy", "proxy_mode", "proxy_host", "proxy_port", "proxy_username",
+    "proxy_password", "volume", "newest_run", "slow_app_banner", "personal_app_nudge_at",
+    # Aquilum
+    "token", "notes", "microphone", "playback",
+}
+
+
+def clean(x):
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items() if k not in DROP}
+    return [clean(v) for v in x] if isinstance(x, list) else x
+
+
+try:
+    out = clean(json.load(sys.stdin))
+except ValueError:
+    out = {}    # unreadable: git would commit the raw file if this failed
+print(json.dumps(out, indent=2, ensure_ascii=True))
