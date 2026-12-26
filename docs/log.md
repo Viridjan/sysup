@@ -519,3 +519,7 @@ apps: new section: where it is listed, pairing Soloist, the approval behind "Mad
 ## [2026-12-26] ingest | Glass look for Dux (user)
 
 dms, niri: background blur on, 80% opacity; how other apps would get it.
+
+## [2026-12-26] ingest | Glass look dropped (user)
+
+dms, niri: blur off again, opacity back to 100%.

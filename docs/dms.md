@@ -32,9 +32,8 @@ DMS bar and settings-panel state live in `~/.config/dms/settings.json` (stow-sym
 
 The `bar` IPC target's `selector` arg is a type keyword, not the target itself: it must be literally `"id"`, `"name"`, or `"index"`, with the actual match value as the next arg (e.g. `dms ipc call bar toggle "id" "default"` — passing an output name like `"DP-1"` as the selector gives `BAR_INVALID_SELECTOR`).
 
-**Glass look** (2026-12-26, user: Dux only, not kitty or other apps): `blurEnabled` with `popupTransparency` and `floatingWindowTransparency` 0.8,
-set live with `dms ipc call settings set`. niri draws the blur (`ext-background-effect`, 26.04). By default it shows the wallpaper, not the windows
-behind. Any other app needs a niri `window-rule` with `opacity` and `background-effect { blur true; }`, which fades its text too.
+**Glass look: tried and dropped the same day** (2026-12-26, user: not needed). `blurEnabled` stays off and the opacities at 1. The bar would also have
+needed `islandHighContrast` off: high contrast keeps it solid.
 
 ## Plugins (2026-12-22)
 

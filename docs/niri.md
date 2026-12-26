@@ -71,7 +71,7 @@ niri/.config/niri/
     wpblur.kdl        (layer-rule for namespace `dms:blurwallpaper`; included since 2026-08-25.
                        Currently matches NOTHING live — DMS only creates that layer when
                        `blurredWallpaperLayer` is true in dms/settings.json, and it is
-                       false; `blurEnabled`, on since 2026-12-26, does not create it.)
+                       false; `blurEnabled` alone does not create it.)
 ```
 
 ## Include order and merge semantics
