@@ -2,17 +2,10 @@
 # Feed to sysup: reads this file and installs missing plugins
 # Find IDs with: dms plugins browse
 
-# Monitoring
-amdGpuMonitor
-systemMonitorPlus
-claudeCodeUsage
-
 # Utilities
-chineseCalendar
 dankTranslate
 dankGithub
 dankObsidian
-niriDS
 dankChat
 
 # Desktop widgets: shows keymap-widget's picture (2026-12-21)

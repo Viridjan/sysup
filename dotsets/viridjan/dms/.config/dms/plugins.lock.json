@@ -1,18 +1,6 @@
 {
   "lockfileVersion": 1,
   "plugins": {
-    "amdGpuMonitor": {
-      "repo": "https://github.com/navidagz/dms-amd-gpu-monitor",
-      "commit": "04692ce1b93dc5ddaa5b7d1e5db2fddef64ae14a"
-    },
-    "chineseCalendar": {
-      "repo": "https://github.com/xxyangyoulin/dms-plugin-ccal",
-      "commit": "5557ca5459cdd0446263a86507022aa144f72779"
-    },
-    "claudeCodeUsage": {
-      "repo": "https://github.com/titeya/dms-claudecode",
-      "commit": "d83dd137ee68480b85c733f5920fa24e6f9904b5"
-    },
     "dankChat": {
       "repo": "https://github.com/coldi1337/DankChat",
       "commit": "2f1d1faa334d9c7c9d7782b8f66697c045d9d371"
@@ -33,16 +21,6 @@
       "repo": "https://codeberg.org/claymorwan/dms-plugins",
       "path": "mediaFrame",
       "commit": "eb83c85217e2fc09070a81c85786db4de498d72c"
-    },
-    "niriDS": {
-      "repo": "https://github.com/hthienloc/dms-plugins",
-      "path": "niriDS",
-      "commit": "4d4080c414505eaca9e9b2c9736614d3df4c45ad"
-    },
-    "systemMonitorPlus": {
-      "repo": "https://github.com/Dadangdut33/dms-plugins",
-      "path": "SystemMonitorPlus",
-      "commit": "63fe6b87c497f1f7c2ea61432716817db1c5c3a4"
     }
   }
 }

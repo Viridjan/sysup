@@ -42,12 +42,28 @@ missing ones and every `--update` updates them (`_update_dms_plugins`, changes r
 its ID (`dms plugins list`) to the list. `terminalWeather` is not in it: it is our copy, tracked in the settings folder.
 Enabled or not is in `plugin_settings.json`, the versions in `plugins.lock.json`.
 
-dankChat (checked 2026-12-22, v0.6.3): Telegram and WhatsApp in the bar. Installing the plugin is not enough: its own
-`python3 scripts/setup` (not run on any PC yet) pip-installs Telethon and friends (pinned hashes), downloads `wacli`
-0.19.0 into `~/.local/bin` (checksum checked) and adds the `dankchat-whatsapp(@).service` user units; accounts link by
-QR. Both are unofficial clients: WhatsApp through wacli as a linked device, Telegram through Telethon with Telegram
-Desktop's API id unless `~/.config/dankchat/telegram/config.json` sets your own `api_id`/`api_hash`. Sessions and the
-WhatsApp message mirror stay under `~/.config/dankchat` (never into the repo).
+Kept after the review of 2026-12-26 (user): mediaFrame, terminalWeather, dankGithub (`gh` in the launcher), dankObsidian (`\obs`),
+dankTranslate, dankChat. Dropped: chineseCalendar, niriDS, amdGpuMonitor, systemMonitorPlus (Dux has its own monitor and display
+settings), claudeCodeUsage. Taking a plugin off the list does not uninstall it on the other PCs: `dms plugins uninstall ID` there.
+
+**dankTranslate:** `>text` in the launcher, `>it text` for another language (default English); Enter copies. It needs `trans`
+(`translate-shell`, niri list), which sends the text to Google Translate by default.
+
+**dankChat** (v0.6.3): Telegram and WhatsApp in a Dux window, opened with **DankChat** in the launcher (`dms ipc call dankChat open`). It
+needs its own setup, once per PC and again after a plugin update (run on the desktop 2026-12-26):
+
+```bash
+ln -s dms ~/.config/DankMaterialShell    # its installer still uses the old folder name; without this it leaves a second plugin folder
+python3 ~/.config/dms/plugins/dankChat/scripts/setup && systemctl --user restart dms
+rm ~/.config/DankMaterialShell           # the link only
+```
+
+- It makes a `.venv` in the plugin folder (Telethon and friends, pinned hashes), downloads `wacli` 0.19.0 into `~/.local/bin` (checksum
+  checked) and adds the `dankchat-whatsapp(@).service` user units. It stops when `qs` is missing, though nothing uses it: install `quickshell` for the run.
+- No bar icon: the bar's widgets are the same on every PC, and the others have no accounts in it.
+- Accounts link by QR under **Accounts**. Both are unofficial clients: WhatsApp through wacli as a linked device, Telegram through Telethon
+  with Telegram Desktop's API id unless `~/.config/dankchat/telegram/config.json` sets your own `api_id`/`api_hash`. Sessions are in
+  `~/.config/dankchat/telegram` and `~/.local/state/dankchat/whatsapp` (never into the repo).
 
 ## Desktop widgets and the bar's monitor (2026-12-21, user)
 

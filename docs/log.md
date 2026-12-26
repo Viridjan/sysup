@@ -551,3 +551,7 @@ engine, sysup: check boxes, Profile, Setup and Repos pages, green Run; `--menu-r
 ## [2026-12-26] ingest | Dux 2.2 release notes checked (user)
 
 dms, packages: overlays run on `dms qs`, `quickshell` off the niri list, dms.service restarts with `dux-qt-runtime`, `dms plugins restore`.
+
+## [2026-12-26] ingest | Dux plugins reviewed (user)
+
+dms: five plugins dropped, dankTranslate gets `translate-shell`, dankChat's setup and why it has no bar icon.

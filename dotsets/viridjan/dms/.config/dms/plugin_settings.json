@@ -1,16 +1,4 @@
 {
-  "niriDS": {
-    "enabled": false
-  },
-  "claudeCodeUsage": {
-    "enabled": false
-  },
-  "systemMonitorPlus": {
-    "enabled": false
-  },
-  "amdGpuMonitor": {
-    "enabled": false
-  },
   "dankTranslate": {
     "enabled": true
   },
@@ -24,9 +12,6 @@
     "enabled": true
   },
   "dankGithub": {
-    "enabled": true
-  },
-  "chineseCalendar": {
     "enabled": true
   },
   "dankChat": {

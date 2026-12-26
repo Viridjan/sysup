@@ -22,6 +22,7 @@ install = [
     "playerctl",
     "udiskie",
     "dux-search",  # dsearch
+    "translate-shell",  # trans, for the dankTranslate plugin
     "xdotool",
     "xorg-xwininfo",
 ]
