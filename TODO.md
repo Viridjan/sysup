@@ -16,6 +16,7 @@
 
 - [ ] New on 2026-12-26 (user):
   - [ ] `sysup --update` installs `translate-shell` and Whisper; then try `>it good morning` in the launcher and `whisper --help`
+  - [ ] T3 Code: before the first thread set Permissions to Auto and telemetry to Off ([ai-tools](docs/ai-tools.md)); then keep it or drop it from the list
   - [ ] caveman-code: ask its local model something (its config now names `qwen3.5`, the model sysup pulls)
   - [ ] DankChat: link Telegram and WhatsApp by QR under **Accounts** ([dms](docs/dms.md))
   - [ ] Aquilum, Spotifast, Dux Music, GridCraft: change one setting in each and check that it stays and `git diff` shows it

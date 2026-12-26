@@ -596,3 +596,7 @@ in `/sync`, capital-letter orders in graphify.
 ## [2026-12-26] ingest | /sync
 
 setup, README: the sysup window at login.
+
+## [2026-12-26] ingest | T3 Code on trial (user)
+
+ai-tools: `t3code-bin` on the desktop's list.
