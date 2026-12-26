@@ -21,7 +21,7 @@ Each PC is set up from three choices, made once with `sysup --first-run` and kep
 
 Every PC also gets the system basics (`system.toml`). All three app sets include the gaming tools (Steam…).
 
-Prefer a window to the terminal? Open **PC care** from the app launcher: update, check and clean up the PC with buttons.
+Prefer a window to the terminal? Open **sysup** from the app launcher: update, check and clean up the PC with buttons.
 
 ## Install
 

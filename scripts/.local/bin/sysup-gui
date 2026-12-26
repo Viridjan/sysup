@@ -50,7 +50,7 @@ def updates_text():
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="PC care", default_width=560, default_height=620)
+        super().__init__(application=app, title="sysup", default_width=560, default_height=620)
         self.run = self.dialog = None
         self.stopped = False
         self.timers = []
