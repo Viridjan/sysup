@@ -114,5 +114,37 @@ class RunTests(FixtureCase):
         self.assertEqual(self.lines(events), ["no-picker", "no-setup"])
 
 
+class LockoutTests(FixtureCase):
+    def lockout(self, ages, conf="", valid="V", extra=""):
+        self.mock("sudo", 'echo "$*" >> "$CALLS"; exit 1')
+        rows = "\n".join(f'date -d "-{a} seconds" "+%F %T TTY  /dev/pts/1  {valid}"' for a in ages)
+        self.mock("faillock", f'echo "me:"; echo "When Type Source Valid"\n{rows}')
+        (self.root / "faillock.conf").write_text(conf)
+        self.env["SYSUP_FAILLOCK_CONF"] = str(self.root / "faillock.conf")
+        r = self.shell(f"{extra}ACTION=--update; _sudo_prime; echo went-on")
+        return r.stdout + r.stderr, (self.root / "calls").read_text()
+
+    def test_locked_account_stops_before_the_password(self):
+        out, calls = self.lockout([200, 100, 50])
+        self.assertIn("even the right password is refused until", out)
+        self.assertNotIn("went-on", out)
+        self.assertNotIn("-v -p", calls)
+
+    def test_fewer_attempts_are_named_and_the_password_is_asked(self):
+        out, calls = self.lockout([100, 50])
+        self.assertIn("failed password attempts: 2", out)
+        self.assertIn("-v -p", calls)
+
+    def test_old_cleared_and_differently_limited_attempts_do_not_lock(self):
+        for ages, conf, valid in (([800, 750, 700], "", "V"), ([2000, 1500, 50], "", "V"),
+                                  ([3, 2, 1], "", "I"), ([3, 2, 1], "# deny = 3\ndeny = 5\n", "V")):
+            with self.subTest(ages=ages, conf=conf, valid=valid):
+                self.assertIn("went-on", self.lockout(ages, conf, valid)[0])
+
+    def test_a_fingerprint_still_works(self):
+        self.mock("fprintd-list", 'echo " - #0: right-index-finger"')
+        self.assertIn("went-on", self.lockout([3, 2, 1])[0])
+
+
 if __name__ == "__main__":
     unittest.main()

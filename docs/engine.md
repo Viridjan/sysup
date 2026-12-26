@@ -85,6 +85,7 @@ starts `sysup --update`, `--check`, `--actions=cleanup` or `--first-run` and sho
   A new question needs nothing extra when it goes through `_ask` or `_confirm`: `[y/N]` and `[r]epo / [s]kip` become buttons.
 - Passwords go to sudo only: `SUDO_PROMPT` carries the marker, the terminal has echo off, nothing is stored or logged, and a prompt
   sudo gave up on is withdrawn. A new `sudo -p` must use `_sudo_prompt`, or the window never sees the prompt.
+- `_check_lockout` runs before the first password of `_sudo_prime` and `--check` ([troubleshooting](troubleshooting.md)).
 - Everything that needs a real terminal checks `_gui` and skips with a note or warning: fzf pickers (`_has_fzf`), pacdiff, git identity, GitHub login, ssh-key.
 - `print_recap` writes the results to `SYSUP_GUI_RESULT` (`R` and `W` rows, as in `SYSUP_RECAP_FILE`).
 - Stop sends Ctrl-C to the running command and SIGINT to sysup, whose trap (window only) exits when that command is over.

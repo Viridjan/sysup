@@ -527,3 +527,7 @@ dms, niri: blur off again, opacity back to 100%.
 ## [2026-12-26] ingest | sysup in a window (user)
 
 engine (how it works), sysup, working-rules, layout, README: `sysup-gui`, "PC care" in the launcher.
+
+## [2026-12-26] ingest | Locked account named before the password (user)
+
+troubleshooting, engine: `_check_lockout`; why the right password is sometimes refused.

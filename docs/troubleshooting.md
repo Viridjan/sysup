@@ -76,6 +76,9 @@ Brave starts a new key, losing what the old one encrypted.
     && GOROOT="$d/usr/lib/go" "$d/usr/lib/go/bin/go" version; rm -rf "$d"
   ```
 - **A conflict right after `Replace X with Y?`**: the repo renamed the package. Put the new name in the list.
+- **The right password is refused** ("Sorry, try again"): after 3 failed attempts in 15 minutes `pam_faillock` locks the account for
+  10 minutes, and a prompt left with Ctrl-C counts as one (2026-12-26). `faillock --user $USER` lists them (`V` = counts). sysup looks
+  before it asks: locked, it stops and says until when; fewer attempts, it names the number.
 - **`sudo: timed out reading password`** mid-run: seen on Plancia (2026-12-08) and the desktop (2026-12-21). Run
   `sysup --update` again and type the password when it asks at the start.
 - **Logs:** `~/.local/state/dots/sysup.log`. The closing section is at the end, the cause higher up:

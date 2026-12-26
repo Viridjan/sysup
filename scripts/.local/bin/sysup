@@ -946,7 +946,37 @@ _sudo_prime() {
         --actions) [[ ",${SYSUP_ACTIONS:-}," =~ ,(sources|install|rebuild|python-rebuild|orphan-removal|prune-unlisted|cleanup|dotfiles|dotfiles-pull|dotfiles-save|stow-settings|stow-symlinks), ]] || return 0 ;;
         *) return 0 ;;
     esac
+    _check_lockout
     if _sudo_ask; then _sudo_run_grant; fi
+}
+# Before the password prompt (2026-12-26, user): after 3 failed attempts pam_faillock refuses the right password too,
+# with sudo's usual "try again". A prompt left with Ctrl-C counts as an attempt.
+_check_lockout() {
+    command -v faillock &>/dev/null || return 0
+    local conf=${SYSUP_FAILLOCK_CONF:-/etc/security/faillock.conf} deny=3 window=900 unlock=600 k v day hour rest t now last=0 n=0 times=()
+    while IFS='= ' read -r k v _; do
+        [[ "$v" =~ ^[0-9]+$ ]] || { [[ "$k $v" == "unlock_time never" ]] && v=0 || continue; }
+        case "$k" in deny) deny=$v ;; fail_interval) window=$v ;; unlock_time) unlock=$v ;; esac
+    done < <(cat "$conf" 2>/dev/null || true)
+    (( deny > 0 )) || return 0
+    while read -r day hour rest; do
+        [[ "$rest" == *V ]] && t=$(date -d "$day $hour" +%s 2>/dev/null) || continue
+        times+=("$t"); (( t <= last )) || last=$t
+    done < <(LC_ALL=C faillock --user "$(id -un)" 2>/dev/null || true)
+    for t in "${times[@]}"; do (( last - t >= window )) || n=$((n + 1)); done
+    # Nothing to say when sudo still remembers the password.
+    (( n > 0 )) && ! sudo -n true 2>/dev/null || return 0
+    now=$(date +%s)
+    if (( n >= deny && (unlock == 0 || last + unlock > now) )); then
+        # A fingerprint still works.
+        if command -v fprintd-list &>/dev/null && grep -q '#[0-9]' <<< "$(fprintd-list "$(id -un)" 2>/dev/null || true)"; then
+            warn "your password is refused for now after $n failed attempts; the fingerprint still works"; return 0
+        fi
+        if (( unlock == 0 )); then die "your account is locked after $n failed password attempts: even the right password is refused until it is unlocked as root"; fi
+        die "your account is locked after $n failed password attempts: even the right password is refused until $(date -d "@$((last + unlock + 59))" +%H:%M). Nothing was changed, run sysup again then"
+    elif (( n > 0 && last + window > now )); then
+        note "failed password attempts: $n; at $deny your account locks for a while (leaving the prompt with Ctrl-C counts too)"
+    fi
 }
 # The password, unless sudo still remembers it. 1 = not entered (said why).
 _sudo_ask() {
@@ -6717,6 +6747,7 @@ check() {
     if [[ -t 0 ]] && { $DEEP || command -v smartctl btrfs &>/dev/null \
         || compgen -G '/etc/*.pacnew' >/dev/null || compgen -G '/etc/*/*.pacnew' >/dev/null \
         || { command -v paccheck &>/dev/null && _needs_run paccheck "$_PACCHECK_EVERY"; }; }; then
+        _check_lockout
         sudo -v -p "$(_sudo_prompt "system files check")" || warn "no sudo password given; the checks that need administrator rights will fail."
     fi
     _hold_reports
