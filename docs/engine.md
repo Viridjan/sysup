@@ -74,6 +74,21 @@ the script accepts with `--help` and the fish completion (2026-12-23).
     `[staging]` (or their -testing/-debug) section in `pacman.conf` makes syncs fail; the warning names them and how to
     remove them. Nothing is edited. Paru local repos (`paru -Ld`) don't apply: no PC uses `LocalRepo`.
 
+## The window: `sysup-gui`
+
+GTK 4 + libadwaita (2026-12-26, user: for the people whose PCs the user looks after, all on CachyOS). It holds no logic: it
+starts `sysup --update`, `--check`, `--actions=cleanup` or `--first-run` and shows what comes back.
+
+- `lib/sysup/gui_run.py` (no GTK, tested in `tests/test_sysup_gui.py`) runs sysup in a pseudo-terminal, so its terminal checks pass.
+- `SYSUP_GUI` = a random token of the run. With it set, `_ask` and `_confirm` print `@@TOKEN ask TEXT@@` to `/dev/tty` and read one
+  line back; `timeout` (5 minutes in the window) skips the questions after it. The lines since the last heading are the dialog's text.
+  A new question needs nothing extra when it goes through `_ask` or `_confirm`: `[y/N]` and `[r]epo / [s]kip` become buttons.
+- Passwords go to sudo only: `SUDO_PROMPT` carries the marker, the terminal has echo off, nothing is stored or logged, and a prompt
+  sudo gave up on is withdrawn. A new `sudo -p` must use `_sudo_prompt`, or the window never sees the prompt.
+- Everything that needs a real terminal checks `_gui` and skips with a note or warning: fzf pickers (`_has_fzf`), pacdiff, git identity, GitHub login, ssh-key.
+- `print_recap` writes the results to `SYSUP_GUI_RESULT` (`R` and `W` rows, as in `SYSUP_RECAP_FILE`).
+- Stop sends Ctrl-C to the running command and SIGINT to sysup, whose trap (window only) exits when that command is over.
+
 ## Borrowed ideas: AUR review, sudo grant, staged checks
 
 - **Borrowed from aconfmgr/decman/metapac/dotbot/Lavender-Night (2026-10-27).**

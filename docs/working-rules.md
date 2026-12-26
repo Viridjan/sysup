@@ -80,7 +80,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 ## Apps and look
 
 - **One app per job (2026-12-08).** Before adding one, check what already covers it and ask which stays. Kept: SolidCraft (3D),
-  Spotify (Spotifast on the desktop, 2026-12-26, user), Brave and Tor, Nautilus, MailCraft, VLC, Dolphin (emulator), Steam, sysup (no package or update GUIs).
+  Spotify (Spotifast on the desktop, 2026-12-26, user), Brave and Tor, Nautilus, MailCraft, VLC, Dolphin (emulator), Steam, sysup (no package or update GUIs; its own window for people who don't use the terminal, 2026-12-26, user).
   Different jobs are fine: 2D CADCraft beside 3D SolidCraft. The list of removals is in [packages](packages.md).
 - **The lists are the whole truth (2026-12-09, 2026-12-13).** What no list names is meant to go eventually, only through the
   picker: nothing pre-marked, no automatic ignore, no removal lists, no y/N after it (2026-12-21). A new unlisted package

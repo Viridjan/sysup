@@ -523,3 +523,7 @@ dms, niri: background blur on, 80% opacity; how other apps would get it.
 ## [2026-12-26] ingest | Glass look dropped (user)
 
 dms, niri: blur off again, opacity back to 100%.
+
+## [2026-12-26] ingest | sysup in a window (user)
+
+engine (how it works), sysup, working-rules, layout, README: `sysup-gui`, "PC care" in the launcher.

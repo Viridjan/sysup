@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PC care
+Comment=Update and check this PC
+Exec=sysup-gui
+Icon=system-software-update
+Terminal=false
+Type=Application
+Categories=System;
+Keywords=update;upgrade;check;cleanup;sysup;

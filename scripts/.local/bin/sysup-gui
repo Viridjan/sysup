@@ -1,0 +1,365 @@
+#!/usr/bin/python3
+"""sysup in a window, for people who don't use the terminal (2026-12-26, user). sysup does all the work and decides
+everything; this only starts it, shows what it says and passes the answers on (gui_run.py)."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+SYSUP = Path(__file__).resolve().with_name("sysup")
+LIB = Path(__file__).resolve().parents[1] / "lib/sysup"
+sys.dont_write_bytecode = True   # the folder is in the repo
+sys.path.insert(0, str(LIB))
+import gui_run  # noqa: E402
+from sysup import last_check  # noqa: E402
+
+ANSWER_SECS = 300      # nobody there: skip this question and the ones after it
+PASSWORD_SECS = 240    # below sudo's own 5 minutes
+LOG_LINES = 5000
+JOBS = (
+    ("--update", "Update", "Get the newest versions of everything", "software-update-available-symbolic"),
+    ("--check", "Check this PC", "Look for problems, change nothing", "system-search-symbolic"),
+    ("--actions=cleanup", "Free up space", "Remove old downloads and leftovers, asking first about folders", "user-trash-symbolic"),
+)
+
+
+def helper(*args):
+    """sysup.py's output, or None when it failed."""
+    r = subprocess.run([sys.executable, "-B", str(LIB / "sysup.py"), *args], capture_output=True, text=True,
+                       env={"SYSUP_DOTS": str(Path(__file__).resolve().parents[3]), **os.environ})
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def updates_text():
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "sysup-updates"
+    try:
+        counts = cache.read_text().split()[:3]
+    except OSError:
+        return "Not counted yet"
+    n = sum(int(c) for c in counts if c.isdigit())
+    if n:
+        return f"{n} available"
+    return "Could not be counted" if "?" in counts else "Everything is up to date"
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="PC care", default_width=560, default_height=620)
+        self.run = self.dialog = None
+        self.stopped = False
+        self.timers = []
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        view = Adw.ToolbarView(content=self.stack)
+        view.add_top_bar(Adw.HeaderBar())
+        self.toasts = Adw.ToastOverlay(child=view)
+        self.set_content(self.toasts)
+        self.connect("close-request", self.on_close)
+        self.build_run_page()
+        self.show_start()
+
+    # ── Pages ──
+    def show_page(self, name, child):
+        if old := self.stack.get_child_by_name(name):
+            self.stack.remove(old)
+        self.stack.add_named(child, name)
+        self.stack.set_visible_child_name(name)
+
+    def show_start(self, *_):
+        state = helper("first-run")
+        if state == "pending":
+            self.show_setup()
+        else:
+            self.show_home(state == "in-progress")
+
+    def show_home(self, unfinished):
+        page = Adw.PreferencesPage()
+        info = Adw.PreferencesGroup(title="This PC")
+        check = last_check().removeprefix("check ")
+        info.add(Adw.ActionRow(title="Updates", subtitle=updates_text()))
+        info.add(Adw.ActionRow(title="Last check", subtitle=check[:1].upper() + check[1:] if check else "Never"))
+        jobs = Adw.PreferencesGroup(title="What do you want to do?")
+        listed = JOBS
+        if unfinished:
+            listed = (("--first-run", "Finish the setup", "The first setup stopped before its end", "emblem-system-symbolic"), *JOBS)
+        for arg, title, text, icon in listed:
+            row = Adw.ActionRow(title=title, subtitle=text, activatable=True)
+            row.add_prefix(Gtk.Image(icon_name=icon))
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.connect("activated", lambda _r, a=arg, t=title: self.start(a, t))
+            jobs.add(row)
+        page.add(info)
+        page.add(jobs)
+        self.show_page("home", page)
+
+    def show_setup(self):
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup(title="Set up this PC", description="Three choices, then everything is installed.")
+        self.choices = {}
+        for kind, title in (("machines", "Which PC is this?"), ("apps", "Which apps?")):
+            rows = [(line.split("\t") + ["", "", ""])[:4] for line in (helper("choices", kind) or "").splitlines()]
+            if not rows:
+                self.show_page("setup", Adw.StatusPage(title="The setup cannot start", icon_name="dialog-error-symbolic",
+                                                       description=f"The list of {kind} could not be read."))
+                return
+            row = Adw.ComboRow(title=title, model=Gtk.StringList.new([f"{r[0]}: {r[1]}" for r in rows]), use_subtitle=True)
+            row.set_selected(next((i for i, r in enumerate(rows) if r[2]), Gtk.INVALID_LIST_POSITION))
+            self.choices[kind] = (row, rows)
+            group.add(row)
+        self.kde = Adw.SwitchRow(title="Also install KDE Plasma", subtitle="A desktop that looks like Windows 11, chosen when you log in")
+        group.add(self.kde)
+        page.add(group)
+        go = Adw.PreferencesGroup()
+        button = Adw.ButtonRow(title="Set up")
+        button.add_css_class("suggested-action")
+        button.connect("activated", self.on_setup)
+        go.add(button)
+        page.add(go)
+        self.show_page("setup", page)
+
+    def on_setup(self, _row):
+        picked = {}
+        for kind, (row, rows) in self.choices.items():
+            if row.get_selected() == Gtk.INVALID_LIST_POSITION:
+                self.toast(f"Choose first: {row.get_title()}")
+                return
+            picked[kind] = rows[row.get_selected()][0]
+        host = next((r[0] for r in self.choices["machines"][1] if r[3] == "host"), None)
+        if host in (None, picked["machines"]):
+            self.save_setup(picked)
+            return
+        self.ask(f"This PC's name matches {host}", f"The drivers of {picked['machines']} may stop it from starting.",
+                 [("n", "Go back"), ("y", "Use it anyway")], "n",
+                 lambda answer: answer == "y" and self.save_setup(picked), danger="y")
+
+    def save_setup(self, picked):
+        desktops = ["niri", "kde"] if self.kde.get_active() else ["niri"]
+        for args in (("choose", picked["machines"]), ("choose-apps", picked["apps"]), ("choose-desktops", *desktops)):
+            if helper(*args) is None:
+                self.toast("The choices could not be saved")
+                return
+        self.start("--first-run", "Set up this PC")
+
+    def build_run_page(self):
+        self.run_title = Gtk.Label(css_classes=["title-1"], wrap=True)
+        self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        self.bar = Gtk.ProgressBar()
+        self.log = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        scroller = Gtk.ScrolledWindow(child=self.log, vexpand=True, min_content_height=200)
+        self.log_end = self.log.get_buffer().create_mark(None, self.log.get_buffer().get_end_iter(), False)
+        details = Gtk.Expander(label="Details", child=scroller)
+        details.connect("notify::expanded", lambda e, _p: e.set_vexpand(e.get_expanded()))
+        self.stop_button = Gtk.Button(label="Stop", halign=Gtk.Align.CENTER, css_classes=["pill"])
+        self.stop_button.connect("clicked", self.on_stop)
+        self.run_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=36, margin_bottom=18,
+                                margin_start=24, margin_end=24)
+        for w in (self.run_title, self.status, self.bar, self.stop_button, details):
+            self.run_page.append(w)
+
+    def show_result(self, code, results):
+        failed, warnings = results or ([], [])
+        if self.stopped:
+            failed = []
+        elif results is None or (code and not failed):
+            failed = [self.run.error or "It ended before it was finished.", *failed]
+        page = Adw.PreferencesPage()
+        head = Adw.PreferencesGroup()
+        if self.stopped:
+            title, icon = "Stopped", "process-stop-symbolic"
+        elif failed:
+            title, icon = "Something did not work", "dialog-error-symbolic"
+        elif warnings:
+            title, icon = "Finished, with notes", "dialog-warning-symbolic"
+        else:
+            title, icon = "Finished, everything is fine", "emblem-ok-symbolic"
+        head.add(Adw.StatusPage(title=title, icon_name=icon, css_classes=["compact"]))
+        page.add(head)
+        for heading, texts in (("Did not work", failed), ("Good to know", warnings)):
+            texts = list(dict.fromkeys(texts))
+            if texts:
+                group = Adw.PreferencesGroup(title=heading)
+                for text in texts:
+                    group.add(Adw.ActionRow(title=text, use_markup=False, title_selectable=True))
+                page.add(group)
+        end = Adw.PreferencesGroup()
+        log = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "dots/sysup.log"
+        for title, action in (("Show the full log", lambda _r: Gtk.FileLauncher(file=Gio.File.new_for_path(str(log))).launch(self, None, None)),
+                              ("Back", self.show_start)):
+            row = Adw.ButtonRow(title=title)
+            row.connect("activated", action)
+            end.add(row)
+        page.add(end)
+        self.show_page("result", page)
+
+    # ── A run ──
+    def start(self, arg, title):
+        if self.run:
+            return
+        try:
+            self.run = gui_run.Run([str(SYSUP), arg])
+        except OSError as e:
+            self.toast(f"sysup could not start: {e}")
+            return
+        self.stopped = False
+        self.run_title.set_label(title)
+        self.status.set_label("Starting…")
+        self.log.get_buffer().set_text("")
+        self.stop_button.set_sensitive(True)
+        self.show_page("run", self.run_page)
+        # No standby or logout in the middle of an update, where the desktop supports it.
+        self.cookie = self.get_application().inhibit(
+            self, Gtk.ApplicationInhibitFlags.SUSPEND | Gtk.ApplicationInhibitFlags.LOGOUT, title)
+        self.watch = GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, self.run.fd, GLib.IOCondition.IN, self.on_output)
+        GLib.timeout_add(200, self.on_tick)
+
+    def on_output(self, *_):
+        self.handle(self.run.read())
+        return True
+
+    def on_tick(self):
+        self.bar.pulse()
+        if self.run.proc.poll() is None:
+            return True
+        while events := self.run.read():   # what it said last
+            self.handle(events)
+        GLib.source_remove(self.watch)
+        self.close_dialog()
+        if self.cookie:
+            self.get_application().uninhibit(self.cookie)
+        self.show_result(*self.run.close())
+        self.run = None
+        return False
+
+    def handle(self, events):
+        for kind, value in events:
+            if kind == "line":
+                self.add_log(value)
+            elif kind == "status":
+                self.status.set_label(value)
+            elif kind == "ask":
+                # The lines it is about go through sysup's log first and can arrive just after it.
+                self.timers.append(GLib.timeout_add(300, self.on_question, value))
+            elif kind == "password":
+                self.on_password(value)
+            elif kind == "withdraw":
+                self.close_dialog()
+
+    def add_log(self, line):
+        buf = self.log.get_buffer()
+        buf.insert(buf.get_end_iter(), line + "\n")
+        if (extra := buf.get_line_count() - LOG_LINES) > 0:
+            buf.delete(buf.get_start_iter(), buf.get_iter_at_line(extra)[1])
+        self.log.scroll_mark_onscreen(self.log_end)
+
+    def on_stop(self, _button):
+        self.ask(
+            "Stop now?", "Stopping in the middle of an update can leave it half done.",
+            [("n", "Keep going"), ("y", "Stop")], "n", self.stop_answer, danger="y", over=True)
+
+    def stop_answer(self, answer):
+        if answer == "y" and self.run:
+            self.stopped = True
+            self.stop_button.set_sensitive(False)
+            self.status.set_label("Stopping after the current step…")
+            self.close_dialog()
+            self.run.stop()
+
+    def on_close(self, _window):
+        if self.run:
+            self.toast("Still working: wait for it to finish, or press Stop")
+        return bool(self.run)
+
+    # ── Questions ──
+    def on_question(self, text):
+        self.timers.clear()
+        if not self.run or self.run.proc.poll() is not None:
+            return False
+        question, options, closed = gui_run.parse_question(text)
+        self.ask(question, "\n".join(self.run.context), options, closed, self.run.answer, secs=ANSWER_SECS)
+        return False
+
+    def ask(self, title, body, options, closed, done, danger=None, secs=0, over=False):
+        """A dialog with one button per option; done(answer) gets `closed` when it is dismissed."""
+        dialog = Adw.AlertDialog(heading=title, close_response="@closed", prefer_wide_layout=len(options) < 3)
+        if body and secs:   # sysup's own lines: keep their columns
+            label = Gtk.Label(label=body, wrap=True, xalign=0, selectable=True, css_classes=["monospace", "caption"])
+            dialog.set_extra_child(Gtk.ScrolledWindow(child=label, propagate_natural_height=True, max_content_height=300,
+                                                      hscrollbar_policy=Gtk.PolicyType.NEVER))
+        elif body:
+            dialog.set_body(body)
+        for i, (_answer, label) in enumerate(options):
+            dialog.add_response(str(i), label.replace("_", "__"))
+            if _answer == danger:
+                dialog.set_response_appearance(str(i), Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def on_response(_d, response):
+            if not over:
+                self.dialog = None
+            if response == "@gone":
+                return
+            done("timeout" if response == "@timeout" else options[int(response)][0] if response.isdigit() else closed)
+        self.present_dialog(dialog, on_response, secs, over)
+
+    def on_password(self, retry):
+        entry = Adw.PasswordEntryRow(title="Password", activates_default=True)
+        box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        box.append(entry)
+        dialog = Adw.AlertDialog(
+            heading="That password was not right" if retry else "Your password",
+            body="Type the password you log in with. It is needed to change the system, and it is not saved.",
+            extra_child=box, close_response="@closed", default_response="ok")
+        dialog.add_response("@closed", "Cancel")
+        dialog.add_response("ok", "Continue")
+        dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+
+        def on_response(_d, response):
+            self.dialog = None
+            text = entry.get_text()
+            entry.set_text("")
+            if response == "ok":
+                self.run.password(text)
+            elif response != "@gone":
+                self.stop_answer("y")
+        self.present_dialog(dialog, on_response, PASSWORD_SECS)
+        entry.grab_focus()
+
+    def present_dialog(self, dialog, on_response, secs, over=False):
+        answered = []   # closing a dialog can say "response" again: only the first one counts
+
+        def once(d, response):
+            if not answered:
+                answered.append(response)
+                on_response(d, response)
+        dialog.connect("response", once)
+        if not over:
+            self.dialog = dialog
+        dialog.present(self)
+        if secs:
+            GLib.timeout_add_seconds(secs, lambda: self.dialog is dialog and self.close_dialog("@timeout") and False)
+
+    def close_dialog(self, response="@gone"):
+        """Takes the open dialog away; "@gone" sends no answer."""
+        for timer in self.timers:
+            GLib.source_remove(timer)
+        self.timers.clear()
+        if dialog := self.dialog:
+            dialog.emit("response", response)
+            dialog.force_close()
+
+    def toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=text, use_markup=False))
+
+
+def main():
+    app = Adw.Application(application_id="io.github.viridjan.sysup")
+    app.connect("activate", lambda a: (a.get_active_window() or Window(a)).present())
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

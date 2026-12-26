@@ -81,7 +81,15 @@ _banner() {
 }
 
 # Prompt yes/no; returns 0 only on y/Y. Usage: _confirm "Question? [y/N]" && ...
-_confirm() { local _r; read -rp "$(_q "$1") " _r; [[ "$_r" =~ ^[Yy]$ ]]; }
+_confirm() {
+    if _gui; then _ask "$1"; [[ "$FIX_REPLY" == y ]]; return; fi
+    local _r; read -rp "$(_q "$1") " _r; [[ "$_r" =~ ^[Yy]$ ]]
+}
+# Run by the window (sysup-gui, 2026-12-26, user) in a pty: SYSUP_GUI is the run's token, SUDO_PROMPT its password
+# marker. A question goes to the terminal as "@@TOKEN ask TEXT@@", the answer comes back as one line.
+_gui() { [[ -n "${SYSUP_GUI:-}" ]]; }
+_has_fzf() { ! _gui && command -v fzf &>/dev/null; }   # pickers need a real terminal
+_sudo_prompt() { if _gui; then printf '%s' "${SUDO_PROMPT:-}"; else printf '    sudo password for %%u%s: ' "${1:+ ($1)}"; fi; }
 
 # Print infected-package list (red, stderr) and abort. Usage: _die_infected "<header>" "${pkgs[@]}"
 _die_infected() {
@@ -233,6 +241,13 @@ _ask() {
     local r="" c="" rc left=$_ASK_SECS tw col nl=""
     FIX_REPLY=""
     $_ASK_GONE && return 0
+    if _gui; then
+        r=${1//$'\n'/ }
+        printf '@@%s ask %s@@\n' "$SYSUP_GUI" "${r//@@/}" > /dev/tty
+        IFS= read -r r < /dev/tty || r=""
+        if [[ "$r" == timeout ]]; then _ASK_GONE=true; note "no answer: skipped, and the questions after it"; return 0; fi
+        FIX_REPLY=${r,,}; return 0
+    fi
     # No room for "(15s) " on the question's last row: it gets its own row. Wrapping on the bottom row
     # scrolled the screen at every tick, one new row each (2026-12-23, user).
     tw=$(_term_w)
@@ -297,7 +312,7 @@ _SYSTEM_PKG_RE='^(nvidia.*|.*-dkms|.*-headers|.*-utils|mesa.*|vulkan-.*|lib32-.*
 # (_demote_packages), flatpaks uninstalled. Unmarked ones stay unlisted and are
 # offered again next time.
 prune_unlisted() {
-    if ! _fix_tty || ! command -v fzf &>/dev/null; then
+    if ! _fix_tty || ! _has_fzf; then
         warn "prune-unlisted needs a terminal and fzf"; return 0
     fi
     local rows src name pick=() tmp input n g
@@ -455,6 +470,7 @@ _fix_aur() {
 }
 
 _fix_pacnew() {
+    ! _gui || return 1   # pacdiff opens an editor in the terminal
     _ask "$1 .pacnew file(s) pending. Merge now with pacdiff? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
     AUDIT_PACNEW=true
@@ -898,6 +914,9 @@ _cleanup() {
     return $_rc
 }
 trap _cleanup EXIT
+# The window's Stop ends the run once the current command is over: sudo and paru take a Ctrl-C for themselves and
+# the run went on to its next step (2026-12-26).
+! _gui || trap 'trap "" INT; exit 130' INT
 
 # ─── Runtime init (locking + logging) ────────────────────
 # Deliberately NOT run at load: --help must not rotate the log,
@@ -933,7 +952,7 @@ _sudo_prime() {
 _sudo_ask() {
     if ! sudo -n true 2>/dev/null; then
         local err   # the prompt goes to the terminal, only sudo's errors are caught
-        if err=$(sudo -v -p "    sudo password for %u: " 2>&1); then
+        if err=$(sudo -v -p "$(_sudo_prompt)" 2>&1); then
             ok "root access granted"
         elif [[ "$err" == *"timed out reading password"* ]]; then
             # Nobody at the terminal yet: each root step asks again (2026-12-15, user: not a warning).
@@ -3566,7 +3585,7 @@ setup_git_identity() {
     # Suggested only with the owner's app sets: another person's commits must not carry this name.
     local dname="" dmail=""
     if [[ "${SYSUP_APPS:-}" == viridjan* ]]; then dname=$GIT_DEFAULT_NAME dmail=$GIT_DEFAULT_EMAIL; fi
-    if $INTERACTIVE; then
+    if $INTERACTIVE && ! _gui; then
         [[ -n "$name" ]] || read -rp "$(_q "Git name${dname:+ [$dname]}:") " name || true
         [[ -n "$email" ]] || read -rp "$(_q "Git email${dmail:+ [$dmail]}:") " email || true
     fi
@@ -3586,7 +3605,7 @@ setup_github_login() {
     if _has_feature no-dev-logins; then ok "GitHub login: not used on this PC"; return 0; fi
     command -v gh &>/dev/null || { _failw github-login "gh (github-cli) is not installed"; return 0; }
     if gh auth token &>/dev/null; then ok "GitHub: already logged in"; return 0; fi
-    _can_ask || { warn "GitHub login needs a terminal: sysup --actions github-login"; return 0; }
+    { _can_ask && ! _gui; } || { warn "GitHub login needs a terminal: sysup --actions github-login"; return 0; }
     if ! _confirm "Log in to GitHub? Needed to push this PC's settings and add its SSH key [y/N]"; then
         note "GitHub login skipped (later: sysup --actions github-login)"; return 0
     fi
@@ -3600,7 +3619,7 @@ setup_github_login() {
 setup_ssh_key() {
     local key="$HOME/.ssh/id_ed25519" body
     if [[ ! -f "$key" ]]; then
-        if ! $INTERACTIVE; then
+        if ! $INTERACTIVE || _gui; then
             warn "no SSH key — needs a terminal for the passphrase: sysup --actions ssh-key"
             return 0
         fi
@@ -4993,7 +5012,7 @@ _review_timer() {   # FILE HEADER
     : > "$1.timeout"; _fzf_post "$1" abort
 }
 _offer_app_review() {
-    { ${_SCORES_SHOWN:-false} || (( ${#_UNLISTED_NEW[@]} )); } && _can_ask && command -v fzf &>/dev/null || return 0
+    { ${_SCORES_SHOWN:-false} || (( ${#_UNLISTED_NEW[@]} )); } && _can_ask && _has_fzf || return 0
     local f app mark label rows="" kept todo u src gone=() new=() p
     if ${_SCORES_SHOWN:-false} && { ! rows=$(_py score-rows) || [[ -z "$rows" ]]; }; then
         warn "app review: could not read the apps"; rows=""
@@ -5218,7 +5237,7 @@ _moves_set() {   # FILE APP next|prev, or FILE all: every app to its safest vers
 # After the run: a table of the versions of each app; Move takes the marked ones (2026-12-24, user). No question
 # first: whoever ticked App sources wants the table. Nothing starts moved; no key in _ASK_SECS closes it.
 _fix_sources() {
-    command -v fzf &>/dev/null || return 1
+    _has_fzf || return 1
     ! $_ASK_GONE || return 1
     local row src old dst new label now cell picks="" lists=" " out rc=0 f timer key set show
     f=$(mktemp) || return 1
@@ -5526,7 +5545,7 @@ check_pacnew() {
     # pacdiff prompts per file and opens $DIFFPROG (here micro: both files as
     # tabs, no diff view — use 'd' to see the diff first), so it needs a
     # terminal — a --yes run would block on stdin forever.
-    if ! _can_ask; then
+    if ! _can_ask || _gui; then
         warn "pacnew merge skipped — needs a terminal, run: sysup --actions pacnew-merge"
         return
     fi
@@ -5992,6 +6011,13 @@ _warn_reboot() {
 }
 
 # ─── Warnings recap ──────────────────────────────────────
+_result_rows() {
+    local j
+    for j in "${!_RESULT_NAMES[@]}"; do
+        printf 'R\t%s\t%s\t%s\n' "${_RESULT_NAMES[$j]}" "${_RESULT_STATES[$j]}" "${_RESULT_NOTES[$j]}"
+    done
+}
+_warning_rows() { local j; for j in "${WARNINGS[@]}"; do printf 'W\t%s\n' "${j//$'\n'/ }"; done; }
 print_recap() {
     _ok_flush
     # Questions first, so the results stay the last thing on screen (2026-12-14, user).
@@ -6008,14 +6034,13 @@ print_recap() {
     # A menu run of several steps: the menu prints one recap after the last (2026-12-18, user).
     if [[ -n ${SYSUP_RECAP_FILE:-} ]]; then
         local j
-        for j in "${!_RESULT_NAMES[@]}"; do
-            printf 'R\t%s\t%s\t%s\n' "${_RESULT_NAMES[$j]}" "${_RESULT_STATES[$j]}" "${_RESULT_NOTES[$j]}"
-        done >> "$SYSUP_RECAP_FILE"
+        _result_rows >> "$SYSUP_RECAP_FILE"
         printf 'S\t%s\n' "sysup ${_ARGS:-}" >> "$SYSUP_RECAP_FILE"   # which step the warnings below came from
-        for j in "${WARNINGS[@]}"; do printf 'W\t%s\n' "${j//$'\n'/ }"; done >> "$SYSUP_RECAP_FILE"
+        _warning_rows >> "$SYSUP_RECAP_FILE"
         ! $_STALE_RAN || { echo "C"; for j in "${_STALE[@]}"; do printf 'L\t%s\n' "$j"; done; } >> "$SYSUP_RECAP_FILE"
         return $_FAILED
     fi
+    ! _gui || { _result_rows; _warning_rows; } > "${SYSUP_GUI_RESULT:-/dev/null}"
     _recap_table
     return $_FAILED
 }
@@ -6646,7 +6671,7 @@ update() {
 # offer the prune-unlisted picker when apps no list knows are installed. Timer, --yes and pipes
 # never remove anything; nothing shows when there is nothing to sort.
 _prune_before_update() {
-    { _can_ask && command -v fzf &>/dev/null; } || return 0
+    { _can_ask && _has_fzf; } || return 0
     local rows
     rows=$(_py unlisted "$SYSUP_PLAN_DIR" 2>/dev/null) || return 0
     [[ -n "$rows" ]] || return 0
@@ -6692,7 +6717,7 @@ check() {
     if [[ -t 0 ]] && { $DEEP || command -v smartctl btrfs &>/dev/null \
         || compgen -G '/etc/*.pacnew' >/dev/null || compgen -G '/etc/*/*.pacnew' >/dev/null \
         || { command -v paccheck &>/dev/null && _needs_run paccheck "$_PACCHECK_EVERY"; }; }; then
-        sudo -v -p "    sudo password for %u (system files check): " || warn "no sudo password given; the checks that need administrator rights will fail."
+        sudo -v -p "$(_sudo_prompt "system files check")" || warn "no sudo password given; the checks that need administrator rights will fail."
     fi
     _hold_reports
     _show_plan
@@ -6991,7 +7016,7 @@ _pick_choice() {
 
 # Start of a first run: machine, app set, desktops.
 _first_run_setup() {
-    [[ -t 0 ]] || return 0
+    [[ -t 0 ]] && ! _gui || return 0   # the window has its own page for these
     local PICKED ans
     while _pick_choice machines "Which machine is this?"; ! _machine_ok "$PICKED"; do :; done
     _py choose "$PICKED" >/dev/null || die "could not save the machine '$PICKED'"

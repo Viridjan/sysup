@@ -13,6 +13,10 @@ sysup --status                  # this PC as a table (machine, apps, desktop, do
 sysup --help                    # everything else
 ```
 
+People who don't use the terminal open **PC care** from the app launcher instead (`sysup-gui`, 2026-12-26, user): Update, Check
+this PC and Free up space, with questions as dialogs and the output under Details. On a PC never set up it asks for the
+machine, the apps and the desktop first. Choosing apps to uninstall, logins, one-time steps and list changes stay in the terminal.
+
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box: **System check**, **Upgrade + install** (the only one ticked at the start) and
 **Dotfiles**, which Enter switches between off, **pull** (latest repo from GitHub, linked and applied) and **push** (saves
