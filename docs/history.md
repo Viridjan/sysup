@@ -66,6 +66,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 | A post-install checklist (`print_manual_steps`) | its steps became one-time actions (2026-11-01, [menu](menu.md#actions-and-one-time-steps)) |
 | `SKIP_PHASES="mirrors keyrings"` | those are stamp names, not phases: it skipped nothing (fixed 2026-09-15) |
 | The old niri `cfg/` files (animation, autostart, keybinds, layout, misc, rules) | never included, so niri never read them; deleted 2026-08-24, the missing binds and rules moved to `dms/binds.kdl` and `config.kdl`; their gaps, focus ring and springs not restored (user) |
+| T3 Code (`t3code-bin`), a window for Claude Code and Codex | listed and dropped the same day, never installed (2026-12-26, user) |
 
 ## Purging history
 

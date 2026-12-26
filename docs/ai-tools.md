@@ -35,9 +35,6 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   ignores `auto` in a project's own settings), and the unused `pixel-art-studio` skill is off (`skillOverrides`; its files stay).
 - **Moli (2026-12-26, user):** `moli-bin` (AUR) in every app set, a headless browser in Rust with CDP and WebDriver. Screenshots
   need `--layout`. The npm package `moli` is something else.
-- **T3 Code (2026-12-26, user):** `t3code-bin` (AUR) in app set viridjan, on trial beside the terminal: one window for the installed Claude
-  Code and Codex. Claude's settings, hooks, skills and plugins load; the status line doesn't show. Set by hand at the first start:
-  Settings → Threads → Permissions from "Full access" to "Auto", and General → Privacy & telemetry to "Off".
 
 ## Codex and MCP servers
 

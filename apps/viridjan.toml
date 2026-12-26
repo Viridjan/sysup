@@ -47,7 +47,6 @@ install = [
     "godot",
     "rust",
     "moli-bin",  # headless browser in Rust, CDP + WebDriver (AUR reviewed 2026-12-26, user)
-    "t3code-bin",  # T3 Code: a window for Claude Code and Codex, on trial (AUR reviewed 2026-12-26, user)
 
     # CLI tools
     "fastfetch",
