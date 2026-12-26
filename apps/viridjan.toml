@@ -131,7 +131,6 @@ install = [
 
     # Supernote tablet
     "imagemagick",  # montage: page sheets for supersystem's /supernote skill
-    # Newly added (sysup --pkg): move into a group
 ]
 
 [flatpak]
