@@ -604,3 +604,7 @@ ai-tools: `t3code-bin` on the desktop's list.
 ## [2026-12-26] ingest | T3 Code dropped (user)
 
 ai-tools, history: off the desktop's list before it was installed.
+
+## [2026-12-26] ingest | Impeccable and Hallmark (user)
+
+ai-tools: two web design plugins on the desktop and the Surface; what Impeccable's hooks run.

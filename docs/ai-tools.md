@@ -23,6 +23,11 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 - **Humanizer (2026-12-26, user):** `blader/humanizer` in viridjan and viridjan_light, instruction text only (no hooks). `/humanizer`
   rewrites prose that sounds like AI. llm-wiki (`_CLAUDE.md`) and slides (`CLAUDE.md`) ask Claude to use it on what it writes, with
   their own limits: no added facts, Italian stays Italian. Not installed for Codex.
+- **Web design (2026-12-26, user):** two plugins in viridjan and viridjan_light. `/impeccable` builds, critiques and polishes web pages
+  and app screens; `/hallmark` makes new pages from a theme. Both can start by themselves on a new page: name the one you want.
+  Hallmark has no hooks. Impeccable's hooks run at session start, after every file edit and at the end of a turn: a program (30 MB, `~/.impeccable`)
+  downloaded from its GitHub releases, checked against the plugin's checksum list, not sandboxed. It comments only on web files, and
+  leaves an `.impeccable/` folder in those projects. Off for one project: `/impeccable hooks off`.
 - **Security audit (2026-12-26, user):** Cloudflare's `security-audit` skill, viridjan and viridjan_light. `[claude] skills`
   (`"owner/repo path"`) → plan `claude-skills.list` → `_skills`, the same function as the Codex skills: installed when missing, never
   updated (delete the folder to get the new version), ignored by git. A full audit starts dozens of agents (its README measured

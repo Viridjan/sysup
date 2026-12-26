@@ -161,6 +161,8 @@ install = [
 plugins = [
     "eugeniughelbur/obsidian-second-brain obsidian-second-brain@obsidian-second-brain",
     "blader/humanizer humanizer@humanizer",  # natural prose; the instructions of llm-wiki and slides ask for it (2026-12-26, user)
+    "pbakaus/impeccable impeccable@impeccable",  # web design: build, critique, polish; its hook runs a downloaded program (2026-12-26, user)
+    "nutlope/hallmark hallmark@hallmark",  # web design: new pages with a theme (2026-12-26, user)
 ]
 # Skills that are no plugin: "owner/repo path/in/repo", installed into ~/.claude/skills (_skills); add the folder to .gitignore.
 skills = ["cloudflare/security-audit-skill skills/security-audit"]  # /security-audit (2026-12-26, user)

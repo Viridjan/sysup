@@ -44,7 +44,9 @@
     "ponytail@ponytail": true,
     "understand-anything@understand-anything": false,
     "obsidian-second-brain@obsidian-second-brain": true,
-    "humanizer@humanizer": true
+    "humanizer@humanizer": true,
+    "impeccable@impeccable": true,
+    "hallmark@hallmark": true
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -75,6 +77,18 @@
       "source": {
         "source": "github",
         "repo": "blader/humanizer"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "hallmark": {
+      "source": {
+        "source": "github",
+        "repo": "nutlope/hallmark"
       }
     }
   },
