@@ -483,3 +483,7 @@ ai-tools: auto mode by default, understand-anything and pixel-art-studio off, `m
 ## [2026-12-26] ingest | HTML files open in Brave (user)
 
 packages, config: `[mime]` names `text/html` for Brave; an exact type beats another app's wildcard.
+
+## [2026-12-26] ingest | glances dropped (user)
+
+packages: off every app set, `dgop` is the system monitor.

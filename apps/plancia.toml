@@ -45,7 +45,6 @@ install = [
 
     # CLI tools
     "duf",
-    "glances",
     "fastfetch",
     "libdvdcss",
 
