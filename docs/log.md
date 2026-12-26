@@ -620,3 +620,7 @@ ai-tools: `strata-terminal-bin` on the desktop's list.
 ## [2026-12-26] ingest | Black Jacket needs GE-Proton
 
 apps: black screen with proton-cachyos, works with GE-Proton.
+
+## [2026-12-26] ingest | Mirror with mismatched databases
+
+packages: a repo database with an invalid signature drops that mirror and retries.

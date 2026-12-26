@@ -90,6 +90,9 @@ remove (the app review had marked cmake), which `review-pending` then skips.
   falling through. `_drop_failed_mirrors` (in `_syuu` and `_install_list`) comments out each
   host named in `failed retrieving file … from HOST` in `/etc/pacman.d/*mirrorlist` (never a
   list's last `Server`) and retries once; the next mirror ranking rewrites the lists.
+  Since 2026-12-26 also the first server of a repo whose database has an invalid signature (`error: cachyos: signature from … is invalid`; also in
+  `_syy`): mirror5.krfoss.org had old databases beside newer signatures, and pacman doesn't try the next mirror for that. Signatures are still checked
+  on the next one. While those databases are invalid, pacman counts the repo's packages as AUR ones: "upgraded unchecked" warnings for `linux-cachyos` are that.
 - **A failed `paru -Syuu` names its cause in the recap.** `_syuu` tees both the
   first attempt *and* the untrusted-key retry (the retry used to run unlogged, so
   its failure reported nothing), then `_syuu_fail_detail` pulls

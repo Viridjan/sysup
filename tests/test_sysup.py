@@ -1014,6 +1014,32 @@ class UpgradeFailureReportingTests(FixtureCase):
         self.assertEqual(solo.read_text(), "Server = https://solo.example/$repo\n")
         self.assertIn("dropped failing mirror(s) from the mirrorlists: mirror5.krfoss.org", r.stdout)
 
+    def test_mirror_with_a_mismatched_database_dropped_and_retried(self):
+        # mirror5 had a new cachyos.db.sig beside the old cachyos.db (2026-12-26): three failed upgrades in a row.
+        fail = "\n".join([
+            'if [[ -f "$CALLS.tried" ]]; then echo ok; exit 0; fi',
+            ': > "$CALLS.tried"',
+            "echo 'error: cachyos-v3: signature from \"CachyOS <admin@cachyos.org>\" is invalid'",
+            "echo 'error: somepkg: signature from \"X <x@y>\" is invalid'",
+            "echo 'error: failed to synchronize all databases (unexpected error)'",
+            "exit 1",
+        ])
+        self.mock("sudo", '[[ "$1" != env ]] || shift 2\n"$@"')
+        self.mock("paru", fail)
+        self.mock("pacman", fail)
+        self.mock("pacman-conf", '[[ " $* " == *" --repo=cachyos-v3 "* ]] || exit 1\n'
+                                 'echo https://bad.example/x86_64_v3/cachyos-v3\necho https://good.example/x86_64_v3/cachyos-v3')
+        v3 = self.root / "v3-mirrorlist"
+        for call in ("_syuu", "_syy"):
+            with self.subTest(call):
+                for tried in self.root.rglob("*.tried"):
+                    tried.unlink()
+                v3.write_text("Server = https://bad.example/$arch_v3/$repo\nServer = https://good.example/$arch_v3/$repo\n")
+                r = self.shell(f'_mirrorlists() {{ echo "{v3}"; }}\n{call}')
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(v3.read_text(), "#Server = https://bad.example/$arch_v3/$repo\n"
+                                                 "Server = https://good.example/$arch_v3/$repo\n")
+
     def test_breaking_downgrade_retried_without_downgrades(self):
         # cachyos-v3 kept pcre2 10.49 while core-v3 + multilib moved to 10.50 (2026-12-15):
         # -Syuu downgraded it and broke lib32-pcre2, which failed the whole upgrade.
