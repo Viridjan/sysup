@@ -994,7 +994,8 @@ class RepoMenuTests(Tmp):
         # The app set may come from the machine, not the local file: the menu marked only sysup (2026-12-15).
         (self.dots / "apps/light.toml").write_text((self.dots / "apps/full.toml").read_text())
         self.cfg_path.write_text('profile = "surface"\n')   # app set unset: the machine suggests light
-        r = self.cli("repos", PATH="")   # no gh: the account row only says why
+        (self.root / "Projects/sysup/.git").mkdir(parents=True)   # its own HOME: CI has no ~/Projects/sysup (2026-12-26)
+        r = self.cli("repos", PATH="", HOME=str(self.root))   # no gh: the account row only says why
         self.assertEqual(r.returncode, 0, r.stderr)
         rows = [l.split("\t") for l in r.stdout.splitlines()]
         self.assertEqual([(x[0], x[2]) for x in rows if x[1] == "this PC's lists"], [("sysup", "k"), ("app", "x")])   # sysup is cloned
