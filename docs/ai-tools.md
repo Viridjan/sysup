@@ -23,6 +23,10 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 - **Humanizer (2026-12-26, user):** `blader/humanizer` in viridjan and viridjan_light, instruction text only (no hooks). `/humanizer`
   rewrites prose that sounds like AI. llm-wiki (`_CLAUDE.md`) and slides (`CLAUDE.md`) ask Claude to use it on what it writes, with
   their own limits: no added facts, Italian stays Italian. Not installed for Codex.
+- **Security audit (2026-12-26, user):** Cloudflare's `security-audit` skill, viridjan and viridjan_light. `[claude] skills`
+  (`"owner/repo path"`) → plan `claude-skills.list` → `_skills`, the same function as the Codex skills: installed when missing, never
+  updated (delete the folder to get the new version), ignored by git. A full audit starts dozens of agents (its README measured
+  $17–31 and 1–2.6 h); "review this change" uses one. Its dependency check sends public package names to outside databases, after asking.
 - **Stowed `settings.json` (2026-12-26, user):** auto mode is the default permission mode (`permissions.defaultMode`; Claude Code
   ignores `auto` in a project's own settings), and the unused `pixel-art-studio` skill is off (`skillOverrides`; its files stay).
 - **Moli (2026-12-26, user):** `moli-bin` (AUR) in every app set, a headless browser in Rust with CDP and WebDriver. Screenshots
@@ -30,7 +34,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 
 ## Codex and MCP servers
 
-- **Codex skills (2026-12-15).** `system.toml` `[codex] skills` (`"owner/repo path"`) → `_codex_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
+- **Codex skills (2026-12-15).** `system.toml` `[codex] skills` (`"owner/repo path"`) → `_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the
   command is installed (one registered with another command, e.g. an old `npx …@latest`, is replaced, 2026-12-16), `codex mcp add` too with `codex`.

@@ -2242,7 +2242,8 @@ install_all() {
     _compose_up   # Milvus for the claude-context MCP; the claude action doesn't repeat in --update
     _setup_mcps   # after their npm install
     install_codex
-    _codex_skills
+    _skills codex-skills.list "$HOME/.codex/skills" Codex
+    _skills claude-skills.list "$HOME/.claude/skills" Claude
     ! $CLEAN || clean_caches
     # Failures above are recorded; print_recap turns them into the exit status.
     # Returning non-zero here would trip errexit and abort every later phase.
@@ -4278,21 +4279,22 @@ _run_pinned_sh() {
 }
 
 # Codex is a normal install prerequisite; skill installers remain optional.
-# The layers' [codex] skills (plan codex-skills.list: "owner/repo path/in/repo"), installed with Codex's own
-# skill installer into ~/.codex/skills/<last path part> when missing. Was one install-scripts line each.
-_codex_skills() {
+# LIST DIR APP: the layers' [codex] and [claude] skills (plan: "owner/repo path/in/repo"), installed with Codex's own
+# skill installer into DIR/<last path part> when missing; never updated.
+_skills() {
+    local list="$SYSUP_PLAN_DIR/$1" dir=$2 app=$3
     local inst="$HOME/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py" repo path out
-    [[ -s "$SYSUP_PLAN_DIR/codex-skills.list" ]] || return 0
-    [[ -f "$inst" ]] || { note "Codex skill installer not there yet — Codex skills skipped"; return 0; }
+    [[ -s "$list" ]] || return 0
+    [[ -f "$inst" ]] || { note "Codex skill installer not there yet — $app skills skipped"; return 0; }
     while read -r repo path _ <&3; do
         [[ -n "$path" ]] || continue
-        [[ ! -d "$HOME/.codex/skills/${path##*/}" ]] || continue
-        if out=$(python3 "$inst" --repo "$repo" --path "$path" --dest "$HOME/.codex/skills" 2>&1 </dev/null); then
-            ok "installed: ${path##*/} (Codex skill)"
+        [[ ! -d "$dir/${path##*/}" ]] || continue
+        if out=$(python3 "$inst" --repo "$repo" --path "$path" --dest "$dir" 2>&1 </dev/null); then
+            ok "installed: ${path##*/} ($app skill)"
         else
-            _fail_out "codex-skill:${path##*/}" "could not install Codex skill ${path##*/}" "$out"
+            _fail_out "${app,,}-skill:${path##*/}" "could not install $app skill ${path##*/}" "$out"
         fi
-    done 3< <(_pkg_list "$SYSUP_PLAN_DIR/codex-skills.list")
+    done 3< <(_pkg_list "$list")
 }
 
 install_codex() {

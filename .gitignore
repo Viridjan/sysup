@@ -91,6 +91,8 @@ dotsets/*/vesktop/.config/vesktop/Code Cache/
 
 # Claude Code account-skill sync — re-downloaded per account (UUID-keyed path)
 dotsets/*/claude/.claude/skills/synced/
+# Installed by sysup from GitHub ([claude] skills)
+dotsets/*/claude/.claude/skills/security-audit/
 
 # Machine-local link to the VM disk on /mnt/data — setup_vms recreates it
 windows/storage

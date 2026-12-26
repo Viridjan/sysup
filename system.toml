@@ -143,7 +143,7 @@ plugins = [
 ]
 
 [codex]
-# Codex skills (_codex_skills): "owner/repo path/in/repo", installed into ~/.codex/skills/<last path part>.
+# Codex skills (_skills): "owner/repo path/in/repo", installed into ~/.codex/skills/<last path part>.
 skills = [
     "obra/superpowers skills/systematic-debugging",
     "obra/superpowers skills/test-driven-development",

@@ -571,3 +571,7 @@ ai-tools, claude-code: `[RC: …]` is now `[remote: …]`.
 ## [2026-12-26] ingest | Humanizer skill (user)
 
 ai-tools: Claude plugin on the desktop and Surface lists, used by llm-wiki and slides.
+
+## [2026-12-26] ingest | Security audit skill (user)
+
+ai-tools: `[claude] skills`, Cloudflare's security-audit on the desktop and Surface lists.

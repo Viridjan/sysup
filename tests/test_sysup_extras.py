@@ -1375,10 +1375,13 @@ class CodexSkillTests(ExtrasCase):
         (self.home / ".codex/skills/have").mkdir()
         self.plan("codex-skills.list", "o/r skills/have\no/r a/b/new\n")
         self.recorder("python3")
-        r = self.shell("_codex_skills; echo FAILED=$_FAILED")
+        r = self.shell('_skills codex-skills.list "$HOME/.codex/skills" Codex; '
+                       'printf "o/r c/mine\\n" > "$SYSUP_PLAN_DIR/claude-skills.list"; '
+                       '_skills claude-skills.list "$HOME/.claude/skills" Claude; echo FAILED=$_FAILED')
         calls = self.calls()
         self.assertIn("FAILED=0", r.stdout, r.stderr)
         self.assertIn(f"--repo o/r --path a/b/new --dest {self.home}/.codex/skills", calls)
+        self.assertIn(f"--repo o/r --path c/mine --dest {self.home}/.claude/skills", calls)
         self.assertNotIn("skills/have", calls)
 
 
