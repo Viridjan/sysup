@@ -531,3 +531,7 @@ engine (how it works), sysup, working-rules, layout, README: `sysup-gui`, "sysup
 ## [2026-12-26] ingest | Locked account named before the password (user)
 
 troubleshooting, engine: `_check_lockout`; why the right password is sometimes refused.
+
+## [2026-12-26] ingest | Dux Edit at half the screen width (user)
+
+packages: the niri rule it shares with Brave and Obsidian.
