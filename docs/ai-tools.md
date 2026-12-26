@@ -77,6 +77,10 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   (a test checks); `_etc_files` replaces a link into the repo by a real file.
   `update_ollama` (install phase + `--update`, silent without the feature or a
   running service) re-runs `setup_ollama` once a day or after a Modelfile edit (stamp `ollama-models`, 2026-12-14), so tags stay current.
+- **Strata (2026-12-26, user; desktop only).** `strata-terminal-bin` (AUR), [Niko1221/Strata](https://github.com/Niko1221/Strata): runs models
+  bigger than the graphics card by sharing them between card, processor and RAM. `strata launch` picks and downloads the model and the engine
+  (Linux `rx6000` package; its docs: made for gfx1031 but not tested on a real card), `strata launch --stop` ends it. It doesn't use ollama's
+  models or limits: `--vram-reserve-mib 7168` leaves about the same room as the 5 GB cap. The file manager also called Strata (`strata-bin`) conflicts with it.
 
 ## Statusline
 

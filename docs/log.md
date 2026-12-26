@@ -612,3 +612,7 @@ ai-tools: two web design plugins on the desktop and the Surface; what Impeccable
 ## [2026-12-26] ingest | Sherlock dropped (user)
 
 apps, index: off the desktop and Surface lists, uninstalled on the desktop.
+
+## [2026-12-26] ingest | Strata (user)
+
+ai-tools: `strata-terminal-bin` on the desktop's list.
