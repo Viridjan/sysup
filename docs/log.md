@@ -495,3 +495,7 @@ packages, niri, desktop: package and window rule gone; the Task Manager (`Mod+M`
 ## [2026-12-26] ingest | tmux dropped (user)
 
 packages: off every app set.
+
+## [2026-12-26] ingest | duf and profile-sync-daemon dropped (user)
+
+packages: duf off every app set, profile-sync-daemon and its `psd` unit off `system.toml`.

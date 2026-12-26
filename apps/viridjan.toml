@@ -49,7 +49,6 @@ install = [
     "moli-bin",  # headless browser in Rust, CDP + WebDriver (AUR reviewed 2026-12-26, user)
 
     # CLI tools
-    "duf",
     "fastfetch",
     "libdvdcss",
 
