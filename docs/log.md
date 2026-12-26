@@ -567,3 +567,7 @@ ai-tools: Whisper on the desktop, understand-anything off the list. layout: dmus
 ## [2026-12-26] ingest | Status line label (user)
 
 ai-tools, claude-code: `[RC: …]` is now `[remote: …]`.
+
+## [2026-12-26] ingest | Humanizer skill (user)
+
+ai-tools: Claude plugin on the desktop and Surface lists, used by llm-wiki and slides.

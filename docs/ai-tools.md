@@ -20,6 +20,9 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27). A failed marketplace refresh names its cause in the warning
   (last output line, or "timed out after 300 s"; 2026-12-15).
+- **Humanizer (2026-12-26, user):** `blader/humanizer` in viridjan and viridjan_light, instruction text only (no hooks). `/humanizer`
+  rewrites prose that sounds like AI. llm-wiki (`_CLAUDE.md`) and slides (`CLAUDE.md`) ask Claude to use it on what it writes, with
+  their own limits: no added facts, Italian stays Italian. Not installed for Codex.
 - **Stowed `settings.json` (2026-12-26, user):** auto mode is the default permission mode (`permissions.defaultMode`; Claude Code
   ignores `auto` in a project's own settings), and the unused `pixel-art-studio` skill is off (`skillOverrides`; its files stay).
 - **Moli (2026-12-26, user):** `moli-bin` (AUR) in every app set, a headless browser in Rust with CDP and WebDriver. Screenshots

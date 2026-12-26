@@ -1,5 +1,14 @@
 {
+  "env": {
+    "OBSIDIAN_VAULT_PATH": "/home/viridjan/Projects/llm-wiki"
+  },
+  "permissions": {
+    "defaultMode": "auto"
+  },
   "model": "opus",
+  "skillOverrides": {
+    "pixel-art-studio": "off"
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -24,12 +33,6 @@
       }
     ]
   },
-  "permissions": {
-    "defaultMode": "auto"
-  },
-  "skillOverrides": {
-    "pixel-art-studio": "off"
-  },
   "statusLine": {
     "type": "command",
     "command": "bash \"$HOME/.claude/statusline.sh\"",
@@ -40,7 +43,8 @@
     "superpowers@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "understand-anything@understand-anything": false,
-    "obsidian-second-brain@obsidian-second-brain": true
+    "obsidian-second-brain@obsidian-second-brain": true,
+    "humanizer@humanizer": true
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -65,6 +69,12 @@
       "source": {
         "source": "github",
         "repo": "eugeniughelbur/obsidian-second-brain"
+      }
+    },
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer"
       }
     }
   },
@@ -110,8 +120,5 @@
       "**Org-specific CLIs**: None configured — routine project tooling: `sysup`, `stow`, `paru`, `pacman`, `claude-science`, `shellcheck`, `checkrebuild`",
       "routine under ~/Projects/sysup/ prefix: stow, sysup, and package-list edits are routine maintenance for this repo"
     ]
-  },
-  "env": {
-    "OBSIDIAN_VAULT_PATH": "/home/viridjan/Projects/llm-wiki"
   }
 }

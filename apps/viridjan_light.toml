@@ -134,7 +134,10 @@ install = ["supernote-mcp"]  # Supernote tablet MCP, [mcp.supernote] below
 
 [claude]
 # Claude Code plugins on top of system.toml's (same format): Obsidian vault memory (2026-12-24, user: not on Plancia).
-plugins = ["eugeniughelbur/obsidian-second-brain obsidian-second-brain@obsidian-second-brain"]
+plugins = [
+    "eugeniughelbur/obsidian-second-brain obsidian-second-brain@obsidian-second-brain",
+    "blader/humanizer humanizer@humanizer",  # natural prose; the instructions of llm-wiki and slides ask for it (2026-12-26, user)
+]
 
 [uv]
 install = [
