@@ -1,0 +1,39 @@
+{
+  "allowVolumeBoost": false,
+  "artistInfoOnline": true,
+  "autoContinue": "off",
+  "crossfade": {
+    "enabled": false,
+    "seconds": 5,
+    "albumGapless": true
+  },
+  "equalizer": {
+    "enabled": false,
+    "preset": "flat",
+    "bands": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "gaplessMode": "weak",
+  "historyMonths": 12,
+  "keepPlayingOnClose": true,
+  "mpvIdleExit": 5,
+  "prefetchOnMetered": false,
+  "prefetchTracks": 1,
+  "previousThreshold": 5,
+  "replayGainMode": "album",
+  "showTrayIcon": true,
+  "skipSilenceEnd": true,
+  "skipSilenceStart": true,
+  "speed": 1,
+  "volumeTarget": "system"
+}

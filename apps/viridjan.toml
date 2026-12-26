@@ -118,6 +118,7 @@ install = [
 
     # AI / local LLM
     "ollama-rocm",  # AMD build
+    "python-openai-whisper",  # whisper: voice notes to text, for llm-wiki's /obsidian-ingest (desktop only)
 
     # VR
     # Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).

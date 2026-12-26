@@ -1,0 +1,39 @@
+{
+  "providers": [
+    {
+      "id": "server",
+      "name": "Server",
+      "enabled": true
+    },
+    {
+      "id": "betterlyrics",
+      "name": "BetterLyrics",
+      "enabled": true
+    },
+    {
+      "id": "unison",
+      "name": "Unison",
+      "enabled": true
+    },
+    {
+      "id": "lyricsplus",
+      "name": "LyricsPlus",
+      "enabled": true
+    },
+    {
+      "id": "kugou",
+      "name": "KuGou",
+      "enabled": true
+    },
+    {
+      "id": "lrclib",
+      "name": "LRCLIB",
+      "enabled": true
+    },
+    {
+      "id": "youtubemusic",
+      "name": "YouTube Music",
+      "enabled": true
+    }
+  ]
+}

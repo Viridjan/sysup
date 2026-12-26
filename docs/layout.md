@@ -45,6 +45,9 @@ sysup/
                         settings.json; `.githooks/app-json-clean` drops its private fields (search history, client id, device
                         names, token) on commit. The rest of both folders is live in the repo folder but ignored:
                         Aquilum's holds the search index of the notes. Never `git clean -x` here.
+      dmusic/, gridcraft/ → ~/.config/… the same way (2026-12-26, user): Dux Music without `devices.json`, GridCraft's `prefs.json`
+                        without the user name. Left out: WordCraft, PdfCraft, VectorCraft, PhotoCraft (recent files with personal
+                        paths in the settings file), MailCraft (accounts), Joplin (notes, key), SolidCraft and Dux Calendar (no settings file).
       torbrowser/     → Tor Browser profile user.js only (prefs.js churns; stowed --no-folding, and only once
                         ~/.local/share/torbrowser/tbb exists: a folded link would download Tor Browser into the repo).
                         Sets file-picker 0 (2026-12-12: the portal picker → Nautilus 51.2 SEGV'd on every Save)

@@ -140,7 +140,6 @@ plugins = [
     "JuliusBrussee/caveman caveman",
     "- superpowers@claude-plugins-official",
     "DietrichGebert/ponytail ponytail",
-    "Egonex-AI/Understand-Anything understand-anything@understand-anything",
 ]
 
 [codex]

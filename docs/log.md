@@ -559,3 +559,7 @@ dms: five plugins dropped, dankTranslate gets `translate-shell`, dankChat's setu
 ## [2026-12-26] ingest | Spotifast and Aquilum settings stowed (user)
 
 layout, working-rules: two new packages, only `settings.json` in git, filtered by `.githooks/app-json-clean`.
+
+## [2026-12-26] ingest | Suggestions applied: Whisper, understand-anything, app settings (user)
+
+ai-tools: Whisper on the desktop, understand-anything off the list. layout: dmusic and gridcraft packages, and which apps stay out.

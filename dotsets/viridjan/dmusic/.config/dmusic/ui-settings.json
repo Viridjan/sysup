@@ -1,0 +1,115 @@
+{
+    "animationDuration": 250,
+    "artColors": true,
+    "artColorsApp": false,
+    "blurEnabled": false,
+    "colorScheme": "",
+    "customTheme": null,
+    "density": "comfortable",
+    "displayFontFamily": "",
+    "elevationEnabled": true,
+    "enableRippleEffects": true,
+    "focusRingColor": "primary",
+    "focusRingEnabled": true,
+    "focusRingWidth": 1.5,
+    "followShell": true,
+    "fontFamily": "",
+    "fontScale": 1,
+    "fontSource": "auto",
+    "fontWeight": 400,
+    "language": "",
+    "layout": {
+        "lists": {
+            "overrides": {
+                "tracks": {
+                    "sort": "artist"
+                }
+            }
+        },
+        "surfaces": {
+            "home": {
+                "zones": {
+                    "shelves": [
+                        {
+                            "hidden": false,
+                            "id": "search",
+                            "options": {},
+                            "placement": "auto",
+                            "type": "search"
+                        },
+                        {
+                            "hidden": false,
+                            "id": "continue",
+                            "options": {
+                                "layout": "carousel",
+                                "size": "m"
+                            },
+                            "placement": "auto",
+                            "type": "continue"
+                        },
+                        {
+                            "hidden": false,
+                            "id": "added",
+                            "options": {
+                                "layout": "carousel",
+                                "size": "s"
+                            },
+                            "placement": "auto",
+                            "type": "recentlyAdded"
+                        },
+                        {
+                            "hidden": false,
+                            "id": "playlists",
+                            "options": {
+                                "layout": "carousel",
+                                "size": "s"
+                            },
+                            "placement": "auto",
+                            "type": "playlists"
+                        },
+                        {
+                            "hidden": false,
+                            "id": "random",
+                            "options": {
+                                "layout": "grid",
+                                "size": "m"
+                            },
+                            "placement": "auto",
+                            "type": "randomAlbums"
+                        }
+                    ]
+                }
+            }
+        },
+        "version": 2,
+        "navigationFormat": 2,
+        "looksFormat": 3,
+        "nowPlaying": {
+            "playerLook": "floating"
+        }
+    },
+    "lyricsDisplay": {
+        "alignment": "start"
+    },
+    "monoFontFamily": "",
+    "navStyle": "rail",
+    "presetTheme": "dux",
+    "radiusStrength": 50,
+    "reduceMotion": false,
+    "seedColor": "#6750a4",
+    "shortcuts": {},
+    "springBounce": 1,
+    "styleGroups": {},
+    "themeMode": "auto",
+    "undoToast": {},
+    "windowTitleBars": true,
+    "windowTransparency": 1,
+    "opacityOn": null,
+    "foregroundOpacity": 1,
+    "windowLayout": "integrated",
+    "settingsWindow": "inline",
+    "navBarPosition": "bottom",
+    "navLabelMode": "auto",
+    "pageHeader": "tint",
+    "artColorMode": "nowPlaying"
+}

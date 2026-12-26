@@ -14,8 +14,8 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 - **Claude plugins (2026-12-15).** `system.toml` `[claude] plugins` (`"marketplace-repo plugin-id"`, `-` = official) → plan `claude-plugins.list` → `setup_claude`. App sets add theirs:
   `obsidian-second-brain` for viridjan and viridjan_light (2026-12-24, user: not Plancia; no API keys). Its vault is `~/Projects/llm-wiki`, a private `[[repo]]` of both sets (user; sysup only clones it, it never commits or pulls notes)
   (`OBSIDIAN_VAULT_PATH` in the stowed `settings.json`; without that folder it uses the working directory). `osb` (scripts) opens Claude in the vault with the newest installed version.
-- **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
-  understand-anything (marketplace `Egonex-AI/Understand-Anything`; installed but off in `settings.json` since 2026-12-26, user: no recorded use);
+- **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail
+  (understand-anything dropped 2026-12-26, user: no recorded use; off in `settings.json`);
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27). A failed marketplace refresh names its cause in the warning
@@ -37,6 +37,9 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 
 ## Local AI
 
+- **Whisper (2026-12-26, user; desktop only).** `python-openai-whisper` (`extra`): voice notes to text. obsidian-second-brain runs
+  `whisper FILE --model base --output_format txt` and pip-installs it when missing; `whisper-cpp` has other options, so it would not be used.
+  Runs on the processor; downloads its model into `~/.cache/whisper` at the first use.
 - **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `cave`
   package only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages

@@ -52,6 +52,15 @@ dotsets/*/spotifast/.config/spotifast/*
 dotsets/*/aquilum/.local/share/com.dmitriy.aquilum-app/*
 !dotsets/*/aquilum/.local/share/com.dmitriy.aquilum-app/settings.json
 
+# Dux Music: not its audio devices. GridCraft: only prefs.json (ui.json lists recent files; logs)
+dotsets/*/dmusic/.config/dmusic/*
+!dotsets/*/dmusic/.config/dmusic/settings.json
+!dotsets/*/dmusic/.config/dmusic/ui-settings.json
+!dotsets/*/dmusic/.config/dmusic/lyrics.json
+!dotsets/*/dmusic/.config/dmusic/winrules.json
+dotsets/*/gridcraft/.config/gridcraft/*
+!dotsets/*/gridcraft/.config/gridcraft/prefs.json
+
 # Shell history — may contain secrets typed at the prompt
 dotsets/*/fish/.config/fish/fish_history
 

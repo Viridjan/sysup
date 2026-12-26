@@ -1,8 +1,9 @@
 # nicotine+ config: password + stats stripped on commit (.githooks/nicotine-clean,
 # registered by sysup deploy_dotfiles)
 dotsets/*/nicotine/.config/nicotine/config filter=nicotine
-# Spotifast, Aquilum: private fields dropped on commit (.githooks/app-json-clean, registered the same way)
+# Spotifast, Aquilum, GridCraft: private fields dropped on commit (.githooks/app-json-clean, registered the same way)
 dotsets/*/spotifast/.config/spotifast/settings.json filter=app-json
 dotsets/*/aquilum/.local/share/com.dmitriy.aquilum-app/settings.json filter=app-json
+dotsets/*/gridcraft/.config/gridcraft/prefs.json filter=app-json
 # committed timing history: two machines append, keep both sides
 build-times.tsv merge=union
