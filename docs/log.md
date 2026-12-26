@@ -486,4 +486,8 @@ packages, config: `[mime]` names `text/html` for Brave; an exact type beats anot
 
 ## [2026-12-26] ingest | glances dropped (user)
 
-packages: off every app set, `dgop` is the system monitor.
+packages: off every app set.
+
+## [2026-12-26] ingest | dux-gop dropped (user)
+
+packages, niri, desktop: package and window rule gone; the Task Manager (`Mod+M`) is built into the Dux shell.

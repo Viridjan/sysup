@@ -22,7 +22,6 @@ install = [
     "playerctl",
     "udiskie",
     "quickshell",  # shortcut-overlay and pdf-overlay (qs)
-    "dux-gop",  # dgop renamed by CachyOS 2026-10-30
     "dux-search",  # dsearch
     "xdotool",
     "xorg-xwininfo",
@@ -51,7 +50,7 @@ hide_in_niri = [
 
 [restart.user]
 # Restarted after an upgrade that changed one of these packages (only while running).
-"dms.service" = ["dux-shell", "dux-gop", "quickshell", "dux-shell-plugins-git", "dux-shell-plugin-hass-git"]
+"dms.service" = ["dux-shell", "quickshell", "dux-shell-plugins-git", "dux-shell-plugin-hass-git"]
 
 [autostart]
 # Login commands (niri spawn-sh-at-startup, generated into ~/.config/niri/cfg/autostart.kdl).

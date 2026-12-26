@@ -73,14 +73,14 @@ remove (the app review had marked cmake), which `review-pending` then skips.
 - **Unit restart after upgrades (2026-11-08 DMS, any unit 2026-12-15).** Layers' `[restart.user]` / `[restart.system]`
   `"unit" = [packages]` → plan `restart.list`; `_upgrade_system` snapshots `pacman -Q` of those packages before `_syuu`
   and restarts each running unit whose packages changed (also after a partial failure). `desktops/niri.toml`: dms.service
-  ← dux-shell, dux-gop, quickshell. New DMS plugins restart it too.
+  ← dux-shell, quickshell. New DMS plugins restart it too.
 
 ## Failures and recovery
 
 - **Package failures:** conflict removal/demotion require an exact installed
   package name, not merely a provider. Install conflicts skip mirror retries;
   other failures retain the retry and include the last package error in the
-  recap. CachyOS package names are `dux-shell` and `dux-gop`; binaries/service
+  recap. The CachyOS package name is `dux-shell`; binaries/service
   names such as `dms` remain unchanged.
 - **Breaking downgrade (2026-12-15).** `-Syuu` takes a lower version from an earlier repo; cachyos-v3 kept `pcre2`
   10.49 after core-v3 + multilib moved to 10.50, so it broke `lib32-pcre2` and failed every upgrade. `_syuu`: a failure with
@@ -165,7 +165,7 @@ kicad-library, goverlay, protonup-qt, meld, gwenview,
 zathura(-pdf-poppler), btop, unsloth, nicotine+ (re-added 2026-11-03), kolourpaint, firefox, geany,
 vial-appimage, flatpaks xemu/Supermodel/melonDS/RetroArch/PPSSPP/ScummVM/
 protonmail-bridge/xclicker (+ unlisted OrcaSlicer). Kept on purpose:
-pavucontrol, the `*craft-bin` suite. Dropped 2026-12-26 (user): glances, unused; `dgop` covers it. Dropped 2026-12-24 (user): rofi-ykman-git, stale recipe (2023) and near-dead project; nothing used it. Dropped 2026-12-14 after the app review: gparted, kid3, yad, cmake, ghidra, flatpaks Dolphin/nomacs/Craft Anything (images open in Brave: `mimeapps`). **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
+pavucontrol, the `*craft-bin` suite. Dropped 2026-12-26 (user): glances and `dux-gop` (`dgop`), unused: the Dux shell has the same monitoring code built in (Task Manager, `Mod+M`), and KDE has its own. Dropped 2026-12-24 (user): rofi-ykman-git, stale recipe (2023) and near-dead project; nothing used it. Dropped 2026-12-14 after the app review: gparted, kid3, yad, cmake, ghidra, flatpaks Dolphin/nomacs/Craft Anything (images open in Brave: `mimeapps`). **One app per scope (2026-12-08, user):** removed (via the removal lists, gone since 2026-12-13) — freecad (SolidCraft), spotify-player (Spotify app),
 chromium (start-windows uses `brave-origin --app`), dux-files-bin (Nautilus), thunderbird
 (MailCraft), shelly + cachy-update + cachyos-hello/-kernel-manager/-packageinstaller (sysup),
 emudeck-bin + PrimeHack, rmpc + mpd + hand-installed cliamp (Dux Player; mpv stays as

@@ -7,7 +7,7 @@ Workspaces, window placement, helpers and game launching.
 | # | Workspace | Gets |
 |---|---|---|
 | 1 | social | MailCraft, WhatSie, Telegram, Vesktop |
-| 2 | media | dgop (launched by hand), Spotify, Steam, Quiver Launcher |
+| 2 | media | Spotify, Steam, Quiver Launcher |
 | 3 | main | Brave at login (last session's tabs); games open here without taking focus |
 | 4 | extra | everything else |
 

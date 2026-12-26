@@ -345,13 +345,6 @@ window-rule {
     open-on-workspace "main"
     open-focused false
 }
-// dgop system monitor — media workspace, 75% width (restored from orphaned cfg/rules.kdl, 2026-08-24)
-window-rule {
-    match title="dgop-monitor"
-    open-on-workspace "media"
-    open-focused false
-    default-column-width { proportion 0.75; }
-}
 // Steam games (XWayland, WM_CLASS = steam_app_NNNN) open fullscreen (2026-12-15, user), except MTG Arena
 // (steam_app_2141910: played windowed; forced fullscreen ignored its setting, 2026-11-26). ⌘⇧F toggles it.
 // No VRR here: monitor flickers under VRR (even on-demand) — see cfg/display.kdl note, 2026-08-25.
