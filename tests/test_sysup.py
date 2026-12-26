@@ -2232,6 +2232,22 @@ class MimeDefaultsTests(FixtureCase):
                          "xdg-mime default vlc.desktop application/vnd.rn-realmedia\n"
                          "xdg-mime default vlc.desktop text/x-x\nkbuildsycoca6\n")
 
+    def test_exact_type_beats_another_apps_wildcard(self):
+        # 2026-12-26: text/html is Brave's, the other text/* types are the editor's.
+        apps = self.root / "apps"
+        apps.mkdir()
+        (apps / "edit.desktop").write_text("[Desktop Entry]\nMimeType=text/plain;text/html;\n")
+        (apps / "web.desktop").write_text("[Desktop Entry]\nMimeType=text/html;\n")
+        (apps / "generic-icons").write_text("")
+        (self.home / ".config").mkdir(exist_ok=True)
+        (self.home / ".config/mimeapps.list").write_text("[Default Applications]\ntext/html=web.desktop\n")
+        Path(self.env["SYSUP_PLAN_DIR"], "mime.list").write_text("edit.desktop\ttext/*\nweb.desktop\ttext/html\n")
+        self.mock("xdg-mime", 'echo "xdg-mime $*" >> "$CALLS"')
+        self.mock("kbuildsycoca6", "")
+        r = self.shell(f'SYSUP_APPS_DIR="{apps}" SYSUP_MIME_DIR="{apps}" _mime_defaults')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(Path(self.env["CALLS"]).read_text(), "xdg-mime default edit.desktop text/plain\n")
+
 
 class IniSettingsTests(FixtureCase):
     """[[ini]] entries: the key is set in its section, only while `app` is not running."""

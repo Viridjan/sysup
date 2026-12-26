@@ -58,7 +58,7 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
   treat declined packages as known, not unlisted.
 - **App settings (2026-12-15).** `[[ini]]` entries (`file`, `section`, `key`, `value`, optional `app` = process to wait
   for) → plan `ini.list` → `_ini_settings` (dotfiles deploy, `_ini_set`). vj_desktop: qBittorrent's
-  `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults`. Output: one `app settings changed: file (N), …` line, changed keys only; stow: one `stowed: a, b, …` line (2026-12-18, user).
+  `Session\DefaultSavePath` = `/mnt/data/Downloads` (was feature `data-partition`). `[mime]` → `_mime_defaults` (a type named exactly beats another app's `text/*`). Output: one `app settings changed: file (N), …` line, changed keys only; stow: one `stowed: a, b, …` line (2026-12-18, user).
 
 ## Features
 

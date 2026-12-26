@@ -180,7 +180,8 @@ command = "supernote-mcp"
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
-"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too
+"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists
+"brave-origin.desktop" = ["text/html"]  # 2026-12-26, user: beats the text/* above
 
 [groups]
 # Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,

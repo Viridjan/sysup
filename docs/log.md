@@ -479,3 +479,7 @@ ai-tools, claude-code: `[RC: on]`/`[RC: off]` next to the directory, in every pr
 ## [2026-12-26] ingest | Claude settings cleanup, Moli (user)
 
 ai-tools: auto mode by default, understand-anything and pixel-art-studio off, `moli-bin` in every app set.
+
+## [2026-12-26] ingest | HTML files open in Brave (user)
+
+packages, config: `[mime]` names `text/html` for Brave; an exact type beats another app's wildcard.

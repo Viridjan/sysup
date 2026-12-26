@@ -221,7 +221,8 @@ command = "supernote-mcp"       # finds the tablet on the local network; nothing
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
-"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists, text/html too
+"dev.duxlabs.edit.desktop" = ["text/*", "application/*"]  # every type its launcher lists
+"brave-origin.desktop" = ["text/html"]  # 2026-12-26, user: beats the text/* above
 
 [ollama]
 # Pulled by setup_ollama (feature ollama-model; daily in update_ollama); a <name>.Modelfile then rebuilds <name>.

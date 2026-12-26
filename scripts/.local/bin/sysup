@@ -2560,16 +2560,19 @@ _ini_settings() {
 
 # Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
 # "video/*" = every video/ type the app declares, plus the ones shared-mime-info files under
-# video-x-generic (application/vnd.rn-realmedia). Types already set are left alone.
+# video-x-generic (application/vnd.rn-realmedia). A type named exactly beats another app's wildcard.
+# Types already set are left alone.
 _mime_defaults() {
     local apps=${SYSUP_APPS_DIR:-/usr/share/applications}  # override: tests
     local icons=${SYSUP_MIME_DIR:-/usr/share/mime}/generic-icons
-    local list="$HOME/.config/mimeapps.list" app pat m added=0
+    local list="$HOME/.config/mimeapps.list" app pat m added=0 exact
     command -v xdg-mime &>/dev/null || return 0
+    exact=$(_plan_list mime.list 2>/dev/null | cut -f2 || true)
     while IFS=$'\t' read -r app pat <&3; do
         [[ -f "$apps/$app" ]] || continue
         while IFS= read -r m; do
             grep -qxF "$m=$app" "$list" 2>/dev/null && continue
+            [[ "$pat" == *'/*' ]] && grep -qxF "$m" <<< "$exact" && continue
             xdg-mime default "$app" "$m" && added=$((added + 1)) || warn "xdg-mime: could not make $app the default for $m"
         done < <(sed -n 's/^MimeType=//p' "$apps/$app" | tr ';' '\n' | awk -F: -v icons="$icons" -v pat="$pat" '
             BEGIN { top = pat; wild = sub(/\/\*$/, "", top) }
