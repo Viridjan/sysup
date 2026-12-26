@@ -23,6 +23,9 @@ Related: [packages](packages.md), [desktop](desktop.md), [setup](setup.md).
 - **Where a Proton game's saves are (2026-12-23):** `<library>/steamapps/compatdata/<app id>/pfx/drive_c/users/steamuser/`,
   for Unreal games then `AppData/Local/<Game>/Saved/SaveGames/<Steam ID>/` (Queen's Domain: app id 1799840, `QueensDomain`,
   `World0.sav`). `~/.local/share/queensdomain-saves-20261223` is an old copy, not the live folder.
+- **Black screen at start, mouse held by the game: try another Proton (2026-12-26, user, desktop).** Black Jacket (3100370) stopped at a black
+  screen with `proton-cachyos-slr` 11.0.20261204, the default for all games, and works with `GE-Proton11-11`. Set it for that game only:
+  **Properties**, **Compatibility**. Steam keeps this choice on the PC, not in the repo.
 
 ## Brave
 

@@ -616,3 +616,7 @@ apps, index: off the desktop and Surface lists, uninstalled on the desktop.
 ## [2026-12-26] ingest | Strata (user)
 
 ai-tools: `strata-terminal-bin` on the desktop's list.
+
+## [2026-12-26] ingest | Black Jacket needs GE-Proton
+
+apps: black screen with proton-cachyos, works with GE-Proton.
