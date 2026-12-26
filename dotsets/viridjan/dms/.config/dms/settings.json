@@ -592,7 +592,7 @@
   "density": "comfortable",
   "blurLayerOutlineOpacity": 0,
   "blurBorderEnabled": false,
-  "blurEnabled": false,
+  "blurEnabled": true,
   "blurBorderSeeded": true,
   "blurForegroundLayers": false,
   "m3ElevationEnabled": false,
@@ -697,5 +697,7 @@
       }
     }
   ],
-  "widgetColorMode": "default"
+  "widgetColorMode": "default",
+  "popupTransparency": 0.8,
+  "floatingWindowTransparency": 0.8
 }

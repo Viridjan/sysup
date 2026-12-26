@@ -515,3 +515,7 @@ packages, niri, desktop: Spotifast replaces it on the desktop; window rules and 
 ## [2026-12-26] ingest | Spotifast (user)
 
 apps: new section: where it is listed, pairing Soloist, the approval behind "Made for you".
+
+## [2026-12-26] ingest | Glass look for Dux (user)
+
+dms, niri: background blur on, 80% opacity; how other apps would get it.
