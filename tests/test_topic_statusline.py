@@ -65,7 +65,7 @@ class TopicStatuslineTests(unittest.TestCase):
                 result = subprocess.run(
                     ["bash", str(SCRIPT)], input=json.dumps({"session_id": session, "cwd": "/tmp"}),
                     text=True, capture_output=True, env={**os.environ, "HOME": tmp}, timeout=5)
-                self.assertIn(f"[RC: {state}]", result.stdout)
+                self.assertIn(f"[remote: {state}]", result.stdout)
 
     def test_control_characters_never_reach_terminal(self):
         with tempfile.TemporaryDirectory(prefix="topic-statusline-test-") as tmp:
@@ -77,7 +77,7 @@ class TopicStatuslineTests(unittest.TestCase):
                                     text=True, capture_output=True, timeout=5)
         # Only the script's own SGR colour sequences may remain.
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", result.stdout),
-                         " [DIR: /tmp/a[2Jb] [RC: off] [TOPIC: hi]52;c;aGk=there]")
+                         " [DIR: /tmp/a[2Jb] [remote: off] [TOPIC: hi]52;c;aGk=there]")
 
 
 if __name__ == "__main__":

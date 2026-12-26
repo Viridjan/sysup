@@ -64,7 +64,7 @@ script (caveman, ponytail, model, directory + Remote Control + topic) and glues 
 an automatic title only when no manual title exists. Transcript JSON spacing
 is irrelevant; incomplete or malformed lines are skipped.
 `[DIR: …]` abbreviates the home directory and its descendants with `~`, while
-similarly named sibling directories retain their full paths. `[RC: on]` or `[RC: off]` says whether
+similarly named sibling directories retain their full paths. `[remote: on]` or `[remote: off]` says whether
 Remote Control is connected ([ai-tools](ai-tools.md#statusline)). All these tags need `jq`. Plugin paths are
 resolved at runtime, so a plugin update never requires touching `settings.json`.
 

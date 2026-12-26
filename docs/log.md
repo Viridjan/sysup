@@ -563,3 +563,7 @@ layout, working-rules: two new packages, only `settings.json` in git, filtered b
 ## [2026-12-26] ingest | Suggestions applied: Whisper, understand-anything, app settings (user)
 
 ai-tools: Whisper on the desktop, understand-anything off the list. layout: dmusic and gridcraft packages, and which apps stay out.
+
+## [2026-12-26] ingest | Status line label (user)
+
+ai-tools, claude-code: `[RC: …]` is now `[remote: …]`.

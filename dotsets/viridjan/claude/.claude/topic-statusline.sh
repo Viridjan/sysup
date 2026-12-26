@@ -36,9 +36,9 @@ esac
 SESSION=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
 if [[ -n "$SESSION" ]] && cat "$HOME"/.claude/sessions/*.json 2>/dev/null |
     jq -ne --arg id "$SESSION" 'any(inputs; .sessionId == $id and (.bridgeSessionId // "") != "")' >/dev/null 2>&1; then
-    printf ' \033[38;5;114m[RC: on]\033[0m'
+    printf ' \033[38;5;114m[remote: on]\033[0m'
 else
-    printf ' \033[38;5;245m[RC: off]\033[0m'
+    printf ' \033[38;5;245m[remote: off]\033[0m'
 fi
 [[ -n "$TOPIC" ]] && printf ' \033[38;5;180m[TOPIC: %s]\033[0m' "$TOPIC"
 exit 0

@@ -78,6 +78,6 @@ deliberately contains no statusline wiring. Add a segment by adding one line to
 nonempty manual title ahead of automatic titles regardless of record order.
 Malformed/incomplete lines are skipped. Directory abbreviation applies only to
 `$HOME` itself and paths below it, never a sibling sharing the same prefix.
-`[RC: on]`/`[RC: off]` next to the directory is Remote Control, in every project (2026-12-25, user). The statusline JSON
+`[remote: on]`/`[remote: off]` next to the directory is Remote Control, in every project (2026-12-25, user). The statusline JSON
 has no field for it: on means this session's record in `~/.claude/sessions/*.json` has a `bridgeSessionId` (undocumented,
 seen in 2.1.358; if Claude Code renames it, the tag stays off). `refreshInterval` 10 in `settings.json` updates it while idle.
