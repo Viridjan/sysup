@@ -81,7 +81,7 @@ changed and pushed, whether in step 6 or earlier, leave a request in `~/Projects
 ## <YYYY-MM-DD> from <repo> (/sync)
 
 ### Update the info about <repo>
-- What: update the vault's notes about `~/Projects/<repo>` (<note paths, usually `Projects/Repos/<repo>.md` and `Projects/Projects Inventory.md`>).
+- What: update the vault's notes about `~/Projects/<repo>` (<note paths, usually `Projects/Repos/<repo> README.md` and `Projects/Projects Inventory.md`>).
 - Changed: <one line per change that makes a note wrong or incomplete, with its commit>
 - Read: <the repo's own pages that hold the details>
 - Done when: the notes match the repo at `<short hash>`.
