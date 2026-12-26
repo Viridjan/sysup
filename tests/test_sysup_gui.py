@@ -95,6 +95,16 @@ class RunTests(FixtureCase):
         _, _, events = self.go('echo "@@0123456789abcdef ask Delete everything? [y/N]@@"; echo "@@ password@@"')
         self.assertEqual([k for k, _ in events], ["line", "line"])
 
+    def test_each_database_and_download_gets_its_own_row(self):
+        # pacman 7: rows of parallel downloads are reached with ESC[nE / ESC[nF, not with line breaks (2026-12-26).
+        raw = (r"\e[2F core is up to date\e[K\e[1E extra    3 MiB [--c o ]  41%%\r extra    9 MiB [-----] 100%%\r"
+               r"\e[1E\e[?25h:: Starting full system upgrade...\n")
+        want = [" core is up to date", " extra    9 MiB [-----] 100%", ":: Starting full system upgrade..."]
+        _, _, events = self.go(f"printf '{raw}'")
+        self.assertEqual(self.lines(events), want)
+        self.shell(f'printf "{raw}" > "$HOME/log"; _clean_log "$HOME/log"')
+        self.assertEqual((self.home / "log").read_text().splitlines(), want)
+
     def test_results_list_failed_steps_and_warnings(self):
         code, results, _ = self.go('_record "phase:sources" ok; _record "action:repos" fail "no network"\n'
                                    'WARNINGS=("plain" $\'packages\\x1fa\\x1fb\'); _WARN_STEP=("" "")\nprint_recap')

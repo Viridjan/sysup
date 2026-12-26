@@ -88,6 +88,8 @@ starts `sysup --update`, `--check`, `--actions=cleanup` or `--first-run` and sho
 - `_check_lockout` runs before the first password of `_sudo_prime` and `--check` ([troubleshooting](troubleshooting.md)).
 - Everything that needs a real terminal checks `_gui` and skips with a note or warning: fzf pickers (`_has_fzf`), pacdiff, git identity, GitHub login, ssh-key.
 - `print_recap` writes the results to `SYSUP_GUI_RESULT` (`R` and `W` rows, as in `SYSUP_RECAP_FILE`).
+- pacman moves between the rows of parallel downloads with `ESC[nE`/`ESC[nF`, not line breaks: `_clean_log` (logs) and `gui_run.py`
+  (Details) turn those into rows and drop bars below 100% (2026-12-26, user).
 - Stop sends Ctrl-C to the running command and SIGINT to sysup, whose trap (window only) exits when that command is over.
 
 ## Borrowed ideas: AUR review, sudo grant, staged checks

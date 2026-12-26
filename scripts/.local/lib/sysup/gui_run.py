@@ -15,6 +15,9 @@ from pathlib import Path
 
 _ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Z0-9]|\x1b[78=>]")
 
+_ROW_MOVE = re.compile(r"\x1b\[\d*[EF]")          # pacman's parallel downloads: another row, without a line break
+_BAR = re.compile(r"\] +\d{1,2}%$")              # a download bar that is not full yet
+
 
 def parse_question(text: str) -> tuple:
     """A sysup question -> (sentence, [(answer, button label)], answer when the dialog is closed)."""
@@ -102,9 +105,9 @@ class Run:
         return events
 
     def _lines(self, text, events):
-        for line in text.split("\n")[:-1]:
+        for line in _ROW_MOVE.sub("\n", text).split("\n")[:-1]:
             line = _ESCAPES.sub("", line.rstrip("\r").rpartition("\r")[2]).rstrip()
-            if not line:
+            if not line or _BAR.search(line):
                 continue
             self._retry = False
             # sudo gave up waiting: a password typed now would go to whatever reads next. Lines just after the

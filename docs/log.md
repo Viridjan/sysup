@@ -535,3 +535,11 @@ troubleshooting, engine: `_check_lockout`; why the right password is sometimes r
 ## [2026-12-26] ingest | Dux Edit at half the screen width (user)
 
 packages: the niri rule it shares with Brave and Obsidian.
+
+## [2026-12-26] ingest | Text files open in Zed (user)
+
+packages: Zed before Dux Edit in the shared `mimeapps.list`.
+
+## [2026-12-26] ingest | One log row per database and download (user)
+
+engine: pacman's row moves in the logs and in the window's Details.

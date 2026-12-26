@@ -2269,6 +2269,22 @@ class MimeDefaultsTests(FixtureCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(Path(self.env["CALLS"]).read_text(), "xdg-mime default edit.desktop text/plain\n")
 
+    def test_app_later_in_a_types_list_is_left_alone(self):
+        # 2026-12-26: mimeapps.list is shared; the desktop has zed, the Surface falls back to the editor.
+        apps = self.root / "apps"
+        apps.mkdir()
+        (apps / "edit.desktop").write_text("[Desktop Entry]\nMimeType=text/x-c++src;text/css;\n")
+        (apps / "generic-icons").write_text("")
+        (self.home / ".config").mkdir(exist_ok=True)
+        (self.home / ".config/mimeapps.list").write_text(
+            "[Default Applications]\ntext/x-c++src=zed.desktop;edit.desktop\ntext/css=zed.desktop;my-edit.desktop\n")
+        Path(self.env["SYSUP_PLAN_DIR"], "mime.list").write_text("edit.desktop\ttext/*\n")
+        self.mock("xdg-mime", 'echo "xdg-mime $*" >> "$CALLS"')
+        self.mock("kbuildsycoca6", "")
+        r = self.shell(f'SYSUP_APPS_DIR="{apps}" SYSUP_MIME_DIR="{apps}" _mime_defaults')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(Path(self.env["CALLS"]).read_text(), "xdg-mime default edit.desktop text/css\n")
+
 
 class IniSettingsTests(FixtureCase):
     """[[ini]] entries: the key is set in its section, only while `app` is not running."""

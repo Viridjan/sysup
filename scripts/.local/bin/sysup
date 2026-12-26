@@ -1476,10 +1476,14 @@ _paru() {
 # line (pty output ends lines with \r\n), so logs read like plain text again.
 _clean_log() {
     [[ -f "$1" ]] || return 0
+    # pacman moves between the rows of its parallel downloads with \e[nE and \e[nF instead of line breaks: without
+    # them "core is up to date extra is up to date …" was one row (2026-12-26, user). Bars below 100% go.
+    sed -i -E -e 's/^(\x1b\[[0-9]*[EF])+//' -e 's/(\x1b\[[0-9]*[EF])+((\x1b\[[?0-9;]*[A-Za-z])*\r*)$/\2/' \
+        -e 's/(\x1b\[[0-9]*[EF])+/\n/g' -- "$1"
     # \e7/\e8 and the "(30s) (29s)…" of _ask's countdown (2026-12-22: they filled the reports).
     # OSC (title, link and 3008 context marks) ends with BEL or ESC \: before the shorter escapes (2026-12-24).
     sed -i -E -e 's/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g' -e 's/\x1b8\x1b\[K\([0-9]+s\) ?//g' -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\x1b[78]//g' \
-        -e 's/\r$//' -e 's/.*\r//' -- "$1"
+        -e 's/\r+$//' -e 's/.*\r//' -e '/\] +[0-9]{1,2}%$/d' -- "$1"
 }
 
 # paru with output shown and saved to log $1 (cleaned); returns paru's status.
@@ -2610,7 +2614,8 @@ _ini_settings() {
 # Default apps from the layers' [mime] "<app>.desktop" = [types] (plan mime.list: desktop file, type).
 # "video/*" = every video/ type the app declares, plus the ones shared-mime-info files under
 # video-x-generic (application/vnd.rn-realmedia). A type named exactly beats another app's wildcard.
-# Types already set are left alone.
+# Types already set are left alone, also when the app is a later one of a list ("text/plain=zed;edit": the file is
+# shared, each PC opens the first app it has).
 _mime_defaults() {
     local apps=${SYSUP_APPS_DIR:-/usr/share/applications}  # override: tests
     local icons=${SYSUP_MIME_DIR:-/usr/share/mime}/generic-icons
@@ -2620,7 +2625,7 @@ _mime_defaults() {
     while IFS=$'\t' read -r app pat <&3; do
         [[ -f "$apps/$app" ]] || continue
         while IFS= read -r m; do
-            grep -qxF "$m=$app" "$list" 2>/dev/null && continue
+            awk -F= -v m="$m" -v a="$app" '$1 == m && index(";" $2 ";", ";" a ";") { f = 1 } END { exit !f }' "$list" 2>/dev/null && continue
             [[ "$pat" == *'/*' ]] && grep -qxF "$m" <<< "$exact" && continue
             xdg-mime default "$app" "$m" && added=$((added + 1)) || warn "xdg-mime: could not make $app the default for $m"
         done < <(sed -n 's/^MimeType=//p' "$apps/$app" | tr ';' '\n' | awk -F: -v icons="$icons" -v pat="$pat" '

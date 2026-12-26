@@ -183,7 +183,9 @@ and `scripts/.local/share/dbus-1/services/org.freedesktop.FileManager1.service` 
 FileChooser to Nautilus; a cold D-Bus start for a picker SEGVs it (GTK fallback picker), so
 `config.kdl` starts `nautilus --gapplication-service` at login.
 Dux Edit (`dedit`, `dux-edit`, app sets viridjan*) is the text editor since 2026-12-17 (user): `[mime]` makes it the default for every
-`text/*` and `application/*` type its launcher lists, except `text/html`: Brave, in every app set (2026-12-26, user). It opens at 50 % of the screen, like Brave and Obsidian (2026-12-26, user; rule in niri's `config.kdl`). Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
+`text/*` and `application/*` type its launcher lists, except `text/html`: Brave, in every app set (2026-12-26, user). Zed comes first (2026-12-26, user): the shared `mimeapps.list` says
+`dev.zed.Zed.desktop;dev.duxlabs.edit.desktop` for those types and a PC opens the first one it has, so the desktop uses Zed and the
+Surface, without Zed, Dux Edit. `_mime_defaults` leaves a type alone when its app is anywhere in that list. Dux Edit opens at 50 % of the screen, like Brave and Obsidian (2026-12-26, user; rule in niri's `config.kdl`). Dux Calendar (`dcal`) is the calendar: calendar mime types pinned in `mimeapps`,
 `dsearch` + `dcal` in `[systemd].user`; Google account added with `dcal account add google`.)
 
 **Tools of an own build** (`deps`): Dux Music's broke twice on the Surface because only the first missing tool was added. Read the
