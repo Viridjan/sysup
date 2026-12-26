@@ -112,3 +112,14 @@ on Wayland (not XWayland), so niri's `disable-primary` leaves it no middle-click
 
 AUR `dux-music-git` since 2026-12-21 (user: a package beats an own build), app sets `viridjan` and `viridjan_light`. It needs mpv for its audio: removing mpv costs formats. When
 `dux-music-bin` reaches the AUR, change the lists and the `[obsolete.replaced]` key.
+
+## Spotifast
+
+Replaces the Spotify app on the desktop (2026-12-26, user). `spotifast-bin` (AUR, by the app's author) and its login start are in that PC's
+own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`, on trial beside VSCodium. Needs Spotify Premium.
+
+- **Player:** Soloist, Spotify's own engine. Pairing it (setup step 3) needs a Spotify app on the same PC: ufw blocks the phone, and Soloist's
+  port changes at each start, so no firewall rule helps. The built-in player needs no pairing.
+- **No "Made for you" on Home** (Discover Weekly and the mixes): Settings → Spotify Soloist → Spotify access → Authorize. It is a separate
+  approval in the browser and times out quickly.
+- Logs: `~/.local/state/spotifast/spotifast.log`, and `soloist-output.log` under `soloist/accounts/`.

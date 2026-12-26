@@ -511,3 +511,7 @@ The `sync` skill ends by adding "Update the info about <repo>" to `~/Projects/ll
 ## [2026-12-26] ingest | Spotify off viridjan and viridjan_light (user)
 
 packages, niri, desktop: Spotifast replaces it on the desktop; window rules and media keys cover both apps.
+
+## [2026-12-26] ingest | Spotifast (user)
+
+apps: new section: where it is listed, pairing Soloist, the approval behind "Made for you".

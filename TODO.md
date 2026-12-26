@@ -7,6 +7,7 @@
 - [ ] Plancia: sign in to Dux Calendar once (2026-11-10): `dcal account add google` (browser sign-in), then check that
       `dcal account list` shows `ok`.
 - [ ] Plancia: link WhatsApp again after the update that replaces WhatSie with its Flatpak (2026-12-24; the Surface did, 2026-12-25).
+- [ ] Surface: uninstall Spotify when `sysup --update` offers it as an unlisted app (2026-12-26, user).
 
 ## Desktop
 
