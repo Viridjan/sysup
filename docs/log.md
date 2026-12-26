@@ -608,3 +608,7 @@ ai-tools, history: off the desktop's list before it was installed.
 ## [2026-12-26] ingest | Impeccable and Hallmark (user)
 
 ai-tools: two web design plugins on the desktop and the Surface; what Impeccable's hooks run.
+
+## [2026-12-26] ingest | Sherlock dropped (user)
+
+apps, index: off the desktop and Surface lists, uninstalled on the desktop.
