@@ -41,7 +41,6 @@ install = [
 
     # Development
     "claude-code",
-    "tmux",
     "git-filter-repo",
     "godot",
     "rust",
