@@ -33,6 +33,31 @@ def parse_question(text: str) -> tuple:
     return text, [("", "OK")], ""
 
 
+def menu_rows(text: str) -> list:
+    """`sysup --menu-rows` -> [(ID, label, description, is an option, ticked at the start)]."""
+    rows = []
+    for line in text.splitlines():
+        key, label, about, ticked = (line.split("\t") + ["", "", ""])[:4]
+        name = re.sub(r"^\s*\[ \] | >$|^▶ ", "", label)
+        rows.append((key, name, about.replace(" | ", "\n"), label.startswith(" "), ticked == "x"))
+    return rows
+
+
+def pick_rows(path) -> tuple:
+    """The file of a "pick" event -> (button label, [(group, ID, label, starts marked)])."""
+    button, group, rows = "OK", "", []
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        key, label, _, mark = (_ESCAPES.sub("", line).split("\t") + ["", "", ""])[:4]
+        label = " ".join(label.split())
+        if key == "RUN":
+            button = label.removeprefix("▶ ")
+        elif not key:
+            group = label.strip("─ ")
+        else:
+            rows.append((group, key, label, mark == "x"))
+    return button, rows
+
+
 def read_results(path) -> tuple:
     """SYSUP_GUI_RESULT -> (failed steps, warnings), or None when the run ended before its report."""
     failed, warnings = [], []
@@ -56,12 +81,14 @@ def read_results(path) -> tuple:
 
 
 class Run:
-    """One sysup run. read() returns events: ("line", text), ("status", text), ("ask", text), ("password", retry),
+    """One sysup run. read() returns events: ("line", text), ("status", text), ("ask", text),
+    ("text", "prompt<TAB>default"), ("pick", file with the rows), ("password", retry),
     ("withdraw", None) when a password prompt is no longer waiting."""
 
     def __init__(self, argv):
+        self._script = os.fsencode(argv[0])
         token = secrets.token_hex(8)   # programs sysup runs cannot fake a question by printing one
-        self._mark = re.compile(rf"@@{token} (ask|password) ?(.*?)@@\r?\n?")
+        self._mark = re.compile(rf"@@{token} (ask|password|text|pick) ?(.*?)@@\r?\n?")
         self._decode = codecs.getincrementaldecoder("utf-8")("replace").decode
         self._buf, self.error = "", ""
         self.context = []            # output since the last heading: what a question is about
@@ -94,8 +121,8 @@ class Run:
         while m := self._mark.search(self._buf):
             before, self._buf = self._buf[:m.start()], self._buf[m.end():]
             self._lines(before + ("\n" if before and not before.endswith("\n") else ""), events)
-            if m[1] == "ask":
-                events.append(("ask", m[2]))
+            if m[1] != "password":
+                events.append((m[1], m[2]))
             else:
                 self._password_at = time.monotonic()
                 events.append(("password", self._retry))
@@ -126,7 +153,7 @@ class Run:
             else:
                 self.context.append(line)
                 del self.context[:-60]
-                if "finger" in line.lower():   # sudo with a fingerprint reader asks for the finger first
+                if re.search("finger|enroll", line, re.I):   # sudo with a fingerprint reader, or saving a fingerprint
                     events.append(("status", line))
 
     def answer(self, text: str):
@@ -144,7 +171,26 @@ class Run:
     def stop(self):
         self._password_at = None
         self._send("\x03")           # Ctrl-C for the command that runs now
-        self.proc.send_signal(signal.SIGINT)   # and for sysup, which exits after it and cleans up
+        for pid in self._sysups():   # and for sysup, which exits after it and cleans up
+            try:
+                os.kill(pid, signal.SIGINT)
+            except ProcessLookupError:
+                pass
+
+    def _sysups(self) -> list:
+        """The run, and the sysup it started itself (--menu-run). Not their subshells, which have the same command line:
+        one that dies would leave paru running alone."""
+        def words(pid):
+            return Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        pids = [self.proc.pid]
+        try:
+            own = words(self.proc.pid)
+            for pid in Path(f"/proc/{self.proc.pid}/task/{self.proc.pid}/children").read_text().split():
+                if words(pid) != own and self._script in words(pid):
+                    pids.append(int(pid))
+        except OSError:              # it ended meanwhile
+            pass
+        return pids
 
     def _send(self, text):
         try:

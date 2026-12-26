@@ -543,3 +543,7 @@ packages: Zed before Dux Edit in the shared `mimeapps.list`.
 ## [2026-12-26] ingest | One log row per database and download (user)
 
 engine: pacman's row moves in the logs and in the window's Details.
+
+## [2026-12-26] ingest | The window has the whole menu (user)
+
+engine, sysup: check boxes, Profile, Setup and Repos pages, green Run; `--menu-rows`, `--menu-run`, `--report-url`.

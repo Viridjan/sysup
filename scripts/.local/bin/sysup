@@ -88,7 +88,20 @@ _confirm() {
 # Run by the window (sysup-gui, 2026-12-26, user) in a pty: SYSUP_GUI is the run's token, SUDO_PROMPT its password
 # marker. A question goes to the terminal as "@@TOKEN ask TEXT@@", the answer comes back as one line.
 _gui() { [[ -n "${SYSUP_GUI:-}" ]]; }
-_has_fzf() { ! _gui && command -v fzf &>/dev/null; }   # pickers need a real terminal
+_gui_ask() {   # KIND TEXT: ask (a question), text (PROMPT<TAB>DEFAULT) or pick (a file, see _menu_pick)
+    local r=${2//$'\n'/ }
+    printf '@@%s %s %s@@\n' "$SYSUP_GUI" "$1" "${r//@@/}" > /dev/tty
+    IFS= read -r r < /dev/tty || r=""
+    printf '%s\n' "$r"
+}
+# A line of text in TEXT_REPLY, empty = the default. Usage: _ask_text PROMPT [DEFAULT]
+_ask_text() {
+    TEXT_REPLY=""
+    if _gui; then TEXT_REPLY=$(_gui_ask text "$1"$'\t'"${2:-}"); else read -rp "$(_q "$1${2:+ [$2]}:") " TEXT_REPLY || true; fi
+    TEXT_REPLY=${TEXT_REPLY:-${2:-}}
+}
+_has_picker() { _gui || command -v fzf &>/dev/null; }   # _menu_pick: fzf, or a list in the window
+_has_fzf() { ! _gui && command -v fzf &>/dev/null; }   # the other pickers need a real terminal
 _sudo_prompt() { if _gui; then printf '%s' "${SUDO_PROMPT:-}"; else printf '    sudo password for %%u%s: ' "${1:+ ($1)}"; fi; }
 
 # Print infected-package list (red, stderr) and abort. Usage: _die_infected "<header>" "${pkgs[@]}"
@@ -242,9 +255,7 @@ _ask() {
     FIX_REPLY=""
     $_ASK_GONE && return 0
     if _gui; then
-        r=${1//$'\n'/ }
-        printf '@@%s ask %s@@\n' "$SYSUP_GUI" "${r//@@/}" > /dev/tty
-        IFS= read -r r < /dev/tty || r=""
+        r=$(_gui_ask ask "$1")
         if [[ "$r" == timeout ]]; then _ASK_GONE=true; note "no answer: skipped, and the questions after it"; return 0; fi
         FIX_REPLY=${r,,}; return 0
     fi
@@ -312,7 +323,7 @@ _SYSTEM_PKG_RE='^(nvidia.*|.*-dkms|.*-headers|.*-utils|mesa.*|vulkan-.*|lib32-.*
 # (_demote_packages), flatpaks uninstalled. Unmarked ones stay unlisted and are
 # offered again next time.
 prune_unlisted() {
-    if ! _fix_tty || ! _has_fzf; then
+    if ! _fix_tty || ! _has_picker; then
         warn "prune-unlisted needs a terminal and fzf"; return 0
     fi
     local rows src name pick=() tmp input n g
@@ -3620,9 +3631,9 @@ setup_git_identity() {
     # Suggested only with the owner's app sets: another person's commits must not carry this name.
     local dname="" dmail=""
     if [[ "${SYSUP_APPS:-}" == viridjan* ]]; then dname=$GIT_DEFAULT_NAME dmail=$GIT_DEFAULT_EMAIL; fi
-    if $INTERACTIVE && ! _gui; then
-        [[ -n "$name" ]] || read -rp "$(_q "Git name${dname:+ [$dname]}:") " name || true
-        [[ -n "$email" ]] || read -rp "$(_q "Git email${dmail:+ [$dmail]}:") " email || true
+    if $INTERACTIVE; then
+        [[ -n "$name" ]] || { _ask_text "Git name" "$dname"; name=$TEXT_REPLY; }
+        [[ -n "$email" ]] || { _ask_text "Git email" "$dmail"; email=$TEXT_REPLY; }
     fi
     name=${name:-$dname}; email=${email:-$dmail}
     if [[ -z "$name" || -z "$email" ]]; then
@@ -5272,9 +5283,15 @@ _moves_set() {   # FILE APP next|prev, or FILE all: every app to its safest vers
 # After the run: a table of the versions of each app; Move takes the marked ones (2026-12-24, user). No question
 # first: whoever ticked App sources wants the table. Nothing starts moved; no key in _ASK_SECS closes it.
 _fix_sources() {
-    _has_fzf || return 1
+    _has_picker || return 1
     ! $_ASK_GONE || return 1
     local row src old dst new label now cell picks="" lists=" " out rc=0 f timer key set show
+    if _gui; then
+        # One row per version; of two marked for one app the first counts, the safer one.
+        picks=$(printf '%s\n' "${_APP_MOVES[@]}" | awk -F'\t' 'BEGIN { print "RUN\t▶ Move marked\t" }
+                $2 != a { a = $2; print "\t── " $2 ", now " $6 " ──\t" } { print $2 ">" $3 "\t" $3 ": " $7 "\t" $5 }' \
+            | _menu_pick true | awk -F'>' '!seen[$1]++ { print $1 "\t" $2 }') || picks=""
+    else
     f=$(mktemp) || return 1
     printf '%s\n' "${_APP_MOVES[@]}" | awk -F'\t' -v OFS='\t' '
         !($2 in now) { app[++n] = $2; now[$2] = $6 }
@@ -5300,6 +5317,7 @@ _fix_sources() {
     fi
     kill "$timer" 2>/dev/null || true; wait "$timer" 2>/dev/null || true
     rm -f -- "$f" "$f".*
+    fi
     [[ -n "$picks" ]] || { note "no app moved"; return 1; }
     # One password for all of them (2026-12-24, user): App sources also runs alone or in a check, which don't take
     # the run's sudo grant at the start. Asked only now that something moves; removed by _cleanup.
@@ -6075,7 +6093,6 @@ print_recap() {
         ! $_STALE_RAN || { echo "C"; for j in "${_STALE[@]}"; do printf 'L\t%s\n' "$j"; done; } >> "$SYSUP_RECAP_FILE"
         return $_FAILED
     fi
-    ! _gui || { _result_rows; _warning_rows; } > "${SYSUP_GUI_RESULT:-/dev/null}"
     _recap_table
     return $_FAILED
 }
@@ -6085,6 +6102,7 @@ print_recap() {
 # actions), then the steps in the order they ran with their warnings; without the status, the one-time steps never run.
 # Same layout for every command, one section (2026-12-14, user); titled "Report", no totals line (2026-12-22, user).
 _recap_table() {
+    ! _gui || { _result_rows; _warning_rows; } > "${SYSUP_GUI_RESULT:-/dev/null}"
     local i w col n_skip=0 n_fail=0
     for i in "${_RESULT_STATES[@]}"; do
         case "$i" in ok) ;; fail) (( ++n_fail )) ;; *) (( ++n_skip )) ;; esac
@@ -6326,7 +6344,8 @@ dotfiles_upload() {
         git -C "$DOTS_DIR" --no-pager diff --cached --stat
         git -C "$DOTS_DIR" --no-pager diff --cached --no-ext-diff --no-textconv
         echo "Existing local commits will also be pushed. Cancelled reviews leave files staged."
-        if ! read -rp "$(_q "Commit message (empty cancels):") " message || [[ -z "${message//[[:space:]]/}" ]]; then
+        _ask_text "Commit message (empty cancels)"; message=$TEXT_REPLY
+        if [[ -z "${message//[[:space:]]/}" ]]; then
             _record "dotfiles-upload" skip "review cancelled; changes remain staged"
             return 0
         fi
@@ -6706,7 +6725,7 @@ update() {
 # offer the prune-unlisted picker when apps no list knows are installed. Timer, --yes and pipes
 # never remove anything; nothing shows when there is nothing to sort.
 _prune_before_update() {
-    { _can_ask && _has_fzf; } || return 0
+    { _can_ask && _has_picker; } || return 0
     local rows
     rows=$(_py unlisted "$SYSUP_PLAN_DIR" 2>/dev/null) || return 0
     [[ -n "$rows" ]] || return 0
@@ -6883,41 +6902,94 @@ _MENU_ALL_KEY='a:print(ALL)+accept'
 # row shows in a box below the list as plain text; " | " starts a new line, for a sentence on another
 # subject (2026-12-24, user; bullets before). At most 6.
 _MENU_ONE=("${_MENU_FZF[@]}" --no-multi --preview='printf "%s\n" {3} | sed "s/ | /\n/g"' --preview-window='down,6,wrap,noinfo')
+# The main menu, for the terminal and the window (--menu-rows): ID, label, description. Indented = an option of the
+# activity above it. $1 = the Dotfiles label, $2 = what is left in Setup.
+_MENU_ON=" update --rebuild --launchers "   # ticked at the start
+_menu_rows() {
+    printf '%s\t%s\t%s\n' run "▶ Run" \
+        "Runs the ticked activities. | It is suggested to run subcategories alongside their main category."
+    printf '%s\t%s\t%s\n' \
+        profile  "Profile >" \
+            "Software lists, GitHub account, report address and fingerprint." \
+        check    "[ ] System check" \
+            "Checks packages, updates, security, firmware and disks, and shows what an update would do. Uninstalls nothing." \
+        --deep   "      [ ] Deep check" \
+            "Lynis security audit, and files no package owns. | Takes a few minutes and asks for the sudo password." \
+        --app-sources "      [ ] App sources" \
+            "Finds AUR apps and flatpaks that have a safer source, and opens a table to choose each version." \
+        update   "[ ] Upgrade + install" \
+            "Upgrades the system, installs missing apps, links the dotfiles and applies settings." \
+        --prune  "      [ ] Remove unlisted" \
+            "Choose which apps in no list to uninstall." \
+        --rebuild "      [ ] Rebuild packages" \
+            "Reinstalls packages that need a rebuild. AUR ones compile again, which can take long." \
+        --clean  "      [ ] Cleanup space" \
+            "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images." \
+        dotfiles "$1" \
+            "Enter switches between off, pull and push. | Pull: GitHub's settings replace this PC's, which are backed up. | Push: this PC's settings go to GitHub, before anything else runs. It also sends a report anyone can read, with passwords masked." \
+        --launchers "      [ ] Clean launchers" \
+            "Removes launchers of Steam games and uninstalled apps." \
+        setup    "Setup ($2) >" \
+            "Steps needed once per PC. Finished ones start unmarked." \
+        repos    "Repos >" \
+            "Choose the repositories kept in ~/Projects. Unmarking one never deletes its clone."
+}
+# The ▶ Run row: runs the ticked IDs in $1 (" check --deep "), one recap at the end. _MENU_RAN = something was ticked.
+_menu_go() {
+    local self="${BASH_SOURCE[0]}" on=$1 id ids o p r rc=0 urc=0 args=()
+    _MENU_RAN=false
+    SYSUP_RECAP_FILE=$(mktemp) || return; export SYSUP_RECAP_FILE
+    SYSUP_REPORT_QUEUE=$(mktemp -d) || return; export SYSUP_REPORT_QUEUE
+    # Push runs first: an update would replace what it saves. A failed save stops everything.
+    if [[ "$on" == *" push "* ]]; then
+        _MENU_RAN=true
+        _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }
+    fi
+    for id in push check update pull launchers; do
+        # Options whose activity is not ticked run by themselves, in its place.
+        args=()
+        if [[ "$on" != *" $id "* ]]; then
+            case "$id" in
+                check)  o="--deep=lostfiles,lynis --app-sources=app-sources" ;;
+                update) o="--prune=prune-unlisted --rebuild=rebuild --clean=cleanup" ;;
+                # The update and the pull take --launchers along.
+                launchers) o=""; [[ "$on" == *" update "* || "$on" == *" pull "* ]] || o="--launchers=launchers" ;;
+                *)      o="" ;;
+            esac
+            ids=""
+            for p in $o; do [[ "$on" != *" ${p%%=*} "* ]] || ids+="${ids:+,}${p#*=}"; done
+            [[ -n "$ids" ]] || continue
+            args=(--actions "$ids")
+        fi
+        _MENU_RAN=true
+        r=0
+        (( ${#args[@]} )) || case "$id" in
+            push)     args=(--actions dotfiles-upload); o="" ;;
+            check)    args=(--check); o="--deep --app-sources" ;;
+            update)   args=(--update); o="--clean --rebuild --prune --launchers" ;;
+            # A successful update already linked and imported the same files.
+            # (its own status: a failed check must not make the pull repeat the links)
+            pull)     if [[ "$on" != *" update "* ]] || (( urc )); then args=(--actions dotfiles-pull); else continue; fi
+                      o="--launchers" ;;
+        esac
+        [[ "$on" != *" $id "* ]] || for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
+        _menu_run "$self" "${args[@]}" || r=$?
+        [[ "$id" != update ]] || urc=$r
+        (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }    # Ctrl-C: the rest too
+        (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
+    done
+    if $_MENU_RAN; then _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$rc"; fi
+    rm -f -- "$SYSUP_RECAP_FILE"; rm -rf -- "$SYSUP_REPORT_QUEUE"; unset SYSUP_RECAP_FILE SYSUP_REPORT_QUEUE
+}
 _menu() {
-    local self="${BASH_SOURCE[0]}" mode ids id o pos=1 rows setup args=() opts=() on=" update --rebuild --launchers " rc r p dl urc=0 tick_all every
+    local self="${BASH_SOURCE[0]}" mode ids o pos=1 rows setup opts=() on=$_MENU_ON rc dl tick_all every
     setup=$(_py setup) || setup=""
     while :; do
         # In the order you would do them (2026-12-14, user). [x] = ticked: Enter toggles, the Run row
         # starts the ticked activities top to bottom. ">" marks a submenu.
         # One Dotfiles row (2026-12-15, user): Enter cycles off, pull, push.
         dl="[ ] Dotfiles"; [[ "$on" != *" pull "* ]] || dl="[pull] Dotfiles"; [[ "$on" != *" push "* ]] || dl="[push] Dotfiles"
-        rows=$(printf '%s\t%s\t%s\n' run "▶ Run" \
-                "Runs the ticked activities. | It is suggested to run subcategories alongside their main category."
-            printf '%s\t%s\t%s\n' \
-                profile  "Profile >" \
-                    "Software lists, GitHub account, report address and fingerprint." \
-                check    "[ ] System check" \
-                    "Checks packages, updates, security, firmware and disks, and shows what an update would do. Uninstalls nothing." \
-                --deep   "      [ ] Deep check" \
-                    "Lynis security audit, and files no package owns. | Takes a few minutes and asks for the sudo password." \
-                --app-sources "      [ ] App sources" \
-                    "Finds AUR apps and flatpaks that have a safer source, and opens a table to choose each version." \
-                update   "[ ] Upgrade + install" \
-                    "Upgrades the system, installs missing apps, links the dotfiles and applies settings." \
-                --prune  "      [ ] Remove unlisted" \
-                    "Choose which apps in no list to uninstall." \
-                --rebuild "      [ ] Rebuild packages" \
-                    "Reinstalls packages that need a rebuild. AUR ones compile again, which can take long." \
-                --clean  "      [ ] Cleanup space" \
-                    "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images." \
-                dotfiles "$dl" \
-                    "Enter switches between off, pull and push. | Pull: GitHub's settings replace this PC's, which are backed up. | Push: this PC's settings go to GitHub, before anything else runs. It also sends a report anyone can read, with passwords masked." \
-                --launchers "      [ ] Clean launchers" \
-                    "Removes launchers of Steam games and uninstalled apps." \
-                setup    "Setup ($(_menu_setup_todo "$setup")) >" \
-                    "Steps needed once per PC. Finished ones start unmarked." \
-                repos    "Repos >" \
-                    "Choose the repositories kept in ~/Projects. Unmarking one never deletes its clone.")
+        rows=$(_menu_rows "$dl" "$(_menu_setup_todo "$setup")")
         rows=$(awk -F'\t' -v OFS='\t' -v on="$on" 'index(on, " " $1 " ") { sub(/\[ \]/, "[x]", $2) } 1' <<< "$rows")
         # r runs, like Enter on ▶ Run (2026-12-18, user).
         # Space ticks options too, but never runs or opens a screen (2026-12-18, user).
@@ -6949,49 +7021,8 @@ _menu() {
             profile) _menu_profile; setup=$(_py setup) || setup="" ;;   # other features, other steps
             # A run ends the menu: return its exit status.
             run)
-                rc=-1
-                SYSUP_RECAP_FILE=$(mktemp) || return; export SYSUP_RECAP_FILE
-                SYSUP_REPORT_QUEUE=$(mktemp -d) || return; export SYSUP_REPORT_QUEUE
-                # Push runs first: an update would replace what it saves. A failed save stops everything.
-                if [[ "$on" == *" push "* ]]; then
-                    _menu_run "$self" --actions dotfiles-save || { r=$?; _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }
-                    rc=0
-                fi
-                for id in push check update pull launchers; do
-                    # Options whose activity is not ticked run by themselves, in its place.
-                    args=()
-                    if [[ "$on" != *" $id "* ]]; then
-                        case "$id" in
-                            check)  o="--deep=lostfiles,lynis --app-sources=app-sources" ;;
-                            update) o="--prune=prune-unlisted --rebuild=rebuild --clean=cleanup" ;;
-                            # The update and the pull take --launchers along.
-                            launchers) o=""; [[ "$on" == *" update "* || "$on" == *" pull "* ]] || o="--launchers=launchers" ;;
-                            *)      o="" ;;
-                        esac
-                        ids=""
-                        for p in $o; do [[ "$on" != *" ${p%%=*} "* ]] || ids+="${ids:+,}${p#*=}"; done
-                        [[ -n "$ids" ]] || continue
-                        args=(--actions "$ids")
-                    fi
-                    (( rc >= 0 )) || rc=0
-                    r=0
-                    (( ${#args[@]} )) || case "$id" in
-                        push)     args=(--actions dotfiles-upload); o="" ;;
-                        check)    args=(--check); o="--deep --app-sources" ;;
-                        update)   args=(--update); o="--clean --rebuild --prune --launchers" ;;
-                        # A successful update already linked and imported the same files.
-                        # (its own status: a failed check must not make the pull repeat the links)
-                        pull)     if [[ "$on" != *" update "* ]] || (( urc )); then args=(--actions dotfiles-pull); else continue; fi
-                                  o="--launchers" ;;
-                    esac
-                    [[ "$on" != *" $id "* ]] || for p in $o; do [[ "$on" != *" $p "* ]] || args+=("$p"); done
-                    _menu_run "$self" "${args[@]}" || r=$?
-                    [[ "$id" != update ]] || urc=$r
-                    (( r < 128 )) || { rm -f -- "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$r"; }    # Ctrl-C: the rest too
-                    (( r == 0 )) || rc=$r            # a failed check must not skip the upgrade
-                done
-                if (( rc >= 0 )); then _menu_recap "$SYSUP_RECAP_FILE"; _send_queued_reports "$SYSUP_REPORT_QUEUE"; return "$rc"; fi
-                rm -f -- "$SYSUP_RECAP_FILE"; rm -rf -- "$SYSUP_REPORT_QUEUE"; unset SYSUP_RECAP_FILE SYSUP_REPORT_QUEUE ;;   # nothing ticked: back to the menu
+                rc=0; _menu_go "$on" || rc=$?
+                ! $_MENU_RAN || return "$rc" ;;   # nothing ticked: back to the menu
             # One table of every one-time step (2026-12-15, user: no submenus); an unfinished first run resumes instead.
             setup)   if _first_run_pending; then _menu_run "$self" --first-run "${opts[@]}" || return; return 0; fi
                      [[ -n "$setup" ]] || continue
@@ -7092,6 +7123,12 @@ esac'
 # comes first. $1 = preview command, rest = fzf args. Prints the marked IDs one per line; fails on Esc.
 _menu_pick() {
     local input rows marks ak
+    if _gui; then   # the window shows the rows of the file and writes the marked IDs into it
+        input=$(mktemp) && cat > "$input" || return 1
+        rows=$(_gui_ask pick "$input")
+        [[ "$rows" != ok ]] || cat "$input"
+        rm -f -- "$input"; [[ "$rows" == ok ]]; return
+    fi
     input=$(awk -F'\t' -v OFS='\t' '
         { id[NR] = $1; show[NR] = $2; text[NR] = $3; if ($1 == "") g = NR; else if ($1 != "RUN") m[g] = m[g] (m[g] == "" ? "" : " ") NR ":" $1
           x[NR] = $4 }
@@ -7145,6 +7182,14 @@ _menu_repos() {
 }
 
 # Profile screen: status, and the GitHub account the repo list shows. q: back.
+_set_report_url() {
+    local new
+    new=$(_py report-url "$1") || return
+    ok "report address: ${new:-off}"
+    # The old topic's resume id means nothing to the new one: ntfy then sends no backlog.
+    rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports/.last"
+    systemctl --user try-restart sysup-reports.service 2>/dev/null || true
+}
 _menu_profile() {
     local acct pick new line machine apps desk rurl
     # Dividers have no ID: nothing to choose there, so the cursor steps over them (2026-12-24, user).
@@ -7181,12 +7226,7 @@ _menu_profile() {
             report-url)
                 read -rp "$(_q "Report address [${rurl:-off}] (address, new, off, default; empty keeps it):") " new < /dev/tty || new=""
                 [[ -n "$new" ]] || continue
-                if new=$(_py report-url "$new"); then
-                    ok "report address: ${new:-off}"
-                    # The old topic's resume id means nothing to the new one: ntfy then sends no backlog.
-                    rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/dots/reports/.last"
-                    systemctl --user try-restart sysup-reports.service 2>/dev/null || true
-                fi
+                _set_report_url "$new" || true
                 _menu_pause ;;
             account)
                 read -rp "$(_q "GitHub account [${acct:-none}] (empty keeps it):") " new < /dev/tty || new=""
@@ -7293,7 +7333,11 @@ Configuration (edit config files only, run nothing):
                       A PC that follows the repo (follow-repo) refuses those five
   --skip-once ID      Mark a one-time action as skipped
   --report-name [NAME]  Name shown in this PC's online reports (none = anonymous).
-                      Where they go is set in the menu: Profile > Report address
+  --report-url ADDR   Where those reports go: an address, new (a private random one), off or default
+
+For the window (sysup-gui):
+  --menu-rows         The menu's rows: ID, label, description, x = ticked at the start
+  --menu-run A,B      What the menu's Run row does with these rows ticked
 
 Modifiers (combine with the actions above):
   --clean             With --update, --yes or the install action: also clean up space (old
@@ -7349,10 +7393,19 @@ ACTION=""
 _ORIG_ARGS=("$@")
 # Config commands: no lock, no log, no plan run; they only edit config files.
 case "${1:-}" in
-    --profile|--pkg|--status|--plan|--skip-once|--apps|--desktop|--report-name)
+    --menu-rows|--menu-run|--report-url|--profile|--pkg|--status|--plan|--skip-once|--apps|--desktop|--report-name)
         (( EUID != 0 )) || die "run sysup as your user, not root"
         _cmd=$1; shift
         case "$_cmd" in
+            # For the window (sysup-gui): the main menu's rows + "x" = ticked at the start; its Run row (IDs, by comma).
+            --menu-rows)  _menu_rows Dotfiles "" | awk -F'\t' -v OFS='\t' -v on="$_MENU_ON" '{ print $1, $2, $3, (index(on, " " $1 " ") ? "x" : "") }'; exit ;;
+            --menu-run)
+                (( $# == 1 )) || die "--menu-run needs the ticked menu rows"
+                _ids=" $(_menu_rows pull "" | cut -f1 | tr '\n' ' ') pull push "
+                for _set in ${1//,/ }; do [[ "$_ids" == *" $_set "* ]] || die "not a menu row: $_set"; done
+                export SYSUP_SELF_UPDATED=1
+                _menu_go " ${1//,/ } "; exit $? ;;
+            --report-url) (( $# == 1 )) || die "--report-url needs an address, new, off or default"; _set_report_url "$1"; exit $? ;;
             --profile)
                 [[ $# -ge 1 && "$1" != -* ]] || die "--profile needs a profile name (see profiles/)"
                 _prof=$1; shift; _set=""

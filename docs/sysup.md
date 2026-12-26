@@ -13,9 +13,10 @@ sysup --status                  # this PC as a table (machine, apps, desktop, do
 sysup --help                    # everything else
 ```
 
-People who don't use the terminal open **sysup** from the app launcher instead (`sysup-gui`, 2026-12-26, user): Update, Check
-this PC and Free up space, with questions as dialogs and the output under Details. On a PC never set up it asks for the
-machine, the apps and the desktop first. Choosing apps to uninstall, logins, one-time steps and list changes stay in the terminal.
+People who don't use the terminal open **sysup** from the app launcher instead (`sysup-gui`, 2026-12-26, user). It has everything the
+terminal menu has: check boxes for the activities and options, pages for Profile, Setup and Repos, and a green **Run** button. Questions
+and lists (apps to uninstall, app sources) are dialogs, the output is under Details. On a PC never set up it asks for the machine, the apps
+and the desktop first. The GitHub login and the SSH key open a terminal; merging `.pacnew` files, the app review and `--pkg` stay there.
 
 After initial setup, bare `sysup` opens the menu in a terminal with `fzf`. A box below the list describes the selected line.
 Activities have a tick box: **System check**, **Upgrade + install** (the only one ticked at the start) and

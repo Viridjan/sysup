@@ -83,8 +83,8 @@ automount_disks() {
             _default_mp="/mnt/$_uuid"
         fi
 
-        read -rp "  Mount point [$_default_mp]: " _mp
-        _mp="${_mp:-$_default_mp}"
+        _ask_text "Mount point" "$_default_mp"
+        _mp=$TEXT_REPLY
 
         # Data mounts only: a typo like /usr or /mnt/../boot would shadow a
         # system path and can make the machine unbootable.

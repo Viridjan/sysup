@@ -76,21 +76,23 @@ the script accepts with `--help` and the fish completion (2026-12-23).
 
 ## The window: `sysup-gui`
 
-GTK 4 + libadwaita (2026-12-26, user: for the people whose PCs the user looks after, all on CachyOS). It holds no logic: it
-starts `sysup --update`, `--check`, `--actions=cleanup` or `--first-run` and shows what comes back.
+GTK 4 + libadwaita (2026-12-26, user: for the people whose PCs the user looks after, all on CachyOS). It holds no logic: its
+main page is the terminal menu (`sysup --menu-rows` = `_menu_rows`, ticks at the start = `_MENU_ON`) and Run is `sysup --menu-run A,B` = `_menu_go`,
+the menu's own Run row, so a new row reaches both. Setup, Repos and Profile use the same `sysup.py` commands as the menu.
 
 - `lib/sysup/gui_run.py` (no GTK, tested in `tests/test_sysup_gui.py`) runs sysup in a pseudo-terminal, so its terminal checks pass.
 - `SYSUP_GUI` = a random token of the run. With it set, `_ask` and `_confirm` print `@@TOKEN ask TEXT@@` to `/dev/tty` and read one
   line back; `timeout` (5 minutes in the window) skips the questions after it. The lines since the last heading are the dialog's text.
-  A new question needs nothing extra when it goes through `_ask` or `_confirm`: `[y/N]` and `[r]epo / [s]kip` become buttons.
+  `_ask_text` (`text PROMPT<TAB>DEFAULT`) and `_menu_pick` (`pick FILE`: the window writes the marked IDs into it) go the same way.
+  A new question needs nothing extra when it goes through `_ask`, `_confirm`, `_ask_text` or `_menu_pick`; a bare `read` hangs the window: `[y/N]` and `[r]epo / [s]kip` become buttons.
 - Passwords go to sudo only: `SUDO_PROMPT` carries the marker, the terminal has echo off, nothing is stored or logged, and a prompt
   sudo gave up on is withdrawn. A new `sudo -p` must use `_sudo_prompt`, or the window never sees the prompt.
 - `_check_lockout` runs before the first password of `_sudo_prime` and `--check` ([troubleshooting](troubleshooting.md)).
-- Everything that needs a real terminal checks `_gui` and skips with a note or warning: fzf pickers (`_has_fzf`), pacdiff, git identity, GitHub login, ssh-key.
-- `print_recap` writes the results to `SYSUP_GUI_RESULT` (`R` and `W` rows, as in `SYSUP_RECAP_FILE`).
+- Everything that needs a real terminal checks `_gui` and skips with a note or warning: the app review (`_has_fzf`), pacdiff, GitHub login, ssh-key (the window opens kitty for the last two).
+- `_recap_table` writes the results to `SYSUP_GUI_RESULT` (`R` and `W` rows, as in `SYSUP_RECAP_FILE`).
 - pacman moves between the rows of parallel downloads with `ESC[nE`/`ESC[nF`, not line breaks: `_clean_log` (logs) and `gui_run.py`
   (Details) turn those into rows and drop bars below 100% (2026-12-26, user).
-- Stop sends Ctrl-C to the running command and SIGINT to sysup, whose trap (window only) exits when that command is over.
+- Stop sends Ctrl-C to the running command and SIGINT to sysup and the sysup it started (`--menu-run`), whose trap (window only) exits when that command is over.
 
 ## Borrowed ideas: AUR review, sudo grant, staged checks
 

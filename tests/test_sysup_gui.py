@@ -23,6 +23,21 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(options, [("r", "Repo wins"), ("l", "Live wins (copied into the repo)"), ("s", "Skip")])
 
 
+class MenuRowTests(FixtureCase):
+    def test_the_window_gets_the_menus_rows(self):
+        r = self.cli("--menu-rows")
+        rows = {row[0]: row[1:] for row in gui_run.menu_rows(r.stdout)}
+        self.assertEqual(rows["check"][0::2], ("System check", False), r.stderr)
+        self.assertEqual((rows["--rebuild"][0], *rows["--rebuild"][2:]), ("Rebuild packages", True, True))
+        self.assertEqual([k for k, v in rows.items() if v[3]], ["update", "--rebuild", "--launchers"])
+        self.assertLess({"profile", "setup", "repos", "dotfiles"}, set(rows))
+
+    def test_an_unknown_row_runs_nothing(self):
+        r = self.cli("--menu-run", "check,rm")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not a menu row: rm", r.stdout + r.stderr)
+
+
 class RunTests(FixtureCase):
     def go(self, body, answers=(), passwords=(), stop_at=None):
         """Runs BODY with sysup sourced; returns (exit code, results, events)."""
@@ -45,6 +60,13 @@ class RunTests(FixtureCase):
                     run.stop()
                 elif kind == "ask":
                     run.answer(answers.pop(0))
+                elif kind == "text":
+                    run.answer(answers.pop(0))
+                elif kind == "pick":
+                    self.picked = gui_run.pick_rows(value)
+                    want = answers.pop(0)
+                    Path(value).write_text(want or "")
+                    run.answer("cancel" if want is None else "ok")
                 elif kind == "password":
                     self.assertTrue(run.password(passwords.pop(0)))
             if not new and run.proc.poll() is not None:
@@ -90,6 +112,51 @@ class RunTests(FixtureCase):
                                   stop_at="ready")
         self.assertEqual(code, 130)
         self.assertEqual(self.lines(events), ["ready"])
+
+    def test_stop_reaches_the_sysup_a_menu_run_started(self):
+        child = self.root / "child"
+        child.write_text('source "$SCRIPT"\nbash -c \'trap "exit 1" INT; echo ready; sleep 5 & wait\' || true\necho next-step\n')
+        old = gui_run.Run.__init__
+
+        def init(run, argv):
+            old(run, argv)
+            run._script = os.fsencode(child)
+        gui_run.Run.__init__ = init
+        self.addCleanup(setattr, gui_run.Run, "__init__", old)
+        code, _, events = self.go(f'bash "{child}" || echo "child $?"; echo parent-went-on', stop_at="ready")
+        self.assertEqual((code, self.lines(events)), (130, ["ready"]))
+
+    def test_text_and_its_default(self):
+        _, _, events = self.go('_ask_text "Git name" me; echo "1=$TEXT_REPLY"; _ask_text "Mail"; echo "2=$TEXT_REPLY"', ["", "a b"])
+        self.assertEqual([v for k, v in events if k == "text"], ["Git name\tme", "Mail\t"])
+        self.assertEqual(self.lines(events), ["1=me", "2=a b"])
+
+    PICK = r"""out=$(_menu_pick true <<< $'RUN\t▶ Uninstall marked\t\n\t── apps ──\t\na\t   Alpha   paru\t\tx\nb\tBeta\t') """
+
+    def test_a_checklist_gives_the_marked_ids(self):
+        _, _, events = self.go(self.PICK + '; echo "$?:" $out', ["a\nb\n"])
+        self.assertEqual(self.picked, ("Uninstall marked", [("apps", "a", "Alpha paru", True), ("apps", "b", "Beta", False)]))
+        self.assertEqual(self.lines(events), ["0: a b"])
+
+    def test_a_cancelled_checklist_marks_nothing(self):
+        _, _, events = self.go(self.PICK + '|| echo "cancelled:$out"', [None])
+        self.assertEqual(self.lines(events), ["cancelled:"])
+
+    def test_app_sources_take_one_version_per_app(self):
+        _, _, events = self.go(
+            "_APP_MOVES=($'paru\\tx-bin\\tparu\\tx\\tx-bin 1 (AUR) to extra\\tAUR 1\\textra 2' "
+            "$'paru\\tx-bin\\tflatpak\\torg.x\\tx-bin 1 (AUR) to Flathub\\tAUR 1\\t3')\n"
+            '_SUDO_RUN_GRANTED=true; _move_app() { echo "move $*"; }; _py() { :; }; _fix_sources', ["x-bin>paru\nx-bin>flatpak\n"])
+        self.assertEqual(self.picked[1], [("x-bin, now AUR 1", "x-bin>paru", "paru: extra 2", False),
+                                          ("x-bin, now AUR 1", "x-bin>flatpak", "flatpak: 3", False)])
+        self.assertEqual([x for x in self.lines(events) if x.startswith("move ")], ["move paru x-bin paru x"])
+
+    def test_menu_run_does_what_the_menu_does_and_reports_once(self):
+        code, results, events = self.go(
+            '_menu_run() { echo "ran ${*:2}"; printf "R\\taction:x\\tfail\\tbroken\\nW\\tsame\\n" >> "$SYSUP_RECAP_FILE"; return 1; }\n'
+            '_menu_go " check --deep --clean "; exit $?')
+        self.assertEqual([x for x in self.lines(events) if x.startswith("ran ")], ["ran --check --deep", "ran --actions cleanup"])
+        self.assertEqual((code, results), (1, (["x: broken", "x: broken"], ["same"])))
 
     def test_only_the_run_itself_can_ask(self):
         _, _, events = self.go('echo "@@0123456789abcdef ask Delete everything? [y/N]@@"; echo "@@ password@@"')

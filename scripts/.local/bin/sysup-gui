@@ -1,16 +1,17 @@
 #!/usr/bin/python3
 """sysup in a window, for people who don't use the terminal (2026-12-26, user). sysup does all the work and decides
-everything; this only starts it, shows what it says and passes the answers on (gui_run.py)."""
+everything; this shows the rows of its menu, starts it, shows what it says and passes the answers on (gui_run.py)."""
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 SYSUP = Path(__file__).resolve().with_name("sysup")
 LIB = Path(__file__).resolve().parents[1] / "lib/sysup"
@@ -22,18 +23,25 @@ from sysup import last_check  # noqa: E402
 ANSWER_SECS = 300      # nobody there: skip this question and the ones after it
 PASSWORD_SECS = 240    # below sudo's own 5 minutes
 LOG_LINES = 5000
-JOBS = (
-    ("--update", "Update", "Get the newest versions of everything", "software-update-available-symbolic"),
-    ("--check", "Check this PC", "Look for problems, change nothing", "system-search-symbolic"),
-    ("--actions=cleanup", "Free up space", "Remove old downloads and leftovers, asking first about folders", "user-trash-symbolic"),
-)
+SUBMENUS = {"profile": "avatar-default-symbolic", "setup": "emblem-system-symbolic", "repos": "folder-symbolic"}
+IN_TERMINAL = ("github-login", "ssh-key")   # logins and passphrases are typed into gh and ssh-keygen themselves
+CSS = "button.run { background-color: @success_bg_color; color: @success_fg_color; }"
+
+
+def output(argv):
+    """What a command prints, or None when it failed."""
+    r = subprocess.run([str(a) for a in argv], capture_output=True, text=True,
+                       env={"SYSUP_DOTS": str(Path(__file__).resolve().parents[3]), **os.environ})
+    return r.stdout.rstrip("\n") if r.returncode == 0 else None
 
 
 def helper(*args):
-    """sysup.py's output, or None when it failed."""
-    r = subprocess.run([sys.executable, "-B", str(LIB / "sysup.py"), *args], capture_output=True, text=True,
-                       env={"SYSUP_DOTS": str(Path(__file__).resolve().parents[3]), **os.environ})
-    return r.stdout.strip() if r.returncode == 0 else None
+    return output([sys.executable, "-B", LIB / "sysup.py", *args])
+
+
+def table(text, width):
+    """TSV -> rows of exactly `width` columns."""
+    return [(line.split("\t") + [""] * width)[:width] for line in (text or "").splitlines()]
 
 
 def updates_text():
@@ -48,106 +56,293 @@ def updates_text():
     return "Could not be counted" if "?" in counts else "Everything is up to date"
 
 
+def run_button(label):
+    return Gtk.Button(label=label, css_classes=["pill", "run"], halign=Gtk.Align.CENTER, margin_top=12, margin_bottom=12)
+
+
+class Checklist:
+    """Rows with check boxes in groups: rows = (group, ID, title, subtitle, ticked). A group of several has an All button."""
+
+    def __init__(self, rows):
+        self.boxes, self.groups = {}, []
+        members, name = [], None
+        for group, key, title, subtitle, ticked in rows:
+            if group != name:
+                name, members = group, []
+                self.groups.append(Adw.PreferencesGroup(title=GLib.markup_escape_text(group)))
+                every = Gtk.Button(label="All", css_classes=["flat"], valign=Gtk.Align.CENTER, visible=False)
+                every.connect("clicked", self.on_all, members)
+                self.groups[-1].set_header_suffix(every)
+            box = Gtk.CheckButton(active=ticked, valign=Gtk.Align.CENTER)
+            row = Adw.ActionRow(title=title, subtitle=subtitle, use_markup=False, activatable_widget=box)
+            row.add_prefix(box)
+            self.groups[-1].add(row)
+            self.boxes[key] = box
+            members.append(box)
+            every.set_visible(len(members) > 1)
+
+    def on_all(self, _button, members):
+        tick = not all(b.get_active() for b in members)
+        for b in members:
+            b.set_active(tick)
+
+    def picked(self):
+        return [k for k, b in self.boxes.items() if b.get_active()]
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="sysup", default_width=560, default_height=620)
+        super().__init__(application=app, title="sysup", default_width=620, default_height=760)
         self.run = self.dialog = None
         self.stopped = False
-        self.timers = []
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        view = Adw.ToolbarView(content=self.stack)
-        view.add_top_bar(Adw.HeaderBar())
-        self.toasts = Adw.ToastOverlay(child=view)
+        self.timers, self.after = [], []
+        self.ticks = None        # the ticked rows of the main page, kept between runs
+        style = Gtk.CssProvider()
+        style.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.nav = Adw.NavigationView()
+        self.nav.connect("popped", lambda *_: GLib.idle_add(self.refresh_home))
+        self.toasts = Adw.ToastOverlay(child=self.nav)
         self.set_content(self.toasts)
         self.connect("close-request", self.on_close)
         self.build_run_page()
         self.show_start()
 
     # ── Pages ──
-    def show_page(self, name, child):
-        if old := self.stack.get_child_by_name(name):
-            self.stack.remove(old)
-        self.stack.add_named(child, name)
-        self.stack.set_visible_child_name(name)
+    def page(self, tag, title, groups, button=None):
+        """A page of groups, or one widget, with an optional button that stays in view at the bottom."""
+        content = groups
+        if isinstance(groups, list):
+            content = Adw.PreferencesPage()
+            for g in groups:
+                content.add(g)
+        view = Adw.ToolbarView(content=content)
+        view.add_top_bar(Adw.HeaderBar())
+        if button:
+            view.add_bottom_bar(button)
+        return Adw.NavigationPage(title=title, tag=tag, child=view)
 
-    def show_start(self, *_):
-        state = helper("first-run")
-        if state == "pending":
-            self.show_setup()
+    def show_start(self):
+        if helper("first-run") == "pending":
+            self.show_first_run()
         else:
-            self.show_home(state == "in-progress")
+            self.nav.replace([self.home_page()])
 
-    def show_home(self, unfinished):
-        page = Adw.PreferencesPage()
+    def refresh_home(self):
+        if not self.run and (page := self.nav.get_visible_page()) and page.get_tag() == "home":
+            self.nav.replace([self.home_page()])
+        return False
+
+    def home_page(self):
+        rows = gui_run.menu_rows(output([SYSUP, "--menu-rows"]) or "")
+        if self.ticks is None:
+            self.ticks = {key for key, *_, ticked in rows if ticked}
         info = Adw.PreferencesGroup(title="This PC")
         check = last_check().removeprefix("check ")
         info.add(Adw.ActionRow(title="Updates", subtitle=updates_text()))
         info.add(Adw.ActionRow(title="Last check", subtitle=check[:1].upper() + check[1:] if check else "Never"))
-        jobs = Adw.PreferencesGroup(title="What do you want to do?")
-        listed = JOBS
-        if unfinished:
-            listed = (("--first-run", "Finish the setup", "The first setup stopped before its end", "emblem-system-symbolic"), *JOBS)
-        for arg, title, text, icon in listed:
-            row = Adw.ActionRow(title=title, subtitle=text, activatable=True)
-            row.add_prefix(Gtk.Image(icon_name=icon))
-            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-            row.connect("activated", lambda _r, a=arg, t=title: self.start(a, t))
-            jobs.add(row)
-        page.add(info)
-        page.add(jobs)
-        self.show_page("home", page)
+        todo = Adw.PreferencesGroup(title="What to do")
+        menus = Adw.PreferencesGroup(title="Choices")
+        go = run_button("Run")
+        go.set_sensitive(bool(self.ticks))
+        go.connect("clicked", self.on_run)
+        for key, title, about, is_option, _ in rows:
+            if key == "run":
+                continue
+            if key in SUBMENUS:
+                row = Adw.ActionRow(title=self.setup_title() if key == "setup" else title, subtitle=about,
+                                    use_markup=False, activatable=True)
+                row.add_prefix(Gtk.Image(icon_name=SUBMENUS[key]))
+                row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+                row.connect("activated", lambda _r, k=key: getattr(self, f"show_{k}")())
+                menus.add(row)
+            elif key == "dotfiles":
+                row = Adw.ComboRow(title=title, subtitle=about.partition("\n")[2], use_markup=False,
+                                   model=Gtk.StringList.new(["Off", "Pull", "Push"]))
+                row.set_selected(1 if "pull" in self.ticks else 2 if "push" in self.ticks else 0)
+                row.connect("notify::selected", lambda r, _p: self.tick(
+                    go, {"pull", "push"}, {("", "pull", "push")[r.get_selected()]} - {""}))
+                todo.add(row)
+            else:
+                box = Gtk.CheckButton(active=key in self.ticks, valign=Gtk.Align.CENTER, margin_start=30 if is_option else 0)
+                box.connect("toggled", lambda b, k=key: self.tick(go, {k}, {k} if b.get_active() else set()))
+                row = Adw.ActionRow(title=title, subtitle=about, use_markup=False, activatable_widget=box)
+                row.add_prefix(box)
+                todo.add(row)
+        if not rows:
+            todo.set_description("The menu could not be read.")
+        return self.page("home", "sysup", [info, todo, menus], go)
+
+    def tick(self, button, off, on):
+        self.ticks = self.ticks - off | on
+        button.set_sensitive(bool(self.ticks))
+
+    def on_run(self, _button):
+        self.start(["--menu-run", ",".join(sorted(self.ticks))])
+
+    def setup_title(self):
+        if helper("first-run") == "in-progress":
+            return "Setup (first setup not finished)"
+        n = sum(r[3] == "never run" for r in table(helper("setup"), 5))
+        return f"Setup ({n} to do)" if n else "Setup (done)"
 
     def show_setup(self):
-        page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title="Set up this PC", description="Three choices, then everything is installed.")
-        self.choices = {}
-        for kind, title in (("machines", "Which PC is this?"), ("apps", "Which apps?")):
-            rows = [(line.split("\t") + ["", "", ""])[:4] for line in (helper("choices", kind) or "").splitlines()]
-            if not rows:
-                self.show_page("setup", Adw.StatusPage(title="The setup cannot start", icon_name="dialog-error-symbolic",
-                                                       description=f"The list of {kind} could not be read."))
-                return
-            row = Adw.ComboRow(title=title, model=Gtk.StringList.new([f"{r[0]}: {r[1]}" for r in rows]), use_subtitle=True)
-            row.set_selected(next((i for i, r in enumerate(rows) if r[2]), Gtk.INVALID_LIST_POSITION))
-            self.choices[kind] = (row, rows)
-            group.add(row)
-        self.kde = Adw.SwitchRow(title="Also install KDE Plasma", subtitle="A desktop that looks like Windows 11, chosen when you log in")
-        group.add(self.kde)
-        page.add(group)
-        go = Adw.PreferencesGroup()
-        button = Adw.ButtonRow(title="Set up")
-        button.add_css_class("suggested-action")
-        button.connect("activated", self.on_setup)
-        go.add(button)
-        page.add(go)
-        self.show_page("setup", page)
-
-    def on_setup(self, _row):
-        picked = {}
-        for kind, (row, rows) in self.choices.items():
-            if row.get_selected() == Gtk.INVALID_LIST_POSITION:
-                self.toast(f"Choose first: {row.get_title()}")
-                return
-            picked[kind] = rows[row.get_selected()][0]
-        host = next((r[0] for r in self.choices["machines"][1] if r[3] == "host"), None)
-        if host in (None, picked["machines"]):
-            self.save_setup(picked)
+        if helper("first-run") == "in-progress":
+            self.start(["--first-run"])
             return
-        self.ask(f"This PC's name matches {host}", f"The drivers of {picked['machines']} may stop it from starting.",
-                 [("n", "Go back"), ("y", "Use it anyway")], "n",
-                 lambda answer: answer == "y" and self.save_setup(picked), danger="y")
+        rows = [(group, key, title, f"{about} ({state})" + (" Opens a terminal." if key in IN_TERMINAL else ""), state == "never run")
+                for key, group, title, state, about in table(helper("setup"), 5)]
+        steps = Checklist(rows)
+        go = run_button("Run")
 
-    def save_setup(self, picked):
-        desktops = ["niri", "kde"] if self.kde.get_active() else ["niri"]
-        for args in (("choose", picked["machines"]), ("choose-apps", picked["apps"]), ("choose-desktops", *desktops)):
-            if helper(*args) is None:
-                self.toast("The choices could not be saved")
-                return
-        self.start("--first-run", "Set up this PC")
+        def on_go(_b):
+            if picked := steps.picked():
+                self.start_steps(picked)
+            else:
+                self.toast("Tick a step first")
+        go.connect("clicked", on_go)
+        self.nav.push(self.page("setup", "Setup", steps.groups, go))
+
+    def start_steps(self, ids):
+        terminal = [i for i in ids if i in IN_TERMINAL]
+        here = [i for i in ids if i not in IN_TERMINAL]
+        self.after = ["kitty", "--hold", str(SYSUP), "--actions", ",".join(terminal)] if terminal else []
+        if here:
+            self.start(["--actions", ",".join(here)])
+        else:
+            self.open_after()
+
+    def open_after(self):
+        argv, self.after = self.after, []
+        if not argv:
+            return
+        try:
+            subprocess.Popen(argv, start_new_session=True)
+        except OSError as e:
+            self.toast(f"The terminal could not be opened: {e}")
+
+    def show_repos(self):
+        self.nav.push(self.page("repos", "Repos", Adw.Spinner()))
+        threading.Thread(target=lambda: GLib.idle_add(self.fill_repos, helper("repos")), daemon=True).start()   # asks GitHub
+
+    def fill_repos(self, text):
+        page = self.nav.get_visible_page()
+        if not page or page.get_tag() != "repos":
+            return False
+        rows = table(text, 6)
+        known = [r for r in rows if r[0]]
+        repos = Checklist([(group, key, name, " ".join(filter(None, (about, state and "(cloned)"))), mark == "x")
+                           for key, group, mark, state, name, about in known])
+        for _key, group, _mark, _state, name, _about in (r for r in rows if not r[0]):   # GitHub gave no list
+            repos.groups.append(Adw.PreferencesGroup(title=GLib.markup_escape_text(group), description=GLib.markup_escape_text(name)))
+        if text is None:
+            repos.groups.append(Adw.PreferencesGroup(title="The repositories could not be read"))
+        go = run_button("Save and clone")
+        go.set_sensitive(bool(known))
+
+        def on_go(_b):
+            chosen = repos.picked() + [r[0] for r in known if r[2] == "k"]   # cloned and chosen before: they stay chosen
+            if helper("select-repos", *chosen, "--seen", *(r[0] for r in known)) is None:
+                self.toast("The choice could not be saved")
+            else:
+                self.start(["--actions", "repos"])
+        go.connect("clicked", on_go)
+        view = self.page("repos", "Repos", repos.groups, go).get_child()
+        page.get_child().set_content(None)
+        page.set_child(view)
+        return False
+
+    def choice_row(self, kind, title):
+        """A list of `sysup.py choices KIND`; row.names = its IDs, row.host = the machine this PC's name matches."""
+        rows = table(helper("choices", kind), 4)
+        row = Adw.ComboRow(title=title, model=Gtk.StringList.new([f"{r[0]}: {r[1]}" for r in rows]), use_subtitle=True)
+        row.names = [r[0] for r in rows]
+        row.host = next((r[0] for r in rows if r[3] == "host"), None)
+        row.set_selected(next((i for i, r in enumerate(rows) if r[2]), Gtk.INVALID_LIST_POSITION))
+        return row
+
+    def check_machine(self, row, name, done):
+        """done(True) when `name` fits this PC or the person insists."""
+        if row.host in (None, name):
+            done(True)
+            return
+        self.ask(f"This PC's name matches {row.host}", f"The kernels and drivers of {name} may stop it from starting.",
+                 [("n", "Go back"), ("y", "Use it anyway")], "n", lambda a: done(a == "y"), danger="y")
+
+    def save(self, *args):
+        if (out := helper(*args)) is None:
+            self.toast("The choice could not be saved")
+        return out is not None
+
+    def show_profile(self):
+        lists = Adw.PreferencesGroup(title="Software lists", description="A change takes effect with the next Upgrade + install.")
+        for kind, title, command in (("machines", "Machine", "choose"), ("apps", "Apps", "choose-apps")):
+            row = self.choice_row(kind, title)
+            row.saved = row.get_selected()
+            row.connect("notify::selected", self.on_choice, kind, command)
+            lists.add(row)
+        switches = {}
+        for name, about, current, _ in table(helper("choices", "desktops"), 4):
+            switches[name] = Adw.SwitchRow(title=name, subtitle=about, active=current == "*", sensitive=name != "niri")
+            switches[name].connect("notify::active", lambda *_: self.save(
+                "choose-desktops", *(n for n, s in switches.items() if s.get_active())))
+            lists.add(switches[name])
+        online = Adw.PreferencesGroup(title="GitHub + reports", description=(
+            "Report address: use the same one on every PC. Type new for a private random address, off for no reports, "
+            "or default for the shared address, which anyone can read."))
+        for title, now, command in (
+                ("GitHub account", helper("account"), lambda t: helper("account", t)),
+                ("Report address", helper("report-url") or "off", lambda t: output([SYSUP, "--report-url", t]))):
+            row = Adw.EntryRow(title=title, text=now or "", show_apply_button=True)
+            row.connect("apply", lambda r, c=command, t=title: self.toast(
+                f"{t} saved" if c(r.get_text().strip()) is not None else f"{t}: not a valid value, nothing was saved"))
+            online.add(row)
+        finger = Adw.PreferencesGroup(title="Fingerprint")
+        for title, action in (("Enroll fingerprint", "fingerprint"), ("Reset fingerprint", "fingerprint-reset"),
+                              ("Delete fingerprint", "fingerprint-delete")):
+            row = Adw.ButtonRow(title=title)
+            row.connect("activated", lambda _r, a=action: self.start(["--actions", a]))
+            finger.add(row)
+        self.nav.push(self.page("profile", "Profile", [lists, online, finger]))
+
+    def on_choice(self, row, _param, kind, command):
+        now = row.get_selected()
+        if now == row.saved:
+            return
+
+        def done(sure):
+            if sure and self.save(command, row.names[now]):
+                row.saved = now
+            else:
+                row.set_selected(row.saved)
+        if kind == "machines":
+            self.check_machine(row, row.names[now], done)
+        else:
+            done(True)
+
+    def show_first_run(self):
+        group = Adw.PreferencesGroup(title="Set up this PC", description="Three choices, then everything is installed.")
+        machine, apps = self.choice_row("machines", "Which PC is this?"), self.choice_row("apps", "Which apps?")
+        kde = Adw.SwitchRow(title="Also install KDE Plasma", subtitle="A desktop that looks like Windows 11, chosen when you log in")
+        for row in (machine, apps, kde):
+            group.add(row)
+        go = run_button("Set up")
+
+        def on_go(_b):
+            for row in (machine, apps):
+                if row.get_selected() == Gtk.INVALID_LIST_POSITION:
+                    self.toast(f"Choose first: {row.get_title()}")
+                    return
+            name = machine.names[machine.get_selected()]
+            self.check_machine(machine, name, lambda sure: sure and self.save("choose", name)
+                               and self.save("choose-apps", apps.names[apps.get_selected()])
+                               and self.save("choose-desktops", "niri", *(["kde"] if kde.get_active() else []))
+                               and self.start(["--first-run"]))
+        go.connect("clicked", on_go)
+        self.nav.replace([self.page("first-run", "sysup", [group], go)])
 
     def build_run_page(self):
-        self.run_title = Gtk.Label(css_classes=["title-1"], wrap=True)
-        self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-4"])
         self.bar = Gtk.ProgressBar()
         self.log = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         scroller = Gtk.ScrolledWindow(child=self.log, vexpand=True, min_content_height=200)
@@ -156,10 +351,12 @@ class Window(Adw.ApplicationWindow):
         details.connect("notify::expanded", lambda e, _p: e.set_vexpand(e.get_expanded()))
         self.stop_button = Gtk.Button(label="Stop", halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.stop_button.connect("clicked", self.on_stop)
-        self.run_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=36, margin_bottom=18,
-                                margin_start=24, margin_end=24)
-        for w in (self.run_title, self.status, self.bar, self.stop_button, details):
-            self.run_page.append(w)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=36, margin_bottom=18,
+                      margin_start=24, margin_end=24)
+        for w in (self.status, self.bar, self.stop_button, details):
+            box.append(w)
+        self.run_page = self.page("run", "Working", box)
+        self.run_page.set_can_pop(False)
 
     def show_result(self, code, results):
         failed, warnings = results or ([], [])
@@ -167,8 +364,6 @@ class Window(Adw.ApplicationWindow):
             failed = []
         elif results is None or (code and not failed):
             failed = [self.run.error or "It ended before it was finished.", *failed]
-        page = Adw.PreferencesPage()
-        head = Adw.PreferencesGroup()
         if self.stopped:
             title, icon = "Stopped", "process-stop-symbolic"
         elif failed:
@@ -177,43 +372,40 @@ class Window(Adw.ApplicationWindow):
             title, icon = "Finished, with notes", "dialog-warning-symbolic"
         else:
             title, icon = "Finished, everything is fine", "emblem-ok-symbolic"
+        head = Adw.PreferencesGroup()
         head.add(Adw.StatusPage(title=title, icon_name=icon, css_classes=["compact"]))
-        page.add(head)
+        groups = [head]
         for heading, texts in (("Did not work", failed), ("Good to know", warnings)):
-            texts = list(dict.fromkeys(texts))
             if texts:
-                group = Adw.PreferencesGroup(title=heading)
-                for text in texts:
-                    group.add(Adw.ActionRow(title=text, use_markup=False, title_selectable=True))
-                page.add(group)
+                groups.append(Adw.PreferencesGroup(title=heading))
+                for text in dict.fromkeys(texts):
+                    groups[-1].add(Adw.ActionRow(title=text, use_markup=False, title_selectable=True))
         end = Adw.PreferencesGroup()
         log = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "dots/sysup.log"
-        for title, action in (("Show the full log", lambda _r: Gtk.FileLauncher(file=Gio.File.new_for_path(str(log))).launch(self, None, None)),
-                              ("Back", self.show_start)):
-            row = Adw.ButtonRow(title=title)
-            row.connect("activated", action)
-            end.add(row)
-        page.add(end)
-        self.show_page("result", page)
+        row = Adw.ButtonRow(title="Show the full log")
+        row.connect("activated", lambda _r: Gtk.FileLauncher(file=Gio.File.new_for_path(str(log))).launch(self, None, None))
+        end.add(row)
+        # The first setup can have stopped before it began: then its page comes back, not the menu.
+        self.show_start()
+        self.nav.push(self.page("result", "Result", [*groups, end]))
 
     # ── A run ──
-    def start(self, arg, title):
+    def start(self, args):
         if self.run:
             return
         try:
-            self.run = gui_run.Run([str(SYSUP), arg])
+            self.run = gui_run.Run([str(SYSUP), *args])
         except OSError as e:
             self.toast(f"sysup could not start: {e}")
             return
         self.stopped = False
-        self.run_title.set_label(title)
         self.status.set_label("Starting…")
         self.log.get_buffer().set_text("")
         self.stop_button.set_sensitive(True)
-        self.show_page("run", self.run_page)
+        self.nav.replace([self.run_page])
         # No standby or logout in the middle of an update, where the desktop supports it.
         self.cookie = self.get_application().inhibit(
-            self, Gtk.ApplicationInhibitFlags.SUSPEND | Gtk.ApplicationInhibitFlags.LOGOUT, title)
+            self, Gtk.ApplicationInhibitFlags.SUSPEND | Gtk.ApplicationInhibitFlags.LOGOUT, "sysup is working")
         self.watch = GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, self.run.fd, GLib.IOCondition.IN, self.on_output)
         GLib.timeout_add(200, self.on_tick)
 
@@ -233,6 +425,9 @@ class Window(Adw.ApplicationWindow):
             self.get_application().uninhibit(self.cookie)
         self.show_result(*self.run.close())
         self.run = None
+        if self.stopped:
+            self.after = []
+        self.open_after()
         return False
 
     def handle(self, events):
@@ -241,13 +436,13 @@ class Window(Adw.ApplicationWindow):
                 self.add_log(value)
             elif kind == "status":
                 self.status.set_label(value)
-            elif kind == "ask":
-                # The lines it is about go through sysup's log first and can arrive just after it.
-                self.timers.append(GLib.timeout_add(300, self.on_question, value))
             elif kind == "password":
                 self.on_password(value)
             elif kind == "withdraw":
                 self.close_dialog()
+            else:
+                # The lines it is about go through sysup's log first and can arrive just after it.
+                self.timers.append(GLib.timeout_add(300, self.on_question, kind, value))
 
     def add_log(self, line):
         buf = self.log.get_buffer()
@@ -257,9 +452,8 @@ class Window(Adw.ApplicationWindow):
         self.log.scroll_mark_onscreen(self.log_end)
 
     def on_stop(self, _button):
-        self.ask(
-            "Stop now?", "Stopping in the middle of an update can leave it half done.",
-            [("n", "Keep going"), ("y", "Stop")], "n", self.stop_answer, danger="y", over=True)
+        self.ask("Stop now?", "Stopping in the middle of an update can leave it half done.",
+                 [("n", "Keep going"), ("y", "Stop")], "n", self.stop_answer, danger="y", over=True)
 
     def stop_answer(self, answer):
         if answer == "y" and self.run:
@@ -275,13 +469,41 @@ class Window(Adw.ApplicationWindow):
         return bool(self.run)
 
     # ── Questions ──
-    def on_question(self, text):
+    def on_question(self, kind, value):
         self.timers.clear()
         if not self.run or self.run.proc.poll() is not None:
             return False
-        question, options, closed = gui_run.parse_question(text)
-        self.ask(question, "\n".join(self.run.context), options, closed, self.run.answer, secs=ANSWER_SECS)
+        if kind == "ask":
+            question, options, closed = gui_run.parse_question(value)
+            self.ask(question, "\n".join(self.run.context), options, closed, self.run.answer, secs=ANSWER_SECS)
+        elif kind == "text":
+            prompt, _, default = value.partition("\t")
+            entry = Adw.EntryRow(title=prompt, text=default, activates_default=True)
+            self.entry_dialog(prompt, "", entry, "OK", "Skip", ANSWER_SECS,
+                              lambda text: self.run.answer(text or ""))
+        else:
+            self.pick(Path(value))
         return False
+
+    def pick(self, path):
+        button, rows = gui_run.pick_rows(path)
+        items = Checklist([(group, key, label, "", mark) for group, key, label, mark in rows])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_end=12)
+        for g in items.groups:
+            box.append(g)
+        dialog = Adw.AlertDialog(heading="Choose", prefer_wide_layout=True, close_response="@closed", extra_child=Gtk.ScrolledWindow(
+            child=box, propagate_natural_height=True, max_content_height=420, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        dialog.add_response("@closed", "Cancel")
+        dialog.add_response("ok", button)
+        dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+
+        def on_response(_d, response):
+            self.dialog = None
+            if response == "ok":
+                path.write_text("".join(f"{k}\n" for k in items.picked()))
+            if response != "@gone":
+                self.run.answer("ok" if response == "ok" else "cancel")
+        self.present_dialog(dialog, on_response, ANSWER_SECS)
 
     def ask(self, title, body, options, closed, done, danger=None, secs=0, over=False):
         """A dialog with one button per option; done(answer) gets `closed` when it is dismissed."""
@@ -305,28 +527,30 @@ class Window(Adw.ApplicationWindow):
             done("timeout" if response == "@timeout" else options[int(response)][0] if response.isdigit() else closed)
         self.present_dialog(dialog, on_response, secs, over)
 
-    def on_password(self, retry):
-        entry = Adw.PasswordEntryRow(title="Password", activates_default=True)
+    def entry_dialog(self, title, body, entry, ok, cancel, secs, done):
+        """done(text), or done(None) when it is dismissed."""
         box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         box.append(entry)
-        dialog = Adw.AlertDialog(
-            heading="That password was not right" if retry else "Your password",
-            body="Type the password you log in with. It is needed to change the system, and it is not saved.",
-            extra_child=box, close_response="@closed", default_response="ok")
-        dialog.add_response("@closed", "Cancel")
-        dialog.add_response("ok", "Continue")
+        dialog = Adw.AlertDialog(heading=title, body=body, extra_child=box, close_response="@closed", default_response="ok")
+        dialog.add_response("@closed", cancel)
+        dialog.add_response("ok", ok)
         dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
 
         def on_response(_d, response):
             self.dialog = None
             text = entry.get_text()
             entry.set_text("")
-            if response == "ok":
-                self.run.password(text)
-            elif response != "@gone":
-                self.stop_answer("y")
-        self.present_dialog(dialog, on_response, PASSWORD_SECS)
+            if response != "@gone":
+                done(text if response == "ok" else None)
+        self.present_dialog(dialog, on_response, secs)
         entry.grab_focus()
+
+    def on_password(self, retry):
+        self.entry_dialog(
+            "That password was not accepted" if retry else "Your password",
+            "Type the password you log in with. It is needed to change the system, and it is not saved.",
+            Adw.PasswordEntryRow(title="Password", activates_default=True), "Continue", "Cancel", PASSWORD_SECS,
+            lambda text: self.stop_answer("y") if text is None else self.run.password(text))
 
     def present_dialog(self, dialog, on_response, secs, over=False):
         answered = []   # closing a dialog can say "response" again: only the first one counts
