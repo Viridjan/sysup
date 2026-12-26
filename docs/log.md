@@ -579,3 +579,7 @@ ai-tools: `[claude] skills`, Cloudflare's security-audit on the desktop and Surf
 ## [2026-12-26] ingest | Spec Kit (user)
 
 ai-tools: `specify-cli` on the desktop and Surface lists.
+
+## [2026-12-26] ingest | Sherlock (user)
+
+apps: `sherlock-project` on the desktop and Surface lists.

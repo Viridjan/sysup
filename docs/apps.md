@@ -123,3 +123,9 @@ own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`,
 - **No "Made for you" on Home** (Discover Weekly and the mixes): Settings → Spotify Soloist → Spotify access → Authorize. It is a separate
   approval in the browser and times out quickly.
 - Logs: `~/.local/state/spotifast/spotifast.log`, and `soloist-output.log` under `soloist/accounts/`.
+
+## Sherlock
+
+`sherlock NAME` lists the sites that have an account with that name (2026-12-26, user): `sherlock-project` (`[uv]`, from PyPI), app sets
+`viridjan` and `viridjan_light`. The AUR's `sherlock-launcher-*` is another program. Every run asks hundreds of sites about the name from this PC's address.
+New version: `uv tool upgrade sherlock-project`.

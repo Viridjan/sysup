@@ -169,6 +169,7 @@ skills = ["cloudflare/security-audit-skill skills/security-audit"]  # /security-
 install = [
     "graphifyy",  # /graphify knowledge-graph skill
     "lightrag-hku[api] --with ollama",  # graph + vector RAG over docs, lightrag.service (server crashes without ollama)
+    "sherlock-project",  # sherlock NAME: which sites have an account with that name (2026-12-26, user)
     "specify-cli",  # specify: GitHub Spec Kit, /speckit-* skills per project (2026-12-26, user)
     "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for supersystem's /supernote skill
 ]
