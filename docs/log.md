@@ -575,3 +575,7 @@ ai-tools: Claude plugin on the desktop and Surface lists, used by llm-wiki and s
 ## [2026-12-26] ingest | Security audit skill (user)
 
 ai-tools: `[claude] skills`, Cloudflare's security-audit on the desktop and Surface lists.
+
+## [2026-12-26] ingest | Spec Kit (user)
+
+ai-tools: `specify-cli` on the desktop and Surface lists.
