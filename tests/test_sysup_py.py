@@ -1053,3 +1053,30 @@ class RepoMenuTests(Tmp):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LeftoverTests(unittest.TestCase):
+    def test_only_removed_and_absent_apps(self):
+        with tempfile.TemporaryDirectory() as t:
+            home = Path(t)
+            for d in (".config/Proton Mail", ".config/fish", ".config/tool", ".config/unknown", ".config/moved",
+                      ".thunderbird", ".var/app/org.gone.App", ".var/app/org.here.App", ".local/bin"):
+                (home / d).mkdir(parents=True)
+            (home / ".local/bin/tool").touch()
+            (home / ".cache").mkdir()
+            (home / ".cache/thunderbird").symlink_to(home / ".config")
+            log = home / "pacman.log"
+            log.write_text("".join(f"[2026-12-0{i}T10:00:00+0100] [ALPM] removed {n} (1-1)\n" for i, n in
+                                   enumerate(("proton-mail-bin", "fish", "tool", "thunderbird", "moved"), 1)))
+            have = {"pacman": ["fish", "moved-git"], "flatpak": ["org.here.App"]}
+            with patch.object(S, "_run", lambda *c: have[c[0]]), patch.object(S.shutil, "which", return_value="x"):
+                rows = [r.split("\t") for r in S.leftovers(home, log)]
+            self.assertEqual([(str(Path(p).relative_to(home)), why) for p, _, why in rows], [
+                (".config/Proton Mail", "proton-mail-bin, removed 2026-12-01"),
+                (".thunderbird", "thunderbird, removed 2026-12-04"),
+                (".var/app/org.gone.App", "Flatpak, not installed")])
+
+    def test_failing_package_list_offers_nothing(self):
+        with patch.object(S, "_run", side_effect=subprocess.CalledProcessError(1, "flatpak")):
+            with self.assertRaises(subprocess.SubprocessError):
+                S.leftovers(Path("/nonexistent"))

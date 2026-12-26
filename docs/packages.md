@@ -149,6 +149,11 @@ remove (the app review had marked cmake), which `review-pending` then skips.
   2026-11-14. `clean_caches` (menu row "Cleanup space", 2026-12-22, user; incl. `check_flatpak_orphans` and `_docker_prune`:
   `docker image prune -f`, dangling images only, never `-a`, which would delete named images no container runs now, like
   the Windows VM's) runs only with `--clean`, which no longer wipes the paru/yay caches (2026-12-14: one cleaning option).
+  **Folders of uninstalled apps** (2026-12-26, user: "ask every time the script wants to delete a folder"): `_ask_leftovers`
+  asks about each one, only `y` deletes, and without a terminal it is skipped. `sysup.py leftovers` finds them: names marked
+  `removed` in `/var/log/pacman.log` that are not in `pacman -Qq`, not a flatpak and not a command in `PATH`, matched to folders in
+  `~/.config`, `~/.local/share`, `~/.local/state`, `~/.cache` and `~/.*`; plus `~/.var/app` folders whose flatpak is not
+  installed. Links are never offered. It matches by name, so Firefox's `mozilla` is missed.
   Failed cleanup commands record `cache-cleanup` as failed and suppress the
   success message. Independent work can continue; the final recap returns
   nonzero. Both paccache operations are attempted even if the first fails.

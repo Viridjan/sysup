@@ -499,3 +499,7 @@ packages: off every app set.
 ## [2026-12-26] ingest | duf and profile-sync-daemon dropped (user)
 
 packages: duf off every app set, profile-sync-daemon and its `psd` unit off `system.toml`.
+
+## [2026-12-26] ingest | Folders of uninstalled apps in "Cleanup space" (user)
+
+packages, sysup, stow: `_ask_leftovers` asks about each folder; how it knows what was removed.

@@ -18,7 +18,7 @@ Activities have a tick box: **System check**, **Upgrade + install** (the only on
 **Dotfiles**, which Enter switches between off, **pull** (latest repo from GitHub, linked and applied) and **push** (saves
 this PC's settings into the repo, sends them as a report, then shows the changes, commits and pushes; asks before each
 step; runs before everything else). Options sit below their activity: **App sources** (AUR apps and flatpaks that a safer source has too), **Deep check** (Lynis and files
-no package owns), **Cleanup space** (old package downloads, AUR clones of uninstalled apps, unused Flatpak runtimes, dangling Docker images), **Rebuild packages** (ticked at the start), **Clean launchers** (ticked at the start). Every row is
+no package owns), **Cleanup space** (old package downloads, AUR clones of uninstalled apps, unused Flatpak runtimes, dangling Docker images; asks about each folder an uninstalled app left in your home), **Rebuild packages** (ticked at the start), **Clean launchers** (ticked at the start). Every row is
 on its own (2026-12-24, user): ticking or unticking one never changes another, and an option whose activity isn't ticked runs by itself. Running options together with
 their activity is still the better choice. Enter or Space ticks or unticks (Space never opens a screen or runs), a ticks everything (again: unticks), and Up on the first row jumps to the last; the **Run** row at the top, or r, starts the ticked ones one after the other, and one Report section closes them all (their online reports are sent after the last one). The first one
 checks GitHub for a newer sysup again (at most once a minute), as the menu did when it opened. Entries ending in `>` open another screen.

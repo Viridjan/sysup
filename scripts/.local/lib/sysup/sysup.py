@@ -13,6 +13,7 @@ Commands:
   review-pending                      apps marked to remove that are still installed (one line)
   review-list                         this machine's own apps to remove and to keep (not the shared keep list)
   unlisted PLANDIR                    source<TAB>name of explicit installs in no list
+  leftovers                           home folders of uninstalled apps: path<TAB>MB<TAB>what was removed
   news SINCE                          Arch news RSS on stdin: epoch<TAB>title<TAB>link of posts after SINCE
   stale-libs                          services and apps still running replaced libraries (all of them as root)
   report-name NAME                    name shown in this machine's reports ("" = anonymous)
@@ -101,7 +102,7 @@ ACTIONS = {
     "lostfiles": ("health", "report files owned by no package", "About a minute, report only."),
     "lynis": ("health", "run a Lynis security audit", "A few minutes, report only."),
     "app-sources": ("health", "look for safer app sources", "Finds AUR apps and flatpaks that have a safer source, and opens a table to choose each version."),
-    "cleanup": ("packages", "clean up space", "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images."),
+    "cleanup": ("packages", "clean up space", "Deletes old package downloads, unused Flatpak runtimes and unnamed Docker images; asks about each folder an uninstalled app left in your home."),
     "dotfiles-save": ("dotfiles", "save dotfiles", "Saves this PC's settings into the repo and reports the changes online."),
     "dotfiles-upload": ("dotfiles", "upload dotfiles to GitHub", "Commits and pushes the repo, asking before each step."),
     "stow-symlinks": ("dotfiles", "refresh configuration links", "Links the config files again."),
@@ -870,6 +871,48 @@ def report(plan: Path, days: int, now: float | None = None, installed=None, seen
     return lines
 
 
+def _app_key(name: str) -> str:
+    """Folder and package names compared: proton-mail-bin = "Proton Mail"."""
+    return re.sub(r"[-_ ]", "", re.sub(r"-(bin|git|appimage)$", "", name.lower().lstrip(".")))
+
+
+def leftovers(home: Path, log: Path = Path("/var/log/pacman.log")) -> list:
+    """TSV rows (path, MB, what was removed): home folders named after a package pacman's log says was
+    removed, and data of flatpaks not installed. Only reports.
+    shortcut: matches by name, so firefox's "mozilla" is missed; add an alias table if that matters."""
+    found = {}
+    installed = set(_run("pacman", "-Qq"))   # a failing command raises: never "nothing is installed"
+    flatpaks = set(_run("flatpak", "list", "--columns=application")) if shutil.which("flatpak") else None
+    here = {_app_key(n) for n in installed}
+    for app in flatpaks or ():
+        here |= {_app_key(app), _app_key(app.rsplit(".", 1)[-1])}
+    # Still runs without its package (cargo, npm, own build).
+    for d in [*os.environ.get("PATH", "").split(":"), home / ".local/bin", home / ".cargo/bin"]:
+        if d and os.path.isdir(d):
+            here |= {_app_key(n) for n in os.listdir(d)}
+    gone = {}
+    for day, name in re.findall(r"^\[(\d{4}-\d\d-\d\d)[^]]*\] \[ALPM\] removed (\S+) ",
+                                log.read_text(errors="replace"), re.M):
+        gone[_app_key(name)] = f"{name}, removed {day}"
+    for base in (".config", ".local/share", ".local/state", ".cache", "."):
+        for p in sorted((home / base).glob(".*" if base == "." else "*")):
+            key = _app_key(p.name)
+            if len(key) > 2 and key in gone and key not in here:
+                found[p] = gone[key]
+    if flatpaks is not None:
+        for p in sorted((home / ".var/app").glob("*.*")):
+            if p.name not in flatpaks:
+                found[p] = "Flatpak, not installed"
+    rows = []
+    for p, why in found.items():
+        # Links go to the dotfiles repo; a name with control characters would break the row.
+        if p.is_symlink() or not p.is_dir() or not str(p).isprintable():
+            continue
+        du = subprocess.run(["du", "-sm", "--", str(p)], capture_output=True, text=True).stdout.split()
+        rows.append(f"{p}\t{du[0] if du else '?'}\t{why}")
+    return rows
+
+
 def install_days(log: Path = Path("/var/log/pacman.log")) -> dict:
     """{package: "YYYY-MM-DD" of its latest install} (upgrades don't count)."""
     try:
@@ -1271,6 +1314,12 @@ def main(argv) -> int:
         return 0
     if cmd == "stale-libs" and not args:
         print("\n".join(stale_libs(Path(os.environ.get("SYSUP_PROC", "/proc")))))   # override: tests
+        return 0
+    if cmd == "leftovers" and not args:
+        try:
+            print("\n".join(leftovers(Path.home())))
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ConfigError(f"leftover folders not checked: {e}") from None
         return 0
     # Every command: one that writes first (feature, first-run) would create the new
     # file and strand the old config for good.

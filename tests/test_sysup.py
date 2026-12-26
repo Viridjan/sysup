@@ -743,6 +743,27 @@ print_recap
         self.assertFalse((skills / ".trash").exists())
         self.assertTrue((skills / "kept").is_dir())
 
+    def test_leftover_folders_go_only_on_yes(self):
+        rows = []
+        for n in ("yes", "no", "enter", "late"):
+            (self.home / ".config" / n).mkdir(parents=True)
+            rows.append(f"{self.home}/.config/{n}\t1\t{n}, removed 2026-12-01")
+        (self.home / "target").mkdir()
+        (self.home / ".config/link").symlink_to(self.home / "target")
+        rows += [f"{self.home}/.config/link\t1\tx", "/etc\t1\tx", f"{self.home}/\t1\tx"]
+        (self.root / "rows").write_text("\n".join(rows) + "\n")
+        body = f"""_py() {{ cat "{self.root}/rows"; }}
+_ask() {{ echo "ASK $1"; FIX_REPLY=""; case $1 in *config/yes*) FIX_REPLY=y ;; *config/no*) FIX_REPLY=n ;; *late*) _ASK_GONE=true ;; esac; }}
+"""
+        r = self.shell(body + "_ask_leftovers")   # no terminal: never asks
+        self.assertNotIn("ASK", r.stdout)
+        self.assertTrue((self.home / ".config/yes").is_dir())
+        r = self.shell(body + "_can_ask() { :; }; _ask_leftovers")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count("ASK"), 4, r.stdout)
+        self.assertEqual({p.name for p in (self.home / ".config").iterdir()}, {"no", "enter", "late", "link"})
+        self.assertTrue((self.home / "target").is_dir())
+
     def test_lock_precedes_log_rotation_and_releases(self):
         state = self.home / ".state/dots"
         state.mkdir(parents=True)

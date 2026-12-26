@@ -4801,6 +4801,7 @@ clean_caches() {
         || { _cache_ok=false; warn "could not remove Claude skills trash"; }
     check_flatpak_orphans
     _docker_prune || _cache_ok=false
+    _ask_leftovers || _cache_ok=false
     if $_cache_ok; then
         _record "cache-cleanup" ok
         ok "space cleaned up (AUR sources of installed packages kept)"
@@ -4809,6 +4810,32 @@ clean_caches() {
     fi
     # Failure is retained for the final recap, while independent work continues.
     return 0
+}
+
+# Home folders of uninstalled apps (2026-12-26, user): one question per folder, always; only y deletes.
+# /home has no snapshots, so nothing here runs without a terminal.
+_ask_leftovers() {
+    _can_ask || { _ok_list "skipped" "folders of uninstalled apps (asked only in a terminal)"; return 0; }
+    local out found=() row p mb why hint rc=0
+    info "Looking for folders of uninstalled apps..."
+    out=$(_py leftovers) || { warn "could not look for folders of uninstalled apps"; return 1; }
+    [[ -n "$out" ]] || { ok "no folders of uninstalled apps"; return 0; }
+    mapfile -t found <<< "$out"
+    for row in "${found[@]}"; do
+        IFS=$'\t' read -r p mb why <<< "$row"
+        [[ "$p" == "$HOME"/?* && -d "$p" && ! -L "$p" ]] || continue
+        hint="may hold settings, documents, saves, mail or logins; cannot be undone"
+        [[ "$p" != "$HOME"/.cache/* ]] || hint="cache"
+        _ask "Delete ${p/#"$HOME"/\~} ($mb MB; $why; $hint)? [y/N]"
+        ! $_ASK_GONE || break
+        [[ "$FIX_REPLY" == y || "$FIX_REPLY" == yes ]] || continue
+        if rm -rf --one-file-system -- "$p"; then
+            ok "deleted: ${p/#"$HOME"/\~}"
+        else
+            warn "could not delete ${p/#"$HOME"/\~}"; rc=1
+        fi
+    done
+    return $rc
 }
 
 # Dangling Docker images (2026-12-22, user, "Cleanup space"): the unnamed layers an image update leaves

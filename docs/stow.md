@@ -133,7 +133,7 @@ sysup --actions pacnew-merge
 # Always before install/links/import; `--adopt` with --update or --actions does it first
 sysup --actions dotfiles-save
 
-# Cleanup space, only on request (user): old package downloads, stale AUR clones, unused flatpak runtimes, dangling Docker images
+# Cleanup space, only on request (user): old package downloads, stale AUR clones, unused flatpak runtimes, dangling Docker images, folders of uninstalled apps (asks for each)
 sysup --update --clean
 
 # Skip phases of --yes (space-separated; no effect on other runs). Only these five names are phases; mirrors/keyrings are
