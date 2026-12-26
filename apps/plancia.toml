@@ -145,6 +145,7 @@ keep = [
 # Default apps (_mime_defaults): "video/*" = every video type the app declares.
 [mime]
 "vlc.desktop" = ["video/*"]
+"brave-origin.desktop" = ["text/html"]  # 2026-12-26, user
 
 [groups]
 # Docker without sudo, where docker is installed (2026-12-18: was in the machine profiles, with libvirt,
