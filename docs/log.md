@@ -471,3 +471,11 @@ reports, setup, TODO: `system.toml` `[report] ntfy` is set again; no PC needs it
 ## [2026-12-25] ingest | Remote Control by itself in three projects (user)
 
 claude-code: the fish `claude` function adds the flag in supersystem, sysup and llm-wiki.
+
+## [2026-12-25] ingest | Remote Control state in the statusline (user)
+
+ai-tools, claude-code: `[RC: on]`/`[RC: off]` next to the directory, in every project.
+
+## [2026-12-26] ingest | Claude settings cleanup, Moli (user)
+
+ai-tools: auto mode by default, understand-anything and pixel-art-studio off, `moli-bin` in every app set.

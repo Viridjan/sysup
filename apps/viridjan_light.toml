@@ -45,6 +45,7 @@ install = [
     "git-filter-repo",
     "godot",
     "rust",
+    "moli-bin",  # headless browser in Rust, CDP + WebDriver (AUR reviewed 2026-12-26, user)
 
     # CLI tools
     "duf",

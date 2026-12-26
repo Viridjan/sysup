@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prints the working directory and session topic as statusline tags.
+# Prints the working directory, Remote Control state and session topic as statusline tags.
 # The latest nonempty manual title wins over any automatic title.
 INPUT=$(cat)
 TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null)
@@ -31,5 +31,14 @@ case "$DIR" in
     "$HOME"/*) DIR="~${DIR#"$HOME"}" ;;
 esac
 [[ -n "$DIR" ]] && printf ' \033[38;5;146m[DIR: %s]\033[0m' "$DIR"
+# The statusline JSON has no Remote Control field: a connected session has a
+# bridgeSessionId in Claude Code's own record of running sessions.
+SESSION=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
+if [[ -n "$SESSION" ]] && cat "$HOME"/.claude/sessions/*.json 2>/dev/null |
+    jq -ne --arg id "$SESSION" 'any(inputs; .sessionId == $id and (.bridgeSessionId // "") != "")' >/dev/null 2>&1; then
+    printf ' \033[38;5;114m[RC: on]\033[0m'
+else
+    printf ' \033[38;5;245m[RC: off]\033[0m'
+fi
 [[ -n "$TOPIC" ]] && printf ' \033[38;5;180m[TOPIC: %s]\033[0m' "$TOPIC"
 exit 0

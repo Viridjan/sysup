@@ -53,6 +53,20 @@ class TopicStatuslineTests(unittest.TestCase):
         self.assertNotIn("[DIR: ~", output)
         self.assertNotIn("[TOPIC:", output)
 
+    def test_remote_control_state(self):
+        with tempfile.TemporaryDirectory(prefix="topic-statusline-test-") as tmp:
+            sessions = Path(tmp) / ".claude/sessions"
+            sessions.mkdir(parents=True)
+            for pid, record in enumerate([{"sessionId": "a", "bridgeSessionId": "session_x"},
+                                          {"sessionId": "b"},
+                                          {"sessionId": "c", "bridgeSessionId": None}]):
+                (sessions / f"{pid}.json").write_text(json.dumps(record))
+            for session, state in (("a", "on"), ("b", "off"), ("c", "off"), ("gone", "off")):
+                result = subprocess.run(
+                    ["bash", str(SCRIPT)], input=json.dumps({"session_id": session, "cwd": "/tmp"}),
+                    text=True, capture_output=True, env={**os.environ, "HOME": tmp}, timeout=5)
+                self.assertIn(f"[RC: {state}]", result.stdout)
+
     def test_control_characters_never_reach_terminal(self):
         with tempfile.TemporaryDirectory(prefix="topic-statusline-test-") as tmp:
             transcript = Path(tmp) / "transcript.jsonl"
@@ -63,7 +77,7 @@ class TopicStatuslineTests(unittest.TestCase):
                                     text=True, capture_output=True, timeout=5)
         # Only the script's own SGR colour sequences may remain.
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", result.stdout),
-                         " [DIR: /tmp/a[2Jb] [TOPIC: hi]52;c;aGk=there]")
+                         " [DIR: /tmp/a[2Jb] [RC: off] [TOPIC: hi]52;c;aGk=there]")
 
 
 if __name__ == "__main__":

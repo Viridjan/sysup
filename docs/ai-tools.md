@@ -15,11 +15,15 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   `obsidian-second-brain` for viridjan and viridjan_light (2026-12-24, user: not Plancia; no API keys). Its vault is `~/Projects/llm-wiki`, a private `[[repo]]` of both sets (user; sysup only clones it, it never commits or pulls notes)
   (`OBSIDIAN_VAULT_PATH` in the stowed `settings.json`; without that folder it uses the working directory). `osb` (scripts) opens Claude in the vault with the newest installed version.
 - **Claude plugins.** `setup_claude` installs caveman, superpowers, ponytail,
-  understand-anything (marketplace `Egonex-AI/Understand-Anything`);
+  understand-anything (marketplace `Egonex-AI/Understand-Anything`; installed but off in `settings.json` since 2026-12-26, user: no recorded use);
   `update_claude_plugins` (install phase + `--update`) refreshes marketplaces
   and updates every user-scope plugin except `*@builtin` (they ship with Claude Code;
   `plugin update` answers "not found", 2026-11-27). A failed marketplace refresh names its cause in the warning
   (last output line, or "timed out after 300 s"; 2026-12-15).
+- **Stowed `settings.json` (2026-12-26, user):** auto mode is the default permission mode (`permissions.defaultMode`; Claude Code
+  ignores `auto` in a project's own settings), and the unused `pixel-art-studio` skill is off (`skillOverrides`; its files stay).
+- **Moli (2026-12-26, user):** `moli-bin` (AUR) in every app set, a headless browser in Rust with CDP and WebDriver. Screenshots
+  need `--layout`. The npm package `moli` is something else.
 
 ## Codex and MCP servers
 
@@ -57,7 +61,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 
 ## Statusline
 
-`~/.claude/statusline.sh` aggregates the segment scripts (row 1: caveman, ponytail, model; row 2: dir+topic) and
+`~/.claude/statusline.sh` aggregates the segment scripts (row 1: caveman, ponytail, model; row 2: dir, Remote Control, topic) and
 gives each its own copy of stdin — piping them in sequence lets the first consume the
 input and starve the rest.
 
@@ -71,3 +75,6 @@ deliberately contains no statusline wiring. Add a segment by adding one line to
 nonempty manual title ahead of automatic titles regardless of record order.
 Malformed/incomplete lines are skipped. Directory abbreviation applies only to
 `$HOME` itself and paths below it, never a sibling sharing the same prefix.
+`[RC: on]`/`[RC: off]` next to the directory is Remote Control, in every project (2026-12-25, user). The statusline JSON
+has no field for it: on means this session's record in `~/.claude/sessions/*.json` has a `bridgeSessionId` (undocumented,
+seen in 2.1.358; if Claude Code renames it, the tag stays off). `refreshInterval` 10 in `settings.json` updates it while idle.

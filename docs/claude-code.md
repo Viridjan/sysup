@@ -59,12 +59,13 @@ For a one-off direct launch, use `command claude` in fish.
 ### Statusline
 
 The statusline is assembled by `~/.claude/statusline.sh`, which runs each segment
-script (caveman, ponytail, model, topic + directory) and glues the output together.
+script (caveman, ponytail, model, directory + Remote Control + topic) and glues the output together.
 `[TOPIC: …]` uses the latest nonempty manual `/rename` title, falling back to
 an automatic title only when no manual title exists. Transcript JSON spacing
 is irrelevant; incomplete or malformed lines are skipped.
 `[DIR: …]` abbreviates the home directory and its descendants with `~`, while
-similarly named sibling directories retain their full paths. Both tags need `jq`. Plugin paths are
+similarly named sibling directories retain their full paths. `[RC: on]` or `[RC: off]` says whether
+Remote Control is connected ([ai-tools](ai-tools.md#statusline)). All these tags need `jq`. Plugin paths are
 resolved at runtime, so a plugin update never requires touching `settings.json`.
 
 To add a segment, add one line to `statusline.sh` — nothing else needs changing.

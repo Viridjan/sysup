@@ -24,15 +24,22 @@
       }
     ]
   },
+  "permissions": {
+    "defaultMode": "auto"
+  },
+  "skillOverrides": {
+    "pixel-art-studio": "off"
+  },
   "statusLine": {
     "type": "command",
-    "command": "bash \"$HOME/.claude/statusline.sh\""
+    "command": "bash \"$HOME/.claude/statusline.sh\"",
+    "refreshInterval": 10
   },
   "enabledPlugins": {
     "caveman@caveman": true,
     "superpowers@claude-plugins-official": true,
     "ponytail@ponytail": true,
-    "understand-anything@understand-anything": true,
+    "understand-anything@understand-anything": false,
     "obsidian-second-brain@obsidian-second-brain": true
   },
   "extraKnownMarketplaces": {

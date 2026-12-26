@@ -32,6 +32,6 @@ do
     printf '%s' "$INPUT" | bash "$_seg"
 done
 
-# Second row: dir + topic (drop the segment's leading space).
+# Second row: dir + Remote Control + topic (drop the segment's leading space).
 printf '\n'
 printf '%s' "$INPUT" | bash "$HOME/.claude/topic-statusline.sh" | sed 's/^ //'

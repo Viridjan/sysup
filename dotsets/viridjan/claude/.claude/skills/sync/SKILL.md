@@ -1,6 +1,6 @@
 ---
 name: sync
-description: Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, and pushes to remote. Trigger: /sync
+description: "Use when ending a session in any git project — refreshes CLAUDE.md, README and the wiki, saves session memories, commits all changes, and pushes to remote. Trigger: /sync"
 trigger: /sync
 ---
 
