@@ -134,7 +134,6 @@ install = [
 [flatpak]
 install = [
     # Applications
-    "com.spotify.Client",
     "com.ktechpit.whatsie",  # WhatsApp; AUR until 2026-12-24 (user)
     "com.bambulab.BambuStudio",
 ]
@@ -185,7 +184,7 @@ apps = [
     "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
     "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
     "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
-    "steam", "flatpak run com.spotify.Client",
+    "steam",
     "quiver-games",                    # moves windows Quiver Launcher starts to main
 ]
 
@@ -195,7 +194,7 @@ keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
     "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
-    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "com.ktechpit.whatsie",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 

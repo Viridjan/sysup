@@ -507,3 +507,7 @@ packages, sysup, stow: `_ask_leftovers` asks about each folder; how it knows wha
 ## [2026-12-26] ingest | /sync asks llm-wiki to update (user)
 
 The `sync` skill ends by adding "Update the info about <repo>" to `~/Projects/llm-wiki/SUGGESTIONS.md`, one open entry per repo.
+
+## [2026-12-26] ingest | Spotify off viridjan and viridjan_light (user)
+
+packages, niri, desktop: Spotifast replaces it on the desktop; window rules and media keys cover both apps.

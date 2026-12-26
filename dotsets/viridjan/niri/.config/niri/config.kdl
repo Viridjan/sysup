@@ -282,6 +282,7 @@ window-rule {
 }
 window-rule {
     match app-id="spotify"
+    match app-id="spotifast"
     match title="Spotify"
     default-column-width { proportion 0.4; }
 }
@@ -326,6 +327,7 @@ window-rule {
 }
 window-rule {
     match title="Spotify"
+    match app-id="spotifast"
     // Dux Music (2026-12-23, user)
     match app-id=r#"^io\.github\.conava\.DuxMusic$"#
     open-on-workspace "media"

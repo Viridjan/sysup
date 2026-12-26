@@ -121,7 +121,6 @@ install = [
 [flatpak]
 install = [
     # Applications
-    "com.spotify.Client",
     "com.ktechpit.whatsie",  # WhatsApp; AUR until 2026-12-24 (user)
     "com.bambulab.BambuStudio",
 ]
@@ -166,7 +165,7 @@ keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
     "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
-    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.spotify.Client", "com.ktechpit.whatsie",
+    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 
