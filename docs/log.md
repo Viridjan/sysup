@@ -587,3 +587,12 @@ apps: `sherlock-project` on the desktop and Surface lists.
 ## [2026-12-26] ingest | The sysup window at login (user)
 
 desktop: an XDG autostart entry for the Surface and Plancia app sets.
+
+## [2026-12-26] lint | Claude's instruction files (user)
+
+No page changed. CLAUDE.md, the sync, sysup-reports and graphify skills and caveman-code's `ollama.ts`: stale names and facts, `git add -A`
+in `/sync`, capital-letter orders in graphify.
+
+## [2026-12-26] ingest | /sync
+
+setup, README: the sysup window at login.

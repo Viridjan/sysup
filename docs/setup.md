@@ -80,6 +80,7 @@ then replaces the Plasma panel. KDE's own tray, taskbar, lock and login screens 
 
 - KDE gets niri's shortcuts, DMS's colours, the Adwaita cursor and Breeze icons, so the GTK settings Plasma writes at login match niri's.
 - Login apps from `[autostart]` open in niri only; in Plasma choose them in System Settings > Autostart.
+  The sysup window (Surface and Plancia app sets) opens in both.
 - Back to the standard look: `bash ~/.local/share/windows-modern/src/uninstall.sh all`.
 - Leaving a desktop out uninstalls nothing by itself: the next `--update` lists its packages under unlisted apps.
 
