@@ -83,10 +83,10 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 
 - **This wiki as a vault (2026-12-24, user, desktop only):** `docs/` itself is the vault `docs`, not a copy: an edit there changes the repo.
   Open it with `obsidian 'obsidian://open?vault=docs&file=index'`. `docs/.obsidian/` stays out of git through `.git/info/exclude`.
-  Bigger menus, sidebars and tabs (2026-12-25, user): snippet `.obsidian/snippets/bigger-ui.css` in this vault (`llm-wiki` has it switched off since 2026-12-27,
-  user: the same sizes as `slides`, and no icon strip)
+  Bigger menus, sidebars and tabs (2026-12-25, user): snippet `.obsidian/snippets/bigger-ui.css` in this vault, `llm-wiki` and `slides`
+  (2026-12-27, user: both the same, without the icon strip)
   (`--font-ui-smaller/small/medium` 14/16/17 px instead of 12/13/15), switched on in `appearance.json`.
-- Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before), side panels 300 px as in the `slides` vault (Obsidian's own default, saved per vault in `workspace.json`; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
+- Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before), left panel 360 px in `llm-wiki` and `slides` (Obsidian's default is 300; saved per vault in `workspace.json`, edit it only while that vault is closed; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
   at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
 - A wrapped line must not start with `+`, `-` or `*` and a space: Markdown makes it a bullet, on GitHub too.
