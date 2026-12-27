@@ -288,9 +288,12 @@ window-rule {
 }
 window-rule {
     match app-id=r#"^brave-"#
-    match app-id="md.obsidian.Obsidian"
     match app-id="dev.duxlabs.edit"
     default-column-width { proportion 0.5; }
+}
+window-rule {
+    match app-id="md.obsidian.Obsidian"
+    default-column-width { proportion 0.52971; }  // 1796 px on the desktop's monitor (2026-12-27, user)
 }
 // Brave autostarted at login (apps/viridjan.toml [autostart]) opens on main;
 // at-startup = only during niri's first 60 s, later Brave windows open as usual.

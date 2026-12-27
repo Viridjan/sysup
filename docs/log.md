@@ -652,3 +652,7 @@ ai-tools, system, claude-code, rag-tools: the model, its cap and speed. packages
 ## [2026-12-27] ingest | Mod+Comma and Mod+Period; numbered tasks (user)
 
 niri: a shortcut that pulls a window into the column; the two keys swapped the same day. TODO.md: numbers and an index.
+
+## [2026-12-27] ingest | Obsidian's sizes as in the slides vault (user)
+
+apps: window width and side panels.
