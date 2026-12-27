@@ -129,8 +129,8 @@ own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`,
 
 ## Noura
 
-- **AppImage by hand (2026-12-27, user, desktop only).** [Noura](https://github.com/lobbystack/noura), notes and tasks in Markdown files, alpha. Not in the AUR;
-  its own pacman repo isn't used ([history](history.md): third-party repos). `~/.local/bin/noura`, `~/.local/share/applications/noura.desktop` and
-  `~/.local/share/icons/hicolor/*/apps/noura.png`: delete these to remove it. It updates itself; sysup doesn't know it.
+- **AppImage from sysup (2026-12-27, user, app set viridjan only).** [Noura](https://github.com/lobbystack/noura), notes and tasks in Markdown files, alpha. Not in the AUR;
+  its own pacman repo isn't used ([history](history.md): third-party repos). `[appimage]` in `apps/viridjan.toml` installs it when missing
+  ([packages](packages.md)), then it updates itself. To remove it: drop the entry, then delete `~/.local/bin/noura`.
 - **Contrast (2026-12-27, user):** 0.8.0 has no setting and its colours are fixed, so a niri window rule makes the window 90 % opaque (`config.kdl`). The same rule sets its width, 1439 px on the desktop. Zoom is Noura's own
   (125 %, `~/.local/share/noura/preferences.json`, `Ctrl` `+`/`-`).

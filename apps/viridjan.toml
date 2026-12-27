@@ -180,6 +180,13 @@ install = [
 # VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
 install = ["James-Yu.latex-workshop"]  # LaTeX build/preview
 
+[appimage]
+# "name url sha256": downloaded into ~/.local/bin when missing; only for apps that update themselves. Launcher + icon: scripts/.local/share.
+install = [
+    # notes and tasks in Markdown files, alpha (2026-12-27, user)
+    "noura https://github.com/lobbystack/noura/releases/download/v0.8.0/noura_0.8.0_x86_64.AppImage 3494be725ea537262e35156ead5c4f91637b5c9b179e604470754d1ac405d7bd",
+]
+
 [ufw]
 # Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
 # one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
@@ -233,7 +240,7 @@ command = "supernote-mcp"       # finds the tablet on the local network; nothing
 [ollama]
 # Pulled by setup_ollama (feature ollama-model; daily in update_ollama); a <name>.Modelfile then rebuilds <name>.
 models = [
-    "qwen3.5",
+    "qwen4",  # 35B, 36 GB on disk; replaced qwen3.5 (2026-12-27, user)
     "nomic-embed-text",  # embeddings for claude-context + LightRAG
 ]
 

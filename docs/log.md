@@ -644,3 +644,7 @@ niri: only what differs is written. dms: the three files DMS regenerates are imp
 ## [2026-12-27] ingest | Noura: softer contrast (user)
 
 apps: a niri rule makes its window 90 % opaque and sets its width.
+
+## [2026-12-27] ingest | qwen4 replaces qwen3.5; Noura in the app set (user)
+
+ai-tools, system, claude-code, rag-tools: the model, its cap and speed. packages, config, apps: `[appimage]`.

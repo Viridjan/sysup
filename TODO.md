@@ -16,8 +16,8 @@
 
 - [ ] New on 2026-12-26 (user):
   - [ ] `translate-shell` and Whisper are installed: try `>it good morning` in the launcher and `whisper --help`
-  - [ ] Strata: `strata launch` with Qwen4-35B-A3B Compact (11.5 GB), check that the RX 6700 XT works and compare the speed with ollama ([ai-tools](docs/ai-tools.md))
-  - [ ] caveman-code: ask its local model something (its config now names `qwen3.5`, the model sysup pulls)
+  - [ ] Strata: `strata launch` with Qwen4-35B-A3B Compact (28 GB), check that the RX 6700 XT works and compare the speed with ollama ([ai-tools](docs/ai-tools.md))
+  - [ ] caveman-code: ask its local model something (its config now names `qwen4`, the model sysup pulls)
   - [ ] DankChat: link Telegram and WhatsApp by QR under **Accounts** ([dms](docs/dms.md))
   - [ ] Spotifast, Dux Music, GridCraft: change one setting in each and check that it stays and `git diff` shows it
   - [ ] Delete `~/.local/state/dots/stow-new-apps-20261226` (their folders before the move) once that works

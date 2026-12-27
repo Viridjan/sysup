@@ -3,6 +3,7 @@ demote instead of -Rdd, protected packages, declared services, unstow of
 unticked packages, dead-link pruning, staged niri validation, AUR update
 review + source keys, npm/uv tools, pinned installers, config drift, DMS
 owner, login checklist, disk space."""
+import hashlib
 import json
 import shutil
 import tempfile
@@ -1348,6 +1349,22 @@ echo "codium $*" >> "$CALLS"''')
         self.assertIn("codium --install-extension foo.new-ext", calls)
         self.assertNotIn("latex-workshop", calls)  # IDs compare case-insensitively
 
+
+    def test_appimage_needs_the_listed_checksum_and_is_never_replaced(self):
+        self.link("sha256sum", "chmod", "mktemp")
+        self.mock("curl", 'echo "curl $*" >> "$CALLS"; while [[ $1 != -o ]]; do shift; done; printf good > "$2"')
+        good = hashlib.sha256(b"good").hexdigest()
+        self.plan("appimage-install.list", f"noura https://x/n {good}\nbad https://x/b {'0' * 64}\nnosum https://x/c\n")
+        r = self.shell("install_user_tools; print_recap || true")
+        bin_ = self.home / ".local/bin"
+        self.assertEqual((bin_ / "noura").read_text(), "good", r.stdout + r.stderr)
+        self.assertTrue(os.access(bin_ / "noura", os.X_OK))
+        self.assertEqual([p.name for p in bin_.iterdir()], ["noura"])   # nothing unchecked, no leftovers
+        self.assertIn("failed to install bad", r.stdout)
+        (bin_ / "noura").write_text("updated itself")
+        self.shell("install_user_tools")
+        self.assertEqual((bin_ / "noura").read_text(), "updated itself")
+        self.assertEqual(self.calls().count("https://x/n"), 1)
 
     def test_tools_dropped_from_the_lists_are_uninstalled(self):
         # Was one function per tool (_no_rea, _no_local_ai's npm part; 2026-12-15).

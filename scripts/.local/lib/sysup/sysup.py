@@ -391,7 +391,7 @@ def resolve(repo: Repo, cfg: dict) -> dict:
     # Lists with no local overrides.
     for key, (src, fld) in {"systemd_enable": ("systemd", "enable"), "systemd_user": ("systemd", "user"),
                             "npm_install": ("npm", "install"), "uv_install": ("uv", "install"),
-                            "codium_install": ("codium", "install"), "ufw_allow": ("ufw", "allow"),
+                            "codium_install": ("codium", "install"), "appimage_install": ("appimage", "install"), "ufw_allow": ("ufw", "allow"),
                             "not_joysticks": ("input", "not_joysticks"), "claude_plugins": ("claude", "plugins"),
                             "codex_skills": ("codex", "skills"), "claude_skills": ("claude", "skills"), "ollama_models": ("ollama", "models"),
                             "compose": ("docker", "compose"), "systemd_mask": ("systemd", "mask"),
@@ -557,7 +557,7 @@ def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
     for head in sorted(by, key=lambda h: (h == "Added on this machine", h.lower())):
         out += _grid(head, sorted(by[head]), width)
     tools = [(n, "npm") for n in rd("npm-install")] + [(n, "uv") for n in rd("uv-install")] \
-        + [(n, "codium") for n in rd("codium-install")]
+        + [(n, "codium") for n in rd("codium-install")] + [(n.split()[0], "AppImage") for n in rd("appimage-install")]
     out += _table("Command-line tools", ("tool", "installer"), tools, width)
     out += _grid("System services enabled", rd("systemd-enable"), width)
     out += _grid("User services enabled", rd("systemd-user"), width)
@@ -628,7 +628,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
         "ignore.list": r["ignore"],
         "systemd-enable.list": r["systemd_enable"], "systemd-user.list": r["systemd_user"],
         "npm-install.list": r["npm_install"], "uv-install.list": r["uv_install"],
-        "codium-install.list": r["codium_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"], "obsolete-paths.list": r["obsolete_paths"],
+        "codium-install.list": r["codium_install"], "appimage-install.list": r["appimage_install"], "ufw-allow.list": r["ufw_allow"], "not-joysticks.list": r["not_joysticks"], "claude-plugins.list": r["claude_plugins"], "obsolete-paths.list": r["obsolete_paths"],
         "codex-skills.list": r["codex_skills"], "claude-skills.list": r["claude_skills"], "ollama-models.list": r["ollama_models"], "compose.list": r["compose"], "mcp.list": r["mcp"], "restart.list": r["restart"], "ini.list": r["ini"], "mime.list": r["mime"],
         "systemd-mask.list": r["systemd_mask"], "systemd-disable.list": r["systemd_disable"],
         "audit-ignore-units.list": r["audit_ignore_units"], "groups.list": r["groups"],

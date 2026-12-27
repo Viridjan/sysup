@@ -1,0 +1,7 @@
+# qwen4 under its own name with a VRAM cap. Built over the official tag; sysup re-applies it after every pull.
+# Owner's cap: ollama uses at most 5 GB of VRAM. Measured 2026-12-27 at 32k context: 6 of 41 layers = 4.0 GB,
+# 6.7 tok/s (4 layers, cold: 1.8). The rest (36 GB file) runs on the CPU from RAM and disk.
+# A bigger context grows VRAM: keep num_ctx at 32k.
+FROM qwen4
+PARAMETER num_gpu 6
+PARAMETER num_ctx 32768

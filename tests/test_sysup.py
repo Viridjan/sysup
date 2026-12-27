@@ -2555,8 +2555,8 @@ class OllamaUpdateTests(FixtureCase):
         self.mock("systemctl", 'exit 0')
         mf = self.home / "Projects/dots/scripts/.local/share/ollama"
         mf.mkdir(parents=True)
-        (mf / "qwen3.5.Modelfile").write_text("FROM x\n")
-        Path(self.env["SYSUP_PLAN_DIR"], "ollama-models.list").write_text("qwen3.5\n")
+        (mf / "qwen4.Modelfile").write_text("FROM x\n")
+        Path(self.env["SYSUP_PLAN_DIR"], "ollama-models.list").write_text("qwen4\n")
 
     def calls(self):
         f = Path(self.env["CALLS"])
@@ -2566,13 +2566,13 @@ class OllamaUpdateTests(FixtureCase):
     def test_update_pulls_then_rebuilds_modelfile(self):
         r = self.shell('SYSUP_FEATURES="ollama-model"; update_ollama')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.calls(), ["ollama pull qwen3.5", "ollama create qwen3.5"])
+        self.assertEqual(self.calls(), ["ollama pull qwen4", "ollama create qwen4"])
 
     def test_update_checks_models_once_a_day_or_after_an_edit(self):
         run = 'SYSUP_FEATURES="ollama-model"; mkdir -p "$STAMP_DIR"; update_ollama'
         self.shell(run); self.shell(run)
         self.assertEqual(len(self.calls()), 2)
-        mf = self.home / "Projects/dots/scripts/.local/share/ollama/qwen3.5.Modelfile"
+        mf = self.home / "Projects/dots/scripts/.local/share/ollama/qwen4.Modelfile"
         os.utime(mf, (time.time() + 5,) * 2)
         self.shell(run)
         self.assertEqual(len(self.calls()), 4)
@@ -2585,7 +2585,7 @@ class OllamaUpdateTests(FixtureCase):
         self.mock("ollama", 'printf "%s\\n" "ollama $*" >> "$CALLS"; exit 1')
         r = self.shell('SYSUP_FEATURES="ollama-model"; update_ollama; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("ollama pull qwen3.5", r.stdout)
+        self.assertIn("ollama pull qwen4", r.stdout)
 
     def test_update_skips_without_feature_or_service(self):
         r = self.shell('SYSUP_FEATURES=""; update_ollama')

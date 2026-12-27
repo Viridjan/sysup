@@ -8,9 +8,9 @@ export default function (pi: ExtensionAPI) {
     models: [
       {
         // Must match the ollama tag exactly — this id is sent as the `model`
-        // field to /v1, and `setup_ollama` pulls `qwen3.5`.
-        id: "qwen3.5",
-        name: "Qwen3.5 (local)",
+        // field to /v1, and `setup_ollama` pulls `qwen4`.
+        id: "qwen4",
+        name: "Qwen4 (local)",
         reasoning: true,
         input: ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

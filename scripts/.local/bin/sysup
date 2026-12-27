@@ -2559,7 +2559,24 @@ install_user_tools() {
     _user_tools npm npm-install.list _npm_have npm i -g
     _user_tools uv uv-install.list _uv_have uv tool install
     _user_tools codium codium-install.list _codium_have codium --install-extension
+    _install_appimages
     return 0
+}
+
+# [appimage] install, "name url sha256": into ~/.local/bin when missing and only with the listed checksum.
+# Never replaced: such an app updates itself, so the file soon differs from the listed version.
+_install_appimages() {
+    local name url sum tmp bin="$HOME/.local/bin"
+    while read -r name url sum; do
+        if [[ -x "$bin/$name" ]]; then _ok_list "already installed" "$name (AppImage)"; continue; fi
+        mkdir -p "$bin" && tmp=$(mktemp "$bin/.$name.XXXXXX") || { _failw "appimage:$name" "could not write to $bin"; continue; }
+        if curl -fsSL --connect-timeout 15 --max-time 600 "$url" -o "$tmp" </dev/null \
+                && sha256sum -c --status <<< "$sum  $tmp" && chmod 755 "$tmp" && mv -f "$tmp" "$bin/$name"; then
+            ok "installed: $name (AppImage)"
+        else
+            rm -f "$tmp"; _failw "appimage:$name" "failed to install $name: download failed or its checksum is not the listed one"
+        fi
+    done < <(_plan_list appimage-install.list 2>/dev/null || true)
 }
 
 # ─── Phase 4: Dotfiles ───────────────────────────────────
@@ -4390,7 +4407,7 @@ setup_ollama() {
             || _failw "ollama:$model" "ollama pull failed — run manually: ollama pull $model"
     done
     # Each <name>.Modelfile is rebuilt as model <name> after the pulls: the
-    # qwen3.5 VRAM cap overwrites the official tag the pull just restored.
+    # qwen4 VRAM cap overwrites the official tag the pull just restored.
     for mf in "$DOTS_DIR"/scripts/.local/share/ollama/*.Modelfile; do
         [[ -f "$mf" ]] || continue
         model=$(basename "$mf" .Modelfile)

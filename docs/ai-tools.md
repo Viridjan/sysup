@@ -67,15 +67,15 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
   REA removed everywhere (2026-12-15, user): `_no_rea` (every install/`--update`) unregisters it from Claude/Codex, deletes
   its skills (`~/.claude/skills/` + `~/.agents/skills/reverse-engineer-anything`) and the npm tool; never `rea uninstall`.
-- **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls app set viridjan's `[ollama] models` (qwen3.5 + nomic-embed-text; a `models=` array until 2026-12-15; DeepSeek
+- **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls app set viridjan's `[ollama] models` (qwen4 + nomic-embed-text; qwen4 replaced qwen3.5 2026-12-27, user; a `models=` array until 2026-12-15; DeepSeek
   and the `dsh` harness were removed the same day at user request). `ollama.service.d/sysup.conf` (`[[etc]]` in app set viridjan): `HSA_OVERRIDE_GFX_VERSION=10.3.0` (ollama-rocm lacks gfx1031 kernels since 0.40.23), `CPUQuota=800%` (8 of 16 threads), `MemoryHigh=60%` — user
   rejected `MemoryMax` because it OOM-kills — `HSA_CU_MASK=0:0-23` (24 of 40 CUs = 60% GPU
   compute, unverified with ollama's bundled ROCm), `OLLAMA_KEEP_ALIVE=1m`).
   ollama 0.40 IGNORES `OLLAMA_GPU_OVERHEAD` and `OLLAMA_MAX_LOADED_MODELS`
   (verified 2026-10-30: two runners, 11.7/12 GB VRAM, qwen warm-up hung), so
-  the only VRAM cap is per model: `scripts/.local/share/ollama/qwen3.5.Modelfile`
-  (`num_gpu 24`, ≤5 GB VRAM, ~14 vs 55 tok/s — the user chose the cap after
-  trying both; no SYSTEM prompt; if it feels slow again, ask before changing it). Every model must respect the cap: `ollama ps` shows a stray one. With one parallel request, a second one waits behind an open chat and looks hung. LightRAG uses this capped `qwen3.5` too (2026-11-08: the
+  the only VRAM cap is per model: `scripts/.local/share/ollama/qwen4.Modelfile`
+  (`num_gpu 6`, 4 GB VRAM, 6.7 tok/s measured 2026-12-27; qwen4 exists only as 35B, 36 GB on disk, more than the RAM, so it reads from disk too. qwen3.5 had 24 layers, ~14 vs 55 tok/s — the user chose the cap after
+  trying both; no SYSTEM prompt; if it feels slow again, ask before changing it). Every model must respect the cap: `ollama ps` shows a stray one. With one parallel request, a second one waits behind an open chat and looks hung. LightRAG uses this capped model too (2026-11-08: the
   uncapped `qwen3.5-full` it used before was dropped at user request; indexing is ~4× slower). `setup_ollama` rebuilds every `<name>.Modelfile`
   as model `<name>` after the pulls. The drop-in was a stowed link until
   2026-12-21: `/home` mounts after systemd reads units, so every boot ran without it. Never stow systemd units into `/etc`
@@ -84,7 +84,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   running service) re-runs `setup_ollama` once a day or after a Modelfile edit (stamp `ollama-models`, 2026-12-14), so tags stay current.
 - **Strata (2026-12-26, user; desktop only).** `strata-terminal-bin` (AUR), [Niko1221/Strata](https://github.com/Niko1221/Strata): runs models
   bigger than the graphics card by sharing them between card, processor and RAM. `strata launch` picks and downloads the model and the engine
-  (Linux `rx6000` package; its docs: made for gfx1031 but not tested on a real card), `strata launch --stop` ends it. It doesn't use ollama's
+  (Qwen4-35B-A3B Compact is a 28 GB download, `strata launch --plan`, 2026-12-27; Linux `rx6000` package; its docs: made for gfx1031 but not tested on a real card), `strata launch --stop` ends it. It doesn't use ollama's
   models or limits: `--vram-reserve-mib 7168` leaves about the same room as the 5 GB cap. The file manager also called Strata (`strata-bin`) conflicts with it.
 
 ## Statusline

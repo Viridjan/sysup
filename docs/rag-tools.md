@@ -50,7 +50,7 @@ useful for any repo. Everything runs locally through Ollama: no cloud API keys.
    INPUT_DIR=/home/viridjan/.local/share/lightrag/summit/inputs
    LLM_BINDING=ollama
    LLM_BINDING_HOST=http://127.0.0.1:11434
-   LLM_MODEL=qwen3.5:latest
+   LLM_MODEL=qwen4
    OLLAMA_LLM_NUM_CTX=32768
    MAX_ASYNC_LLM=2
    EMBEDDING_BINDING=ollama

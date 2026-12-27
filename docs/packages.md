@@ -34,6 +34,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
 | any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
+| any layer `[appimage].install` | `name url sha256` (2026-12-27, Noura): into `~/.local/bin` when missing and only with that checksum (`_install_appimages`, install phase). For apps that update themselves: never replaced or removed. Launcher with `TryExec` and icon in `scripts/.local/share` |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |
 | `.dms-plugins.list` | DMS plugins |
 | `.install-scripts.list` | Scripts run during bootstrap |

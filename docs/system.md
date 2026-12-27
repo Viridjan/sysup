@@ -6,17 +6,17 @@ Local AI, Btrfs snapshots and the CachyOS optimisations sysup applies.
 
 Desktop only (`ollama-model` feature, app set `viridjan`); on every other PC `sysup --update` unlinks the Cave
 config and uninstalls OpenClaw. sysup enables `ollama.service`,
-pulls `qwen3.5` (6.6 GB), then rebuilds each
+pulls `qwen4` (36 GB), then rebuilds each
 `scripts/.local/share/ollama/<name>.Modelfile` as model `<name>`; install and
 `--update` runs do both, so revised tags arrive automatically. Add a model to
 `[ollama] models` in `apps/viridjan.toml`.
 
 ```bash
-ollama run qwen3.5                         # chat; /bye quits
-ollama run qwen3.5 "question"              # one answer
-cat file | ollama run qwen3.5 "summarize"  # file contents go into the prompt
+ollama run qwen4                         # chat; /bye quits
+ollama run qwen4 "question"              # one answer
+cat file | ollama run qwen4 "summarize"  # file contents go into the prompt
 ollama ps                                  # loaded models, GPU vs CPU share
-ollama stop qwen3.5                        # free VRAM now (idle unload is 1 min)
+ollama stop qwen4                        # free VRAM now (idle unload is 1 min)
 ```
 
 `/etc/systemd/system/ollama.service.d/sysup.conf` (`[[etc]]` in `apps/viridjan.toml`) sets the GPU override and the caps:
@@ -25,7 +25,7 @@ ollama stop qwen3.5                        # free VRAM now (idle unload is 1 min
 |---|---|---|
 | CPU | 8 of 16 threads | `CPUQuota=800%` |
 | RAM | 60%, soft | `MemoryHigh=60%`: throttles and swaps above it, never kills |
-| VRAM | at most 5 GB: qwen3.5 has 24 of 33 layers on GPU | `num_gpu 24` in `scripts/.local/share/ollama/qwen3.5.Modelfile`; the rest runs on CPU (≈14 tokens/s against 55 uncapped). ollama 0.40 ignores `OLLAMA_GPU_OVERHEAD`/`OLLAMA_MAX_LOADED_MODELS` |
+| VRAM | at most 5 GB: qwen4 has 6 of 41 layers on GPU (4 GB) | `num_gpu 6` in `scripts/.local/share/ollama/qwen4.Modelfile`; the rest runs on CPU (≈7 tokens/s). ollama 0.40 ignores `OLLAMA_GPU_OVERHEAD`/`OLLAMA_MAX_LOADED_MODELS` |
 | Idle models | unloaded after 1 min | `OLLAMA_KEEP_ALIVE=1m`, so two models rarely share VRAM |
 | GPU compute | 24 of 40 units | `HSA_CU_MASK=0:0-23` (effect not verified) |
 
