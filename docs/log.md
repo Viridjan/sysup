@@ -624,3 +624,7 @@ apps: black screen with proton-cachyos, works with GE-Proton.
 ## [2026-12-26] ingest | Mirror with mismatched databases
 
 packages: a repo database with an invalid signature drops that mirror and retries.
+
+## [2026-12-27] ingest | Aquilum removed, unused MCP servers kept (user)
+
+layout, history: Aquilum and its settings package are gone. ai-tools: why the unused MCP servers stay, room for the skill list.

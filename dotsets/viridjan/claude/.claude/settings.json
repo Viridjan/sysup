@@ -33,6 +33,7 @@
       }
     ]
   },
+  "skillListingBudgetFraction": 0.02,
   "statusLine": {
     "type": "command",
     "command": "bash \"$HOME/.claude/statusline.sh\"",

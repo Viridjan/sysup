@@ -41,10 +41,10 @@ sysup/
       nicotine/       → ~/.config/nicotine/  (nicotine+; notification popups off. `.gitattributes` clean filter
                         .githooks/nicotine-clean blanks `passw` + drops [statistics] on commit — the live file
                         keeps both; registered by deploy_dotfiles. A pull that changes it blanks the local password)
-      spotifast/, aquilum/ → ~/.config/spotifast, ~/.local/share/com.dmitriy.aquilum-app (2026-12-26, user). Git holds only
+      spotifast/      → ~/.config/spotifast (2026-12-26, user). Git holds only
                         settings.json; `.githooks/app-json-clean` drops its private fields (search history, client id, device
-                        names, token) on commit. The rest of both folders is live in the repo folder but ignored:
-                        Aquilum's holds the search index of the notes. Never `git clean -x` here.
+                        names, token) on commit. The rest of the folder is live in the repo folder but ignored.
+                        Never `git clean -x` here.
       dmusic/, gridcraft/ → ~/.config/… the same way (2026-12-26, user): Dux Music without `devices.json`, GridCraft's `prefs.json`
                         without the user name. Left out: WordCraft, PdfCraft, VectorCraft, PhotoCraft (recent files with personal
                         paths in the settings file), MailCraft (accounts), Joplin (notes, key), SolidCraft and Dux Calendar (no settings file).

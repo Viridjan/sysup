@@ -19,7 +19,7 @@
   - [ ] Strata: `strata launch` with Qwen4-35B-A3B Compact (11.5 GB), check that the RX 6700 XT works and compare the speed with ollama ([ai-tools](docs/ai-tools.md))
   - [ ] caveman-code: ask its local model something (its config now names `qwen3.5`, the model sysup pulls)
   - [ ] DankChat: link Telegram and WhatsApp by QR under **Accounts** ([dms](docs/dms.md))
-  - [ ] Aquilum, Spotifast, Dux Music, GridCraft: change one setting in each and check that it stays and `git diff` shows it
+  - [ ] Spotifast, Dux Music, GridCraft: change one setting in each and check that it stays and `git diff` shows it
   - [ ] Delete `~/.local/state/dots/stow-new-apps-20261226` (their folders before the move) once that works
 - [ ] Settings of the apps whose source moved (2026-12-24, user; all eight are swapped on the desktop):
   - [ ] WhatSie (AUR to Flatpak): link WhatsApp again by hand, then check zoom and spell check

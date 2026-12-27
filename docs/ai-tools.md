@@ -43,6 +43,11 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 
 ## Codex and MCP servers
 
+- **Unused MCP servers stay registered (2026-12-27, user).** claude-context, godot and the ArtCraft ones serve specific tasks. Their tools load on
+  demand, so they cost little context; about 30 MB of memory per open Claude session. `/mcp disable NAME` turns one off in a project.
+  `wordcraft` is registered by hand on the desktop only: it needs arguments, which `[mcp.*]` entries can't have.
+- **Skill list at 2% (2026-12-27, user).** `skillListingBudgetFraction` in `settings.json`: at the default 1% Claude Code shortened the skill descriptions.
+
 - **Codex skills (2026-12-15).** `system.toml` `[codex] skills` (`"owner/repo path"`) → `_skills` (install phase, after `install_codex`): Codex's skill installer, skipped when `~/.codex/skills/<name>` exists. Were `.install-scripts.list` lines.
 - **MCP servers (2026-12-15).** `[mcp.<name>]` in any layer (`command`, `env`, `codex = true`, `codex_timeout_ms`; later
   layers win) → plan `mcp.list` → `_setup_mcps` (claude action + every `--update`): `claude mcp add -s user` once the

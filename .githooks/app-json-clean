@@ -10,8 +10,8 @@ DROP = {
     "search_history", "web_client_id", "device_name", "audio_device", "local_files_folder", "playback_authorized",
     "pinned_contexts", "sidebar_order", "library_sort", "proxy", "proxy_mode", "proxy_host", "proxy_port", "proxy_username",
     "proxy_password", "volume", "newest_run", "slow_app_banner", "personal_app_nudge_at",
-    # Aquilum
-    "token", "notes", "microphone", "playback",
+    # Any app
+    "token",
     # GridCraft
     "userName", "recentFunctions",
 }
