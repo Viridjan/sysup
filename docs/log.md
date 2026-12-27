@@ -648,3 +648,7 @@ apps: a niri rule makes its window 90 % opaque and sets its width.
 ## [2026-12-27] ingest | qwen4 replaces qwen3.5; Noura in the app set (user)
 
 ai-tools, system, claude-code, rag-tools: the model, its cap and speed. packages, config, apps: `[appimage]`.
+
+## [2026-12-27] ingest | Mod+Comma; numbered tasks (user)
+
+niri: the new shortcut. TODO.md: numbers and an index.

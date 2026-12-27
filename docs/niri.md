@@ -43,7 +43,8 @@ helper runs: only the `[autostart]` apps open at login (nirinit, which reopened 
 2026-12-24, user, who chose to stay without one: only its AUR package is stale (0.1.4), upstream is at 0.3.1 with a static
 binary, the alternatives are stale or brand new; niriusd/nirius dropped 2026-12-08 with the app binds; oniri, which auto-maximized a lone window, was dropped
 2026-10-31 at user request). No vertical stacking: niri_tilemod (auto-stack) was
-dropped and the `consume-or-expel` binds removed; `Mod+Period` still expels. Surface
+dropped and the `consume-or-expel` binds removed; `Mod+Period` still expels, and `Mod+Comma` pulls the window on the right into the column (2026-12-27, user:
+with `Mod+W`, two windows become tabs). Surface
 also runs `iio-niri listen --monitor eDP-1`. Screencast uses the GNOME portal picker
 (niri-autoselect-portal dropped 2026-11-10: it closed Vesktop streams); `Mod+Ctrl+S` /
 `Mod+Ctrl+Shift+S` set niri's dynamic cast target, a picker entry.
