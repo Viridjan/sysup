@@ -126,3 +126,9 @@ own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`,
 - **No "Made for you" on Home** (Discover Weekly and the mixes): Settings → Spotify Soloist → Spotify access → Authorize. It is a separate
   approval in the browser and times out quickly.
 - Logs: `~/.local/state/spotifast/spotifast.log`, and `soloist-output.log` under `soloist/accounts/`.
+
+## Noura
+
+- **AppImage by hand (2026-12-27, user, desktop only).** [Noura](https://github.com/lobbystack/noura), notes and tasks in Markdown files, alpha. Not in the AUR;
+  its own pacman repo isn't used ([history](history.md): third-party repos). `~/.local/bin/noura`, `~/.local/share/applications/noura.desktop` and
+  `~/.local/share/icons/hicolor/*/apps/noura.png`: delete these to remove it. It updates itself; sysup doesn't know it.

@@ -632,3 +632,7 @@ layout, history: Aquilum and its settings package are gone. ai-tools: why the un
 ## [2026-12-27] ingest | Kitty tabs named after the repo (user)
 
 claude-code: the `claude` function sets the tab title in a git repo.
+
+## [2026-12-27] ingest | Noura (user)
+
+apps: installed by hand on the desktop as an AppImage, and why.
