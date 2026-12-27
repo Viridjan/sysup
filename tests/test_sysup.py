@@ -675,8 +675,9 @@ phase_configure
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn('BAD_STOW', r.stdout)
         self.assertFalse(Path(self.env['CALLS']).exists())
-        for name in names:
-            self.assertEqual((live / (name + '.kdl')).read_text(), 'repo ' + name)
+        for name in names:   # DMS regenerates three of them: those stay as they are
+            want = 'old live' if name in ('alttab', 'layout', 'wpblur') else 'repo ' + name
+            self.assertEqual((live / (name + '.kdl')).read_text(), want)
 
     def test_combined_dotfiles_and_repos_follow_dependency_order(self):
         r = self.shell("""

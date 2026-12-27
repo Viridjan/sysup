@@ -22,7 +22,7 @@ Related: [niri](niri.md), [stow](stow.md), [kde](kde.md).
   |---|---|---|
   | `layout.kdl`, `alttab.kdl`, `wpblur.kdl` (journal logs "Generated … config at …"), plus `outputs.kdl` as a 0-byte stub | `colors.kdl` (theme change), `outputs.kdl` content (Display panel) | `binds.kdl`, `cursor.kdl`, `windowrules.kdl` |
 
-  The three regenerated files are rebuilt **deterministically from `dms/settings.json`** — after a restart they came back byte-identical to the repo copies, so the export action round-trips them harmlessly. But editing them by hand is pointless: the next DMS start overwrites your edit. The older blanket claim that DMS rewrites its files "within seconds of every session start regardless of content" was too broad — `binds.kdl` and `cursor.kdl` are genuinely untouched.
+  The three regenerated files are rebuilt **deterministically from `dms/settings.json`** — after a restart they came back byte-identical to the repo copies, so the export action round-trips them harmlessly. But editing them by hand is pointless: the next DMS start overwrites your edit. Since 2026-12-27 `dms_import` copies these three (`DMS_REGEN`) only when they are missing: a DMS update had added a rule to `layout.kdl` (notification popups hidden from screen recordings), and the first run after each login put the older repo copy back. The older blanket claim that DMS rewrites its files "within seconds of every session start regardless of content" was too broad — `binds.kdl` and `cursor.kdl` are genuinely untouched.
 
 ## IPC and settings
 

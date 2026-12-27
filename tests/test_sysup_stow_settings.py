@@ -62,6 +62,16 @@ class StowSettingsTests(RepoCase):
         self.shell('DMS_APPLIED="$HOME/applied"; _backup_dotset() { :; }; dms_import')
         self.assertEqual((self.home / "applied/binds.kdl").read_text(), "repo binds\n")
 
+    def test_import_leaves_the_files_dms_regenerates(self):
+        (self.dms / "layout.kdl").write_text("old repo copy\n")
+        (self.live / "layout.kdl").write_text("from DMS\n")
+        run = lambda: self.shell('DMS_APPLIED="$HOME/applied"; _backup_dotset() { :; }; dms_import')
+        run()
+        self.assertEqual((self.live / "layout.kdl").read_text(), "from DMS\n")
+        (self.live / "layout.kdl").unlink()
+        run()
+        self.assertEqual((self.live / "layout.kdl").read_text(), "old repo copy\n")
+
     def test_real_niri_config_is_saved_or_backed_up_never_lost(self):
         repo, live = self.set / "niri/.config/niri/config.kdl", self.home / ".config/niri/config.kdl"
         for adopt, want in ((False, "repo\n"), (True, "mine\n")):

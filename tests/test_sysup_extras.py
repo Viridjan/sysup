@@ -1201,6 +1201,24 @@ echo "Error:   × error loading config"; exit {rc}''')
         self.assertIn("STAGED_INPUT", self.calls())
         self.assertIn("links left unchanged", r.stdout)
 
+    def test_second_run_writes_nothing_so_niri_does_not_reload(self):
+        self.link("cmp")
+        cfg, auto = self.home / ".config/niri", self.root / "plan/autostart.kdl"
+        auto.parent.mkdir(exist_ok=True)
+        self.env["SYSUP_PLAN_DIR"] = str(auto.parent)
+        auto.write_text("one\n")
+        state = lambda: {p: (p.lstat().st_ino, p.lstat().st_mtime_ns) for p in (cfg, *cfg.rglob("*"))}
+        self.run_niri(0)
+        self.assertEqual((cfg / "cfg/autostart.kdl").read_text(), "one\n")
+        before = state()
+        self.run_niri(0)
+        self.assertEqual(state(), before)
+        auto.write_text("two\n")
+        (cfg / "config.kdl").unlink(); (cfg / "config.kdl").symlink_to("/elsewhere")
+        self.run_niri(0)
+        self.assertEqual((cfg / "cfg/autostart.kdl").read_text(), "two\n")
+        self.assertEqual((cfg / "config.kdl").resolve(), (self.dotset / "niri/.config/niri/config.kdl").resolve())
+
     def test_valid_config_is_linked(self):
         r = self.run_niri(0)
         live = self.home / ".config/niri/config.kdl"

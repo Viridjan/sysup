@@ -2726,21 +2726,28 @@ _stow_niri_cfg() {
         [[ -f "$dms_file" && ! -e "$dst/dms/${dms_file##*/}" ]] || continue
         cp "$dms_file" "$dst/dms/${dms_file##*/}"
     done
-    ln -sf "$src/config.kdl" "$dst/config.kdl"
+    # Only what differs: niri reloads on every write here, and every run did one (2026-12-27).
+    _niri_link "$src/config.kdl" "$dst/config.kdl"
     # The old widget panel (until 2026-12-21; Dux's own desktop widgets now): its link points nowhere.
     [[ -e "$dst/widgets.qml" ]] || rm -f "$dst/widgets.qml"
 
     for f in "${files[@]}"; do
-        [[ -f "$mach_src/cfg/${f}.kdl" ]] && ln -sf "$mach_src/cfg/${f}.kdl" "$dst/cfg/${f}.kdl"
+        [[ -f "$mach_src/cfg/${f}.kdl" ]] && _niri_link "$mach_src/cfg/${f}.kdl" "$dst/cfg/${f}.kdl"
     done
     if [[ -f "$auto" ]]; then
-        rm -f "$dst/cfg/autostart.kdl" "$dst/cfg/autostart-machine.kdl"  # the latter: replaced 2026-12-06
-        cp "$auto" "$dst/cfg/autostart.kdl"
+        rm -f "$dst/cfg/autostart-machine.kdl"  # replaced 2026-12-06
+        if [[ -L "$dst/cfg/autostart.kdl" ]] || ! cmp -s "$auto" "$dst/cfg/autostart.kdl"; then
+            rm -f "$dst/cfg/autostart.kdl"
+            cp "$auto" "$dst/cfg/autostart.kdl"
+        fi
     fi
     # A missing last file must not leave the loop's false test as the return status.
     return 0
 
 }
+
+# TARGET LINK
+_niri_link() { [[ -L "$2" && "$2" -ef "$1" ]] || ln -sf "$1" "$2"; }
 
 # LIVE REPO-FILE: a real file where a niri link goes. With --adopt this PC's version goes into
 # the repo, otherwise it is kept in the backup (ln -sf replaced it without a trace until 2026-12-14).
@@ -4073,6 +4080,7 @@ _dms_repo() {
 }
 DMS_MANUAL=(alttab.kdl binds.kdl cursor.kdl layout.kdl windowrules.kdl wpblur.kdl)
 DMS_AUTO=(colors.kdl)
+DMS_REGEN=(alttab.kdl layout.kdl wpblur.kdl)   # DMS writes these from its settings at every start: imported only when missing
 DMS_APPLIED="$STAMP_DIR/dms-applied"   # what the last import left live: tells this PC's edits from outdated copies
 
 # _dms_copy FROM TO VERB MISSING-TEXT FILE...
@@ -4147,6 +4155,7 @@ dms_import() {
     local f files=()
     for f in "${DMS_MANUAL[@]}" "${DMS_AUTO[@]}"; do
         [[ -f "$DMS_REPO/$f" && ! -s "$DMS_REPO/$f" && -e "$DMS_LIVE/$f" ]] && continue
+        [[ " ${DMS_REGEN[*]} " == *" $f "* && -s "$DMS_LIVE/$f" ]] && continue
         cmp -s "$DMS_REPO/$f" "$DMS_LIVE/$f" || files+=("$f")
     done
     (( ${#files[@]} )) || { ok "DMS overrides up to date"; _dms_mark_applied; return 0; }
