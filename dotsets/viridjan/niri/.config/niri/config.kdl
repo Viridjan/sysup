@@ -307,6 +307,7 @@ window-rule {
 window-rule {
     match app-id="^Noura$"
     opacity 0.9
+    default-column-width { proportion 0.42471; }  // 1439 px on the desktop's monitor
 }
 // Summit (Godot game in ~/Projects/bethe-knight): a landscape column, 60% of the monitor width
 window-rule {

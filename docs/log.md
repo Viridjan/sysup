@@ -643,4 +643,4 @@ niri: only what differs is written. dms: the three files DMS regenerates are imp
 
 ## [2026-12-27] ingest | Noura: softer contrast (user)
 
-apps: a niri rule makes its window 90 % opaque.
+apps: a niri rule makes its window 90 % opaque and sets its width.
