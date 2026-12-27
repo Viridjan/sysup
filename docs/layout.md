@@ -53,7 +53,8 @@ sysup/
                         Sets file-picker 0 (2026-12-12: the portal picker → Nautilus 51.2 SEGV'd on every Save)
   scripts/        → ~/.local/bin/ + ~/.local/lib/sysup/ (sysup.py, gui_run.py, automount.sh)  (sysup, vjsurface, shortcuts (every configured shortcut: niri binds, fish, app key configs; `shortcuts REGEX` filters keys, `shortcuts --json` feeds shortcut-overlay: niri rows grouped by action type (`NIRI_GROUPS`), Craft apps by command-id prefix), shortcut-overlay (Mod+Alt+K: click-through top-right Quickshell panel `share/shortcut-overlay/shell.qml` with the focused app's docs/app-shortcuts.md section, niri binds otherwise; Mod+Alt+Down/Up page through it, Mod+Alt+Left/Right switch tabs (app / niri) over qs IPC (`shortcut-overlay down|up|left|right`); follows `niri msg event-stream` focus), pdf-overlay (click-through PDF on the overlay layer: Quickshell `share/pdf-overlay/shell.qml`, empty input mask, pages pre-rendered by pdftoppm; `pdf-overlay next|prev|goto N|opacity X|toggle|close` over qs IPC), start-windows, gamescope-media, social-order,
                     launcher-ws: Mod+Space (and `launcher-ws run [--app-id RE] CMD` shortcuts) record the workspace, `launcher-ws watch` moves the launched app back
-                    unless a rule placed it; apps started by claude/codex go unfocused to the agent terminal's workspace; stowed --no-folding,
+                    unless a rule placed it; apps started by claude/codex go unfocused to the agent terminal's workspace; hub: Claude and Obsidian
+                    for three repos as two tab stacks ([apps](apps.md#obsidian)); stowed --no-folding,
                     always from the repo root — tooling, not part of a dotfile set)
                   + ~/.local/share/applications/  (.desktop launchers; NoDisplay copies hide duplicates: mpv, vscodium-wayland — Electron 43 is on Wayland already)
                   + ~/.local/share/ollama/  (<name>.Modelfile, rebuilt by setup_ollama)

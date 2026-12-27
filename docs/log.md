@@ -660,3 +660,7 @@ apps: window width and side panels.
 ## [2026-12-27] ingest | Noura removed (user)
 
 apps, packages, config: its parts gone. history: the row.
+
+## [2026-12-27] ingest | hub (user)
+
+apps: the command, and the vault list as it is now. layout: its line.
