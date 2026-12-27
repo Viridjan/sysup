@@ -907,6 +907,25 @@ AUDIT_CHECKS=(one two); _init_runtime; check"""
             self.assertEqual(rest.count("▶ Report"), 1, rest)
             self.assertEqual(r.returncode != 0, bool(crash))
 
+    def test_a_quiet_check_is_one_row(self):
+        one = "\n\033[K==> Checking x: clean\n"   # text mode reads the lone \r as \n
+        tty = "_TTY=true; COLUMNS=80; step 'Checking x'; "
+        self.assertEqual(self.shell(tty + "step_ok clean").stdout, "==> Checking x..." + one)
+        # Something printed in between: its row stays, nothing is overwritten.
+        self.assertEqual(self.shell(tty + "warn bad; step_ok clean").stdout,
+                         "==> Checking x...\n==> WARNING: bad\n    Checking x: clean\n")
+        self.assertEqual(self.shell(tty + "step 'Checking y'; step_ok none").stdout,
+                         "==> Checking x...\n==> Checking y...\n\033[K==> Checking y: none\n")
+        # No terminal, the window, or a row that would wrap: two whole rows.
+        two = "==> Checking x...\n    Checking x: clean\n"
+        for head in ("", "_TTY=true; COLUMNS=80; SYSUP_GUI=t; ", "_TTY=true; COLUMNS=15; "):
+            self.assertEqual(self.shell(head + "step 'Checking x'; step_ok clean").stdout, two, head)
+        # Held results (--check): live in place, the finished row in the results.
+        r = self.shell("_TTY=true; COLUMNS=80; _hold_reports; step 'Checking x'; step_ok clean; step 'Checking y'; warn bad; _show_reports")
+        live, _, rest = r.stdout.partition("Reports\n")
+        self.assertIn("==> Checking x..." + one + "==> Checking y...\n", live, r.stderr)
+        self.assertEqual(rest, "==> Checking x: clean\n==> Checking y...\n==> WARNING: bad\n")
+
     def test_check_uninstalls_nothing_and_notifies_what_to_remove(self):
         self.mock("paru", 'echo old-orphan')
         self.plan("listed-packages.list", "")
@@ -1490,7 +1509,7 @@ class AuditTests(ExtrasCase):
         self.assertIn("modified since last audit: /etc/ssh/sshd_config", r.stdout, r.stderr)
         self.assertNotIn("pacman.conf (baseline", r.stdout)
         r = self.shell("check_modified_configs")
-        self.assertIn("no new config changes", r.stdout)
+        self.assertIn("config files: no new changes", r.stdout)
 
     def test_dms_started_twice_warns(self):
         self.mock("dms", "exit 0")

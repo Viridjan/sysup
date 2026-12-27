@@ -436,7 +436,7 @@ python() { echo '{"exit_code":0,"warnings":["bad schema"]}'; }
 check_aur_malware
 ''')
         self.assertNotEqual(r.returncode, 0, r.stdout)
-        self.assertNotIn("check: clean", r.stdout)
+        self.assertNotIn("attack scan): clean", r.stdout)
 
     def test_unselected_pacnew_is_successful_skip(self):
         self.mock("pacdiff", "exit 0")
@@ -875,7 +875,7 @@ done
 
     def test_scanner_verdicts(self):
         (self.home / ".local/share/aur-malware-check").mkdir(parents=True)
-        for verdict, rc, message in ((0, 0, "check: clean"), (0, 7, "inconsistent"),
+        for verdict, rc, message in ((0, 0, "attack scan): clean"), (0, 7, "inconsistent"),
                                       (1, 1, "INCOMPLETE"), (2, 2, "INFECTION"),
                                       (3, 3, "scanner reported an error")):
             with self.subTest(verdict=verdict, rc=rc):
@@ -946,7 +946,7 @@ class ScannerJsonTests(FixtureCase):
             with self.subTest(text=text):
                 r = self.verdict(text)
                 self.assertNotEqual(r.returncode, 0, r.stdout)
-                self.assertNotIn("check: clean", r.stdout)
+                self.assertNotIn("attack scan): clean", r.stdout)
 
     def test_warning_kinds_listed(self):
         r = self.verdict('{"exit_code":1,"warnings":[{"kind":"log","detail":"missing"},{"kind":""}]}')
@@ -1403,13 +1403,13 @@ fi
                 self.assertEqual(r.returncode != 0, failed, r.stdout + r.stderr)
                 self.assertIn("CONTINUED", r.stdout)
                 if query not in (0, 2):
-                    self.assertNotIn("no firmware updates", r.stdout)
+                    self.assertNotIn("firmware updates: none", r.stdout)
 
     def test_firmware_refresh_progress_is_one_line(self):
         # 2026-12-18, user: dozens of "Downloading…: N%" lines without a terminal.
         self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then printf "Idle…\\nUpdating lvfs\\nDownloading…: 5%%\\nDownloading…: 100%%\\n"; exit 0; fi; exit 2')
         r = self.shell("check_firmware")
-        self.assertIn("firmware metadata refreshed: lvfs", r.stdout, r.stderr)
+        self.assertIn("Checking firmware updates: none (metadata refreshed: lvfs)", r.stdout, r.stderr)
         self.assertNotIn("Downloading", r.stdout)
         self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then printf "Downloading…: 5%%\\nfailed to download: 404\\n"; exit 1; fi; exit 2')
         self.assertIn("refresh failed (exit 1): failed to download: 404", self.shell("check_firmware").stdout)
@@ -1425,7 +1425,7 @@ fi
         self.mock("fwupdmgr", 'if [[ "$1" == refresh ]]; then exit 0; fi\n'
                   'echo \'{"Devices":[{"Name":"UEFI dbx","Version":"1","Releases":[{"Version":"2"}]}]}\'; exit 0')
         r = self.shell('_init_runtime\nSYSUP_FEATURES=no-secure-boot; check_firmware')
-        self.assertIn("no firmware updates", r.stdout, r.stdout + r.stderr)
+        self.assertIn("firmware updates: none", r.stdout, r.stdout + r.stderr)
 
     def test_update_preserves_failure_detail(self):
         r = self.shell('''

@@ -23,13 +23,14 @@ RED='\033[0;31m'; YEL='\033[0;33m'; GRN='\033[0;32m'; BLU='\033[0;34m'; CYN='\03
 BOLD='\033[1m'; BGRN='\033[1;32m'; BBLU='\033[1;34m'; BYEL='\033[1;33m'; BRED='\033[1;31m'
 # NO_COLOR (no-color.org) set: plain text (the tests set it).
 [[ -z "${NO_COLOR:-}" ]] || { RED=''; YEL=''; GRN=''; BLU=''; CYN=''; NC=''; BOLD=''; BGRN=''; BBLU=''; BYEL=''; BRED=''; }
-info()    { echo -e "${BGRN}==>${NC} $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BGRN}==>${NC} $*${NC}" >&"$_LIVE_FD"; }
-note()    { echo -e "${BBLU}  ->${NC} $*${NC}"; }
+info()    { _step_end; echo -e "${BGRN}==>${NC} $*${NC}"; [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BGRN}==>${NC} $*${NC}" >&"$_LIVE_FD"; }
+note()    { _step_end; echo -e "${BBLU}  ->${NC} $*${NC}"; }
 # "task: items": the task green, what it acted on in the normal colour (2026-12-18, user).
-ok()      { local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
+ok()      { _step_end; local m="$*"; if [[ $m == *": "* ]]; then echo -e "${GRN}    ${m%%: *}:${NC} ${m#*: }"; else echo -e "${GRN}    $m${NC}"; fi; }
 warn()    { WARNINGS+=("$*"); _show_warn "$*"; }
 # A warning about several items is stored as "text US item US item" (US = \x1f) and shown as a table.
 _show_warn() {
+    _step_end
     local a; IFS=$'\x1f' read -rd '' -a a <<< "$1" || true
     if (( ${#a[@]} < 2 )); then echo -e "${BYEL}==> WARNING:${NC} $1${NC}"; return 0; fi
     a[-1]=${a[-1]%$'\n'}
@@ -37,9 +38,33 @@ _show_warn() {
 }
 _warn_items() { local t=$1; shift; if (( $# == 1 )); then warn "$t: $1"; else warn "$t$(printf '\x1f%s' "$@")"; fi; }
 _note_items() { local t=$1; shift; if (( $# == 1 )); then note "$t: $1"; else note "$t ($#):"; _cols "$@"; fi; }
-_err()    { echo -e "${BRED}==> ERROR:${NC} $*${NC}"; }
+_err()    { _step_end; echo -e "${BRED}==> ERROR:${NC} $*${NC}"; }
 die()     { _err "$@" >&2; exit 1; }
 _q()      { echo -e "${BBLU}::${NC} $*${NC}"; }   # a question, also as the prompt of `read -rp "$(_q "Name:") "`
+# A quiet check is one row (2026-12-27, user): `step TASK` prints "==> TASK..." and leaves the row open, `step_ok RESULT`
+# turns it into "==> TASK: RESULT". Anything printed in between closes the row first (_step_end; call it before a raw
+# echo), and the result gets its own row. Two rows too without a terminal, in the window (it reads whole lines) and
+# when the row would wrap. Live during a check, like info; the held results get the finished row.
+_TTY=false; [[ ! -t 1 ]] || _TTY=true   # before the log tee takes stdout
+_STEP="" _STEP_OPEN=false
+step() {
+    _step_end; _STEP=$1
+    if $_TTY && ! _gui && (( ${#1} + 8 < $(_term_w) )); then
+        _STEP_OPEN=true; echo -ne "${BGRN}==>${NC} $1..." >&"${_LIVE_FD:-1}"
+    else info "$1..."; fi
+}
+_step_end() {
+    $_STEP_OPEN || return 0
+    _STEP_OPEN=false; echo >&"${_LIVE_FD:-1}"
+    [[ -z "${_LIVE_FD:-}" ]] || echo -e "${BGRN}==>${NC} $_STEP..."
+}
+step_ok() {
+    $_STEP_OPEN || { ok "$_STEP: $1"; return 0; }
+    _STEP_OPEN=false
+    local row="${BGRN}==>${NC} ${GRN}$_STEP:${NC} $1"
+    echo -e "\r\033[K$row" >&"${_LIVE_FD:-1}"
+    [[ -z "${_LIVE_FD:-}" ]] || echo -e "$row"
+}
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
 # section, the recap or the exit (2026-12-18, user: fewer lines).
 _OKL_KEYS=(); declare -A _OKL=()
@@ -76,6 +101,7 @@ section() { _ok_flush; _banner "$CYN" "$1"; }
 # _banner COLOR TITLE: the one heading style, a bold "▶ title" line (2026-12-20, user); the colour gives
 # the meaning. A block that runs an action is titled with its command ("sysup --actions optimize").
 _banner() {
+    _step_end
     echo ""
     echo -e "$1${BOLD}▶ $2${NC}"
 }
@@ -617,13 +643,13 @@ _check_repo_current() {
     command -v git >/dev/null || return 0
     git -C "$DOTS_DIR" rev-parse --abbrev-ref '@{u}' &>/dev/null || return 0
     # Said out loud (2026-12-19, user): on a slow network the fetch took 15 s of a silent start.
-    info "Checking GitHub for a newer sysup (up to 15 s)..."
+    step "Checking GitHub for a newer sysup (up to 15 s)"
     if ! timeout 15 git -C "$DOTS_DIR" fetch --quiet 2>/dev/null; then
         warn "could not reach the sysup remote — update check skipped"; return 0
     fi
     _follow_repo "$@"
     local behind unmerged
-    behind=$(git -C "$DOTS_DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
+    behind=$(git -C "$DOTS_DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || { _step_end; return 0; }
     # Files left unmerged by an earlier pull ("Pulling is not possible because you have unmerged files"):
     # every later pull fails, and the tree holds conflict markers.
     unmerged=$(git -C "$DOTS_DIR" diff --name-only --diff-filter=U 2>/dev/null || true)
@@ -632,7 +658,7 @@ _check_repo_current() {
         _offer_force_pull && _relaunch_pulled "$@"
         return 0
     fi
-    (( behind > 0 )) || return 0
+    (( behind > 0 )) || { step_ok "up to date"; return 0; }
     # -n, not `| head`: head closing the pipe early SIGPIPEs git → pipefail exit 141.
     info "sysup is $behind commit(s) behind — pulling"
     # DMS rewrites it at every plugin update; two PCs' copies would conflict and stop the run (2026-12-21).
@@ -900,7 +926,7 @@ _send_queued_reports() {
 _PACNEW_SNAP=""
 _cleanup() {
     local _rc=$?
-    _ok_flush
+    _step_end; _ok_flush
     # A merge cut short (Ctrl-C in pacdiff) may have dropped repos or every Server line.
     if [[ -n "$_PACNEW_SNAP" && -d "$_PACNEW_SNAP" ]]; then
         _restore_lost_repos "$_PACNEW_SNAP" || true
@@ -1828,7 +1854,7 @@ _check_packages_against_malware() {
     _update_malware_defs || die "malware gate: failed to update definitions — aborting install"
     local campaign_pkgs=("$repo_dir"/data/campaigns/*/packages*.txt)
     [[ -e "${campaign_pkgs[0]}" ]] || die "malware gate: definitions missing after fetch — aborting install"
-    info "Pre-install malware gate: scanning package lists..."
+    step "Scanning the package lists for malware"
     local requested="" contents list matches
     list="$SYSUP_PLAN_DIR/paru-install.list"
     contents=$(_pkg_list "$list") || die "malware gate: cannot read $list"
@@ -1840,7 +1866,7 @@ _check_packages_against_malware() {
         mapfile -t infected <<< "$matches"
         _die_infected "infected packages in install lists" "${infected[@]}"
     fi
-    ok "malware gate: all packages clean"
+    step_ok "clean"
 }
 
 refresh_mirrors() {
@@ -1854,11 +1880,11 @@ refresh_mirrors() {
         return
     fi
 
-    info "Detecting region..."
+    step "Detecting region"
     local country
     country=$(curl --connect-timeout 10 --max-time 30 -sSL 'https://geoip.kde.org/v1/ubiquity' 2>/dev/null \
         | grep -Po '<CountryCode>\K([A-Z]{2})' || true)
-    [[ -n "$country" ]] && ok "region: $country"
+    step_ok "${country:-unknown}"
 
     local _rm_env=(
         RATE_MIRRORS_PROTOCOL=https
@@ -2231,11 +2257,11 @@ install_all() {
                 fi
             fi
         done <<< "$_apps"
-        info "Updating flatpak apps..."
+        step "Updating flatpak apps"
         if _out=$(_to 600 flatpak update -y 2>&1 </dev/null); then
-            ok "flatpaks up to date"
+            step_ok "up to date"
         else
-            _fail_out flatpak-update "flatpak update failed" "$_out"
+            _step_end; _fail_out flatpak-update "flatpak update failed" "$_out"
         fi
     fi
     _flatpak_overrides
@@ -4408,7 +4434,7 @@ update_claude_plugins() {
     command -v jq &>/dev/null || { warn "jq missing — Claude plugins not updated"; return 0; }
     # The marketplace refresh alone takes ~15 s; once a day is enough.
     _needs_run claude-plugins 1d || { _ok_list "skipped" "Claude plugins (updated < 24h ago)"; return 0; }
-    info "Updating Claude Code plugins..."
+    step "Updating Claude Code plugins"
     local out rc=0
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
     if (( rc )); then
@@ -4426,7 +4452,7 @@ update_claude_plugins() {
     if (( ${#bad[@]} )); then
         _failw claude-plugins "Claude plugin update failed: ${bad[*]} — run: claude plugin update <id>"
     else
-        _record claude-plugins ok; ok "Claude plugins up to date"; _mark_done claude-plugins
+        _record claude-plugins ok; step_ok "up to date"; _mark_done claude-plugins
     fi
 }
 
@@ -4908,9 +4934,10 @@ clean_caches() {
 _ask_leftovers() {
     _can_ask || { _ok_list "skipped" "folders of uninstalled apps (asked only in a terminal)"; return 0; }
     local out found=() row p mb why hint rc=0
-    info "Looking for folders of uninstalled apps..."
+    step "Looking for folders of uninstalled apps"
     out=$(_py leftovers) || { warn "could not look for folders of uninstalled apps"; return 1; }
-    [[ -n "$out" ]] || { ok "no folders of uninstalled apps"; return 0; }
+    [[ -n "$out" ]] || { step_ok "none"; return 0; }
+    _step_end
     mapfile -t found <<< "$out"
     for row in "${found[@]}"; do
         IFS=$'\t' read -r p mb why <<< "$row"
@@ -4947,13 +4974,13 @@ _docker_prune() {
 # Apps with a launcher that no package list mentions, and apps with no DMS
 # usage record in 60 days. Logic and data sources: sysup.py (report).
 check_unused_apps() {
-    info "Checking for unlisted and unused apps..."
+    step "Checking for unlisted and unused apps"
     local out
     if ! out=$(_py unused "$SYSUP_PLAN_DIR" 60 2>&1); then
         warn "unused-app check failed: ${out##*$'\n'}"
         return 0
     fi
-    if [[ -z "$out" ]]; then ok "no unlisted or unused apps"; return 0; fi
+    if [[ -z "$out" ]]; then step_ok "none"; return 0; fi
     while IFS= read -r line; do
         case "$line" in
             "Unused-app check starts"*) ok "$line" ;;
@@ -4975,11 +5002,11 @@ check_unused_apps() {
 # files changed since the last audit are reported; the full list stays in the
 # state dir as the baseline.
 check_modified_configs() {
-    info "Checking modified package config files..."
+    step "Checking modified package config files"
     local now prev="$STAMP_DIR/modified-configs.txt"; local -a new
     mkdir -p "$STAMP_DIR"
     now=$(pacman -Qii 2>/dev/null | grep -oE '/[^ ]+ \[modified\]' | sed 's/ \[modified\]$//' | sort -u || true)
-    if [[ -z "$now" ]]; then ok "no modified package config files"; return 0; fi
+    if [[ -z "$now" ]]; then step_ok "none"; return 0; fi
     if [[ -f "$prev" ]]; then
         new=$(comm -13 "$prev" - <<< "$now" || true)
         # shellcheck disable=SC2128 # still one string here
@@ -4988,10 +5015,10 @@ check_modified_configs() {
             mapfile -t new <<< "$new"
             _warn_items "package config files modified since last audit" "${new[@]}"
         else
-            ok "no new config changes ($(wc -l <<< "$now") modified overall, see $prev)"
+            step_ok "no new changes ($(wc -l <<< "$now") modified overall, see $prev)"
         fi
     else
-        ok "recorded $(wc -l <<< "$now") modified config files as baseline: $prev"
+        step_ok "recorded $(wc -l <<< "$now") as baseline: $prev"
     fi
     printf '%s\n' "$now" > "$prev"
 }
@@ -5030,7 +5057,7 @@ check_dms_owner() {
 # Logins a fresh install still needs. Local checks only (no network), and only
 # for tools that are installed, so a finished machine prints nothing.
 check_logins() {
-    info "Checking logins..."
+    step "Checking logins"
     local need=() dev=true
     # Feature no-dev-logins (Plancia, 2026-12-08): GitHub and Claude are never logged in there.
     _has_feature no-dev-logins && dev=false
@@ -5042,7 +5069,7 @@ check_logins() {
     local m
     # A note, not a warning (2026-12-22, user): a missing login is not a fault of the PC.
     for m in "${need[@]}"; do note "login needed — $m"; done
-    (( ${#need[@]} )) || ok "all logins present"
+    (( ${#need[@]} )) || step_ok "all present"
 }
 
 # App evaluator (2026-12-14, user): usage score per app. Report only, and never in the
@@ -5210,9 +5237,9 @@ _report_rows() {   # ALL
 report_unowned_files() {
     command -v pacreport &>/dev/null || { warn "pacreport not found — install pacutils"; return 0; }
     local out="$STAMP_DIR/unowned-files.txt"
-    info "Scanning for files no package owns (about a minute)..."
+    step "Scanning for files no package owns (about a minute)"
     if pacreport --unowned-files > "$out" 2>/dev/null; then
-        ok "$(grep -c '^ ' "$out" || true) unowned paths listed in $out"
+        step_ok "$(grep -c '^ ' "$out" || true) listed in $out"
         _record "unowned-files" ok
     else
         _record "unowned-files" fail "pacreport failed"
@@ -5230,7 +5257,7 @@ report_app_sources() {
     if ! repo=$(pacman -Sl 2>/dev/null) || [[ -z "$repo" ]]; then
         warn "app sources: pacman's package lists could not be read — skipped"; return 0
     fi
-    info "Looking for AUR apps and flatpaks that have a safer source..."
+    step "Looking for AUR apps and flatpaks that have a safer source"
     if command -v flatpak &>/dev/null; then
         apps=$(flatpak list --app --columns=application,name,version 2>/dev/null || true)
         hub=$(_to 60 flatpak remote-ls --system flathub --app --columns=application,name,version 2>/dev/null) \
@@ -5258,7 +5285,7 @@ report_app_sources() {
                     if (norm(b) in hub) print a[1] "\t" a[2] "\tparu\t" hub[norm(b)]; next }
         { split($0, f, "\t"); if (f[2] != "" && norm(f[2]) in rn) print f[1] "\t" (f[3] == "" ? "?" : f[3]) "\tflatpak\t" rn[norm(f[2])] }
     ' <(printf '%s\n' "$repo") <(printf '%s\n' "$hub") <(printf '%s\n' "$aur") <(printf '%s\n' "$apps"))
-    if (( n == 0 )); then ok "app sources: no AUR app or flatpak has a safer source"
+    if (( n == 0 )); then step_ok "none"
     elif _has_feature follow-repo; then note "this PC follows the repo: move the apps on the PC that edits its lists"
     else _queue_fix sources "$n"; fi
 }
@@ -5411,7 +5438,7 @@ report_lynis() {
     command -v lynis &>/dev/null || { warn "lynis not found — sysup --actions install"; return 0; }
     local out="$STAMP_DIR/lynis-report.dat" l n
     mkdir -p "$STAMP_DIR"
-    info "Lynis: auditing the system (a few minutes)..."
+    step "Auditing the system with Lynis (a few minutes)"
     local log="${out%-report.dat}.log"
     # Written beside the old copy and moved over it only on success: a failed run must
     # not wipe the last report (an empty file also looked fresh to check_lynis_age).
@@ -5429,7 +5456,7 @@ report_lynis() {
     while IFS= read -r l; do warn "lynis: $l"; done \
         < <(sed -n 's/^warning\[\]=\([^|]*\)|\([^|]*\)|.*/\1 \2/p' "$out" | { grep -v '^PKGS-7322 ' || true; })
     n=$(grep -c '^suggestion\[\]=' "$out" || true)
-    ok "Lynis hardening index $(sed -n 's/^hardening_index=//p' "$out")/100, $n suggestion(s) — $out, full log ${out%-report.dat}.log"
+    step_ok "hardening index $(sed -n 's/^hardening_index=//p' "$out")/100, $n suggestion(s) — $out, full log ${out%-report.dat}.log"
     _record lynis ok
 }
 
@@ -5442,18 +5469,18 @@ check_lynis_age() {
 
 # ─── Maintenance: foreign packages + orphan removal ──────
 check_foreign_orphans() {
-    info "Checking foreign (AUR) packages..."
+    step "Checking foreign (AUR) packages"
     local foreign
     foreign=$(pacman -Qm 2>/dev/null || true)
     if [[ -n "$foreign" ]]; then
-        echo "$foreign"
+        _step_end; echo "$foreign"
         mkdir -p "$STAMP_DIR" && echo "$foreign" > "$STAMP_DIR/foreign-pkgs.txt"
         ok "saved: foreign pkgs (${STAMP_DIR/#$HOME/\~}/foreign-pkgs.txt)"
     else
-        ok "no foreign packages"
+        step_ok "none"
     fi
 
-    info "Checking for orphaned packages..."
+    step "Checking for orphaned packages"
     local orphans
     orphans=$(paru -Qdtq 2>/dev/null || true)
     _warn_listed_orphans "$orphans"
@@ -5461,10 +5488,10 @@ check_foreign_orphans() {
     [[ -r "$SYSUP_PLAN_DIR/listed-packages.list" && -n "$orphans" ]] \
         && orphans=$(grep -vxFf "$SYSUP_PLAN_DIR/listed-packages.list" <<< "$orphans" || true)
     if [[ -z "$orphans" ]]; then
-        ok "no orphans"
+        step_ok "none"
         return
     fi
-    echo "$orphans"
+    _step_end; echo "$orphans"
     if ! $AUDIT_ORPHAN_REMOVAL; then
         # Not a warning (2026-12-08, user: it showed in every report): --update removes
         # orphans before upgrading anyway (_remove_orphans).
@@ -5489,7 +5516,7 @@ check_python_rebuilds() {
     if ! $AUDIT_REBUILD && _unchanged_since python-rebuilds "$_PACMAN_LOCAL"; then
         _ok_list "skipped" "python rebuild check (no package changes since the last clean check)"; return
     fi
-    info "Checking Python packages needing rebuild..."
+    step "Checking Python packages needing rebuild"
     local current_version
     current_version=$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
 
@@ -5500,7 +5527,7 @@ check_python_rebuilds() {
     done
     old_dirs="${old_dirs%$'\n'}"
     if [[ -z "$old_dirs" ]]; then
-        ok "no stale python dirs"; _mark_done python-rebuilds
+        step_ok "none"; _mark_done python-rebuilds
         return
     fi
 
@@ -5518,10 +5545,11 @@ check_python_rebuilds() {
     local unique_packages
     unique_packages=$(echo "$all_packages" | tr ' ' '\n' | sort -u | _without_held_packages | tr '\n' ' ' | xargs 2>/dev/null || true)
     if [[ -z "$unique_packages" ]]; then
-        ok "no python rebuilds needed"; _mark_done python-rebuilds
+        step_ok "none"; _mark_done python-rebuilds
         return
     fi
 
+    _step_end
     _rebuild_or_warn "Packages built for an old Python" "python " "$unique_packages"
 }
 
@@ -5534,21 +5562,22 @@ check_rebuilds() {
     if ! $AUDIT_REBUILD && _unchanged_since rebuilds "$_PACMAN_LOCAL"; then
         _ok_list "skipped" "rebuild check (no package changes since the last clean check)"; return
     fi
-    info "Checking for packages needing rebuild..."
+    step "Checking for packages needing rebuild"
     local out
     local rc=0
     out=$(checkrebuild 2>/dev/null) || rc=$?
     if (( rc )); then warn "checkrebuild failed (exit $rc) — rebuild check not done"; return 0; fi
     if [[ -z "$out" ]]; then
-        ok "no rebuilds needed"; _mark_done rebuilds
+        step_ok "none"; _mark_done rebuilds
         return
     fi
     local packages
     packages=$(awk -F'\t' '{print $2}' <<<"$out" | _without_held_packages | tr '\n' ' ' | xargs)
     if [[ -z "$packages" ]]; then
-        ok "no unheld rebuilds needed"; _mark_done rebuilds
+        step_ok "only held packages"; _mark_done rebuilds
         return
     fi
+    _step_end
     _rebuild_or_warn "Packages needing rebuild" "" "$packages"
 }
 
@@ -5669,7 +5698,7 @@ check_aur_malware_report() { local _MALWARE_SOFT=true; check_aur_malware; }
 
 check_aur_malware() {
     local repo_dir="$HOME/.local/share/aur-malware-check"
-    info "Checking AUR malware (supply chain attack scan)..."
+    step "Checking AUR malware (supply chain attack scan)"
     _update_malware_defs \
         || { _malware_fail "aur-malware-check: failed to update definitions — cannot proceed without them"; return 0; }
     local result rc=0
@@ -5705,14 +5734,14 @@ check_aur_malware() {
             # dump read as a pass. aur_check exits with its own ExitCode, so a
             # clean verdict must come with rc=0.
             if [[ $rc -ne 0 ]]; then
-                echo "$result"
+                { _step_end; echo "$result"; }
                 { _malware_fail "aur malware check: scanner reported clean but exited $rc — inconsistent, cannot verify, aborting"; return 0; }
             fi
-            ok "aur malware check: clean" ;;
+            step_ok "clean" ;;
         1)
             # Blocks, as an unverifiable system is not a safe one — but say so
             # honestly instead of claiming an infection nobody detected.
-            echo -e "${YEL}    scan could not fully verify:${NC}"
+            _step_end; echo -e "${YEL}    scan could not fully verify:${NC}"
             [[ -n "$detail" ]] && printf '%s\n' "$detail"
             { _malware_fail "aur malware check: verification INCOMPLETE (${kinds:-unspecified warnings}) — no indicators found, but the scan was not conclusive; aborting"; return 0; } ;;
         2)
@@ -5723,20 +5752,20 @@ check_aur_malware() {
             if [[ "$others" == 0 ]] && (( ${#hits[@]} )); then
                 for h in "${hits[@]}"; do _benign_systemd_hit "$h" && benign+=("$h"); done
                 if (( ${#benign[@]} == ${#hits[@]} )); then
-                    ok "aur malware check: clean (packaged unit(s) matching the restart pattern: ${hits[*]##*/})"
+                    step_ok "clean (packaged unit(s) matching the restart pattern: ${hits[*]##*/})"
                     return 0
                 fi
             fi
-            echo "$result"
+            { _step_end; echo "$result"; }
             { _malware_fail "aur malware check: POSSIBLE INFECTION DETECTED — aborting"; return 0; } ;;
         3)
-            echo "$result"
+            { _step_end; echo "$result"; }
             { _malware_fail "aur malware check: scanner reported an error (exit_code=3, rc=$rc) — cannot verify, aborting"; return 0; } ;;
         unreadable|"")
-            [[ -n "$result" ]] && echo "$result"
+            [[ -n "$result" ]] && { _step_end; echo "$result"; }
             { _malware_fail "aur malware check: scanner produced no usable output (rc=$rc) — cannot verify, aborting"; return 0; } ;;
         *)
-            echo "$result"
+            { _step_end; echo "$result"; }
             { _malware_fail "aur malware check: unrecognised scanner exit_code '$verdict' — cannot verify, aborting"; return 0; } ;;
     esac
 }
@@ -5747,16 +5776,16 @@ check_firmware() {
         warn "fwupdmgr not found — install fwupd"
         return
     fi
-    info "Checking firmware updates..."
-    local rc=0 failed=false out remotes
+    step "Checking firmware updates"
+    local rc=0 failed=false out remotes meta=""
     # no --force: fwupd's cache spares LVFS a download every audit. Its "Downloading…: N%" lines (one per
     # step without a terminal) are kept out: one line says what was refreshed (2026-12-18, user).
     out=$(_to 600 fwupdmgr refresh 2>&1 | tr '\r' '\n') || rc=$?
     remotes=$(awk 'sub(/^Updating /, "") { r = r (r ? ", " : "") $0 } END { print r }' <<< "$out")
     # fwupdmgr documents exit 2 as success with nothing to do.
     case "$rc" in
-        0) ok "firmware metadata refreshed${remotes:+: $remotes}" ;;
-        2) ok "firmware metadata already current" ;;
+        0) meta="metadata refreshed${remotes:+: $remotes}" ;;
+        2) meta="metadata already current" ;;
         *) failed=true
            warn "firmware metadata refresh failed (exit $rc): $(grep -v '^Downloading' <<< "$out" | grep . | tail -n 1)" ;;
     esac
@@ -5778,7 +5807,7 @@ check_firmware() {
                 _warn_items "firmware updates available (review: fwupdmgr get-updates)" "${fw[@]}"
                 _queue_fix firmware "${list//$'\n'/; }"
             else
-                ok "no firmware updates"
+                step_ok "none${meta:+ ($meta)}"
             fi ;;
         *) failed=true; warn "firmware update query failed (exit $rc)" ;;
     esac
@@ -5790,7 +5819,7 @@ check_firmware() {
 }
 
 check_pacman_db() {
-    info "Checking pacman database integrity..."
+    step "Checking pacman database integrity"
     local output rc=0
     # Same set -e trap as check_aur_malware: pacman -Dk exits non-zero on the
     # broken-entry case this function exists to report.
@@ -5803,7 +5832,7 @@ check_pacman_db() {
         warn "Inspect the reported dependencies and package entries before attempting a repair"
     else
         _record "pacman-database" ok
-        ok "pacman database: clean"
+        step_ok "clean"
     fi
 }
 
@@ -5824,7 +5853,7 @@ check_aur_health() {
     local foreign aur accounts p m o
     foreign=$(pacman -Qmq 2>/dev/null || true)
     [[ -n "$foreign" ]] || return 0
-    info "Checking AUR package health (maintainers, removals)..."
+    step "Checking AUR package health (maintainers, removals)"
     # shellcheck disable=SC2086  # one package per word
     aur=$(_aur_info $foreign)
     if [[ -z "$aur" ]]; then warn "AUR health: no answer from the AUR (offline?) — skipped"; return 0; fi
@@ -5848,7 +5877,7 @@ check_aur_health() {
     fi
     (( ${#orphan[@]} == 0 )) || _note_items "orphaned on the AUR" "${orphan[@]}"
     (( ${#ood[@]} == 0 )) || _note_items "flagged out-of-date on the AUR" "${ood[@]}"
-    (( n )) || ok "AUR health: no maintainer changes, bad accounts or removed packages"
+    (( n )) || step_ok "no maintainer changes, bad accounts or removed packages"
 }
 
 # Failed systemd units (system and user) except the layers' [audit] ignore_units (audit-ignore-units.list).
@@ -5965,7 +5994,7 @@ check_package_files() {
     _sudo_ready "package file check due" || return 0
     local out="$STAMP_DIR/paccheck.txt" err="$STAMP_DIR/paccheck.err" n rc=0
     mkdir -p "$STAMP_DIR"
-    info "Verifying package files against their sha256 sums (a few minutes, every 60 days)..."
+    step "Verifying package files against their sha256 sums (a few minutes, every 60 days)"
     # paccheck prints each finding as "pkg: '/path' sha256sum mismatch (…)" (older versions: a "warning:"
     # prefix); anything else ("error:", sudo) is not a changed file. Files a pacman hook rewrites on purpose
     # (TeX Live's language.dat/.def/.dat.lua, 71-texlive-language.hook) always differ: left out (2026-12-22, user).
@@ -5982,7 +6011,7 @@ check_package_files() {
         _warn_items "package files: $n changed or unreadable, a reinstall puts them back (list: $out)" "${pkgs[@]}"
         _queue_fix reinstall "${pkgs[*]}"
     else
-        ok "package files match their sha256 sums"
+        step_ok "all match"
     fi
     _mark_done paccheck
 }
@@ -5999,13 +6028,13 @@ check_malware_scan() {
     done
     ((${#dirs[@]})) || return 0
     mkdir -p "$STAMP_DIR"
-    info "ClamAV: scanning ${dirs[*]} (weekly, lowest priority)..."
+    step "Scanning ${dirs[*]} with ClamAV (weekly, lowest priority)"
     _lowprio_set; "${_LOWPRIO[@]}" clamscan -r -i --no-summary "${dirs[@]}" >"$out" 2>&1 || rc=$?
     n=$(grep -c ' FOUND$' "$out" || true)
     if (( n )); then
         warn "ClamAV: $n infected file(s) — see $out"
     elif (( rc == 0 )); then
-        ok "ClamAV: nothing found"
+        step_ok "nothing found"
     elif grep -q 'No supported database files' "$out"; then
         note "ClamAV: no signatures yet (clamav-freshclam-once.timer downloads them) — scan waits"
         return 0
@@ -6768,6 +6797,7 @@ _hold_reports() {
     exec {_LIVE_FD}>&1 >"$_HELD_OUT" 2>&1
 }
 _show_reports() {
+    _step_end
     [[ -n "${_HELD_OUT:-}" ]] || return 0
     exec >&"$_LIVE_FD" 2>&1 {_LIVE_FD}>&-
     _LIVE_FD=""

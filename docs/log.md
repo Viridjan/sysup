@@ -668,3 +668,7 @@ apps: the command, and the vault list as it is now. layout: its line.
 ## [2026-12-27] ingest | Obsidian's default look (user)
 
 apps: larger text and wider panel gone from every vault.
+
+## [2026-12-27] ingest | One row per quiet check (user)
+
+menu: `step` and `step_ok`.
