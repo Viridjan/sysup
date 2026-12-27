@@ -628,3 +628,7 @@ packages: a repo database with an invalid signature drops that mirror and retrie
 ## [2026-12-27] ingest | Aquilum removed, unused MCP servers kept (user)
 
 layout, history: Aquilum and its settings package are gone. ai-tools: why the unused MCP servers stay, room for the skill list.
+
+## [2026-12-27] ingest | Kitty tabs named after the repo (user)
+
+claude-code: the `claude` function sets the tab title in a git repo.
