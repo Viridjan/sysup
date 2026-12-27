@@ -649,6 +649,6 @@ apps: a niri rule makes its window 90 % opaque and sets its width.
 
 ai-tools, system, claude-code, rag-tools: the model, its cap and speed. packages, config, apps: `[appimage]`.
 
-## [2026-12-27] ingest | Mod+Comma; numbered tasks (user)
+## [2026-12-27] ingest | Mod+Comma and Mod+Period; numbered tasks (user)
 
-niri: the new shortcut. TODO.md: numbers and an index.
+niri: a shortcut that pulls a window into the column; the two keys swapped the same day. TODO.md: numbers and an index.

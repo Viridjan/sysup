@@ -137,8 +137,8 @@ binds {
     Mod+Shift+9 { move-column-to-workspace 9; }
 
     // === Column Management ===
-    Mod+Comma { consume-window-into-column; }
-    Mod+Period { expel-window-from-column; }
+    Mod+Comma { expel-window-from-column; }
+    Mod+Period { consume-window-into-column; }
 
     // === Sizing & Layout ===
     Mod+R { switch-preset-column-width; }
