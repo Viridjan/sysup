@@ -84,10 +84,8 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 - **This wiki as a vault (2026-12-24, user, desktop only):** `docs/` itself is the vault `docs`, not a copy: an edit there changes the repo.
   Open it with `obsidian 'obsidian://open?vault=docs&file=index'`. `.obsidian/` stays out of git through `.git/info/exclude`.
   Since 2026-12-27 Obsidian on the desktop lists the repo root as the vault `sysup`, and `docs` no longer.
-  Bigger menus, sidebars and tabs (2026-12-25, user): snippet `.obsidian/snippets/bigger-ui.css` in this vault, `llm-wiki` and `slides`
-  (2026-12-27, user: both the same, without the icon strip)
-  (`--font-ui-smaller/small/medium` 14/16/17 px instead of 12/13/15), switched on in `appearance.json`.
-- Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before), left panel 360 px in `llm-wiki` and `slides` (Obsidian's default is 300; saved per vault in `workspace.json`, edit it only while that vault is closed; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
+  Every vault has Obsidian's default look (2026-12-27, user): the larger text (`bigger-ui.css`, 2026-12-25) and the 360 px left panel are gone.
+- Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
   at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
 - **`hub` (2026-12-27, user, for the desktop):** Claude (`--continue`) in `supersystem`, `llm-wiki` and `sysup` as one tab stack, and their
