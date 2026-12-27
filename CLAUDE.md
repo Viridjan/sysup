@@ -38,6 +38,11 @@ in-place write corrupts a live upgrade. Write a temp file and `mv` it over.
 
 Open Claude Code in the repo (`cd ~/Projects/sysup && claude`): this file, the conversations and the memory notes belong to the folder it starts in.
 
+## Qwen
+
+When a task that uses Qwen (local, through Ollama) finishes or fails, quit the model: `ollama stop qwen3.5`, then check with
+`ollama ps`. If another session or LightRAG is still using it, leave it running and tell the user. (2026-12-27, user.)
+
 ## The wiki is the knowledge base: `docs/`
 
 Everything lasting about this repo, the PCs and the user's decisions lives there, once; this file, code comments and
