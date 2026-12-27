@@ -656,3 +656,7 @@ niri: a shortcut that pulls a window into the column; the two keys swapped and s
 ## [2026-12-27] ingest | Obsidian's sizes as in the slides vault (user)
 
 apps: window width and side panels.
+
+## [2026-12-27] ingest | Noura removed (user)
+
+apps, packages, config: its parts gone. history: the row.

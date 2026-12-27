@@ -49,7 +49,7 @@ Related: [packages](packages.md), [engine](engine.md), [stow](stow.md), [machine
 ## Plan lists and tables
 
 - **Other plan lists:** `systemd-enable.list`/`systemd-user.list` (`[systemd]
-  enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`), `appimage-install.list` (`[appimage]`),
+  enable/user`), `npm-install.list` (`[npm]`), `uv-install.list` (`[uv]`), `codium-install.list` (`[codium]`),
   `ufw-allow.list` (`[ufw] allow`, applied by `ufw_allow` at the end of the
   services action; add-only) —
   layers only, no local overrides. `ignore.list` = local `[ignored]`.
