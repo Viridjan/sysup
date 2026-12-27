@@ -15,7 +15,7 @@
 ## Desktop
 
 - [ ] New on 2026-12-26 (user):
-  - [ ] `sysup --update` installs `translate-shell` and Whisper; then try `>it good morning` in the launcher and `whisper --help`
+  - [ ] `translate-shell` and Whisper are installed: try `>it good morning` in the launcher and `whisper --help`
   - [ ] Strata: `strata launch` with Qwen4-35B-A3B Compact (11.5 GB), check that the RX 6700 XT works and compare the speed with ollama ([ai-tools](docs/ai-tools.md))
   - [ ] caveman-code: ask its local model something (its config now names `qwen3.5`, the model sysup pulls)
   - [ ] DankChat: link Telegram and WhatsApp by QR under **Accounts** ([dms](docs/dms.md))
