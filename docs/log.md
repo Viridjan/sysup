@@ -640,3 +640,7 @@ apps: installed by hand on the desktop as an AppImage, and why.
 ## [2026-12-27] ingest | sysup no longer reloads niri on every run
 
 niri: only what differs is written. dms: the three files DMS regenerates are imported only when missing.
+
+## [2026-12-27] ingest | Noura: softer contrast (user)
+
+apps: a niri rule makes its window 90 % opaque.
