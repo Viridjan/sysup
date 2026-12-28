@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tty
 import unittest
 from pathlib import Path
 
@@ -168,7 +169,7 @@ class TerminalTests(unittest.TestCase):
                 keys = ""
         p.wait(10)
         os.close(main)
-        return out.decode()
+        return out.decode().replace("\r\r\n", "\r\n")   # compact.py and the terminal both add one
 
     def test_log_keeps_what_the_terminal_drops(self):
         log = "$HOME/run.log"
@@ -191,6 +192,24 @@ exec 1>&- 2>&-; wait $pid; _clean_log "{log}" || true''')
             self.assertIn(f"\x1b[{rows}F\x1b[J    deleted: x", out, n)
         out = self.run_sysup('_ask "q?"; _ask_ok "kept: x"', "\n", b"s) ")
         self.assertIn("\r\n\x1b[1F\x1b[J    kept: x", out)
+
+    def test_rows_start_at_the_left_on_a_raw_terminal(self):
+        """`script` puts the terminal in raw mode while paru runs: a bare newline there draws a staircase (2026-12-28)."""
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        tty.setraw(slave)
+        text = "before\n" + TX + UPGRADE + OFF + "after\n"
+        subprocess.run([sys.executable, "-B", LIB], input=text.encode(), stdout=slave, check=True, timeout=20)
+        os.close(slave)
+        out = b""
+        while select.select([master], [], [], 0.5)[0]:
+            try:
+                out += os.read(master, 65536)
+            except OSError:
+                break
+        self.assertIn(b"extra/two", out)
+        self.assertIn(b"after", out)
+        self.assertNotRegex(out, rb"(?<!\r)\n")
 
 
 if __name__ == "__main__":

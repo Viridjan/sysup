@@ -704,3 +704,7 @@ installed (new), index.
 ## [2026-12-28] ingest | The record of installs is a CSV (user)
 
 installed.csv (was installed.md), index.
+
+## [2026-12-28] ingest | The short terminal output no longer drifts right
+
+menu: `compact.py` and the raw terminal.

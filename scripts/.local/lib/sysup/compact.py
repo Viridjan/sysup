@@ -263,6 +263,8 @@ def width():
 
 
 def write(data):
+    # `script` keeps the terminal raw while paru runs: there a bare \n goes down without going back to the left.
+    data = re.sub(rb"(?<!\r)\n", b"\r\n", data)
     while data:
         data = data[os.write(1, data):]
 
