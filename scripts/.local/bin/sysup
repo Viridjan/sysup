@@ -6757,7 +6757,6 @@ _refresh_update_count() { systemctl --user start --no-block sysup-updates.servic
 
 update() {
     _banner "$BLU" "sysup --update"
-    echo ""
 
     detect_machine
     _stow_first
@@ -6838,7 +6837,6 @@ _show_plan() {
 check() {
     _REPORT_AUDIT=true
     _banner "$BLU" "sysup --check"
-    echo ""
 
     local _CHECK_ONLY=true
     info "Running all checks, the results come at the end"
