@@ -84,7 +84,7 @@ _ok_flush() {
     local k items=() GRN='' _IND='    '   # white and further in: nothing was done here (2026-12-28, user)
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
         # Nothing to do: the number is enough.
-        case $k in already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
+        case $k in already*|"tweaks already set"|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
     done
     _OKL_KEYS=(); _OKL=()
 }
@@ -3998,7 +3998,7 @@ optimize_system() {
             sudo cpupower frequency-set -g performance &>/dev/null || true
             command -v powerprofilesctl &>/dev/null && powerprofilesctl set performance 2>/dev/null || true
         else
-            _ok_list "already set" "CPU governor"
+            _ok_list "tweaks already set" "CPU governor"
         fi
     fi
 
@@ -4010,7 +4010,7 @@ optimize_system() {
             _sc system mask lvm2-monitor.service &>/dev/null \
                 && ok "masked: lvm2-monitor (no LVM)" || warn "could not mask lvm2-monitor"
         else
-            _ok_list "already set" "lvm2-monitor masked"
+            _ok_list "tweaks already set" "lvm2-monitor masked"
         fi
     fi
 
@@ -4085,7 +4085,7 @@ _no_boot_splash() {
             re='^GRUB_CMDLINE_LINUX'; regen=(sudo grub-mkconfig -o /boot/grub/grub.cfg)
         fi
         if ! grep -qE '(["[:space:]])splash([[:space:]"])' <<< "$(grep -E "$re" "$f" || true)"; then
-            [[ -e "$STAMP_DIR/no-splash" ]] && { _ok_list "already set" "boot splash off"; continue; }
+            [[ -e "$STAMP_DIR/no-splash" ]] && { _ok_list "tweaks already set" "boot splash off"; continue; }
         else
             _sudo_edit "$f" -E "/$re/{s/([\"[:space:]])splash([[:space:]\"])/\1\2/g; s/  +/ /g; s/\" /\"/; s/ \"/\"/}" \
                 || { _failw boot-splash "could not edit $f"; continue; }
@@ -4113,7 +4113,7 @@ _limine_lts_default() {
         [[ -n "$p" && "$p" != "*lts" ]] && want+=", $p"
     done
     if [[ "$cur" == "$want" && -e "$STAMP_DIR/limine-lts" ]]; then
-        _ok_list "already set" "LTS kernel first"
+        _ok_list "tweaks already set" "LTS kernel first"
         return 0
     fi
     if [[ "$cur" == "$want" ]]; then

@@ -265,6 +265,8 @@ update
         self.env.pop("NO_COLOR")
         r = self.shell('_ok_list "already installed" a; _ok_list "already installed" b; _ok_flush; ok "x: y"')
         self.assertEqual(r.stdout, "        already installed (2):\033[0m\n            a  b\n\033[0;32m    x:\033[0m y\n")   # white, not green
+        r = self.shell('_FOLD=true; _ok_list "tweaks already set" a; _ok_list "tweaks already set" b; _ok_flush')
+        self.assertIn("\033]7777;count\a        tweaks already set (2):", r.stdout)   # only the number on the screen
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
         # 2026-12-18, user: the task green, the items in the normal colour
         self.assertIn("\033[0;32m    stowed (2):\033[0m\n        a  b\n", r.stdout)

@@ -455,7 +455,7 @@ exit 0''')
         self.plan("systemd-user.list", "mpd\n")
         r = self.shell("enable_services; _ok_flush")
         self.assertNotIn("enable --now", self.calls())
-        self.assertIn("already enabled (2):\n        cups        mpd (user)\n", r.stdout)
+        self.assertIn("already enabled (2):\n            cups        mpd (user)\n", r.stdout)
 
     def test_enables_lists_and_disables_dropped_units_after_first_run(self):
         self.recorder("systemctl", 'case "$*" in *is-enabled*) exit 1;; esac')
