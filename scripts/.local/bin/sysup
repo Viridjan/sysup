@@ -7402,7 +7402,7 @@ Usage: sysup [OPTION]
 Show (changes nothing):
   --status            Machine, app set, desktop, features, last check, backups, one-time actions
                       with dates
-  --plan              What the lists add up to on this PC: packages, services, dotfiles, repos
+  --plan              What this PC should have, from your lists: packages, services, dotfiles, repos
 
 Configuration (edit config files only, run nothing):
   --profile NAME [--dotset SET]  This PC's machine (profiles/NAME.toml) and dotfile set
