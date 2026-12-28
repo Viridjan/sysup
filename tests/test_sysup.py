@@ -4579,15 +4579,17 @@ _menu_recap "{f}"''')
         self.assertTrue(rows[1].startswith(" " * 8 + "two-app") and all(len(l) <= 60 for l in rows[:3]), rows)
 
     def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):
-        self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down"')
+        self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down" '
+                  '"me : a password is required ; TTY=pts/1 ; COMMAND=/usr/bin/true" "me : a password is required ; TTY=pts/2 ; COMMAND=/usr/bin/id"')
         f = self.root / "recap"
         r = self.shell(f'''mkdir -p "$HOME/.cache/uv"; check_journal_errors; check_home_cache; echo ==; _offer_app_review() {{ :; }}
 SYSUP_RECAP_FILE="{f}"; print_recap; unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
         said, report = r.stdout.split("==\n", 1)
         self.assertEqual(said, "")   # both only in the Report, after its heading (2026-12-28, user)
         self.assertRegex(report, r"(?s)Report.*Journal errors.*home cache \(~/\.cache\): .*uv \d+ MB")
-        self.assertIn("── Journal errors since boot: 3", r.stdout, r.stdout + r.stderr)
+        self.assertIn("── Journal errors since boot: 5", r.stdout, r.stdout + r.stderr)
         self.assertIn("2 usb N-N: error -N", r.stdout)
+        self.assertIn("2 me: a password is required (sudo)\n", r.stdout)   # one row (2026-12-28, user)
         self.assertIn("── End of journal errors", r.stdout)
         log = self.root / "log"
         log.write_text("before\n" + r.stdout + "after\n")

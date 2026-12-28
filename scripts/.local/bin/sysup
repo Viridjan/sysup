@@ -5955,9 +5955,9 @@ check_journal_errors() {
     out=$(journalctl -b -p 3 -q --no-pager -o cat 2>/dev/null) || { note "journal: could not be read"; return 0; }
     n=$(grep -c . <<< "$out" || true)
     (( n )) || { ok "no errors in the journal since boot"; return 0; }
-    # tabs separate the fields of the menu's recap file
+    # tabs separate the fields of the menu's recap file; refused sudo calls are one row, whatever the command (2026-12-28, user)
     mapfile -t _JOURNAL_ROWS < <(echo "── Journal errors since boot: $n (journalctl -b -p 3); most frequent:"
-        grep . <<< "$out" | tr '\t' ' ' | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -n 5 | cut -c1-150 | sed 's/^ */    /'
+        grep . <<< "$out" | tr '\t' ' ' | sed -E 's/[0-9]+/N/g; s/ : a password is required ;.*/: a password is required (sudo)/' | sort | uniq -c | sort -rn | head -n 5 | cut -c1-150 | sed 's/^ */    /'
         echo "── End of journal errors")
 }
 

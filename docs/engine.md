@@ -66,7 +66,7 @@ the script accepts with `--help` and the fish completion (2026-12-23).
     the session), sysup's own units ("its next start") and what would cut something in use: `_STALE_BUSY_SYSTEM_RE` (docker and VMs, network, VPN,
     Bluetooth: "reboot") and `_STALE_BUSY_USER_RE` (sound, the keyring, mounts, portals, apps running as units: "log out and in"). A replaced kernel is `_warn_reboot`.
   - *Journal errors* (`check_journal_errors`, `--check`): `journalctl -b -p 3`, the count and the 5 most frequent
-    messages (numbers masked), in the Report (`_JOURNAL_ROWS`, 2026-12-28, user). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
+    messages (numbers masked, refused sudo calls as one row), in the Report (`_JOURNAL_ROWS`, 2026-12-28, user). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
     lines can hold network and device names.
   - *`~/.cache`* (`check_home_cache`, `--check`): size and the 5 biggest folders, in the Report (`_CACHE_ROWS`, 2026-12-28, user); `_CACHE_SAFE` (winetricks, go-build)
     over 200 MB are offered for deletion (fix `cache`). Nothing else there is deleted.
