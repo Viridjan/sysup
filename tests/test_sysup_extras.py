@@ -7,6 +7,7 @@ import json
 import shutil
 import tempfile
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -94,6 +95,14 @@ class FirewallTests(ExtrasCase):
         self.assertIn("FAILED=0", r.stdout)
         self.assertIn("ufw allow 2234/tcp\n", self.calls())
         self.assertIn("ufw allow from 192.168.1.0/24 to any port 22\n", self.calls())
+
+    def test_the_row_names_the_app(self):
+        self.mock("ufw", 'printf "%s\\n" "ufw $*" >> "$CALLS"; echo "Skipping adding existing rule"')
+        self.mock("sudo", '"$@"')
+        self.plan("ufw-allow.list", "2234/tcp comment Nicotine+\n")
+        r = self.shell('ufw_allow; _ok_flush')
+        self.assertIn("firewall already allows: 2234/tcp (Nicotine+)", re.sub(r"\x1b\[[0-9;]*m", "", r.stdout), r.stderr)
+        self.assertIn("ufw allow 2234/tcp comment Nicotine+\n", self.calls())
 
     def test_failed_rule_is_recorded_and_others_still_run(self):
         self.mock("ufw", '[[ "$2" == bad ]] && exit 1; printf "%s\\n" "ufw $*" >> "$CALLS"')
@@ -1666,7 +1675,7 @@ esac''')
         (d / "meltdown").write_text("Not affected\n")
         (d / "spectre_v2").write_text("Mitigation: IBRS\n")
         r = self.shell(f'_CPU_VULN_DIR="{d}"; check_cpu_vulns')
-        self.assertIn("none unmitigated", r.stdout, r.stderr)
+        self.assertIn("CPU security flaws: all covered", r.stdout, r.stderr)
         (d / "mds").write_text("Vulnerable: Clear CPU buffers attempted, no microcode\n")
         r = self.shell(f'_CPU_VULN_DIR="{d}"; check_cpu_vulns')
         self.assertIn("CPU vulnerable — mds: Vulnerable: Clear CPU buffers", r.stdout)

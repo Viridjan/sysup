@@ -31,7 +31,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | any layer `[[flatpak_override]]` | `app`, `args`: `flatpak override --user` after the flatpak installs; a dropped app is `--reset` (state `managed-flatpak-overrides`). Installs use `--system`: with a second, per-user `flathub` flatpak asks which one and an unattended install fails (2026-12-24) |
 | any layer `[audit].ignore_units` | Failed systemd units `check_failed_units` does not warn about |
 | `system.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
-| any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
+| any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split; `comment NAME` at the end, one word, names the app in the row, 2026-12-28, user) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
 | any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively). No list uses it since VSCodium went (2026-12-28, user); it stays until the Surface has uninstalled its extension (TODO 15) |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |

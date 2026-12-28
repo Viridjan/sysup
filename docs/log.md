@@ -760,3 +760,7 @@ menu: `_IND`.
 ## [2026-12-28] ingest | The compose row says what the containers are for (user)
 
 sysup: `x-about`, `_compose_up`.
+
+## [2026-12-28] ingest | Rows in plain words, the firewall row names the app (user)
+
+packages: `[ufw] allow` comment. menu: row labels.

@@ -197,7 +197,7 @@ class AuditTests(EtcCase):
     def test_failed_units_clean(self):
         self.mock("systemctl", "exit 0")
         r = self.shell("check_failed_units")
-        self.assertIn("no failed systemd units", r.stdout)
+        self.assertIn("background services: none failed", r.stdout)
 
     def disk_mocks(self, smart_rc=0, smart_out="SMART overall-health self-assessment test result: PASSED", stats=""):
         self.mock("lsblk", 'printf "sda disk\\nzram0 disk\\nloop0 loop\\nsr0 rom\\nnvme0n1 disk\\n"')

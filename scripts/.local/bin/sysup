@@ -2956,7 +2956,7 @@ restore_dotset() {
 
 deploy_dotfiles() {
     _backup_dotset work deploy
-    step "Linking dotfiles"
+    step "Linking settings files"
     local _first=${#_RESULT_STATES[@]}   # results from here on are this step's
     cd "$DOTS_DIR" || die "cannot cd to $DOTS_DIR"
 
@@ -3076,7 +3076,7 @@ deploy_dotfiles() {
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
         _warn_items "stow conflicts left untouched" "${_conflicts[@]}"
     fi
-    _step_done "$(printf '%s\n' "${_RESULT_STATES[@]:_first}" | grep -cx fail || true)" "${#_stowed[@]} packages"
+    _step_done "$(printf '%s\n' "${_RESULT_STATES[@]:_first}" | grep -cx fail || true)" "${#_stowed[@]} apps"
     # Deliberately returns 0 even with conflicts. A conflict is the EXPECTED,
     # recoverable outcome of not passing --adopt, and each one is already
     # recorded as failed at its call site, so _FAILED (and the exit status) is
@@ -3608,18 +3608,20 @@ print(json.dumps(m, indent=2))' <<< "$old") || { warn "greeter: could not read i
 
 # [ufw].allow (system.toml/profiles → ufw-allow.list): one `ufw allow` per
 # line, split into words so "from 192.168.1.0/24 to any port 22" works.
+# "comment NAME" at the end (ufw's own, one word) says which app needs it (2026-12-28, user).
 # `ufw allow` skips existing rules itself, so this is safe to rerun.
 # ponytail: add-only; a rule dropped from the list stays until `ufw delete allow <rule>`.
 ufw_allow() {
-    local list="$SYSUP_PLAN_DIR/ufw-allow.list" line rule=() out
+    local list="$SYSUP_PLAN_DIR/ufw-allow.list" line rule=() out what
     [[ -s "$list" ]] && command -v ufw &>/dev/null || return 0
     while IFS= read -r line; do
         read -ra rule <<< "$line"
         (( ${#rule[@]} )) || continue
+        what=$line; [[ $line != *" comment "* ]] || what="${line%% comment *} (${line##* comment })"
         if out=$(sudo ufw allow "${rule[@]}" 2>&1); then
-            [[ $out == *"Skipping"* ]] && _ok_list "firewall already allows" "$line" || ok "firewall allows: $line"
+            [[ $out == *"Skipping"* ]] && _ok_list "firewall already allows" "$what" || ok "firewall allows: $what"
         else
-            _failw "ufw:$line" "firewall: could not open $line; the app that needs it may not connect."
+            _failw "ufw:${line%% comment *}" "firewall: could not open $what; the app that needs it may not connect."
         fi
     done < <(_pkg_list "$list")
 }
@@ -4010,7 +4012,7 @@ optimize_system() {
             _sc system mask lvm2-monitor.service &>/dev/null \
                 && ok "masked: lvm2-monitor (no LVM)" || warn "could not mask lvm2-monitor"
         else
-            _ok_list "tweaks already set" "lvm2-monitor masked"
+            _ok_list "tweaks already set" "unused disk monitor off"
         fi
     fi
 
@@ -4113,7 +4115,7 @@ _limine_lts_default() {
         [[ -n "$p" && "$p" != "*lts" ]] && want+=", $p"
     done
     if [[ "$cur" == "$want" && -e "$STAMP_DIR/limine-lts" ]]; then
-        _ok_list "tweaks already set" "LTS kernel first"
+        _ok_list "tweaks already set" "starts the LTS kernel"
         return 0
     fi
     if [[ "$cur" == "$want" ]]; then
@@ -4222,7 +4224,7 @@ dms_import() {
         [[ " ${DMS_REGEN[*]} " == *" $f "* && -s "$DMS_LIVE/$f" ]] && continue
         cmp -s "$DMS_REPO/$f" "$DMS_LIVE/$f" || files+=("$f")
     done
-    (( ${#files[@]} )) || { ok "DMS overrides up to date"; _dms_mark_applied; return 0; }
+    (( ${#files[@]} )) || { ok "desktop settings (DMS): up to date"; _dms_mark_applied; return 0; }
     _backup_dotset live-dms dms-import
     info "Importing DMS manual overrides: repo → live..."
     # DMS_AUTO included here on purpose: DMS regenerates these live, so pushing
@@ -4797,7 +4799,7 @@ _setup_mcps() {
         env=(); [[ -z "$rest" ]] || IFS=$'\t' read -ra env <<< "$rest"
         bin=$(command -v "$cmd") || { warn "$cmd not installed — $name MCP skipped (install phase)"; continue; }
         if out=$(claude mcp get "$name" 2>/dev/null) && grep -qxF "  Command: $bin" <<< "$out"; then
-            _ok_list "already registered" "$name (MCP)"
+            _ok_list "already connected to AI" "$name (MCP)"
         # Registered with another command (an old `npx …@latest` line: a download at every start, too slow
         # for Claude's startup timeout, 2026-12-16): replaced.
         elif { [[ -z "$out" ]] || claude mcp remove "$name" -s user &>/dev/null || true; } \
@@ -4808,7 +4810,7 @@ _setup_mcps() {
         fi
         [[ "$codex" == 1 ]] && command -v codex &>/dev/null || continue
         if codex mcp get "$name" &>/dev/null; then
-            _ok_list "already registered" "$name (Codex MCP)"
+            _ok_list "already connected to AI" "$name (Codex MCP)"
         elif out=$(_to 60 codex mcp add "$name" "${env[@]/#/--env=}" -- "$bin" 2>&1); then
             ok "registered: $name (Codex MCP)"
             [[ "$ms" == - ]] || sed -i "/^\[mcp_servers\.$name\]\$/a startup_timeout_ms = $ms" "$HOME/.codex/config.toml" \
@@ -5932,7 +5934,7 @@ check_failed_units() {
             warn "failed $kind unit: $u stopped with an error. Why: systemctl ${flag[*]} status $u"; n=$((n + 1))
         done < <(systemctl "${flag[@]}" --failed --no-legend --plain 2>/dev/null || true)
     done
-    (( n )) || ok "no failed systemd units"
+    (( n )) || ok "background services: none failed"
 }
 
 # Errors logged since boot (Arch wiki: check for errors; 2026-12-22, user): the count and the most frequent
@@ -6123,7 +6125,7 @@ check_cpu_vulns() {
         local b
         for b in "${bad[@]}"; do warn "CPU vulnerable — $b (update microcode/kernel/firmware)"; done
     else
-        ok "CPU vulnerabilities: none unmitigated"
+        ok "CPU security flaws: all covered"
     fi
 }
 
