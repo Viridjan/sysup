@@ -688,3 +688,7 @@ apps, desktop, niri, layout.
 ## [2026-12-28] ingest | Shorter terminal output, full log (user)
 
 menu, layout: `compact.py`, `_compact`, `_count`, `_ask_ok`.
+
+## [2026-12-28] ingest | Report texts, ⌘↓ and ⌘↑ wrap around (user)
+
+menu: the actions table says what each step is about. niri: the keybind.
