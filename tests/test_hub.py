@@ -12,6 +12,7 @@ NIRI = r'''#!/usr/bin/env bash
 case "$*" in
     "msg -j windows") jq -s . "$T/w.json" ;;
     "msg -j workspaces") echo '[{"idx":2,"is_focused":true}]' ;;
+    "msg -j focused-window") echo "${FOCUSED:-null}" ;;
     *) echo "${*:3}" >>"$T/actions" ;;
 esac
 '''
@@ -33,7 +34,8 @@ class HubTests(unittest.TestCase):
         for r in ("supersystem", "llm-wiki", "sysup"):
             (self.t / "Projects" / r).mkdir(parents=True)
         for name, body in {"niri": NIRI, "kitty": KITTY, "obsidian": OBSIDIAN,
-                           "pgrep": '#!/bin/sh\necho $CLAUDE_PID\n'}.items():
+                           "pgrep": '#!/bin/sh\necho $CLAUDE_PID\n',
+                           "notify-send": '#!/bin/sh\necho "$*" >>"$T/notes"\n'}.items():
             (self.t / "bin" / name).write_text(body)
             (self.t / "bin" / name).chmod(0o755)
         self.vaults("supersystem", "llm-wiki", "sysup")
@@ -43,8 +45,8 @@ class HubTests(unittest.TestCase):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"vaults": {f"key-{n}": {"path": f"{self.t}/Projects/{n}"} for n in names}}))
 
-    def run_hub(self, pid=""):
-        env = {**os.environ, "HOME": str(self.t), "T": str(self.t), "CLAUDE_PID": str(pid),
+    def run_hub(self, pid="", focused="null"):
+        env = {**os.environ, "HOME": str(self.t), "T": str(self.t), "CLAUDE_PID": str(pid), "FOCUSED": focused,
                "PATH": f"{self.t}/bin:{os.environ['PATH']}"}
         r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         read = lambda n: (self.t / n).read_text().splitlines() if (self.t / n).exists() else []
@@ -60,6 +62,18 @@ class HubTests(unittest.TestCase):
         self.assertEqual(joined, ["2", "3", "5", "6"])
         self.assertEqual(actions.count("set-column-display tabbed"), 2)
 
+    def test_lives_on_terminal_and_gives_the_focus_back(self):
+        _, _, actions = self.run_hub()
+        moved = [a.split() for a in actions if a.startswith("move-window-to-workspace")]
+        self.assertEqual([(m[2], m[-1]) for m in moved], [(str(i), "terminal") for i in range(1, 7)])
+        after = [actions[i + 1] for i, a in enumerate(actions) if a == "set-column-display tabbed"]
+        self.assertEqual(after, ["focus-workspace 2"] * 2)  # nothing had focus: back to the workspace
+
+    def test_focus_returns_to_the_window(self):
+        _, _, actions = self.run_hub(focused='{"id":99}')
+        self.assertEqual(actions.count("focus-window --id 99"), 2)
+        self.assertEqual(actions[-1], "focus-window --id 99")
+
     def test_skips_running_claude_missing_repo_and_unknown_vault(self):
         p = subprocess.Popen(["sleep", "30"], cwd=self.t / "Projects/llm-wiki")
         self.addCleanup(p.wait)
@@ -70,9 +84,10 @@ class HubTests(unittest.TestCase):
         self.assertEqual(len(started), 2, started)
         self.assertIn("/supersystem ", started[0])
         self.assertIn("key-llm-wiki", started[1])
-        self.assertIn("already running in llm-wiki", r.stderr)
-        self.assertIn("Projects/sysup is not on this PC", r.stderr)
-        self.assertIn("supersystem is not an Obsidian vault yet", r.stderr)
+        notes = (self.t / "notes").read_text()  # no terminal: notifications
+        self.assertIn("already running in llm-wiki", notes)
+        self.assertIn("Projects/sysup is not on this PC", notes)
+        self.assertIn("supersystem is not an Obsidian vault yet", notes)
 
 
 if __name__ == "__main__":

@@ -1,29 +1,36 @@
 #!/usr/bin/env bash
 # hub: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
+# Both live on the "terminal" workspace; the focus goes back to where it was.
 set -uo pipefail
 repos=(supersystem llm-wiki sysup)
 vaults=~/.config/obsidian/obsidian.json
 act() { niri msg action "$@" >/dev/null; }
 wins() { niri msg -j windows; }
+# From the launcher or at login nobody sees the terminal: show a notification instead.
+say() { if [[ -t 2 ]]; then echo "hub: $*" >&2; else notify-send Hub "$*"; fi; }
 
-# Wait up to 20 s for a window matching a jq test; prints its id.
+# Wait up to 20 s for a window matching a jq test; moves it to its workspace and prints its id.
 wait_win() {
     local id
     for _ in {1..100}; do
         id=$(wins | jq -r --arg v "$2" "first(.[] | select($1) | .id) // empty")
-        [[ $id ]] && { echo "$id"; return; }
+        [[ $id ]] && {
+            act move-window-to-workspace --window-id "$id" --focus false terminal
+            echo "$id"
+            return
+        }
         sleep 0.2
     done
     return 1
 }
 
-# Put the given windows, in order, in one tabbed column at the right end of this workspace.
+# Put the given windows, in order, in one tabbed column at the right end of their workspace.
 stack() {
     (($#)) || return 0
-    local id ws first=$1
+    local id ws prev first=$1
     ws=$(niri msg -j workspaces | jq '.[] | select(.is_focused) | .idx')
+    prev=$(niri msg -j focused-window | jq -r '.id // empty')
     for id in "$@"; do
-        act move-window-to-workspace --window-id "$id" --focus false "$ws"
         # Already in a column with others (an earlier run): take it out first.
         wins | jq -e --argjson i "$id" '(.[] | select(.id == $i)) as $w
             | [.[] | select(.workspace_id == $w.workspace_id and (.is_floating | not)
@@ -35,16 +42,17 @@ stack() {
     for id in "${@:2}"; do act consume-or-expel-window-left --id "$id"; done
     act focus-window --id "$first"
     act set-column-display tabbed
+    if [[ $prev ]]; then act focus-window --id "$prev"; else act focus-workspace "$ws"; fi
 }
 
 terms=() notes=()
 running=$(for p in $(pgrep -x claude); do readlink "/proc/$p/cwd"; done 2>/dev/null)
 for r in "${repos[@]}"; do
     dir=~/Projects/$r
-    [[ -d $dir ]] || { echo "hub: $dir is not on this PC" >&2; continue; }
+    [[ -d $dir ]] || { say "$dir is not on this PC"; continue; }
     # A second --continue would open the same conversation twice.
     if grep -qxF "$dir" <<<"$running"; then
-        echo "hub: Claude is already running in $r, terminal not opened" >&2
+        say "Claude is already running in $r, terminal not opened"
         continue
     fi
     setsid kitty --directory "$dir" fish -ic 'claude --continue; exec fish' >/dev/null 2>&1 &
@@ -55,7 +63,7 @@ stack "${terms[@]}"
 for r in "${repos[@]}"; do
     key=$(jq -r --arg p "$HOME/Projects/$r" '.vaults | to_entries[] | select(.value.path == $p) | .key' "$vaults")
     if [[ -z $key ]]; then
-        echo "hub: $r is not an Obsidian vault yet (Obsidian: Open folder as vault)" >&2
+        say "$r is not an Obsidian vault yet (Obsidian: Open folder as vault)"
         continue
     fi
     setsid obsidian "obsidian://open?vault=$key" >/dev/null 2>&1 &

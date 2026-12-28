@@ -89,7 +89,8 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
   at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
 - **`hub` (2026-12-27, user, for the desktop):** Claude (`--continue`) in `supersystem`, `llm-wiki` and `sysup` as one tab stack, and their
-  Obsidian vaults as a second one beside it, on the focused workspace. It skips a terminal where Claude already runs in that repo (a second
+  Obsidian vaults as a second one beside it, on workspace 2 (`terminal`), from the launcher (**Hub**) or at login after `social-order`
+  (2026-12-28, user); the focus goes back to where it was, and messages are notifications without a terminal. It skips a terminal where Claude already runs in that repo (a second
   `--continue` would open the same conversation twice), a repo that isn't on the PC and a folder that isn't a vault yet. No shortcut.
 - A wrapped line must not start with `+`, `-` or `*` and a space: Markdown makes it a bullet, on GitHub too.
 

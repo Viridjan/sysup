@@ -192,7 +192,9 @@ allow = [
 apps = [
     "mailcraft", "flatpak run com.ktechpit.whatsie", "Telegram",
     "vesktop",                         # not its own autostart switch: that stores the package's path, which changes
-    "social-order",                    # social columns: Whatsie, Telegram, Vesktop, MailCraft
+    # social columns: Whatsie, Telegram, Vesktop, MailCraft; then Claude and Obsidian on the terminal workspace
+    # (2026-12-28, user). One line: both move the focus, so hub waits.
+    "social-order; hub",
     "brave-origin",                    # main workspace (at-startup rule); tabs: Brave policy RestoreOnStartup
     "steam",
     "quiver-games",                    # moves windows Quiver Launcher starts to main

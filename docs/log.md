@@ -676,3 +676,7 @@ menu: `step` and `step_ok`.
 ## [2026-12-28] ingest | workspaces reordered: main, terminal, media, social (user)
 
 desktop, niri. `extra` is now `terminal`; workspaces after the fourth have no name.
+
+## [2026-12-28] ingest | hub on the terminal workspace, in the launcher and at login (user)
+
+apps, desktop, niri.

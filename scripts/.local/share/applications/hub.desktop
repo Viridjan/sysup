@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hub
+Comment=Claude and Obsidian for supersystem, llm-wiki and sysup, as two tab stacks on workspace 2
+Exec=hub
+Icon=utilities-terminal
+Categories=Utility;
+Keywords=claude;obsidian;supersystem;llm-wiki;sysup;
+OnlyShowIn=niri;
