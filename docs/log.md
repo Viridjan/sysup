@@ -700,3 +700,7 @@ apps.
 ## [2026-12-28] ingest | Record of what was installed and removed on request (user)
 
 installed (new), index.
+
+## [2026-12-28] ingest | The record of installs is a CSV (user)
+
+installed.csv (was installed.md), index.
