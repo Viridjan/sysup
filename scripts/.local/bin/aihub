@@ -45,14 +45,31 @@ stack() {
     if [[ $prev ]]; then act focus-window --id "$prev"; else act focus-workspace "$ws"; fi
 }
 
+# The window that process $1 runs in: the first of its parents that has one.
+window_of() {
+    local p=$1 all; all=$(wins)
+    while [[ $p =~ ^[0-9]+$ ]] && (( p > 1 )); do
+        jq -er --argjson p "$p" 'first(.[] | select(.pid == $p)) | .id' <<<"$all" && return
+        p=$(ps -o ppid= -p "$p" | tr -d ' ')
+    done
+    return 1
+}
+
 terms=() notes=()
-running=$(for p in $(pgrep -x claude); do readlink "/proc/$p/cwd"; done 2>/dev/null)
+# Only Claude in a terminal: the background Remote Control service of llm-wiki is another conversation.
+declare -A running=()
+for p in $(pgrep -x claude); do
+    [[ $(ps -o tty= -p "$p" | tr -d ' ') == [a-z]* ]] && running[$(readlink "/proc/$p/cwd")]=$p
+done
 for r in "${repos[@]}"; do
     dir=~/Projects/$r
     [[ -d $dir ]] || { say "$dir is not on this PC"; continue; }
-    # A second --continue would open the same conversation twice.
-    if grep -qxF "$dir" <<<"$running"; then
-        say "Claude is already running in $r, terminal not opened"
+    # A second --continue would open the same conversation twice: take the terminal that has it.
+    if [[ ${running[$dir]:-} ]]; then
+        if id=$(window_of "${running[$dir]}"); then
+            act move-window-to-workspace --window-id "$id" --focus false terminal
+            terms+=("$id")
+        else say "Claude is already running in $r, but not in a window here"; fi
         continue
     fi
     setsid kitty --directory "$dir" fish -ic 'claude --continue; exec fish' >/dev/null 2>&1 &

@@ -692,3 +692,7 @@ menu, layout: `compact.py`, `_compact`, `_count`, `_ask_ok`.
 ## [2026-12-28] ingest | Report texts, ⌘↓ and ⌘↑ wrap around (user)
 
 menu: the actions table says what each step is about. niri: the keybind.
+
+## [2026-12-28] ingest | aihub takes open terminals into the stack, ignores background Claude (user)
+
+apps.
