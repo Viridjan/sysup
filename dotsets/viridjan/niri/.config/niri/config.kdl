@@ -152,12 +152,12 @@ overview {
     }
 }
 
-workspace "social"
-workspace "media"
-// main (index 3, named "games" until 2026-12-06): games open here (rules below + gamescope-media);
-// their launchers and Spotify stay on media.
+// Order on the monitor (2026-12-28, user); anything after these four is unnamed.
+// main: games open here (rules below + gamescope-media); their launchers and Spotify stay on media.
 workspace "main"
-workspace "extra"
+workspace "terminal"
+workspace "media"
+workspace "social"
 
 environment {
     XDG_CURRENT_DESKTOP "niri"

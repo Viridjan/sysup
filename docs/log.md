@@ -672,3 +672,7 @@ apps: larger text and wider panel gone from every vault.
 ## [2026-12-27] ingest | One row per quiet check (user)
 
 menu: `step` and `step_ok`.
+
+## [2026-12-28] ingest | workspaces reordered: main, terminal, media, social (user)
+
+desktop, niri. `extra` is now `terminal`; workspaces after the fourth have no name.

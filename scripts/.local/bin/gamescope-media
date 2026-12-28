@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Steam launch options: gamescope-media %command%
 # Runs the game in gamescope at the focused output's native size, then moves
-# gamescope's windows to the "main" workspace (index 3) without focusing them. Window
+# gamescope's windows to the "main" workspace without focusing them. Window
 # rules can't do this: gamescope has no app-id and sets its title too late.
 # Named -media from when games went there; kept so Steam launch options work.
 set -u

@@ -6,10 +6,12 @@ Workspaces, window placement, helpers and game launching.
 
 | # | Workspace | Gets |
 |---|---|---|
-| 1 | social | MailCraft, WhatSie, Telegram, Vesktop |
-| 2 | media | Spotify or Spotifast, Steam, Quiver Launcher |
-| 3 | main | Brave at login (last session's tabs); games open here without taking focus |
-| 4 | extra | everything else |
+| 1 | main | Brave at login (last session's tabs); games open here without taking focus |
+| 2 | terminal | terminals; no rule sends them here, ⌘⏎ still opens one where you are |
+| 3 | media | Spotify or Spotifast, Dux Music, Steam, Quiver Launcher |
+| 4 | social | MailCraft, WhatSie, Telegram, Vesktop |
+
+Any workspace after these four is extra and has no name (2026-12-28, user).
 
 Names and order are shared by every machine (`workspace` lines in `config.kdl`; their order is the
 order on the monitor). `niri-ws-order` (run at login) moves them back into that order — run it by hand
@@ -198,7 +200,7 @@ gamescope-media %command%
 
 It runs `gamescope -f --adaptive-sync --expose-wayland` at the focused
 output's native size (3440×1440 desktop, 2880×1920 Surface; same line on both
-machines), then moves gamescope's windows to `main` (workspace 3) without focus. It watches
+machines), then moves gamescope's windows to `main` (workspace 1) without focus. It watches
 for 120 s after launch; the window may flash on the current workspace first.
 MTG Arena no longer uses it (2026-10-30): its launch options are
 `niri msg action focus-workspace media; %command%`, so it opens as
