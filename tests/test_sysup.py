@@ -4039,7 +4039,7 @@ NET=""; install_all""")
         self.shell("update_claude_plugins")
         r = self.shell("update_claude_plugins")
         self.assertEqual(self.calls().count("claude plugin marketplace update"), 1)
-        self.assertIn("skipped: Claude plugins", r.stdout)
+        self.assertIn("==> Updating Claude Code plugins: skipped (done < 24 hours ago)\n", r.stdout)
 
     def test_pending_aur_queried_once(self):
         (self.home / ".cache/paru/clone").mkdir(parents=True)

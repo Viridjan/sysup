@@ -65,6 +65,8 @@ step_ok() {
     echo -e "\r\033[K$row" >&"${_LIVE_FD:-1}"
     [[ -z "${_LIVE_FD:-}" ]] || echo -e "$row"
 }
+# TASK REASON: a step left out this time says so in its place, not in a list at the end (2026-12-28, user).
+_skip() { info "${GRN}$1:${NC} skipped ($2)"; }
 # FAILED RESULT: the end of a step that goes on after a failure; with one, no green row (2026-12-28, user: every step says it finished).
 _step_done() { if (( $1 )); then note "$_STEP: finished, $1 failed"; else step_ok "$2"; fi; }
 # The terminal gets less than the log (2026-12-28, user): compact.py sits behind the log tee and shortens what comes
@@ -80,7 +82,7 @@ _ok_list() { [[ -n ${_OKL[$1]+x} ]] || _OKL_KEYS+=("$1"); _OKL[$1]+="${_OKL[$1]:
 _ok_flush() {
     local k items=()
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
-        # Nothing to do: the number is enough. "skipped" keeps its reasons.
+        # Nothing to do: the number is enough.
         case $k in already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
     done
     _OKL_KEYS=(); _OKL=()
@@ -1268,7 +1270,7 @@ _active_repo_keys() {
 # ─── Phase 2b: Keyrings ──────────────────────────────────
 reset_keyrings() {
     if ! _needs_run keyrings; then
-        _ok_list "skipped" "keyrings (< 48h)"
+        _skip "Checking pacman keyrings" "done < 48 hours ago"
         return
     fi
     if _keyrings_ok; then ok "pacman keyrings: fine"; _mark_done keyrings; return; fi
@@ -1897,7 +1899,7 @@ _check_packages_against_malware() {
 
 refresh_mirrors() {
     if ! _needs_run mirrors 30d; then
-        _ok_list "skipped" "mirrors (< 30 days)"
+        _skip "Rating mirrors" "done < 30 days ago"
         return
     fi
 
@@ -2108,7 +2110,7 @@ _arch_news() {
     rss=$(_to 20 curl -fsSL "$url" 2>/dev/null) \
         || { note "Arch news: could not be read — check archlinux.org before upgrading"; return 0; }
     rows=$(_py news "$since" <<< "$rss" 2>/dev/null) || { note "Arch news: could not be parsed"; return 0; }
-    [[ -n "$rows" ]] || { _ok_list "checked" "Arch news (nothing new)"; return 0; }
+    [[ -n "$rows" ]] || { info "${GRN}Checking Arch news:${NC} nothing new"; return 0; }
     warn "Arch news since the last upgrade — read before upgrading:"
     while IFS=$'\t' read -r t title link; do
         printf '    %s  %s\n        %s\n' "$(date -d "@$t" +%F)" "$title" "$link"
@@ -4466,7 +4468,7 @@ update_claude_plugins() {
     command -v claude &>/dev/null || return 0
     command -v jq &>/dev/null || { warn "jq missing — Claude plugins not updated"; return 0; }
     # The marketplace refresh alone takes ~15 s; once a day is enough.
-    _needs_run claude-plugins 1d || { _ok_list "skipped" "Claude plugins (updated < 24h ago)"; return 0; }
+    _needs_run claude-plugins 1d || { _skip "Updating Claude Code plugins" "done < 24 hours ago"; return 0; }
     step "Updating Claude Code plugins"
     local out rc=0
     out=$(timeout 300 claude plugin marketplace update </dev/null 2>&1) || rc=$?
@@ -4530,7 +4532,7 @@ update_ollama() {
     for mf in "$DOTS_DIR"/scripts/.local/share/ollama/*.Modelfile; do
         [[ ! "$mf" -nt "$STAMP_DIR/ollama-models" ]] || changed=true
     done
-    if ! $changed && ! _needs_run ollama-models 1d; then _ok_list "skipped" "ollama models (updated < 24h ago)"; return 0; fi
+    if ! $changed && ! _needs_run ollama-models 1d; then _skip "Updating ollama models" "done < 24 hours ago"; return 0; fi
     systemctl is-active -q ollama || { warn "ollama not running — model update skipped"; return 0; }
     setup_ollama
     [[ " ${_RESULT_STATES[*]:$start} " == *" fail "* ]] || _mark_done ollama-models
@@ -4931,7 +4933,7 @@ clean_caches() {
     # which may not be installed yet if a fresh bootstrap failed mid-install.
     # Unguarded, it would abort the run before print_recap.
     if _unchanged_since paccache "$_PKG_CACHE"; then
-        _ok_list "skipped" "paccache (package cache unchanged since the last clean)"
+        _skip "Cleaning the package cache" "unchanged since the last clean"
     elif command -v paccache &>/dev/null; then
         sudo paccache -rk2  || { _cache_ok=false; warn "paccache -rk2 failed$(_sudo_cause)"; }
         sudo paccache -ruk0 || { _cache_ok=false; warn "paccache -ruk0 failed$(_sudo_cause)"; }
@@ -4965,7 +4967,7 @@ clean_caches() {
 # Home folders of uninstalled apps (2026-12-26, user): one question per folder, always; only y deletes.
 # /home has no snapshots, so nothing here runs without a terminal.
 _ask_leftovers() {
-    _can_ask || { _ok_list "skipped" "folders of uninstalled apps (asked only in a terminal)"; return 0; }
+    _can_ask || { _skip "Looking for folders of uninstalled apps" "asked only in a terminal"; return 0; }
     local out found=() row p mb why hint rc=0
     step "Looking for folders of uninstalled apps"
     out=$(_py leftovers) || { warn "could not look for folders of uninstalled apps"; return 1; }
@@ -4994,7 +4996,7 @@ _ask_leftovers() {
 # now, like the Windows VM's, which then downloads again.
 _docker_prune() {
     command -v docker &>/dev/null || return 0
-    _to 20 docker info &>/dev/null || { _ok_list "skipped" "docker images (Docker not running)"; return 0; }
+    _to 20 docker info &>/dev/null || { _skip "Removing dangling docker images" "Docker not running"; return 0; }
     local out
     if out=$(_to 300 docker image prune -f 2>&1); then
         ok "docker: dangling images removed ($(sed -n 's/^Total reclaimed space: //p' <<< "$out"))"
@@ -5547,7 +5549,7 @@ _rebuild_or_warn() {
 
 check_python_rebuilds() {
     if ! $AUDIT_REBUILD && _unchanged_since python-rebuilds "$_PACMAN_LOCAL"; then
-        _ok_list "skipped" "python rebuild check (no package changes since the last clean check)"; return
+        _skip "Checking Python packages needing rebuild" "no package changes since the last clean check"; return
     fi
     step "Checking Python packages needing rebuild"
     local current_version
@@ -5593,7 +5595,7 @@ check_rebuilds() {
         return
     fi
     if ! $AUDIT_REBUILD && _unchanged_since rebuilds "$_PACMAN_LOCAL"; then
-        _ok_list "skipped" "rebuild check (no package changes since the last clean check)"; return
+        _skip "Checking for packages needing rebuild" "no package changes since the last clean check"; return
     fi
     step "Checking for packages needing rebuild"
     local out
