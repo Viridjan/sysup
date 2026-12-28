@@ -2116,6 +2116,19 @@ class DotsetTests(FixtureCase):
         self.assertIn(f"{dotset} --restow -t {self.home} alpha", calls)
         self.assertFalse(any("beta" in c for c in calls), calls)
 
+    def test_a_refused_password_is_not_a_conflict(self):
+        """2026-12-28, user: sudo timed out and the Report said "stow conflict in 'brave'"."""
+        _, dotset = self.setup_set()
+        (dotset / "alpha/etc").mkdir()
+        body = f'git() {{ :; }}\nSYSUP_DOTSET_DIR={shlex.quote(str(dotset))}\ndeploy_dotfiles; echo "FAILED=$_FAILED"'
+        for said, conflict in (("sudo: a password is required", False),
+                               ("* existing target is neither a link nor a directory: etc/x", True)):
+            self.mock("sudo", f'echo "{said}" >&2; exit 1')
+            r = self.shell(body)
+            self.assertIn("FAILED=1", r.stdout, r.stderr)
+            self.assertEqual("stow conflict in 'alpha'" in r.stdout + r.stderr, conflict, r.stdout + r.stderr)
+            self.assertEqual("not linked again: sudo: a password is required" in r.stdout + r.stderr, not conflict)
+
     def test_deploy_is_one_row_unless_something_fails(self):
         """2026-12-28, user: the step, "niri config valid" and "stowed (23)" were three rows."""
         _, dotset = self.setup_set()

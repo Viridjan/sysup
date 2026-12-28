@@ -3032,7 +3032,13 @@ deploy_dotfiles() {
             _step_end; sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
             _out=$(sudo stow --restow -t / "$_rpkg" 2>&1) && _stowed+=("$_rpkg→/") \
-                || { _show_install_error "$_out"; _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files there, so the repo's settings were not linked."; }
+                || { _show_install_error "$_out"
+                     # A refused password is no conflict (2026-12-28, user)
+                     if grep -qiE 'conflict|existing target' <<< "$_out"; then
+                         _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files there, so the repo's settings were not linked."
+                     else
+                         _record "stow:$_rpkg" fail "not linked"; warn "settings of '$_rpkg' not linked again: ${_out##*$'\n'}. The next run tries again."
+                     fi; }
         fi
     }
 

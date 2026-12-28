@@ -30,6 +30,8 @@ Related: [layout](layout.md), [dms](dms.md), [config](config.md).
 
 `vj_desktop/`, `vj_surface/` and `plancia/` inside a set are not stow packages: `_stow_niri_cfg` links the files of the dir named after the active profile.
 
+- **A refused sudo password is not a conflict (2026-12-28, user).** Packages with an `etc/` folder (brave) are linked with
+  sudo; when that fails for another reason, the warning gives sudo's own words, not "stow conflict".
 - **Stow: the repo wins (2026-12-08, user).** A conflicting live file is moved to
   `$STAMP_DIR/stow-replaced-<time>/<pkg>/` by `_stow_repo_wins` and the package restowed; only
   links pointing outside the repo ("not owned by stow") go the same way (`_repo_wins_paths`). A package

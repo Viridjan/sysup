@@ -776,3 +776,7 @@ engine: `check_journal_errors`.
 ## [2026-12-28] ingest | Bigger niri tab indicator (user)
 
 niri: key values.
+
+## [2026-12-28] ingest | A refused sudo password is not a stow conflict (user)
+
+stow: conflicts.
