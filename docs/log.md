@@ -732,3 +732,7 @@ menu: `deploy_dotfiles` uses `step`.
 ## [2026-12-28] ingest | Skipped steps say so in their place (user)
 
 menu: `_skip`.
+
+## [2026-12-28] ingest | Proton VPN removed (user)
+
+history, app-shortcuts: Proton VPN is off every list.

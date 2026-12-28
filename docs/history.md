@@ -43,6 +43,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 
 | What | Why |
 |---|---|
+| Proton VPN | removed from every PC's lists 2026-12-28 (user) |
 | VSCodium and its LaTeX Workshop extension | removed from every PC's lists 2026-12-28 (user), replaced by Zed |
 | Aquilum (notes app, instead of Obsidian) | tried 2026-12-26 on the desktop, removed 2026-12-27 (user) |
 | Moving to NixOS (same niri + DMS + KDE), asked 2026-12-22 | not now (open, user's call). Checked 2026-12-22: DMS and Dux shell/files/calendar/greeter have official flakes with a binary cache; the CachyOS kernel exists via chaotic-nyx (updated December 2026); in nixpkgs: alvr, whatsie, quiver-launcher, dux-search, mailcraft, pdfcraft, vectorcraft, wordcraft, mpg123, sdl2-compat; own flake: dux-edit, nirinit, designcraft; nothing: dux-music, rofi-ykman, figcraft (Flatpak or own recipe). Cost: sysup, its tests and the wiki rewritten in Nix; DMS/Plasma settings stay mutable outside Nix; the other AUR apps need checking one by one. Try on a VM or the Surface first |

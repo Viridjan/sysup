@@ -35,7 +35,6 @@ install = [
     "poppler-glib",
     "pavucontrol",
     "zed",  # code and text editor, instead of VSCodium (2026-12-28, user)
-    "proton-vpn-gtk-app",
 
     # Music
     "beets",  # music library organizer and tagger (beet)
@@ -177,7 +176,7 @@ apps = [
 # Never scored or reported unused by the System check.
 keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
-    "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
+    "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
     "mailcraft-bin", "zed", "spotifast-bin", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",

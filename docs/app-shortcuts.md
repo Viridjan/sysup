@@ -716,14 +716,14 @@ Source: `solidcraft-cli commands` (registry, 66 shortcuts). Highest-reliability 
 | `B` | Paint Appearance (`appearance.paint`) | No |
 | `I` | Pick Up Appearance (`appearance.pick_up`) | No |
 
-## Dux apps, players, Spotify, Bitwarden, Proton VPN
+## Dux apps, players, Spotify, Bitwarden
 
 P/O summary:
 - rmpc: `p` = TogglePause (global); `o` is a prefix: `oo` outputs, `op` (o then p) decoders, `oI`/`oi` info, `od` downloads, `oP` partitions. ⚠ P/O
 - cliamp: `p` = Playlist manager, `o` = file browser, Shift+`O` = Podcasts provider, Shift+`P` = Plex provider. ⚠ P/O
 - Quiver Launcher: `O` = Options (opens the focused item's menu). ⚠ P/O
 - Dux Files: P/O are not bound while "Vim keys" is off (your setting: off). They jump to a name (type-ahead). With Vim keys on, `p` = paste. ⚠ P/O (conditional)
-- Dux Calendar, Dux Music, Spotify, Bitwarden, Proton VPN: nothing on P or O alone. Bitwarden: Ctrl+P = copy password (menu accelerator).
+- Dux Calendar, Dux Music, Spotify, Bitwarden: nothing on P or O alone. Bitwarden: Ctrl+P = copy password (menu accelerator).
 
 
 ### Dux Calendar (dcal)
@@ -885,16 +885,6 @@ Source: `/usr/lib/bitwarden/app.asar` `main.js` (menu accelerators, read by extr
 | Ctrl+Shift+I | Toggle dev tools (Electron role, from memory; clashes in name with New identity item) | No |
 | Ctrl+M / Ctrl+W / Ctrl+Q | Minimize / close / quit (Electron roles, from memory) | No |
 | Ctrl+Alt+B | Autotype global shortcut (default; Bitwarden setting) | Yes |
-
-### Proton VPN (protonvpn-app 4.20.0, GTK4 Python)
-
-Changeable: **No** — fixed.
-Source: package `proton-vpn-gtk-app` files under `/usr/lib/python3.14/site-packages/proton/vpn/app/gtk` (`widgets/main/main_window.py` `add_keyboard_shortcut`, `widgets/vpn/vpn_widget.py`; grep for accelerators/key controllers across all .py/.ui). Reliability: high that this is the only app-defined shortcut; GTK default widget keys (Tab, Enter, Esc in dialogs, Ctrl+A/C/V in entries) also apply (from memory).
-No single-key shortcuts, no P or O.
-
-| Key | Action | Changeable |
-|---|---|---|
-| Ctrl+F | Focus the server search box | No |
 
 ## Desktop apps
 
