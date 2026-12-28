@@ -1625,13 +1625,11 @@ class ReviewFollowupTests(FixtureCase):
                        "_first_run_pending() { return 0; }; _menu_setup_todo ''")
         self.assertEqual(r.stdout.split("\n")[:3], ["2 to do", "done", "first run not finished"], r.stderr)
 
-    def test_menu_run_checks_github_again_once_a_minute(self):
-        # The first child of a choice runs with the update check on; the next ones skip it.
+    def test_menu_run_does_not_check_github_again(self):
+        # The menu checked at its start (2026-12-28, user).
         self.mock("bash", 'echo "child SELF=[${SYSUP_SELF_UPDATED:-}]"')
-        r = self.shell('export SYSUP_SELF_UPDATED=1; _menu_run x --check; _menu_run x --update; '
-                       'SECONDS=200; _menu_run x --update')
-        self.assertEqual(r.stdout.count("child SELF=[]"), 2, r.stdout + r.stderr)
-        self.assertEqual(r.stdout.count("child SELF=[1]"), 1, r.stdout)
+        r = self.shell('export SYSUP_SELF_UPDATED=1; _menu_run x --check; SECONDS=200; _menu_run x --update')
+        self.assertEqual(r.stdout.count("child SELF=[1]"), 2, r.stdout + r.stderr)
 
     def test_menu_returns_the_run_status(self):
         self._menu_fzf()

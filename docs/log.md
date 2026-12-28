@@ -720,3 +720,7 @@ packages, layout, niri, apps, sysup, app-shortcuts, history, installed: VSCodium
 ## [2026-12-28] ingest | Spotifast instead of Spotify in both app sets (user)
 
 apps, packages, working-rules: Spotifast moved from the desktop's own list to `viridjan` and `viridjan_light`.
+
+## [2026-12-28] ingest | The menu checks GitHub once (user)
+
+menu: `_menu_run`, `--menu-run`.

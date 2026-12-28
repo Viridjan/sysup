@@ -7362,14 +7362,8 @@ _menu_desktops() {
 _menu_run() {
     local rc=0
     echo; info "sysup ${*:2}"
-    # The menu may have been open a while: the first run of a choice checks GitHub again and,
-    # when behind, pulls and starts the new version (user, 2026-12-15). Once a minute is enough.
-    if (( SECONDS - ${_MENU_CHECKED_AT:--999} > 60 )); then
-        _MENU_CHECKED_AT=$SECONDS
-        SYSUP_SELF_UPDATED='' bash "$@" || rc=$?
-    else
-        bash "$@" || rc=$?
-    fi
+    # GitHub was checked when the menu started, not again for each run (2026-12-28, user): SYSUP_SELF_UPDATED is set.
+    bash "$@" || rc=$?
     (( rc == 0 )) && ok "done" || _err "sysup exited with status $rc"
     return "$rc"
 }
@@ -7489,6 +7483,7 @@ case "${1:-}" in
                 (( $# == 1 )) || die "--menu-run needs the ticked menu rows"
                 _ids=" $(_menu_rows pull "" | cut -f1 | tr '\n' ' ') pull push "
                 for _set in ${1//,/ }; do [[ "$_ids" == *" $_set "* ]] || die "not a menu row: $_set"; done
+                _check_repo_current "${_ORIG_ARGS[@]}"   # the window opens without checking
                 export SYSUP_SELF_UPDATED=1
                 _menu_go " ${1//,/ } "; exit $? ;;
             --report-url) (( $# == 1 )) || die "--report-url needs an address, new, off or default"; _set_report_url "$1"; exit $? ;;
