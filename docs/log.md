@@ -744,3 +744,7 @@ menu: the open row in `compact.py`, `_upgrade_system`.
 ## [2026-12-28] ingest | The "already …" rows are white (user)
 
 menu: `_ok_flush`.
+
+## [2026-12-28] ingest | One command row at the start of a run (user)
+
+No page described it: `_init_runtime` writes the dated header only to `sysup.log`; no blank row above the first heading.

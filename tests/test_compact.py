@@ -209,6 +209,16 @@ exec 1>&- 2>&-; wait $pid; _clean_log "{log}" || true''')
         out = self.run_sysup('_ask "q?"; _ask_ok "kept: x"', "\n", b"s) ")
         self.assertIn("\r\n\x1b[1F\x1b[J    kept: x", out)
 
+    def test_the_dated_header_is_only_in_the_log(self):
+        """2026-12-28, user: the screen already names the command."""
+        out = self.run_sysup('_sudo_prime() { :; }; _sudo_keepalive() { :; }; sudo() { :; }; _ARGS=--update; _init_runtime; '
+                             '_banner "" "sysup --update" first; echo "LOG=$LOG_FILE"; '
+                             'exec 1>&- 2>&-; wait $_TEE_PID')
+        self.assertTrue(out.startswith("▶ sysup --update\r\n"), out)   # no header, no blank row
+        log = Path(re.search(r"LOG=(\S+)", out)[1]).read_text()
+        self.assertRegex(log, r"\A=== sysup [\d: -]+ args: --update ===\n")
+        self.assertIn("▶ sysup --update\n", log)
+
     def test_rows_start_at_the_left_on_a_raw_terminal(self):
         """`script` puts the terminal in raw mode while paru runs: a bare newline there draws a staircase (2026-12-28)."""
         master, slave = pty.openpty()

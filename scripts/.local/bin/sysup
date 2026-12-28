@@ -111,11 +111,11 @@ _ok_items() {
 }
 section() { _ok_flush; _banner "$CYN" "$1"; }
 
-# _banner COLOR TITLE: the one heading style, a bold "▶ title" line (2026-12-20, user); the colour gives
+# _banner COLOR TITLE [first]: the one heading style, a bold "▶ title" line (2026-12-20, user); the colour gives
 # the meaning. A block that runs an action is titled with its command ("sysup --actions optimize").
 _banner() {
     _step_end
-    echo ""
+    [[ -n "${3:-}" ]] || echo ""
     echo -e "$1${BOLD}▶ $2${NC}"
 }
 
@@ -1122,9 +1122,11 @@ _init_runtime() {
         [[ -f "${LOG_FILE}.$_i" ]] && mv "${LOG_FILE}.$_i" "${LOG_FILE}.$((_i+1))"
     done
     [[ -f "$LOG_FILE" ]] && mv "$LOG_FILE" "${LOG_FILE}.1"
+    # Only in the log (2026-12-28, user): the screen already names the command.
+    echo "=== sysup $(date '+%Y-%m-%d %H:%M:%S') args: ${_ARGS:-<none>} ===" > "$LOG_FILE"
     ! $_TTY || _gui || _FOLD=true
-    if $_FOLD; then exec > >(_drop_lock; tee "$LOG_FILE" | { python3 -B "$SYSUP_LIB/compact.py" || exec cat; }) 2>&1
-    else exec > >(_drop_lock; exec tee "$LOG_FILE") 2>&1; fi
+    if $_FOLD; then exec > >(_drop_lock; tee -a "$LOG_FILE" | { python3 -B "$SYSUP_LIB/compact.py" || exec cat; }) 2>&1
+    else exec > >(_drop_lock; exec tee -a "$LOG_FILE") 2>&1; fi
     _TEE_PID=$!
     _RUNTIME_READY=true
     set -E
@@ -1139,7 +1141,6 @@ _init_runtime() {
         _sudo_keepalive "$$" </dev/null >/dev/null 2>&1 &
         _SUDO_PID=$!
     fi
-    echo "=== sysup $(date '+%Y-%m-%d %H:%M:%S') args: ${_ARGS:-<none>} ==="
 }
 
 _skipped() { [[ " ${SKIP_PHASES:-} " == *" $1 "* ]]; }
@@ -6773,7 +6774,7 @@ _pkg_known() {   # SRC NAME
 _refresh_update_count() { systemctl --user start --no-block sysup-updates.service 2>/dev/null || true; }
 
 update() {
-    _banner "$BLU" "sysup --update"
+    _banner "$BLU" "sysup --update" first   # no blank row above the first heading (2026-12-28, user)
 
     detect_machine
     _stow_first
@@ -6853,7 +6854,7 @@ _show_plan() {
 
 check() {
     _REPORT_AUDIT=true
-    _banner "$BLU" "sysup --check"
+    _banner "$BLU" "sysup --check" first
 
     local _CHECK_ONLY=true
     info "Running all checks, the results come at the end"
