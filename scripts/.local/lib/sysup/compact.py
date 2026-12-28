@@ -38,6 +38,8 @@ class Compact:
         self.out, self.width, self.clock = out, width, clock
         self.green, self.nc = (b"\x1b[1;32m", b"\x1b[0m") if color else (b"", b"")
         self.mode, self.buf, self.status, self.drawn, self.typed = "off", b"", "", "", False
+        self.open = b""      # sysup's own row still open when a part starts ("==> Upgrading..."): it stays if nothing else shows
+        self.ended = False   # that row was ended here, so the newline sysup ends it with is one too many
         self.reset()
 
     def reset(self):
@@ -53,11 +55,17 @@ class Compact:
     # ── output ──
     def clear(self):
         if self.drawn:
-            self.out(b"\r\x1b[K")
+            self.out(b"\r\x1b[K" + self.open)
             self.drawn = ""
 
-    def line(self, raw):
+    def end_open(self):
         self.clear()
+        if self.open:
+            self.out(b"\n")
+            self.open, self.ended = b"", True
+
+    def line(self, raw):
+        self.end_open()
         self.out(raw + b"\n")
 
     def done(self, text):
@@ -93,8 +101,12 @@ class Compact:
             else:
                 esc = not last and data.endswith(b"\x1b")
                 data, self.buf = (data[:-1], b"\x1b") if esc else (data, b"")
+            if data and self.ended:
+                self.ended = False
+                data = re.sub(rb"^\r?\n", b"", data)
             if data:
                 self.out(data)
+                self.open = (self.open + data).rpartition(b"\n")[2].rpartition(b"\r")[2]
             return
         data = data.replace(b"\x1b[?25l", b"")   # hiding the cursor: the row that shows it again may be dropped
         if self.typed:   # a question is on screen: its answer passes until the row ends
@@ -113,8 +125,8 @@ class Compact:
         """Nothing came for a moment: a row still open is a question (a password), unless it is a bar."""
         text = plain(self.buf)
         if self.mode != "off" and not self.typed and text and not BAR.search(text) \
-                and (not self.build or re.search(r"[?:\])>]$", text)) and not text.endswith("%"):
-            self.clear()
+                and (not self.build and self.phase != "sync" or re.search(r"[?:\])>]$", text)) and not text.endswith("%"):
+            self.end_open()
             self.out(self.buf)
             self.buf, self.typed = b"", True
         self.tick()
@@ -196,6 +208,7 @@ class Compact:
         self.line(raw)
 
     def colons(self, text):
+        text = text.replace("Synchronising", "Synchronizing")   # British English
         self.phase = "sync" if "Synchronizing" in text else "hooks" if "transaction hooks" in text else ""
         if "post-transaction" in text:
             self.end_tx()

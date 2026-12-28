@@ -113,7 +113,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
 - A quiet check is one row (2026-12-27, user): `step TASK` prints `==> TASK...`, `step_ok RESULT` turns the same row into
   `==> TASK: RESULT`. If a warning or a list comes in between (`_step_end`; call it before a raw `echo`), the row stays and the
   result gets its own. Also two rows without a terminal, in the window, and when the row would wrap. Not for steps whose
-  commands print (git): those keep `info` and `ok`. Every step says it finished (2026-12-28, user): packages, flatpaks, dotfiles and
+  commands print (git): those keep `info` and `ok`. Every step says it finished (2026-12-28, user): packages, flatpaks, dotfiles, the upgrade and
   services end with their counts (`_step_done FAILED RESULT`: a note instead of the green row after a failure).
 - The terminal gets less than the log (2026-12-28, user; a 498-row update shows about 80): `compact.py` sits behind the log tee
   (`tee LOG | compact.py`) and passes everything unchanged except what comes between two marks (`_mark`, an escape
@@ -123,6 +123,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   left open for half a second (a password question) is shown. `_count LABEL ITEM…`: only `already installed (12)`, the items
   are in `~/.local/state/dots/sysup.log`. A step left out says so in its place, with the reason: `==> Rating mirrors: skipped (done < 30 days ago)` (`_skip`, no list; 2026-12-28, user). If the filter fails, `cat` takes over. Not in the window
   and not without a terminal. New pacman or paru call: put `_compact` before it.
+  A row `step` left open (`==> Upgrading existing packages...`) stays open when the run shows nothing, so `step_ok` still finishes it.
   It writes every newline as `\r\n`: `script` keeps the terminal raw while paru runs, where a bare `\n` draws a staircase (2026-12-28).
 - An answered question can turn into its result: `_ask_ok` instead of `ok` right after `_ask` ("deleted: ~/.cache/x (36 MB)",
   2026-12-28, user). Only when nothing else was printed in between.

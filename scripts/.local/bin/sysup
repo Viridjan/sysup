@@ -1995,7 +1995,7 @@ refresh_mirrors() {
     ok "refreshed: mirrors"
 }
 
-# _upgrade_system OK-MESSAGE PROGRESS-MESSAGE
+# _upgrade_system TASK
 # Package lists as pacman's table, one package per row (old/new version, sizes);
 # the default packs every package onto one wrapped line. Checked before every
 # upgrade, not only in the one-time optimize: machines optimized before 2026-11-14
@@ -2079,13 +2079,14 @@ _upgrade_system() {
         _record "full-upgrade" skip "stopped to read the Arch news"
         return 0
     fi
-    info "$2"
+    step "$1"
+    local _before; _before=$(stat -c %y "$_PACMAN_LOCAL" 2>/dev/null || true)
     local _units_before; _units_before=$(_unit_versions)
     # A failed upgrade must not abort before clean_caches and print_recap
     # can report it; never announce success unconditionally.
     if _syuu; then
         _record "full-upgrade" ok
-        ok "$1"
+        if [[ "$(stat -c %y "$_PACMAN_LOCAL" 2>/dev/null || true)" == "$_before" ]]; then step_ok "up to date"; else step_ok "done"; fi
         _sync_pinned
     else
         # An AUR failure (build, missing dependency) comes after the repo upgrade: installing is safe
@@ -2220,7 +2221,7 @@ install_all() {
     command -v paru &>/dev/null || die "paru not found — run sources phase first"
 
     local _UPGRADE_FAILED=false
-    _upgrade_system "upgraded: system" "Upgrading existing packages..."
+    _upgrade_system "Upgrading existing packages"
 
     _do_install() {
         step "Installing packages"

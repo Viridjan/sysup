@@ -1216,7 +1216,7 @@ fi
         stubs = "".join(f"{n}() {{ :; }}\n" for n in (
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
             "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_pacman_verbose_lists", "_pacman_download_timeout", "_ensure_locales", "_etc_files", "_fake_joysticks_off", "_remove_orphans", "_devel_db"))
-        r = self.shell(stubs + '_upgrade_system up prog; printf "%s\\n" "${WARNINGS[@]}"')
+        r = self.shell(stubs + '_upgrade_system Upgrading; printf "%s\\n" "${WARNINGS[@]}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.calls(), ["paru -Syuu --noconfirm --ignore vectorcraft-bin,go",
                                         "sudo pacman -S --needed --noconfirm extra/go"])
@@ -3812,7 +3812,7 @@ class OrphanRemovalTests(FixtureCase):
         self.plan("listed-packages.list", "listed-dep\n")
 
     def upgrade(self):
-        return self.shell(self.STUBS + '_syuu() { echo "SYUU" >> "$CALLS"; }\n_upgrade_system up prog; print_recap >/dev/null || true')
+        return self.shell(self.STUBS + '_syuu() { echo "SYUU" >> "$CALLS"; }\n_upgrade_system Upgrading; print_recap >/dev/null || true')
 
     def calls(self):
         return Path(self.env["CALLS"]).read_text().splitlines()
@@ -3930,7 +3930,7 @@ printf 'systemctl %s\\n' "$*" >> "$CALLS"''')
 _remove_conflicts() { :; }; _demote_packages() { :; }; _check_disk_space() { :; }
 _review_aur_updates() { :; }; _estimate_aur_builds() { :; }
 _syuu() { : > "$CALLS.upgraded"; }
-_upgrade_system done upgrading''')
+_upgrade_system Upgrading''')
 
     def calls(self):
         p = Path(self.env["CALLS"])

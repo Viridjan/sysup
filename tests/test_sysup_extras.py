@@ -583,7 +583,7 @@ print_recap
             "_remove_conflicts", "_demote_packages", "_check_disk_space", "_review_aur_updates",
             "_estimate_aur_builds", "_restart_changed_units", "_unit_versions", "_syuu", "_sync_pinned",
             "_ensure_locales", "_etc_files"))
-        r = self.shell(stubs + 'sudo() { "$@"; }\n_upgrade_system up prog')
+        r = self.shell(stubs + 'sudo() { "$@"; }\n_upgrade_system Upgrading')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(conf.read_text(), "[options]\nVerbosePkgLists\nColor\n")
 

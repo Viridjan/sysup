@@ -135,6 +135,22 @@ class CompactTests(unittest.TestCase):
         self.c.idle()
         self.assertEqual(self.out[-1], b"\r\x1b[K    Building foo-git... 1 min")
 
+    def test_a_run_with_nothing_to_say_leaves_sysups_row_open(self):
+        """2026-12-28, user: "==> Upgrading..." and a stray "multilib is up to date" were two rows."""
+        self.c.feed(f"==> Upgrading...{TX}:: Synchronising package databases...\r\n core\r\n\x1b[1F core is up to date\x1b[K".encode())
+        self.c.idle()   # pacman pauses here, before it moves on: not a question
+        rows = self.run_all("\x1b[1E:: Starting full system upgrade...\r\n there is nothing to do\r\n" + OFF)
+        self.assertEqual(rows, [])
+        self.assertTrue(b"".join(self.out).endswith(b"\r\x1b[K==> Upgrading..."), self.out)
+        self.c.feed(b"\r\x1b[K==> Upgrading: up to date\n")
+        self.assertEqual(self.rows(), ["==> Upgrading: up to date"])
+
+    def test_an_open_row_is_ended_once_when_something_shows(self):
+        text = "==> Upgrading..." + TX + "error: real\n" + OFF
+        self.assertEqual(self.run_all(text + "\nnext\n"), ["==> Upgrading...", "error: real", "next"])   # _step_end's newline
+        self.setUp()
+        self.assertEqual(self.run_all(text + "\r\x1b[K==> Upgrading: done\n"), ["==> Upgrading...", "error: real", "==> Upgrading: done"])
+
     def test_count_keeps_only_the_heading(self):
         self.assertEqual(self.run_all(COUNT + "    already installed (2):\n        a  b\n" + OFF + COUNT + "    already installed: c\n" + OFF),
                          ["    already installed (2)", "    already installed: c"])

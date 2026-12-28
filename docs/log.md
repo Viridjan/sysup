@@ -736,3 +736,7 @@ menu: `_skip`.
 ## [2026-12-28] ingest | Proton VPN removed (user)
 
 history, app-shortcuts: Proton VPN is off every list.
+
+## [2026-12-28] ingest | An upgrade with nothing to do is one row (user)
+
+menu: the open row in `compact.py`, `_upgrade_system`.
