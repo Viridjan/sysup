@@ -2548,6 +2548,7 @@ _ensure_npm_prefix() {
 # visible live. Callers fold the last line into their _failw message.
 _show_install_error() {
     [[ -n "$1" ]] || return 0
+    _step_end
     tail -n 8 <<< "$1" | sed 's/^/      /'
 }
 
@@ -2771,7 +2772,6 @@ _stow_niri_cfg() {
             return 1
         fi
         rm -rf "$stage"
-        ok "niri config valid"
     fi
 
     # DMS must own real files, not links into the repo. Preserve generated
@@ -2951,7 +2951,8 @@ restore_dotset() {
 
 deploy_dotfiles() {
     _backup_dotset work deploy
-    info "Deploying dotfiles via stow..."
+    step "Linking dotfiles"
+    local _first=${#_RESULT_STATES[@]}   # results from here on are this step's
     cd "$DOTS_DIR" || die "cannot cd to $DOTS_DIR"
 
     # Idempotent: point git at the tracked hooks dir so a fresh clone gets the
@@ -3020,14 +3021,14 @@ deploy_dotfiles() {
     # Root-target packages (-t /, not ~HOME): every package with an etc/ dir (_root_pkg),
     # e.g. brave (managed policy). Never systemd units: /home mounts after systemd reads them ([[etc]] instead).
     _deploy_root_pkg() {
-        local _rpkg="$1"
+        local _rpkg="$1" _out
         _relink_root_pkg "$_rpkg"
         if $STOW_ADOPT; then
             _adopt_backup -t / "$_rpkg" || { _record "stow:$_rpkg" fail "backup failed"; return 1; }
-            sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
+            _step_end; sudo stow --adopt -t / "$_rpkg" && _stowed+=("$_rpkg→/") || _record "stow:$_rpkg" fail "adopt failed"
         else
-            sudo stow --restow -t / "$_rpkg" && _stowed+=("$_rpkg→/") \
-                || { _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files there, so the repo's settings were not linked."; }
+            _out=$(sudo stow --restow -t / "$_rpkg" 2>&1) && _stowed+=("$_rpkg→/") \
+                || { _show_install_error "$_out"; _record "stow:$_rpkg" fail "conflicts"; warn "stow conflict in '$_rpkg': this PC has its own files there, so the repo's settings were not linked."; }
         fi
     }
 
@@ -3067,10 +3068,10 @@ deploy_dotfiles() {
         [[ -e "$g/colors.css" ]] || ! grep -qs "colors.css'" "$g/gtk.css" || : > "$g/colors.css"
     done
 
-    _count stowed "${_stowed[@]}"
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
         _warn_items "stow conflicts left untouched" "${_conflicts[@]}"
     fi
+    _step_done "$(printf '%s\n' "${_RESULT_STATES[@]:_first}" | grep -cx fail || true)" "${#_stowed[@]} packages"
     # Deliberately returns 0 even with conflicts. A conflict is the EXPECTED,
     # recoverable outcome of not passing --adopt, and each one is already
     # recorded as failed at its call site, so _FAILED (and the exit status) is

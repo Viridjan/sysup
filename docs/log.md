@@ -724,3 +724,7 @@ apps, packages, working-rules: Spotifast moved from the desktop's own list to `v
 ## [2026-12-28] ingest | The menu checks GitHub once (user)
 
 menu: `_menu_run`, `--menu-run`.
+
+## [2026-12-28] ingest | Linking dotfiles is one row (user)
+
+menu: `deploy_dotfiles` uses `step`.

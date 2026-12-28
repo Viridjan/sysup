@@ -2111,6 +2111,19 @@ class DotsetTests(FixtureCase):
         self.assertIn(f"{dotset} --restow -t {self.home} alpha", calls)
         self.assertFalse(any("beta" in c for c in calls), calls)
 
+    def test_deploy_is_one_row_unless_something_fails(self):
+        """2026-12-28, user: the step, "niri config valid" and "stowed (23)" were three rows."""
+        _, dotset = self.setup_set()
+        body = f'git() {{ :; }}\nSYSUP_DOTSET_DIR={shlex.quote(str(dotset))}; _TTY=true; COLUMNS=100\ndeploy_dotfiles'
+        r = self.shell(body)
+        self.assertEqual(r.stdout.split("\033[K")[-1], "==> Linking dotfiles: 2 packages\n", r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count("==>"), 2, r.stdout)
+        self.mock("stow", '[[ "$*" != *alpha* ]] || { echo "existing target is not owned: x" >&2; exit 1; }')
+        r = self.shell(body)
+        self.assertIn("==> Linking dotfiles...\n", r.stdout)
+        self.assertIn("  -> Linking dotfiles: finished, 1 failed\n", r.stdout)
+        self.assertNotIn("Linking dotfiles: 1", r.stdout)
+
     def test_torbrowser_links_files_only_once_downloaded(self):
         """A folded ~/.local/share/torbrowser would put the Tor Browser download in the repo."""
         repo, dotset = self.setup_set()
