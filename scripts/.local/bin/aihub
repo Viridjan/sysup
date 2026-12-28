@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hub: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
+# aihub: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
 # Both live on the "terminal" workspace; the focus goes back to where it was.
 set -uo pipefail
 repos=(supersystem llm-wiki sysup)
@@ -7,7 +7,7 @@ vaults=~/.config/obsidian/obsidian.json
 act() { niri msg action "$@" >/dev/null; }
 wins() { niri msg -j windows; }
 # From the launcher or at login nobody sees the terminal: show a notification instead.
-say() { if [[ -t 2 ]]; then echo "hub: $*" >&2; else notify-send Hub "$*"; fi; }
+say() { if [[ -t 2 ]]; then echo "aihub: $*" >&2; else notify-send aihub "$*"; fi; }
 
 # Wait up to 20 s for a window matching a jq test; moves it to its workspace and prints its id.
 wait_win() {

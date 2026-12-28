@@ -680,3 +680,7 @@ desktop, niri. `extra` is now `terminal`; workspaces after the fourth have no na
 ## [2026-12-28] ingest | hub on the terminal workspace, in the launcher and at login (user)
 
 apps, desktop, niri.
+
+## [2026-12-28] ingest | hub renamed to aihub (user)
+
+apps, desktop, niri, layout.

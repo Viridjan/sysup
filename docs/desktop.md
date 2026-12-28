@@ -7,7 +7,7 @@ Workspaces, window placement, helpers and game launching.
 | # | Workspace | Gets |
 |---|---|---|
 | 1 | main | Brave at login (last session's tabs); games open here without taking focus |
-| 2 | terminal | `hub` at login (Claude and Obsidian, [apps](apps.md#obsidian)); other terminals have no rule, ⌘⏎ still opens one where you are |
+| 2 | terminal | `aihub` at login (Claude and Obsidian, [apps](apps.md#obsidian)); other terminals have no rule, ⌘⏎ still opens one where you are |
 | 3 | media | Spotify or Spotifast, Dux Music, Steam, Quiver Launcher |
 | 4 | social | MailCraft, WhatSie, Telegram, Vesktop |
 

@@ -1,4 +1,4 @@
-"""hub: opens Claude and the Obsidian vaults of three repos and stacks each set in one column, in order."""
+"""aihub: opens Claude and the Obsidian vaults of three repos and stacks each set in one column, in order."""
 import json
 import os
 import subprocess
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts/.local/bin/hub"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts/.local/bin/aihub"
 # Windows live in $T/w.json; every action is logged.
 NIRI = r'''#!/usr/bin/env bash
 case "$*" in
@@ -24,7 +24,7 @@ KITTY = '#!/usr/bin/env bash\necho "kitty $*" >>"$T/started"\napp=kitty title=x\
 OBSIDIAN = '#!/usr/bin/env bash\necho "obsidian $*" >>"$T/started"\napp=md.obsidian.Obsidian title="Home - ${1#*vault=key-} - Obsidian 1"\n' + WIN
 
 
-class HubTests(unittest.TestCase):
+class AihubTests(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
@@ -45,7 +45,7 @@ class HubTests(unittest.TestCase):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"vaults": {f"key-{n}": {"path": f"{self.t}/Projects/{n}"} for n in names}}))
 
-    def run_hub(self, pid="", focused="null"):
+    def run_aihub(self, pid="", focused="null"):
         env = {**os.environ, "HOME": str(self.t), "T": str(self.t), "CLAUDE_PID": str(pid), "FOCUSED": focused,
                "PATH": f"{self.t}/bin:{os.environ['PATH']}"}
         r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
@@ -53,7 +53,7 @@ class HubTests(unittest.TestCase):
         return r, read("started"), read("actions")
 
     def test_two_stacks_in_order(self):
-        r, started, actions = self.run_hub()
+        r, started, actions = self.run_aihub()
         self.assertEqual(r.stderr, "")
         self.assertEqual([s.split()[2].rsplit("/", 1)[1] for s in started[:3]], ["supersystem", "llm-wiki", "sysup"])
         self.assertTrue(all("claude --continue" in s for s in started[:3]))
@@ -63,14 +63,14 @@ class HubTests(unittest.TestCase):
         self.assertEqual(actions.count("set-column-display tabbed"), 2)
 
     def test_lives_on_terminal_and_gives_the_focus_back(self):
-        _, _, actions = self.run_hub()
+        _, _, actions = self.run_aihub()
         moved = [a.split() for a in actions if a.startswith("move-window-to-workspace")]
         self.assertEqual([(m[2], m[-1]) for m in moved], [(str(i), "terminal") for i in range(1, 7)])
         after = [actions[i + 1] for i, a in enumerate(actions) if a == "set-column-display tabbed"]
         self.assertEqual(after, ["focus-workspace 2"] * 2)  # nothing had focus: back to the workspace
 
     def test_focus_returns_to_the_window(self):
-        _, _, actions = self.run_hub(focused='{"id":99}')
+        _, _, actions = self.run_aihub(focused='{"id":99}')
         self.assertEqual(actions.count("focus-window --id 99"), 2)
         self.assertEqual(actions[-1], "focus-window --id 99")
 
@@ -80,7 +80,7 @@ class HubTests(unittest.TestCase):
         self.addCleanup(p.kill)
         (self.t / "Projects/sysup").rmdir()
         self.vaults("llm-wiki")
-        r, started, _ = self.run_hub(p.pid)
+        r, started, _ = self.run_aihub(p.pid)
         self.assertEqual(len(started), 2, started)
         self.assertIn("/supersystem ", started[0])
         self.assertIn("key-llm-wiki", started[1])
