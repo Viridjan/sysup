@@ -26,7 +26,7 @@ unknown,no,2026-12-26,Spotify
 unknown,no,2026-12-26,"Dux plugins: chineseCalendar, niriDS, amdGpuMonitor, systemMonitorPlus, claudeCodeUsage"
 2026-12-12,no,2026-12-16,rclone
 2026-12-13,yes,,"LaTeX (TeX Live, biber, gnuplot)"
-2026-12-13,yes,,LaTeX Workshop (VSCodium extension)
+2026-12-13,no,2026-12-28,LaTeX Workshop (VSCodium extension)
 2026-12-14,yes,,KDE Plasma
 2026-12-14,yes,,"KDE-Windows-Modern (Plasma theme), Kvantum"
 2026-12-16,yes,,Obsidian

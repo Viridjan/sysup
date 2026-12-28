@@ -34,7 +34,6 @@ install = [
     "obsidian",
     "poppler-glib",
     "pavucontrol",
-    "vscodium",
     "proton-vpn-gtk-app",
 
     # Music
@@ -159,10 +158,6 @@ install = [
     "supernotelib",  # supernote-tool: Supernote .note -> PNG/PDF, for supersystem's /supernote skill
 ]
 
-[codium]
-# VSCodium extensions (Open VSX IDs, codium --install-extension). Installed if missing.
-install = ["James-Yu.latex-workshop"]  # LaTeX build/preview
-
 [ufw]
 # Firewall openings, applied by "Enable system services" (`ufw allow <rule>`,
 # one rule per entry, any ufw syntax). Add-only: delete a dropped rule by hand.
@@ -182,7 +177,7 @@ keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
     "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
-    "mailcraft-bin", "vscodium", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
+    "mailcraft-bin", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 

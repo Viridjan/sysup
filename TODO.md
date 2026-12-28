@@ -1,13 +1,13 @@
 # TODO
 
-Numbers never change and are never reused: a new task takes the next one, a new step the next letter. Next free number: 15.
+Numbers never change and are never reused: a new task takes the next one, a new step the next letter. Next free number: 16.
 When a task is added or closed, update the index too.
 
 ## Index
 
 | Section | Open tasks |
 |---|---|
-| [Surface and Plancia](#surface-and-plancia) | **1** sysup window at login · **2** dropped Dux plugins · **3** Plancia's forced pull · **4** Dux Calendar sign-in · **5** WhatsApp link · **6** try the sysup window · **7** Spotify off the Surface |
+| [Surface and Plancia](#surface-and-plancia) | **1** sysup window at login · **2** dropped Dux plugins · **3** Plancia's forced pull · **4** Dux Calendar sign-in · **5** WhatsApp link · **6** try the sysup window · **7** Spotify off the Surface · **15** VSCodium off the Surface |
 | [Desktop](#desktop) | **8** new apps of 26 December · **9** settings of moved apps · **10** graphics card riser |
 | [Once Plancia has updated](#once-plancia-has-run-sysup---update-too-the-surface-did-2026-12-23) | **11** one-time moves · **12** history backup |
 | [GitHub](#github) | **13** support ticket · **14** leave GitHub |
@@ -23,6 +23,10 @@ When a task is added or closed, update the index too.
 - [ ] **5.** Plancia: link WhatsApp again after the update that replaces WhatSie with its Flatpak (2026-12-24; the Surface did, 2026-12-25).
 - [ ] **6.** Plancia: after its next `sysup --update`, open **sysup** from the launcher and try System check, Upgrade + install and Cleanup space once with the person who uses it (2026-12-26, user).
 - [ ] **7.** Surface: uninstall Spotify when `sysup --update` offers it as an unlisted app (2026-12-26, user).
+- [ ] **15.** Surface: VSCodium was removed (2026-12-28, user).
+  - [ ] **15a.** Run `sysup --update` there and accept uninstalling `vscodium`
+  - [ ] **15b.** Delete what is left there: `~/Projects/sysup/dotsets/viridjan/VSCodium` and `~/.vscode-oss`
+  - [ ] **15c.** Then remove from the repo the `[codium]` support, the `VSCodium` entry in `STOW_APP` and its `.gitignore` lines
 
 ## Desktop
 

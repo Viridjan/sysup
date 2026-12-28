@@ -124,7 +124,7 @@ AUR `dux-music-git` since 2026-12-21 (user: a package beats an own build), app s
 ## Spotifast
 
 Replaces the Spotify app on the desktop (2026-12-26, user). `spotifast-bin` (AUR, by the app's author) and its login start are in that PC's
-own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`, on trial beside VSCodium. Needs Spotify Premium.
+own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`), like `zed`. Needs Spotify Premium.
 
 - **Player:** Soloist, Spotify's own engine. Pairing it (setup step 3) needs a Spotify app on the same PC: ufw blocks the phone, and Soloist's
   port changes at each start, so no firewall rule helps. The built-in player needs no pairing.

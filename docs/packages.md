@@ -33,7 +33,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | `system.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
 | any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |
-| any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively) |
+| any layer `[codium].install` | VSCodium extensions (Open VSX IDs, `codium --install-extension`), installed if missing (install phase; IDs compared case-insensitively). No list uses it since VSCodium went (2026-12-28, user); it stays until the Surface has uninstalled its extension (TODO 15) |
 | `~/.config/sysup/config.toml` | This machine's add/remove/declined/ignored (`sysup --pkg` or by hand) |
 | `.dms-plugins.list` | DMS plugins |
 | `.install-scripts.list` | Scripts run during bootstrap |

@@ -27,7 +27,7 @@ sysup/
                         from the process tree, local IP; no theme/icons/cursor/font/locale rows, user; pacman/AUR counts cached in
                         ~/.cache/fastfetch-pkgs until /var/lib/pacman/local changes: -Qqn/-Qqm took 0.5 s and split the greeting) + the vj-logo.txt logo; since 2026-12-18 Hardware + Software share one box and fish_greeting draws the Uptime / Age box under the logo (logo two rows down, level with the Hardware header), the box level with the Software header; no icons, a colon only after a name (separator " "), no closing lines under Software and Uptime / Age (it counts the hardware rows with a quick `fastfetch -s … --pipe`, writes logo + box to a temp file, `fastfetch --logo-type file --logo`))
       fonts/          → ~/.local/share/fonts/  (user fonts)
-      gtk-3.0/ gtk-4.0/ micro/ paru/ VSCodium/ → ~/.config/<same>/
+      gtk-3.0/ gtk-4.0/ micro/ paru/ → ~/.config/<same>/
       mimeapps/       → ~/.config/mimeapps.list  (set via `xdg-mime default`; then `kbuildsycoca6` or KDE apps keep the old handler;
                         `[mime]` `"vlc.desktop" = ["video/*"]` in the app sets → `_mime_defaults` (dotfiles deploy) adds every video type vlc.desktop declares)
       niri/           → ~/.config/niri/  (file-level links, see [stow](stow.md))
@@ -56,7 +56,7 @@ sysup/
                     unless a rule placed it; apps started by claude/codex go unfocused to the agent terminal's workspace; aihub: Claude and Obsidian
                     for three repos as two tab stacks ([apps](apps.md#obsidian)); stowed --no-folding,
                     always from the repo root — tooling, not part of a dotfile set)
-                  + ~/.local/share/applications/  (.desktop launchers; NoDisplay copies hide duplicates: mpv, vscodium-wayland — Electron 43 is on Wayland already)
+                  + ~/.local/share/applications/  (.desktop launchers; NoDisplay copies hide duplicates: mpv)
                   + ~/.local/share/ollama/  (<name>.Modelfile, rebuilt by setup_ollama)
   windows/        ← NOT a stow package — Docker Compose for Windows 11 VM (dockur/windows, port 8006)
   rag/            ← NOT a stow package — Docker Compose for Milvus (`[docker] compose`, 127.0.0.1:19530)

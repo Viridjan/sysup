@@ -712,3 +712,7 @@ menu: `compact.py` and the raw terminal.
 ## [2026-12-28] ingest | Every step says it finished (user)
 
 menu: `_step_done`.
+
+## [2026-12-28] ingest | VSCodium removed (user)
+
+packages, layout, niri, apps, sysup, app-shortcuts, history, installed: VSCodium, its extension and its settings package are gone.

@@ -1364,46 +1364,6 @@ Source: default hotkeys in the code of Obsidian 1.16.2 (/usr/lib/obsidian/obsidi
 | Ctrl+, | settings | Yes |
 | F1 | help | Yes |
 
-### VSCodium
-
-Changeable: **Yes** — Ctrl+K Ctrl+S / keybindings.json.
-Source: no user keybindings.json (~/.config/VSCodium/User has only settings.json: no keybinds); no user extensions with keybindings (only ms-python.python globalStorage; no ~/.vscode-oss/extensions). Default keys from memory, unverified.
-| Key | Action | Changeable |
-|---|---|---|
-| Ctrl+P | quick open file (⚠ P/O) | Yes |
-| Ctrl+Shift+P, F1 | command palette (⚠ P/O) | Yes |
-| Ctrl+O | open file (⚠ P/O) | Yes |
-| Ctrl+K Ctrl+O | open folder (⚠ P/O chord) | Yes |
-| Ctrl+Shift+O | go to symbol in file (⚠ P/O) | Yes |
-| Ctrl+Alt+O? | not a default | Yes |
-| Ctrl+K P | copy path of active file (⚠ P/O chord) | Yes |
-| Ctrl+K O | show opened file in new window (⚠ P/O chord) | Yes |
-| Ctrl+Shift+P then typed text | commands | Yes |
-| Ctrl+Shift+E / F / G / D / X | explorer / search / SCM / debug / extensions | Yes |
-| Ctrl+` | terminal | Yes |
-| Ctrl+B | toggle sidebar | Yes |
-| Ctrl+S, Ctrl+Shift+S | save, save as | Yes |
-| Ctrl+W | close editor | Yes |
-| Ctrl+F / Ctrl+H | find / replace | Yes |
-| Ctrl+Shift+F | find in files | Yes |
-| Ctrl+G | go to line | Yes |
-| Ctrl+T | go to symbol in workspace | Yes |
-| F12 / Alt+F12 / Shift+F12 | definition / peek / references | Yes |
-| F2 | rename symbol | Yes |
-| Ctrl+/ | toggle comment | Yes |
-| Ctrl+D | add next occurrence | Yes |
-| Alt+Up/Down | move line | Yes |
-| Shift+Alt+Up/Down | copy line | Yes |
-| Ctrl+Shift+K | delete line | Yes |
-| Ctrl+Space | suggest | Yes |
-| Ctrl+. | quick fix | Yes |
-| Ctrl+\ | split editor | Yes |
-| Ctrl+Tab | cycle editors | Yes |
-| Ctrl+Shift+T | reopen closed editor | Yes |
-| F5 / Shift+F5 / F9 / F10 / F11 | debug start/stop/breakpoint/step over/into | Yes |
-| Ctrl+K Z | zen mode | Yes |
-Single bare letters: none in default editor (typing text). In vim-like extensions P/O would be paste/open line; not installed.
-
 ### Steam client
 
 Changeable: **No** — fixed, except overlay and screenshot keys (Settings → In Game).

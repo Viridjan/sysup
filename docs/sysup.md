@@ -279,7 +279,6 @@ clones the repo, even if the app review marked one to remove.
 | `fish` | `~/.config/fish/` |
 | `kitty` | `~/.config/kitty/` |
 | `micro` | `~/.config/micro/` |
-| `VSCodium` | `~/.config/VSCodium/` |
 | `dms` | `~/.config/dms/` (Dux Shell) |
 | `gtk-3.0` | `~/.config/gtk-3.0/` |
 | `gtk-4.0` | `~/.config/gtk-4.0/` |

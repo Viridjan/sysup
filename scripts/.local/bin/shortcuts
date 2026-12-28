@@ -5,7 +5,7 @@ source, key, action. `shortcuts [REGEX]` keeps rows whose key matches;
 
 Sources: niri binds (config.kdl + includes, as niri reads them), fish bindings,
 and the user key configs of kitty, micro, mpv, Claude Code,
-VSCodium, Sublime Text, KDE global shortcuts. Built-in defaults of apps
+Sublime Text, KDE global shortcuts. Built-in defaults of apps
 (browsers, Electron apps, GTK/Qt apps) live in their binaries, not in files,
 so only what a config changes is listed."""
 import json
@@ -91,7 +91,7 @@ def fish():
 
 def load_json(p):
     try:
-        # VSCodium/Sublime allow // comments
+        # Sublime allows // comments
         return json.loads(re.sub(r"^\s*//.*$", "", p.read_text(), flags=re.M))
     except (OSError, ValueError):
         return None
@@ -111,9 +111,6 @@ def apps():
     for ctx in j.get("bindings", []):
         for k, v in ctx.get("bindings", {}).items():
             add(f"claude ({ctx.get('context', '')})", k, v)
-    j = load_json(CFG / "VSCodium/User/keybindings.json") or []
-    for b in j if isinstance(j, list) else []:
-        add("VSCodium", b.get("key"), b.get("command"))
     for f in (CFG / "sublime-text/Packages/User").glob("*.sublime-keymap"):
         for b in load_json(f) or []:
             add("sublime-text", ", ".join(b.get("keys", [])), b.get("command"))
