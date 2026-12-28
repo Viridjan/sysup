@@ -740,3 +740,7 @@ history, app-shortcuts: Proton VPN is off every list.
 ## [2026-12-28] ingest | An upgrade with nothing to do is one row (user)
 
 menu: the open row in `compact.py`, `_upgrade_system`.
+
+## [2026-12-28] ingest | The "already …" rows are white (user)
+
+menu: `_ok_flush`.

@@ -80,7 +80,7 @@ _count() { _step_end; _mark count; _ok_items "$@"; _mark off; }   # only "label 
 _OKL_KEYS=(); declare -A _OKL=()
 _ok_list() { [[ -n ${_OKL[$1]+x} ]] || _OKL_KEYS+=("$1"); _OKL[$1]+="${_OKL[$1]:+$'\x1f'}$2"; }
 _ok_flush() {
-    local k items=()
+    local k items=() GRN=''   # white: nothing was done here (2026-12-28, user)
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
         # Nothing to do: the number is enough.
         case $k in already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac

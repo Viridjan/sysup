@@ -263,6 +263,8 @@ update
     def test_long_lists_become_columns(self):
         # 2026-12-24, user: more than one item is always a table (one line when it fit before).
         self.env.pop("NO_COLOR")
+        r = self.shell('_ok_list "already installed" a; _ok_list "already installed" b; _ok_flush; ok "x: y"')
+        self.assertEqual(r.stdout, "    already installed (2):\033[0m\n        a  b\n\033[0;32m    x:\033[0m y\n")   # white, not green
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
         # 2026-12-18, user: the task green, the items in the normal colour
         self.assertIn("\033[0;32m    stowed (2):\033[0m\n        a  b\n", r.stdout)
