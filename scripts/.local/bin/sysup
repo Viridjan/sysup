@@ -2160,8 +2160,7 @@ check_stale_libs() {
     done <<< "$rows"
     if (( ${#_STALE[@]} == 0 )); then ok "nothing runs replaced libraries"; return 0; fi
     (( ${#restart[@]} == 0 )) || _queue_fix restart "${restart[*]}"
-    note "${#_STALE[@]} running program(s) need a restart to use updated libraries: listed in the Report"
-    return 0
+    return 0   # the Report's table says it
 }
 # The Report's table of them (2026-12-24, user: at the end, by type), the least disturbing action first.
 _stale_table() {
@@ -5949,26 +5948,33 @@ check_old_repos() {
     warn "pacman.conf still enables repositories Arch has removed (${old% }); package syncs fail until they are gone."
 }
 
+# This and ~/.cache only fill rows for the Report (2026-12-28, user: at the end).
+_JOURNAL_ROWS=(); _CACHE_ROWS=()
 check_journal_errors() {
     local out n
     out=$(journalctl -b -p 3 -q --no-pager -o cat 2>/dev/null) || { note "journal: could not be read"; return 0; }
     n=$(grep -c . <<< "$out" || true)
     (( n )) || { ok "no errors in the journal since boot"; return 0; }
-    echo "── Journal errors since boot: $n (journalctl -b -p 3); most frequent:"
-    grep . <<< "$out" | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -n 5 | cut -c1-150 | sed 's/^ */    /'
-    echo "── End of journal errors"
+    # tabs separate the fields of the menu's recap file
+    mapfile -t _JOURNAL_ROWS < <(echo "── Journal errors since boot: $n (journalctl -b -p 3); most frequent:"
+        grep . <<< "$out" | tr '\t' ' ' | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -n 5 | cut -c1-150 | sed 's/^ */    /'
+        echo "── End of journal errors")
 }
 
 # ~/.cache (2026-12-22, user): its size and biggest folders. Caches that rebuild themselves and are safe
 # to drop (winetricks' downloaded installers, Go's build cache) are offered as a fix from 200 MB.
 _CACHE_SAFE=(winetricks go-build)
-check_home_cache() {
-    local c="$HOME/.cache" d mb big=(); local -a top
-    [[ -d "$c" ]] || return 0
+_cache_rows() {
+    local c="$HOME/.cache"; local -a top
     top=$(du -xsm -- "$c"/*/ 2>/dev/null | sort -rn | head -n 5 \
-          | awk '{ n = $2; sub(/\/$/, "", n); sub(/.*\//, "", n); printf "%s %d MB\n", n, $1 }')
-    note "home cache ($c): $(du -xsh -- "$c" 2>/dev/null | cut -f1)"
-    [[ -z "$top" ]] || { mapfile -t top <<< "$top"; _note_items "biggest" "${top[@]}"; }
+          | awk '{ n = $2; sub(/\/$/, "", n); sub(/.*\//, "", n); printf "%s %d MB\n", n, $1 }') || true
+    mapfile -t _CACHE_ROWS < <(echo "home cache (~/.cache): $(du -xsh -- "$c" 2>/dev/null | cut -f1)${top:+, the biggest:}"
+        [[ -z "$top" ]] || { mapfile -t top <<< "$top"; _cols "${top[@]}"; })
+}
+check_home_cache() {
+    local c="$HOME/.cache" d mb big=()
+    [[ -d "$c" ]] || return 0
+    _cache_rows
     for d in "${_CACHE_SAFE[@]}"; do
         [[ -d "$c/$d" ]] || continue
         mb=$(du -xsm -- "$c/$d" 2>/dev/null | cut -f1)
@@ -5987,6 +5993,7 @@ _fix_cache() {
         [[ " ${_CACHE_SAFE[*]} " == *" $d "* ]] || continue
         rm -rf -- "${HOME:?}/.cache/$d" && ok "deleted ~/.cache/$d" || warn "could not delete ~/.cache/$d"
     done
+    _cache_rows   # the Report comes after the question
 }
 
 # SMART health of every disk and the error counters of every mounted btrfs; both need root.
@@ -6187,6 +6194,8 @@ print_recap() {
         printf 'S\t%s\n' "sysup ${_ARGS:-}" >> "$SYSUP_RECAP_FILE"   # which step the warnings below came from
         _warning_rows >> "$SYSUP_RECAP_FILE"
         ! $_STALE_RAN || { echo "C"; for j in "${_STALE[@]}"; do printf 'L\t%s\n' "$j"; done; } >> "$SYSUP_RECAP_FILE"
+        for j in "${_JOURNAL_ROWS[@]}"; do printf 'J\t%s\n' "$j"; done >> "$SYSUP_RECAP_FILE"
+        for j in "${_CACHE_ROWS[@]}"; do printf 'H\t%s\n' "$j"; done >> "$SYSUP_RECAP_FILE"
         return $_FAILED
     fi
     _recap_table
@@ -6214,6 +6223,7 @@ _recap_table() {
     rows=$(_report_rows "$status")
     echo "${rows:-  (nothing to do)}"
     _stale_table
+    for i in "${_JOURNAL_ROWS[@]}" "${_CACHE_ROWS[@]}"; do printf '%s\n' "$i"; done
     # After a menu run of several steps, the warnings under the step they came from (2026-12-22, user:
     # 5 in the check's report, 10 on screen, with no way to tell).
     local k last="" many=false
@@ -6234,7 +6244,7 @@ _recap_table() {
 # (reboot needed) shows once.
 _menu_recap() {
     local kind a b c step=""
-    _RESULT_NAMES=(); _RESULT_STATES=(); _RESULT_NOTES=(); WARNINGS=(); _WARN_STEP=()
+    _RESULT_NAMES=(); _RESULT_STATES=(); _RESULT_NOTES=(); WARNINGS=(); _WARN_STEP=(); _JOURNAL_ROWS=(); _CACHE_ROWS=()
     local -A seen=()
     while IFS=$'\t' read -r kind a b c; do
         case "$kind" in
@@ -6242,6 +6252,8 @@ _menu_recap() {
             S) step=$a ;;
             T) _RECAP_STATUS=true ;;
             C) _STALE=() ;;   # a later step looked again
+            J) _JOURNAL_ROWS+=("$a") ;;
+            H) _CACHE_ROWS+=("$a") ;;
             L) _STALE+=("$a"$'\t'"$b"$'\t'"$c") ;;
             W) [[ -n ${seen[$a]:-} ]] || { seen[$a]=1; WARNINGS+=("$a"); _WARN_STEP+=("$step"); } ;;
         esac

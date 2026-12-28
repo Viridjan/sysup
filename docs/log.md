@@ -764,3 +764,7 @@ sysup: `x-about`, `_compose_up`.
 ## [2026-12-28] ingest | Rows in plain words, the firewall row names the app (user)
 
 packages: `[ufw] allow` comment. menu: row labels.
+
+## [2026-12-28] ingest | Journal errors, ~/.cache and old libraries only in the Report (user)
+
+engine: `_JOURNAL_ROWS`, `_CACHE_ROWS`, `check_stale_libs`.

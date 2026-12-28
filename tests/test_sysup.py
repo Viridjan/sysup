@@ -4557,8 +4557,7 @@ class MaintenanceCheckTests(FixtureCase):
         r = self.shell('check_stale_libs; printf "FIX:%s\\n" "${_FIXES[@]}"; echo ==; _stale_table; '
                        '_ask() { FIX_REPLY=y; }; _sc() { :; }; _fix_restart system:cups.service >/dev/null; echo ==; _stale_table')
         said, table, after = r.stdout.split("==\n")
-        self.assertIn("4 running program(s) need a restart", said, r.stdout + r.stderr)
-        self.assertNotIn("telegram", said)   # the table is in the Report, by type (2026-12-24, user)
+        self.assertEqual(said, "FIX:restart\tsystem:cups.service\n", r.stderr)   # only the table is in the Report, by type (2026-12-24, user)
         self.assertEqual([l.strip() for l in table.splitlines()],
                          ["still running with old libraries (4):", "restart the app (1)", "telegram",
                           "restart the service (1)", "cups",
@@ -4581,7 +4580,12 @@ _menu_recap "{f}"''')
 
     def test_journal_errors_are_grouped_and_kept_out_of_the_report(self):
         self.mock("journalctl", 'printf "%s\\n" "usb 1-2: error -71" "usb 3-4: error -71" "wlan0: secret-ssid down"')
-        r = self.shell("check_journal_errors")
+        f = self.root / "recap"
+        r = self.shell(f'''mkdir -p "$HOME/.cache/uv"; check_journal_errors; check_home_cache; echo ==; _offer_app_review() {{ :; }}
+SYSUP_RECAP_FILE="{f}"; print_recap; unset SYSUP_RECAP_FILE; _menu_recap "{f}"''')
+        said, report = r.stdout.split("==\n", 1)
+        self.assertEqual(said, "")   # both only in the Report, after its heading (2026-12-28, user)
+        self.assertRegex(report, r"(?s)Report.*Journal errors.*home cache \(~/\.cache\): .*uv \d+ MB")
         self.assertIn("── Journal errors since boot: 3", r.stdout, r.stdout + r.stderr)
         self.assertIn("2 usb N-N: error -N", r.stdout)
         self.assertIn("── End of journal errors", r.stdout)

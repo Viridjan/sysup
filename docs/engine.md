@@ -60,15 +60,15 @@ the script accepts with `--help` and the fish completion (2026-12-23).
   - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
     process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
     `/usr/bin`. The Report has one table per action, with its count and the programs in columns (restart the app, the service, log out, reboot; `_stale_table`, 2026-12-24, user); during the run
-    only a note. In a menu run the last step's list counts. Services get a restart offer at the end of the run (`_fix_restart`, 2026-12-24, user: a table of service, kind and reason, one short question, then nothing but the failures, as errors, also in the Report),
+    nothing (2026-12-28, user). In a menu run the last step's list counts. Services get a restart offer at the end of the run (`_fix_restart`, 2026-12-24, user: a table of service, kind and reason, one short question, then nothing but the failures, as errors, also in the Report),
     apps "restart the app". Never restarted: `_STALE_KEEP_RE` (login manager, logind, dbus, polkit, `user@`, journald:
     "reboot"), `_STALE_SESSION_RE` user units (niri, dms, Plasma: "log out and in"; 2026-12-22, user: restarting niri ends
     the session), sysup's own units ("its next start") and what would cut something in use: `_STALE_BUSY_SYSTEM_RE` (docker and VMs, network, VPN,
     Bluetooth: "reboot") and `_STALE_BUSY_USER_RE` (sound, the keyring, mounts, portals, apps running as units: "log out and in"). A replaced kernel is `_warn_reboot`.
   - *Journal errors* (`check_journal_errors`, `--check`): `journalctl -b -p 3`, the count and the 5 most frequent
-    messages (numbers masked). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
+    messages (numbers masked), in the Report (`_JOURNAL_ROWS`, 2026-12-28, user). Between `── Journal errors` and `── End of journal errors`, which `_send_report` cuts:
     lines can hold network and device names.
-  - *`~/.cache`* (`check_home_cache`, `--check`): size and the 5 biggest folders; `_CACHE_SAFE` (winetricks, go-build)
+  - *`~/.cache`* (`check_home_cache`, `--check`): size and the 5 biggest folders, in the Report (`_CACHE_ROWS`, 2026-12-28, user); `_CACHE_SAFE` (winetricks, go-build)
     over 200 MB are offered for deletion (fix `cache`). Nothing else there is deleted.
   - *Removed repositories* (`check_old_repos`, `--check`, 2026-12-22, user): an enabled `[community]`, `[testing]`,
     `[staging]` (or their -testing/-debug) section in `pacman.conf` makes syncs fail; the warning names them and how to
