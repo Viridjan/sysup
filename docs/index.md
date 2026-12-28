@@ -13,6 +13,7 @@ works" holds the details and past decisions needed when changing the repo. [log]
 - [claude-code](claude-code.md): Claude Code on these machines
 - [rag-tools](rag-tools.md): Milvus, LightRAG, Claude Context
 - [app-shortcuts](app-shortcuts.md): built-in keyboard shortcuts of the apps in use
+- [installed](installed.md): what the user asked to install or remove, with dates
 
 ## Rules
 

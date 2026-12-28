@@ -696,3 +696,7 @@ menu: the actions table says what each step is about. niri: the keybind.
 ## [2026-12-28] ingest | aihub takes open terminals into the stack, ignores background Claude (user)
 
 apps.
+
+## [2026-12-28] ingest | Record of what was installed and removed on request (user)
+
+installed (new), index.
