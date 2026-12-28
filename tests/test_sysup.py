@@ -1857,6 +1857,20 @@ class RunPlanTests(FixtureCase):
         calls = Path(self.env["CALLS"]).read_text()
         self.assertIn("paru -S --needed --noconfirm --useask --ask=4 fish", calls)
         self.assertNotIn("skipped", calls.replace("skipped (skip list)", ""))
+        self.assertIn("Installing packages: 1 installed, 0 already there", r.stdout)
+
+    def test_install_with_nothing_to_do_says_it_finished(self):
+        """The row used to stay "Installing packages..." for good (2026-12-28, user)."""
+        self.plan("paru-install.list", "fish\nkitty\n")
+        self.plan("flatpak-install.list", "org.example.App\n")
+        self.mock("pacman", 'case "$1" in -Qq*) printf "fish\\nkitty\\n" ;; esac; exit 0')
+        self.mock("paru", 'echo "paru $*" >> "$CALLS"; exit 0')
+        self.mock("flatpak", "exit 0")
+        r = self.shell('_syuu() { return 0; }\n_estimate_aur_builds() { :; }\nclean_caches() { :; }\n'
+                       'MACHINE=desktop; _TTY=true; COLUMNS=100; install_all')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("==> Installing packages: nothing to do, 2 already there\n", r.stdout)
+        self.assertIn("==> Installing flatpak apps: nothing to do, 1 already there\n", r.stdout)
 
     def test_warn_unfolded_flags_real_dir_not_folded_link(self):
         for name in ("find", "realpath"):

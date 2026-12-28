@@ -65,6 +65,8 @@ step_ok() {
     echo -e "\r\033[K$row" >&"${_LIVE_FD:-1}"
     [[ -z "${_LIVE_FD:-}" ]] || echo -e "$row"
 }
+# FAILED RESULT: the end of a step that goes on after a failure; with one, no green row (2026-12-28, user: every step says it finished).
+_step_done() { if (( $1 )); then note "$_STEP: finished, $1 failed"; else step_ok "$2"; fi; }
 # The terminal gets less than the log (2026-12-28, user): compact.py sits behind the log tee and shortens what comes
 # between two marks, an escape that terminals ignore and _clean_log drops. Not in the window, not without a terminal.
 _FOLD=false
@@ -1769,10 +1771,11 @@ _flatpak_overrides() {
 
 INSTALL_FAIL_DETAIL=""
 INSTALL_CONFLICT=false
+INSTALL_RESULT=""   # "2 installed, 184 already there"
 _install_list() {
     INSTALL_FAIL_DETAIL=""
     INSTALL_CONFLICT=false
-    local list="$1" to_install=() contents pkg
+    local list="$1" to_install=() contents pkg had=0
     contents=$(_pkg_list "$list") || return 1
     _init_pkg_index || return 1
     while IFS= read -r pkg; do
@@ -1781,9 +1784,12 @@ _install_list() {
             ok "skipped (skip list): $pkg"
             continue
         fi
-        [[ -v _INSTALLED_PKGS["$pkg"] ]] || to_install+=("$pkg")
+        if [[ -v _INSTALLED_PKGS["$pkg"] ]]; then had=$((had + 1)); else to_install+=("$pkg"); fi
     done <<< "$contents"
+    INSTALL_RESULT="nothing to do, $had already there"
     if [[ ${#to_install[@]} -gt 0 ]]; then
+        INSTALL_RESULT="${#to_install[@]} installed, $had already there"
+        _step_end   # paru prints next
         local defs=("$HOME"/.local/share/aur-malware-check/data/campaigns/*/packages*.txt)
         if [[ -e "${defs[0]}" ]]; then
             local matches
@@ -1869,10 +1875,11 @@ _check_packages_against_malware() {
     # Always refresh, never "only if missing": an existing but months-old clone
     # would otherwise wave through a package flagged since the last fetch, and
     # the full installed-package scan only runs later, after the install.
-    info "Refreshing malware definitions..."
+    step "Refreshing malware definitions"
     _update_malware_defs || die "malware gate: failed to update definitions — aborting install"
     local campaign_pkgs=("$repo_dir"/data/campaigns/*/packages*.txt)
     [[ -e "${campaign_pkgs[0]}" ]] || die "malware gate: definitions missing after fetch — aborting install"
+    step_ok "done"
     step "Scanning the package lists for malware"
     local requested="" contents list matches
     list="$SYSUP_PLAN_DIR/paru-install.list"
@@ -2214,8 +2221,9 @@ install_all() {
     _upgrade_system "upgraded: system" "Upgrading existing packages..."
 
     _do_install() {
-        info "Installing packages (profile: ${MACHINE:-?})..."
+        step "Installing packages"
         _install_list "$SYSUP_PLAN_DIR/paru-install.list" || return 1
+        step_ok "$INSTALL_RESULT"
     }
 
     if $_UPGRADE_FAILED; then
@@ -2260,22 +2268,25 @@ install_all() {
         _record "flatpak" fail "cannot read flatpak-install.list"
         warn "Cannot read flatpak-install.list — flatpak apps were not installed"
     elif command -v flatpak &>/dev/null; then
-        info "Installing flatpak apps..."
+        step "Installing flatpak apps"
+        local _had=0 _new=0 _bad=0
         while IFS= read -r app; do
             [[ -n "$app" ]] || continue
             if flatpak info "$app" &>/dev/null </dev/null; then
-                _ok_list "already installed" "$app"
+                _ok_list "already installed" "$app"; _had=$((_had + 1))
             else
                 local _t0=$SECONDS _sec
                 if _out=$(_to 600 flatpak install --system -y flathub "$app" 2>&1 </dev/null); then
                     _sec=$(( SECONDS - _t0 ))
                     _record_time @flatpak-per-pkg "$(( _sec > 0 ? _sec : 1 ))" || true
-                    ok "installed: $app"
+                    ok "installed: $app"; _new=$((_new + 1))
                 else
-                    _fail_out "flatpak:$app" "failed to install: $app" "$_out"
+                    _fail_out "flatpak:$app" "failed to install: $app" "$_out"; _bad=$((_bad + 1))
                 fi
             fi
         done <<< "$_apps"
+        if (( _new )); then _step_done "$_bad" "$_new installed, $_had already there"
+        else _step_done "$_bad" "nothing to do, $_had already there"; fi
         step "Updating flatpak apps"
         if _out=$(_to 600 flatpak update -y 2>&1 </dev/null); then
             step_ok "up to date"
@@ -3418,7 +3429,8 @@ enable_services() {
     _set_hostname
     _etc_files
     _dms_niri_only
-    info "Enabling services..."
+    step "Enabling services"
+    local bad=0
     while read -r kind u; do
         [[ -n "$u" ]] || continue
         local tag="$u" now_flag=--now; [[ "$kind" == user ]] && tag="$u (user)"
@@ -3436,11 +3448,11 @@ enable_services() {
             && { [[ $now_flag != --now ]] || "${q[@]}" is-active --quiet "$u" 2>/dev/null; }; then
             _ok_list "already enabled" "$tag"
             now+="$kind $u"$'\n'
-        elif _sc "$kind" enable $now_flag "$u"; then
+        elif _step_end; _sc "$kind" enable $now_flag "$u"; then   # systemctl may print
             ok "enabled: $tag"
             now+="$kind $u"$'\n'
         else
-            _failw "service:$kind:$u" "could not enable: $tag"
+            _failw "service:$kind:$u" "could not enable: $tag"; bad=$((bad + 1))
             # enable --now may enable and then fail to start: keep tracking it.
             if _sc "$kind" is-enabled --quiet "$u" 2>/dev/null \
                 || { [[ -f "$managed" ]] && grep -qxF "$kind $u" "$managed"; }; then
@@ -3448,6 +3460,7 @@ enable_services() {
             fi
         fi
     done < <(_pkg_list "$sys" | sed 's/^/system /'; _pkg_list "$usr" | sed 's/^/user /')
+    _step_done "$bad" "$(grep -c . <<< "$now" || true) on"
 
     _mask_disable_units
     _add_groups

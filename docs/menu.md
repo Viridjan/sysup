@@ -113,7 +113,8 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
 - A quiet check is one row (2026-12-27, user): `step TASK` prints `==> TASK...`, `step_ok RESULT` turns the same row into
   `==> TASK: RESULT`. If a warning or a list comes in between (`_step_end`; call it before a raw `echo`), the row stays and the
   result gets its own. Also two rows without a terminal, in the window, and when the row would wrap. Not for steps whose
-  commands print (paru, stow, git): those keep `info` and `ok`.
+  commands print (stow, git): those keep `info` and `ok`. Every step says it finished (2026-12-28, user): packages, flatpaks and
+  services end with their counts (`_step_done FAILED RESULT`: a note instead of the green row after a failure).
 - The terminal gets less than the log (2026-12-28, user; a 498-row update shows about 80): `compact.py` sits behind the log tee
   (`tee LOG | compact.py`) and passes everything unchanged except what comes between two marks (`_mark`, an escape
   terminals ignore; `_clean_log` drops it). `_compact CMD` (every `_paru` and pacman install or removal): the package table, the

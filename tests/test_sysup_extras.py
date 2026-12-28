@@ -545,6 +545,7 @@ print_recap
         r = self._flatpak_install(1, 0)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("org.example.App", r.stdout)
+        self.assertIn("Installing flatpak apps: finished, 1 failed", r.stdout)
 
     def test_flatpak_update_failure_fails_recap(self):
         r = self._flatpak_install(0, 1)
@@ -553,6 +554,7 @@ print_recap
     def test_flatpak_success_passes_recap(self):
         r = self._flatpak_install(0, 0)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Installing flatpak apps: 1 installed, 0 already there", r.stdout)
 
     def test_warning_only_setup_is_not_stamped_done(self):
         self.env["SYSUP_RESULT_FILE"] = str(self.root / "results")
