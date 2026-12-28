@@ -65,13 +65,22 @@ step_ok() {
     echo -e "\r\033[K$row" >&"${_LIVE_FD:-1}"
     [[ -z "${_LIVE_FD:-}" ]] || echo -e "$row"
 }
+# The terminal gets less than the log (2026-12-28, user): compact.py sits behind the log tee and shortens what comes
+# between two marks, an escape that terminals ignore and _clean_log drops. Not in the window, not without a terminal.
+_FOLD=false
+_mark() { ! $_FOLD || printf '\033]7777;%s\a' "$1"; }
+_compact() { local rc=0; _mark tx; "$@" || rc=$?; _mark off; return "$rc"; }   # pacman: its noise goes
+_count() { _step_end; _mark count; _ok_items "$@"; _mark off; }   # only "label (12)" on the terminal
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
 # section, the recap or the exit (2026-12-18, user: fewer lines).
 _OKL_KEYS=(); declare -A _OKL=()
 _ok_list() { [[ -n ${_OKL[$1]+x} ]] || _OKL_KEYS+=("$1"); _OKL[$1]+="${_OKL[$1]:+$'\x1f'}$2"; }
 _ok_flush() {
     local k items=()
-    for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"; _ok_items "$k" "${items[@]}"; done
+    for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
+        # Nothing to do: the number is enough. "skipped" keeps its reasons.
+        case $k in already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
+    done
     _OKL_KEYS=(); _OKL=()
 }
 # The terminal's width (stdout goes to the log tee, so ask the tty); 100 without one.
@@ -275,10 +284,11 @@ _can_ask() { $INTERACTIVE && _fix_tty; }
 # Lowercased answer in FIX_REPLY; EOF counts as an empty answer (skip). A countdown runs until the first
 # key: no answer in _ASK_SECS = empty answer, and the questions after it are skipped too (nobody there,
 # 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
+_ASK_ROWS=0   # rows the answered question takes on the terminal, for _ask_ok
 _ASK_SECS=30; _ASK_GONE=false   # 30 s (2026-12-24, user; was 15)
 _ask() {
     local r="" c="" rc left=$_ASK_SECS tw col nl=""
-    FIX_REPLY=""
+    FIX_REPLY=""; _ASK_ROWS=0
     $_ASK_GONE && return 0
     if _gui; then
         r=$(_gui_ask ask "$1")
@@ -300,9 +310,16 @@ _ask() {
         fi
     done
     printf '\0338\033[K'
+    _ASK_ROWS=$(( (${#1} + 3 + tw) / tw + ${#nl} / 4 ))
     if (( rc != 0 )) || [[ -z $c ]]; then echo; return 0; fi   # EOF or Enter
     printf '%s' "$c"; read -r r || true
     FIX_REPLY=${c,,}${r,,}
+    [[ -z $r ]] || _ASK_ROWS=0   # a longer answer may have wrapped: the question stays
+}
+# ok, in place of the question just answered (2026-12-28, user). Only when nothing was printed since; the log keeps both.
+_ask_ok() {
+    ! $_TTY || _gui || (( _ASK_ROWS == 0 )) || printf '\033[%dF\033[J' "$_ASK_ROWS"
+    _ASK_ROWS=0; ok "$@"
 }
 # The Python helper (plan, unused report, config edits). Found next to this
 # script's real path, so it works from the repo and through the stow link.
@@ -475,7 +492,7 @@ _fix_reinstall() {
     _note_items "packages with changed files" "${pk[@]}"
     _ask "Reinstall to restore the files (your edits to them are lost; config files pacman tracks are kept)? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
-    if sudo pacman -S --noconfirm -- "${pk[@]}"; then _ok_items "reinstalled" "${pk[@]}"; else _warn_items "reinstall failed" "${pk[@]}"; return 1; fi
+    if _compact sudo pacman -S --noconfirm -- "${pk[@]}"; then _ok_items "reinstalled" "${pk[@]}"; else _warn_items "reinstall failed" "${pk[@]}"; return 1; fi
 }
 
 # Payload: the installed package the install transaction conflicted with.
@@ -484,7 +501,7 @@ _fix_conflict() {
     _is_protected "$p" && return 1
     _ask "Install conflict: remove installed $p (pacman -Rdd) and retry the package install? [y/N]"
     [[ "$FIX_REPLY" == y ]] || return 1
-    sudo pacman -Rdd --noconfirm -- "$p" || { warn "could not remove $p"; return 1; }
+    _compact sudo pacman -Rdd --noconfirm -- "$p" || { warn "could not remove $p"; return 1; }
     _PKG_INDEX_READY=false
     if _install_list "$SYSUP_PLAN_DIR/paru-install.list"; then
         ok "packages installed"
@@ -540,7 +557,7 @@ _remove_orphans() {
         keep+=("$o")
     done
     (( ${#keep[@]} )) || return 0
-    if sudo pacman -Rns --noconfirm -- "${keep[@]}"; then
+    if _compact sudo pacman -Rns --noconfirm -- "${keep[@]}"; then
         _ok_items "removed orphans" "${keep[@]}"
     else
         _record "orphans" fail "pacman -Rns failed: ${keep[*]}"
@@ -1101,7 +1118,9 @@ _init_runtime() {
         [[ -f "${LOG_FILE}.$_i" ]] && mv "${LOG_FILE}.$_i" "${LOG_FILE}.$((_i+1))"
     done
     [[ -f "$LOG_FILE" ]] && mv "$LOG_FILE" "${LOG_FILE}.1"
-    exec > >(_drop_lock; exec tee "$LOG_FILE") 2>&1
+    ! $_TTY || _gui || _FOLD=true
+    if $_FOLD; then exec > >(_drop_lock; tee "$LOG_FILE" | { python3 -B "$SYSUP_LIB/compact.py" || exec cat; }) 2>&1
+    else exec > >(_drop_lock; exec tee "$LOG_FILE") 2>&1; fi
     _TEE_PID=$!
     _RUNTIME_READY=true
     set -E
@@ -1212,9 +1231,9 @@ install_paru() {
         return
     fi
     info "Installing paru..."
-    sudo pacman -S --needed --noconfirm base-devel git
+    _compact sudo pacman -S --needed --noconfirm base-devel git
     # CachyOS ships it built; the AUR copy compiles for minutes.
-    if sudo pacman -S --needed --noconfirm paru; then ok "installed: paru"; return; fi
+    if _compact sudo pacman -S --needed --noconfirm paru; then ok "installed: paru"; return; fi
     local tmp; tmp=$(mktemp -d)
     _to 600 git clone https://aur.archlinux.org/paru.git "$tmp/paru"
     (cd "$tmp/paru" && makepkg -si --noconfirm)
@@ -1508,9 +1527,9 @@ _paru() {
     _lowprio_set
     local cmd=("${_LOWPRIO[@]}" paru "$@")
     if _pty_ok; then
-        SHELL=/bin/bash script -qefc "$(printf '%q ' "${cmd[@]}")" /dev/null
+        SHELL=/bin/bash _compact script -qefc "$(printf '%q ' "${cmd[@]}")" /dev/null
     else
-        "${cmd[@]}"
+        _compact "${cmd[@]}"
     fi
 }
 
@@ -2316,7 +2335,7 @@ _demote_packages() {
         grep -qxF "$pkg" <<< "$all" && orphans+=("$pkg")
     done
     if (( ${#orphans[@]} )); then
-        if sudo pacman -Rns --noconfirm "${orphans[@]}"; then
+        if _compact sudo pacman -Rns --noconfirm "${orphans[@]}"; then
             _ok_items "removed" "${orphans[@]}"
         else
             _record "demote" fail "pacman -Rns failed"
@@ -2492,7 +2511,7 @@ _ensure_package_command() {
         return 1
     fi
     info "Installing missing prerequisite: $package..."
-    if sudo pacman -S --needed --noconfirm "$package" && command -v "$tool" &>/dev/null; then
+    if _compact sudo pacman -S --needed --noconfirm "$package" && command -v "$tool" &>/dev/null; then
         ok "installed: $package"
     else
         _failw "$tool-prerequisite" "failed to install required command: $tool ($package)"
@@ -3037,7 +3056,7 @@ deploy_dotfiles() {
         [[ -e "$g/colors.css" ]] || ! grep -qs "colors.css'" "$g/gtk.css" || : > "$g/colors.css"
     done
 
-    _ok_items stowed "${_stowed[@]}"
+    _count stowed "${_stowed[@]}"
     if [[ ${#_conflicts[@]} -gt 0 ]]; then
         _warn_items "stow conflicts left untouched" "${_conflicts[@]}"
     fi
@@ -3804,7 +3823,7 @@ setup_surface_secureboot() {
     fi
     if _pkg_has linux-surface-secureboot-mok; then
         ok "linux-surface MOK package installed (if the kernel still won't boot: reboot and enroll it in the MOK manager, password 'surface')"
-    elif sudo pacman -S --needed --noconfirm linux-surface-secureboot-mok; then
+    elif _compact sudo pacman -S --needed --noconfirm linux-surface-secureboot-mok; then
         warn "linux-surface key queued — reboot, choose 'Enroll MOK' in the blue screen, password: surface"
     else
         _failw surface-secureboot "could not install linux-surface-secureboot-mok"
@@ -4410,9 +4429,9 @@ setup_ollama() {
     local models=() model mf
     mapfile -t models < <(_plan_list ollama-models.list 2>/dev/null | awk '{ print $1 }' || true)
     for model in "${models[@]}"; do
-        info "Pulling ollama model: $model..."
+        step "Pulling ollama model $model"
         timeout 1800 ollama pull "$model" &>/dev/null \
-            && ok "$model up to date" \
+            && step_ok "up to date" \
             || _failw "ollama:$model" "ollama pull failed — run manually: ollama pull $model"
     done
     # Each <name>.Modelfile is rebuilt as model <name> after the pulls: the
@@ -4946,9 +4965,9 @@ _ask_leftovers() {
         [[ "$p" != "$HOME"/.cache/* ]] || hint="cache"
         _ask "Delete ${p/#"$HOME"/\~} ($mb MB; $why; $hint)? [y/N]"
         ! $_ASK_GONE || break
-        [[ "$FIX_REPLY" == y || "$FIX_REPLY" == yes ]] || continue
+        [[ "$FIX_REPLY" == y || "$FIX_REPLY" == yes ]] || { _ask_ok "kept: ${p/#"$HOME"/\~} ($mb MB)"; continue; }
         if rm -rf --one-file-system -- "$p"; then
-            ok "deleted: ${p/#"$HOME"/\~}"
+            _ask_ok "deleted: ${p/#"$HOME"/\~} ($mb MB)"
         else
             warn "could not delete ${p/#"$HOME"/\~}"; rc=1
         fi

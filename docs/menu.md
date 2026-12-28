@@ -113,4 +113,14 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   `==> TASK: RESULT`. If a warning or a list comes in between (`_step_end`; call it before a raw `echo`), the row stays and the
   result gets its own. Also two rows without a terminal, in the window, and when the row would wrap. Not for steps whose
   commands print (paru, stow, git): those keep `info` and `ok`.
+- The terminal gets less than the log (2026-12-28, user; a 498-row update shows about 80): `compact.py` sits behind the log tee
+  (`tee LOG | compact.py`) and passes everything unchanged except what comes between two marks (`_mark`, an escape
+  terminals ignore; `_clean_log` drops it). `_compact CMD` (every `_paru` and pacman install or removal): the package table, the
+  download size and one result row; an AUR build is `==> Building NAME: done (TIME)`; one live row shows what runs now. Only known
+  noise is dropped: errors, warnings, post-install messages and unknown rows stay, a failed build prints its last 20 rows, and a row
+  left open for half a second (a password question) is shown. `_count LABEL ITEM…`: only `already installed (12)`, the items
+  are in `~/.local/state/dots/sysup.log`; "skipped" keeps its reasons. If the filter fails, `cat` takes over. Not in the window
+  and not without a terminal. New pacman or paru call: put `_compact` before it.
+- An answered question can turn into its result: `_ask_ok` instead of `ok` right after `_ask` ("deleted: ~/.cache/x (36 MB)",
+  2026-12-28, user). Only when nothing else was printed in between.
 - Colours (2026-12-18, user; `NO_COLOR` set = none, the tests set it): an `ok "task: items"` line has the task green and the items in the normal colour; marks exactly as makepkg prints them (`/usr/share/makepkg/util/message.sh`; 2026-12-20, user: sysup like the builds it runs; sysup, vjsurface, sysup.py), the text after them plain (2026-12-23, user: not bold; only the `▶` banner is bold, and headings like `dotset backups` and `actions` are plain): green `==>` = a step starts (`info`, the only output live during a check), blue `  ->` = note, no action (`note`), blue `::` = a question (`_confirm`, `_ask`, read prompts), yellow `==> WARNING:` = warning (`warn`, recap), red `==> ERROR:` = failed (`_failw`: recap row only, not also a warning) or fatal (`die`), green task = done (`ok`). One heading style (`_banner`, 2026-12-20, user): one bold `▶ title` line, no rules above/below; a block that runs an action is titled with its command (`▶ sysup --update`, `▶ sysup --actions optimize`, phases `▶ sysup --actions install`; configure = `▶ Configure`); colour = meaning (cyan section/question, blue run title, green/yellow/red recap).

@@ -684,3 +684,7 @@ apps, desktop, niri.
 ## [2026-12-28] ingest | hub renamed to aihub (user)
 
 apps, desktop, niri, layout.
+
+## [2026-12-28] ingest | Shorter terminal output, full log (user)
+
+menu, layout: `compact.py`, `_compact`, `_count`, `_ask_ok`.
