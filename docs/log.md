@@ -772,3 +772,7 @@ engine: `_JOURNAL_ROWS`, `_CACHE_ROWS`, `check_stale_libs`.
 ## [2026-12-28] ingest | Refused sudo calls are one row of the journal errors (user)
 
 engine: `check_journal_errors`.
+
+## [2026-12-28] ingest | Bigger niri tab indicator (user)
+
+niri: key values.

@@ -116,6 +116,16 @@ layout {
     // preset-window-heights { }
     // Per-app widths set via window rules below; everything else uses app-preferred width.
     default-column-width {}
+    // Tabbed columns: one bar per tab (2026-12-28, user: bigger). Inside the column, because
+    // the 4 px gaps hide most of a bar drawn outside it. Colours: dms/colors.kdl.
+    tab-indicator {
+        place-within-column
+        width 10
+        gap 4
+        length total-proportion=1.0
+        gaps-between-tabs 4
+        corner-radius 5
+    }
     // By default focus ring and border are rendered as a solid background rectangle
     // behind windows. That is, they will show up through semitransparent windows.
     // This is because windows using client-side decorations can have an arbitrary shape.
