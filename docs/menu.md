@@ -90,7 +90,8 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   in sysup.py (`status --no-once`) = "this PC" table (machine, apps, desktop, dotfiles; features wrapped under it, explained as
   extra steps) and the dotset backups. Then one table, "actions (sysup --actions ID):" (`_report_rows`, 2026-12-23, user: no
   Status / End of status lines, one-time actions and steps merged in the one-time actions' columns): `sysup.py report-rows`
-  gives every action's label and the one-time states; rows sort by date, this run's steps last in their order, never run and
+  gives every step's text (`ABOUT` and `about()`: what it is on this PC, with the Ollama version and models, the keyboard layout
+  or the path that lists the plugins; 2026-12-28, user; no names or keys, the table goes online) and the one-time states; rows sort by date, this run's steps last in their order, never run and
   skipped at the end; a one-time action that ran as a step shows once. Then the warnings. `_send_report` cuts the "this PC:"
   and "dotset backups " blocks (each up to its blank line); the table stays in the online report. Without a status, the table
   has only the run's steps and the Report ends with "one-time steps not done yet: …" (`sysup.py setup` rows "never run"), 2026-12-22, user. After a menu run of several steps the warnings are grouped under the step they came from ("from sysup --check --deep:"; `S` lines in the recap file; 2026-12-22, user: only the check sends a report, so its count can be lower than the screen's). Unexpected phase

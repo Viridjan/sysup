@@ -791,13 +791,23 @@ class CommandTests(Tmp):
         self.assertEqual(order, sorted(order), out)
         rows = self.cli("report-rows").stdout.splitlines()
         self.assertIn("L\tsources\t\trefresh package sources", rows)
-        self.assertIn("O\tfish\tskipped\tconfigure fish and tide", rows)
+        self.assertIn("O\tfish\tskipped\tterminal shell fish, with the tide prompt", rows)
         self.assertNotIn("one-time actions", self.cli("status", "--no-once").stdout)
 
     def test_action_labels_start_lowercase(self):
         # 2026-12-23, user: no capitals in the actions (names like GitHub keep theirs).
         rows = [l.split("\t") for l in self.cli("report-rows").stdout.splitlines()]
-        self.assertEqual([r[3] for r in rows if r[0] == "L" and not r[3][0].islower()], [])
+        names = ("CPU", "Claude", "Ollama", "Windows")
+        self.assertEqual([r[3] for r in rows if r[0] == "L" and not r[3][0].islower() and not r[3].startswith(names)], [])
+
+    def test_report_rows_say_what_each_step_is_about(self):
+        # 2026-12-28, user: firmware, packages and others had no text at all.
+        rows = {l.split("\t")[1]: l.split("\t")[3] for l in self.cli("report-rows").stdout.splitlines()}
+        for step in ("firmware", "pacman-database", "unowned-files", "full-upgrade", "packages", "cache-cleanup"):
+            self.assertTrue(rows.get(step), step)
+        self.assertEqual(rows["keyboard"], "layout us intl")
+        self.assertIn("~/.claude/settings.json", rows["claude"])
+        self.assertRegex(rows["ollama"], r"^Ollama( [\d.]+)?, local AI models: ")
 
     def test_actions_table_groups_ids_with_labels(self):
         out = S.actions_table(["fish", "sources", "install", "mystery"])

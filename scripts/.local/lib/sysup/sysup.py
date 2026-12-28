@@ -1006,6 +1006,57 @@ def once_tasks(repo: Repo, cfg: dict) -> list:
     return [(i, ACTIONS[i][1]) for i in ONCE if offered(repo, cfg, i)]
 
 
+# The Report's table: what each step is about on this PC (2026-12-28, user); the ACTIONS label where none is given.
+# Steps that aren't actions too. The table goes into the online report: no names, addresses or keys here.
+ABOUT = {
+    "services": "system services and firewall rules, on at startup",
+    "snapper": "snapshots of the system disk before and after each upgrade, to go back (not /home)",
+    "automount": "disks mounted at startup, listed in /etc/fstab",
+    "optimize": "CPU, GPU and startup settings",
+    "greeter": "login screen (greetd) with the desktop's theme",
+    "keyring-pam": "logging in also unlocks the saved passwords",
+    "fish": "terminal shell fish, with the tide prompt",
+    "claude": "Claude plugins: ~/.claude/settings.json (enabledPlugins)",
+    "caveman-code": "terminal coding assistant, command caveman-code",
+    "dms-plugins": "desktop shell plugins: ~/.config/dms/plugins",
+    "vms": "Windows virtual machine in Docker: windows/ in the repo",
+    "git-identity": "name and email written on your commits",
+    "github-login": "lets this PC push to GitHub (gh)",
+    "ssh-key": "this PC's key for GitHub: ~/.ssh",
+    "fingerprint": "fingerprint accepted instead of the password (sudo)",
+    "firmware": "looked for new firmware (BIOS, disks, devices)",
+    "pacman-database": "checked that no installed package misses a dependency",
+    "unowned-files": "system files no package owns: ~/.local/state/dots/unowned-files.txt",
+    "lynis": "security audit: ~/.local/state/dots/lynis.log",
+    "full-upgrade": "all installed packages, AUR included, to their newest version",
+    "packages": "installed what the lists ask for and was missing",
+    "cache-cleanup": "deleted old package downloads and unused Flatpak runtimes",
+    "rebuild": "rebuilt packages that used an old library",
+    "orphans": "removed packages nothing needs any more",
+    "claude-plugins": "updated the Claude plugins: ~/.claude/settings.json (enabledPlugins)",
+    "aur-malware": "compared the AUR packages with the malware list",
+    "keyrings": "keys that verify the packages",
+    "mirrors": "fastest download servers",
+}
+
+
+def about(repo: Repo, cfg: dict) -> dict:
+    """ABOUT plus what only this PC knows: its layout, its models, its installers."""
+    out = {i: a[1] for i, a in ACTIONS.items()} | ABOUT
+    out["keyboard"] = "layout " + str(repo.profiles.get(cfg.get("profile"), {}).get("keyboard", "us intl"))
+    scripts = repo.root / ".install-scripts.list"
+    n = sum(1 for l in scripts.read_text().splitlines() if l.strip() and not l.startswith("#")) if scripts.exists() else 0
+    out["install-scripts"] = f"installers in .install-scripts.list: {n or 'none now'}"
+    try:
+        said = subprocess.run(["ollama", "--version"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        said = ""
+    version = re.search(r"\d+(\.\d+)+", said)
+    models = [m.split()[0] for m in layered(repo, cfg, "ollama", "models")]
+    out["ollama"] = f"Ollama{' ' + version[0] if version else ''}, local AI models: {', '.join(models) or 'none'}"
+    return out
+
+
 def offered(repo: Repo, cfg: dict, i: str) -> bool:
     return set(ONCE_FEATURE.get(i, "").split()) <= {*features(repo, cfg), *(cfg.get("desktops") or ["niri"])}
 
@@ -1476,8 +1527,9 @@ def main(argv) -> int:
     if cmd == "report-rows" and not args:
         repo = load_repo()
         cfg = effective(repo)
-        print("\n".join([f"L\t{i}\t\t{a[1]}" for i, a in ACTIONS.items()] +
-                        [f"O\t{i}\t{once_state(cfg, i)}\t{label}" for i, label in once_tasks(repo, cfg)]))
+        text = about(repo, cfg)
+        print("\n".join([f"L\t{i}\t\t{t}" for i, t in text.items()] +
+                        [f"O\t{i}\t{once_state(cfg, i)}\t{text[i]}" for i, _ in once_tasks(repo, cfg)]))
         return 0
     if cmd == "actions" and args:
         print("\n".join(actions_table(args)))
