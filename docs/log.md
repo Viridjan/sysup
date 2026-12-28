@@ -715,4 +715,4 @@ menu: `_step_done`.
 
 ## [2026-12-28] ingest | VSCodium removed (user)
 
-packages, layout, niri, apps, sysup, app-shortcuts, history, installed: VSCodium, its extension and its settings package are gone.
+packages, layout, niri, apps, sysup, app-shortcuts, history, installed: VSCodium, its extension and its settings package are gone. Zed takes its place on the desktop and the Surface.

@@ -34,6 +34,7 @@ install = [
     "obsidian",
     "poppler-glib",
     "pavucontrol",
+    "zed",  # code and text editor, instead of VSCodium (2026-12-28, user)
     "proton-vpn-gtk-app",
 
     # Music
@@ -177,7 +178,7 @@ keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
     "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
-    "mailcraft-bin", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
+    "mailcraft-bin", "zed", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 

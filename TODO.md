@@ -24,7 +24,7 @@ When a task is added or closed, update the index too.
 - [ ] **6.** Plancia: after its next `sysup --update`, open **sysup** from the launcher and try System check, Upgrade + install and Cleanup space once with the person who uses it (2026-12-26, user).
 - [ ] **7.** Surface: uninstall Spotify when `sysup --update` offers it as an unlisted app (2026-12-26, user).
 - [ ] **15.** Surface: VSCodium was removed (2026-12-28, user).
-  - [ ] **15a.** Run `sysup --update` there and accept uninstalling `vscodium`
+  - [ ] **15a.** Run `sysup --update` there and accept uninstalling `vscodium`; it installs Zed instead: check that a text file opens in it
   - [ ] **15b.** Delete what is left there: `~/Projects/sysup/dotsets/viridjan/VSCodium` and `~/.vscode-oss`
   - [ ] **15c.** Then remove from the repo the `[codium]` support, the `VSCodium` entry in `STOW_APP` and its `.gitignore` lines
 
