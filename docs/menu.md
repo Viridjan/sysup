@@ -120,7 +120,7 @@ Related: [engine](engine.md), [reports](reports.md), [audit](audit.md).
   terminals ignore; `_clean_log` drops it). `_compact CMD` (every `_paru` and pacman install or removal): the package table, the
   download size and one result row; an AUR build is `==> Building NAME: done (TIME)`; one live row shows what runs now. Only known
   noise is dropped: errors, warnings, post-install messages and unknown rows stay, a failed build prints its last 20 rows, and a row
-  left open for half a second (a password question) is shown. `_count LABEL ITEM…`: only `already installed (12)`, in white (2026-12-28, user), the items
+  left open for half a second (a password question) is shown. `_count LABEL ITEM…`: only `already installed (12)`, in white and 8 spaces in (2026-12-28, user), the items
   are in `~/.local/state/dots/sysup.log`. A step left out says so in its place, with the reason: `==> Rating mirrors: skipped (done < 30 days ago)` (`_skip`, no list; 2026-12-28, user). If the filter fails, `cat` takes over. Not in the window
   and not without a terminal. New pacman or paru call: put `_compact` before it.
   A row `step` left open (`==> Upgrading existing packages...`) stays open when the run shows nothing, so `step_ok` still finishes it.
