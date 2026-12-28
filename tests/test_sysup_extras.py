@@ -1397,11 +1397,12 @@ class ComposeTests(ExtrasCase):
     def test_listed_stacks_start(self):
         dots = Path(self.env["SYSUP_DOTS"])
         (dots / "rag").mkdir(parents=True, exist_ok=True)
-        (dots / "rag/docker-compose.yml").write_text("services: {}\n")
+        (dots / "rag/docker-compose.yml").write_text("x-about: code search\nservices: {}\n")
         self.plan("compose.list", "rag\ngone\n")
         self.recorder("docker")
         r = self.shell("DOTS_DIR=$SYSUP_DOTS; _compose_up; echo FAILED=$_FAILED")
         self.assertIn(f"docker compose -f {dots}/rag/docker-compose.yml up -d", self.calls(), r.stdout + r.stderr)
+        self.assertIn("running: code search (rag, docker compose)\n", r.stdout)
         self.assertIn("FAILED=1", r.stdout)   # gone/ has no compose file
         self.assertIn("no gone/docker-compose.yml", r.stdout)
 

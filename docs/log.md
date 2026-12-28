@@ -756,3 +756,7 @@ audit: `_fix_restart`, `_ask`.
 ## [2026-12-28] ingest | The "already …" rows are further in (user)
 
 menu: `_IND`.
+
+## [2026-12-28] ingest | The compose row says what the containers are for (user)
+
+sysup: `x-about`, `_compose_up`.

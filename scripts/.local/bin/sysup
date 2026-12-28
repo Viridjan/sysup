@@ -4772,13 +4772,14 @@ setup_claude() {
 # Docker Compose stacks of the layers' [docker] compose (plan compose.list: repo folders with a
 # docker-compose.yml), started with `up -d`. Was the rag-stack feature's Milvus only (2026-12-15).
 _compose_up() {
-    local dir f
+    local dir f about   # about: what the stack is for, its file's "x-about:" (2026-12-28, user)
     [[ -s "$SYSUP_PLAN_DIR/compose.list" ]] || return 0
     command -v docker &>/dev/null || { warn "docker not found — compose stacks not started"; return 0; }
     while read -r dir _ <&3; do
         f="$DOTS_DIR/$dir/docker-compose.yml"
         [[ -f "$f" ]] || { _failw "compose:$dir" "no $dir/docker-compose.yml in the repo"; continue; }
-        docker compose -f "$f" up -d &>/dev/null </dev/null && ok "running: $dir (docker compose)" \
+        about=$(sed -n 's/^x-about: *//p' "$f")
+        docker compose -f "$f" up -d &>/dev/null </dev/null && ok "running: ${about:+$about }($dir, docker compose)" \
             || _failw "compose:$dir" "$dir stack failed to start — run manually: docker compose -f $f up -d"
     done 3< <(_pkg_list "$SYSUP_PLAN_DIR/compose.list")
 }

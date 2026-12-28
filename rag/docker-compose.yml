@@ -4,6 +4,8 @@
 # "etcdserver: leader changed", restarting for minutes or hours (2026-12-20). Started by sysup's
 # _compose_up. Loopback only: Milvus has no auth here.
 name: rag
+x-about: code search for Claude
+
 services:
   # The image runs as user milvus; a fresh bind mount is root-owned.
   milvus-init:
