@@ -716,3 +716,7 @@ menu: `_step_done`.
 ## [2026-12-28] ingest | VSCodium removed (user)
 
 packages, layout, niri, apps, sysup, app-shortcuts, history, installed: VSCodium, its extension and its settings package are gone. Zed takes its place on the desktop and the Surface.
+
+## [2026-12-28] ingest | Spotifast instead of Spotify in both app sets (user)
+
+apps, packages, working-rules: Spotifast moved from the desktop's own list to `viridjan` and `viridjan_light`.

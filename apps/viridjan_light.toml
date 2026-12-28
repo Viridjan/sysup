@@ -43,6 +43,7 @@ install = [
     "dux-qt-runtime",  # its runtime from the repos; replaces the AUR -bin the source build used
     "mpv",  # Dux Music playback backend; launcher entry hidden (VLC plays video)
     "nicotine+",  # Soulseek client (re-added 2026-11-03)
+    "spotifast-bin",  # Spotifast, instead of the Spotify app (2026-12-28, user); AUR, by its author
 
     # Chat
     "vesktop-bin",  # the CachyOS repo name (provides vesktop): the short name was reported unlisted
@@ -178,7 +179,7 @@ keep = [
     "figcraft-bin", "designcraft-bin", "godot", "pavucontrol", "dux-calendar", "nicotine+",
     "photocraft", "mpv", "solidcraft-bin", "vectorcraft-bin", "proton-vpn-gtk-app", "qbittorrent",
     "gridcraft-bin", "quiver-launcher-bin", "vlc", "pdfcraft", "wordcraft", "torbrowser-launcher",
-    "mailcraft-bin", "zed", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
+    "mailcraft-bin", "zed", "spotifast-bin", "telegram-desktop", "joplin-desktop", "com.ktechpit.whatsie",
     "bitwarden", "vesktop-bin", "com.bambulab.BambuStudio", "kitty", "brave-origin-bin",
 ]
 

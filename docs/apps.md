@@ -123,8 +123,8 @@ AUR `dux-music-git` since 2026-12-21 (user: a package beats an own build), app s
 
 ## Spotifast
 
-Replaces the Spotify app on the desktop (2026-12-26, user). `spotifast-bin` (AUR, by the app's author) and its login start are in that PC's
-own `~/.config/sysup/config.toml` (`[paru] add`, `[autostart] add`). Needs Spotify Premium.
+Replaces the Spotify app in the app sets `viridjan` and `viridjan_light` (2026-12-28, user; on the desktop since 2026-12-26). `spotifast-bin`
+(AUR, by the app's author); it starts at login on the desktop only. Plancia keeps Spotify. Needs Spotify Premium.
 
 - **Player:** Soloist, Spotify's own engine. Pairing it (setup step 3) needs a Spotify app on the same PC: ufw blocks the phone, and Soloist's
   port changes at each start, so no firewall rule helps. The built-in player needs no pairing.
