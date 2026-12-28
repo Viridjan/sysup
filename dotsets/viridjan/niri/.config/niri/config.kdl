@@ -122,7 +122,6 @@ layout {
         place-within-column
         width 10
         gap 4
-        length total-proportion=1.0
         gaps-between-tabs 4
         corner-radius 5
     }

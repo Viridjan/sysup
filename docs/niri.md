@@ -120,7 +120,7 @@ Ctrl/Shift wheel variants, Alt+grave or Mod+Shift+V. Check `shortcuts KEY` befor
 |---|---|---|
 | Display mode (desktop) | 3440x1440@165, VRR off entirely | cfg/display.kdl (native monitor mode; refresh rate was never the trigger — VRR was: this monitor flickers/luminosity-pulses under VRR, even on-demand, see file header comment, 2026-08-25) |
 | Gaps | 4px | dms/layout.kdl (auto-generated; user deliberately kept this over cfg/layout.kdl's 13px, 2026-08-24) |
-| Tab indicator | 10px wide, full height, inside the column (2026-12-28, user: bigger; outside, the 4px gaps hid most of it) | config.kdl |
+| Tab indicator | 10px wide, niri's default length (half the height), inside the column (2026-12-28, user: bigger; outside, the 4px gaps hid most of it) | config.kdl |
 | Focus-ring width | 2px | dms/layout.kdl |
 | Focus-ring color | #d0bcff (Material You purple) | dms/colors.kdl (DMS-generated; green #4caf50 override was lost 2026-06-17 to the dms_export bug, kept purple by choice 2026-08-25) |
 | Border width | 2px | dms/layout.kdl |
