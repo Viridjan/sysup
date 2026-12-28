@@ -309,7 +309,7 @@ _ask() {
         rc=0; IFS= read -rsn1 -t 1 c || rc=$?
         (( rc > 128 )) || break
         if (( --left <= 0 )); then
-            printf '\0338\033[K\n'; note "no answer in $_ASK_SECS s: skipped, and the questions after it"
+            printf '\0338\033[Kno answer in %d s: skipped, and the questions after it\n' "$_ASK_SECS"   # on the question's row (2026-12-28, user)
             _ASK_GONE=true; return 0
         fi
     done
@@ -2176,7 +2176,7 @@ _stale_table() {
 # "kind:unit ...": a table with the reason, then the question. After it only what failed is said, as an error that is
 # also in the Report (2026-12-24, user). Restarted ones leave the Report's table.
 _fix_restart() {
-    local u row done=() left=() rc=0
+    local u row done=() left=() rc=0 _ASK_SECS=15   # 2026-12-28, user; the other questions wait 30 s
     $_ASK_GONE && return 1
     _q "Restart these services now:"
     printf '    %-36s %-8s %s\n' "SERVICE" "KIND" "REASON"

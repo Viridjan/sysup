@@ -748,3 +748,7 @@ menu: `_ok_flush`.
 ## [2026-12-28] ingest | One command row at the start of a run (user)
 
 No page described it: `_init_runtime` writes the dated header only to `sysup.log`; no blank row above the first heading.
+
+## [2026-12-28] ingest | "Restart them?" waits 15 s, "no answer" goes on the question's row (user)
+
+audit: `_fix_restart`, `_ask`.

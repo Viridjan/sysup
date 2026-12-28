@@ -278,7 +278,7 @@ update
         self.assertIn("A=[yes]", r.stdout)
         self.assertIn("B=[]", r.stdout)
         self.assertIn("C=[]", r.stdout)
-        self.assertIn("no answer in 1 s", r.stdout)
+        self.assertIn("(1s) \0338\033[Kno answer in 1 s", r.stdout)   # on the question's row (2026-12-28, user)
         self.assertIn("(1s)", r.stdout)
 
     def test_countdown_never_wraps(self):
@@ -296,6 +296,7 @@ _fix_restart "system:cups.service user:foo.service system:bad.service"'''
         r = self.shell("set +e; " + body + " <<< y; _stale_table")
         self.assertRegex(r.stdout, r"Restart these services now:\n    SERVICE +KIND +REASON\n    cups\.service +system +replaced libraries\n"
                                    r"    foo\.service +user +replaced libraries\n    bad\.service +system +replaced libraries\n.*Restart them\? \[y/N\]")
+        self.assertIn("(15s)", r.stdout)
         self.assertNotRegex(r.stdout.split("Restart them?")[1], r"SERVICE|cups|foo")   # only failures after it
         self.assertIn("bad.service restart failed", r.stdout)
         self.assertIn("restart the service (1)\n        bad\n", r.stdout)

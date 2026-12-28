@@ -91,7 +91,7 @@ Related: [packages](packages.md), [reports](reports.md), [menu](menu.md).
 - **App evaluator** (2026-12-14, user): audit check `check_app_scores` → `sysup.py evaluate`: per app with a launcher,
   score = focused hours + DMS launcher launches − days not opened (`usage()`, shared with `last_seen`). Report only.
   `_send_report` cuts the tables from the log (public topic) by the first title and the `Hours since` line: keep both.
-  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); it has the questions' countdown (`_ASK_SECS`, 30 s since 2026-12-24,
+  Best + worst 10. `_offer_app_review` (before the recap, terminal + fzf; opens by itself, no question (2026-12-22, user); it has the questions' countdown (`_ASK_SECS`, 30 s, 15 s for "Restart them?" and "no answer" on the question's row (2026-12-28, user), since 2026-12-24,
   user): the header counts down until the first key (arrows, page keys, r/k/h), at 0 `_review_timer` closes it through
   fzf's socket (`--listen`), nothing saved, the later questions skipped; the apps kept when it opens are hidden, h shows/hides them in the same list;
   the unlisted apps of the run are in it too, first, "new" (2026-12-22, user: one list instead of two): k = keep and stop
