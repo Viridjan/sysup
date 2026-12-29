@@ -21,7 +21,7 @@ Related: [dms](dms.md), [kde](kde.md), [desktop](desktop.md).
 - **No middle-click paste anywhere (2026-12-20, user):** niri `clipboard { disable-primary }` (no primary selection
   for any Wayland app), KDE `kwinrc [Wayland] EnablePrimarySelection=false` (`desktops/kde.toml`), and the apps that paste
   on middle click by themselves: kitty `mouse_map middle release ungrabbed no_op`, GTK 3/4 `gtk-enable-primary-paste=false`
-  (`settings.ini`).
+  (`settings.ini`), micro `"MouseMiddle": "None"` (`bindings.json`, 2026-12-29). Not covered: X11 apps among themselves (Steam, games).
 - **Title bars show only the close button (2026-12-24, user):** niri cannot minimize. GTK apps and Brave follow the GTK setting
   `button-layout`, shared with KDE, so `desktops/niri.toml` `[autostart]` sets it to `:close` at every niri login. Apps that draw their own buttons (Obsidian) ignore it.
 - **Whatsie column** 0.4 (2026-12-17): at 0.3 (1015 px, its zoom 0.9) WhatsApp Web showed the chat list without names.

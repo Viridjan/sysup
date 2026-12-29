@@ -65,7 +65,8 @@ Brave starts a new key, losing what the old one encrypted.
 ## Builds and upgrades
 
 - **`FAILED (unknown public key <ID>)`** in an AUR build: makepkg checks sources against *your* keyring (`~/.gnupg`), not
-  pacman's. sysup imports the listed keys; by hand `gpg --recv-keys <ID>`, no sudo. After such a failure paru removes the
+  pacman's. sysup imports the listed keys: `PgpFetch` in our `paru.conf` for new installs (missing until 2026-12-29, so Voxtype
+  failed: `~/.config/paru/paru.conf` replaces `/etc/paru.conf`, nothing is merged), `_import_aur_keys` for upgrades; by hand `gpg --recv-keys <ID>`, no sudo. After such a failure paru removes the
   build tools it had pulled in; they come back on the retry.
 - **`can only be run on AMD64 processors with v4 microarchitecture support`**: a CachyOS v3 package built for v4
   (`go`, 2026-11-13). Pin it to Arch's build ([packages](packages.md#holds-and-pins)). To try a newer one without installing

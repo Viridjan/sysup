@@ -108,7 +108,7 @@ the menu's own Run row, so a new row reaches both. Setup, Repos and Profile use 
     change log). Missing clones are not refilled (user, 2026-12-18: pre-2026-12-14 cleaning left 13 gaps; each warns once).
   - *AUR source keys* (`_import_aur_keys`): `validpgpkeys` from the updated
     `.SRCINFO` are imported into the USER keyring (`gpg --recv-keys`), which
-    is what makepkg checks — `pacman-key` never covered it.
+    is what makepkg checks — `pacman-key` never covered it. New installs: `PgpFetch` in `paru.conf` (2026-12-29).
   - *Staged niri validation*: `_stow_niri_cfg` builds a temp mirror of
     `~/.config/niri` with the new links (includes resolve against link paths,
     verified) and runs `niri validate` first; invalid → links unchanged,

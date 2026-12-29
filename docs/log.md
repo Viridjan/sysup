@@ -824,3 +824,7 @@ history.
 ## [2026-12-29] ingest | Repo cleanup: pixel-art-studio and Vesktop's React DevTools deleted (user)
 
 ai-tools, scripting, sysup, apps.
+
+## [2026-12-29] ingest | New AUR packages get their signing keys; micro has no middle-click paste (user)
+
+troubleshooting, engine, niri.
