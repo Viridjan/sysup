@@ -7,7 +7,7 @@ Workspaces, window placement, helpers and game launching.
 | # | Workspace | Gets |
 |---|---|---|
 | 1 | main | Brave at login (last session's tabs); games open here without taking focus |
-| 2 | terminal | `aihub` at login (Claude and Obsidian, [apps](apps.md#obsidian)); other terminals have no rule, ⌘⏎ still opens one where you are |
+| 2 | terminal | `aihub` at login (Claude and Obsidian, [apps](apps.md#obsidian)); other terminals have no rule, ⌘⏎ still opens one where you are. Windows put in one column here are tabs (`default-column-display`, 2026-12-29, user) |
 | 3 | media | Spotify or Spotifast, Dux Music, Steam, Quiver Launcher |
 | 4 | social | MailCraft, WhatSie, Telegram, Vesktop |
 
@@ -35,7 +35,8 @@ Where new apps open (`launcher-ws`, started in `config.kdl`):
 - **⌘Space launcher, ⌘⏎** — the app opens on the workspace where you pressed ⌘Space, even if you
   switched away while it loaded. Apps with their own workspace (above) still go there.
   A terminal or browser opened this way also takes focus; opened by scripts, it doesn't.
-  So does a new Brave/terminal window you open from inside the app (Ctrl+N, Ctrl+Shift+N);
+  So does a new Brave/terminal window you open from inside the app (Ctrl+N, Ctrl+Shift+N), except in the first minute
+  after login (Brave restoring its windows looks the same; 2026-12-29, user: nothing takes focus at login);
   Picture-in-Picture and dialogs stay unfocused.
 - **Started by Claude Code or Codex** — the app opens unfocused on the workspace of the agent's
   terminal, rules included. An app that is already running opens its new window where you are.

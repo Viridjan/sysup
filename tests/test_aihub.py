@@ -13,7 +13,15 @@ case "$*" in
     "msg -j windows") jq -s . "$T/w.json" ;;
     "msg -j workspaces") echo '[{"idx":2,"is_focused":true}]' ;;
     "msg -j focused-window") echo "${FOCUSED:-null}" ;;
-    *) echo "${*:3}" >>"$T/actions" ;;
+    *) echo "${*:3}" >>"$T/actions"
+       # a window moves one column left or right, as in niri
+       case "$3" in
+           *-left) d=-1 ;;
+           *-right) d=1 ;;
+           *) exit 0 ;;
+       esac
+       jq -c --argjson i "$5" --argjson d $d 'if .id == $i then .layout.pos_in_scrolling_layout[0] += $d else . end' "$T/w.json" >"$T/w.new"
+       mv "$T/w.new" "$T/w.json" ;;
 esac
 '''
 WIN = r'''n=$(($(wc -l <"$T/w.json") + 1))
@@ -47,10 +55,10 @@ class AihubTests(unittest.TestCase):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"vaults": {f"key-{n}": {"path": f"{self.t}/Projects/{n}"} for n in names}}))
 
-    def run_aihub(self, pid="", focused="null", tty="pts/1"):
+    def run_aihub(self, pid="", focused="null", tty="pts/1", args=()):
         env = {**os.environ, "HOME": str(self.t), "T": str(self.t), "CLAUDE_PID": str(pid), "FOCUSED": focused, "CLAUDE_TTY": tty,
                "PATH": f"{self.t}/bin:{os.environ['PATH']}"}
-        r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=60)
         read = lambda n: (self.t / n).read_text().splitlines() if (self.t / n).exists() else []
         return r, read("started"), read("actions")
 
@@ -61,20 +69,30 @@ class AihubTests(unittest.TestCase):
         self.assertTrue(all("claude --continue" in s for s in started[:3]))
         self.assertEqual([s.split("key-")[1] for s in started[3:]], ["supersystem", "llm-wiki", "sysup"])
         joined = [a.split()[-1] for a in actions if a.startswith("consume-or-expel-window-left")]
-        self.assertEqual(joined, ["2", "3", "5", "6"])
-        self.assertEqual(actions.count("set-column-display tabbed"), 2)
+        self.assertEqual(joined, ["2", "3", "3", "5", "6", "6"])
+        cols = [json.loads(l)["layout"]["pos_in_scrolling_layout"][0] for l in (self.t / "w.json").read_text().splitlines()]
+        self.assertEqual(cols, [1, 1, 1, 4, 4, 4])
 
-    def test_lives_on_terminal_and_gives_the_focus_back(self):
-        _, _, actions = self.run_aihub()
+    def test_lives_on_terminal_and_never_takes_the_focus(self):
+        # 2026-12-29, user: every window was focused in turn to stack it.
+        _, _, actions = self.run_aihub(focused='{"id":99}')
         moved = [a.split() for a in actions if a.startswith("move-window-to-workspace")]
         self.assertEqual([(m[2], m[-1]) for m in moved], [(str(i), "terminal") for i in range(1, 7)])
-        after = [actions[i + 1] for i, a in enumerate(actions) if a == "set-column-display tabbed"]
-        self.assertEqual(after, ["focus-workspace 2"] * 2)  # nothing had focus: back to the workspace
+        self.assertFalse([a for a in actions if a.startswith("focus-")])
+        self.assertTrue(all("--focus false" in " ".join(m) for m in moved))
 
-    def test_focus_returns_to_the_window(self):
-        _, _, actions = self.run_aihub(focused='{"id":99}')
-        self.assertEqual(actions.count("focus-window --id 99"), 2)
-        self.assertEqual(actions[-1], "focus-window --id 99")
+    def test_login_orders_the_social_apps_without_focus(self):
+        apps = ("vesktop", "io.github.billsecond.mailcraft", "org.telegram.desktop", "com.ktechpit.whatsie")
+        (self.t / "w.json").write_text("".join(json.dumps({"id": i, "pid": 1, "app_id": a, "title": "x", "workspace_id": 4,
+            "is_floating": False, "layout": {"pos_in_scrolling_layout": [i, 1]}}) + "\n" for i, a in enumerate(apps, 1)))
+        _, _, actions = self.run_aihub(args=["--login"])
+        moved = [(a.split()[2], a.split()[-1]) for a in actions if a.startswith("move-window-to-workspace")]
+        # out to the last workspace (2 in this fake), then back: the first, and the others from the last
+        self.assertEqual(moved[:4], [("4", "2"), ("3", "2"), ("1", "2"), ("2", "2")])
+        self.assertEqual(moved[4:8], [("4", "social"), ("2", "social"), ("1", "social"), ("3", "social")])
+        self.assertFalse([a for a in actions if a.startswith("focus-")])
+        _, _, plain = self.run_aihub()
+        self.assertFalse([a for a in plain[len(actions):] if a.endswith("social")])
 
     def claude_in(self, repo):
         p = subprocess.Popen(["sleep", "30"], cwd=self.t / "Projects" / repo)
@@ -90,8 +108,9 @@ class AihubTests(unittest.TestCase):
         _, started, actions = self.run_aihub(pid)
         self.assertEqual(sum(s.startswith("kitty") for s in started), 2)
         self.assertIn("move-window-to-workspace --window-id 1 --focus false terminal", actions)
-        joined = [a.split()[-1] for a in actions if a.startswith("consume-or-expel-window-left")]
-        self.assertEqual(joined[:2], ["3", "1"])   # supersystem first, llm-wiki, then sysup's own
+        joined = [a for a in actions if a.startswith("consume-or-expel-window")]
+        # supersystem first, llm-wiki, then sysup's own, which was left of them
+        self.assertEqual(joined[:2], ["consume-or-expel-window-left --id 3", "consume-or-expel-window-right --id 1"])
         self.assertFalse((self.t / "notes").exists())
 
     def test_background_claude_does_not_count(self):

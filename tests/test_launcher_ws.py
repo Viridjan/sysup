@@ -41,9 +41,9 @@ esac
             (self.proc / str(pid) / "comm").write_text(comm + "\n")
             (self.proc / str(pid) / "status").write_text(f"Name:\t{comm}\nPPid:\t{ppid}\n")
         (self.tmp / "windows.json").write_text(json.dumps([{"id": 1, "pid": 100, "workspace_id": 4}]))
-        for tool in ("bash", "jq", "date", "rm", "cat", "awk"):
+        for tool in ("bash", "jq", "date", "rm", "cat", "awk", "tr"):
             os.symlink(subprocess.check_output(["which", tool], text=True).strip(), bin_ / tool)
-        self.env = {"PATH": str(bin_), "XDG_RUNTIME_DIR": str(self.tmp), "LAUNCHER_WS_PROC": str(self.proc)}
+        self.env = {"PATH": str(bin_), "XDG_RUNTIME_DIR": str(self.tmp), "LAUNCHER_WS_PROC": str(self.proc), "LAUNCHER_WS_LOGIN": "0"}
 
     def run_watch(self, windows, age=0, record=True):
         rec = self.tmp / "launcher-ws"
@@ -68,6 +68,21 @@ esac
         self.assertEqual(self.run_watch([{"id": 11, "workspace_id": 3, "app_id": "com.danklinux.dms"}]), "")
         self.assertTrue((self.tmp / "launcher-ws").exists())   # DMS window did not consume the record
 
+
+    def test_nothing_takes_focus_at_login_or_from_aihub(self):
+        # 2026-12-29, user: a second kitty/Brave window opened by itself was focused like a Ctrl+N one.
+        (self.tmp / "focused.json").write_text('{"id": 1, "app_id": "kitty"}')
+        focus = "niri msg action focus-window --id {}\n"
+        self.assertEqual(self.run_watch([{"id": 20, "workspace_id": 3, "app_id": "kitty", "pid": 200}], record=False), focus.format(20))
+        self.calls.unlink()
+        self.env["LAUNCHER_WS_LOGIN"] = "60"
+        self.assertEqual(self.run_watch([{"id": 21, "workspace_id": 3, "app_id": "kitty", "pid": 200}], record=False), "")
+        self.env["LAUNCHER_WS_LOGIN"] = "0"
+        for pid, ppid in ((300, 1), (301, 300)):
+            (self.proc / str(pid)).mkdir()
+            (self.proc / str(pid) / "status").write_text(f"PPid:\t{ppid}\n")
+        (self.proc / "300/cmdline").write_bytes(b"bash\0/home/x/.local/bin/aihub\0--login\0")
+        self.assertEqual(self.run_watch([{"id": 22, "workspace_id": 4, "app_id": "kitty", "pid": 301}]), "")
 
     def test_agent_window_goes_to_agent_terminal_workspace(self):
         # Even rule-placed (workspace 1) and with no launcher record; record stays for the launcher's app.

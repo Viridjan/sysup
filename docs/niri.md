@@ -12,7 +12,7 @@ Related: [dms](dms.md), [kde](kde.md), [desktop](desktop.md).
 - **Workspaces** (2026-10-29; names shared by every machine, declaration order = monitor order, `niri-ws-order` at login restores it; this order since 2026-12-28, user): 4 social, 3 media (Spotify since 2026-11-17, Spotifast since 2026-12-26, Dux Music since 2026-12-23 (user), Steam and Quiver launchers),
   1 main (named games until 2026-12-06; games and the login Brave open there unfocused; `steam_app_*`, Dota 2, `gamescope-media`,
   anything Quiver Launcher starts: `quiver-games` watcher, parent-pid match, X11 pid via xdotool), 2 terminal (named extra until 2026-12-28; no window rule, `aihub` moves its windows there).
-  `social-order` (desktop autostart) orders the social columns once all four opened: Whatsie,
+  `aihub --login` (desktop autostart; `social-order` until 2026-12-29) orders the social columns, without focusing them, once all four opened: Whatsie,
   Telegram, Vesktop, MailCraft (default mail app + `mailto` handler since 2026-12-04).
   A workspace added by reload lands at index 1 live: run `niri-ws-order`. Renaming live: `niri msg action set-workspace-name`
   without a reload, then `niri-ws-order` (a reload after a rename shuffled them, 2026-12-06).

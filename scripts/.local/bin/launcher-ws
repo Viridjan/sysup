@@ -14,6 +14,7 @@
 set -u
 REC="${XDG_RUNTIME_DIR:-/tmp}/launcher-ws"
 PROC=${LAUNCHER_WS_PROC:-/proc}   # override: tests
+LOGIN=${LAUNCHER_WS_LOGIN:-60}   # seconds after login in which no window takes focus by itself
 MAX_AGE=${LAUNCHER_WS_MAX_AGE:-60}   # seconds: a later window is not the launched app
 
 _focused_ws() { niri msg --json workspaces | jq -r '.[] | select(.is_focused) | .id'; }
@@ -89,9 +90,12 @@ niri msg --json event-stream |
         [[ "$aws" != "$ws" ]] && _move "$id" "$aws"
         continue   # an agent's window is not the launcher's app
     fi
+    # aihub's terminals never take focus (2026-12-29, user).
+    if [[ "$(tr '\0' ' ' 2>/dev/null <"$PROC/$(_parent "$pid")/cmdline")" == *"/aihub "* ]]; then rm -f "$REC"; continue; fi
     # Ctrl+N / Ctrl+Shift+N: a terminal/browser window opened while that same app has
     # focus is your own action, so it takes focus. Floating ones (PiP, dialogs) don't.
-    if [[ "$app" =~ $FOCUS_APPS && "$floating" != true ]] \
+    # Not at login: a browser restoring its windows looks the same (2026-12-29, user).
+    if (( SECONDS >= LOGIN )) && [[ "$app" =~ $FOCUS_APPS && "$floating" != true ]] \
         && [[ "$(niri msg --json focused-window | jq -r --argjson n "$id" \
                 'select(.id != $n) | .app_id // empty')" == "$app" ]]; then
         niri msg action focus-window --id "$id"

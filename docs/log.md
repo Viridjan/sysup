@@ -780,3 +780,7 @@ niri: key values.
 ## [2026-12-28] ingest | A refused sudo password is not a stow conflict (user)
 
 stow: conflicts.
+
+## [2026-12-29] ingest | Nothing takes focus at login; social-order merged into `aihub --login` (user)
+
+apps, desktop, niri, layout.

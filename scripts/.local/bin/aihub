@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # aihub: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
-# Both live on the "terminal" workspace; the focus goes back to where it was.
+# Both live on the "terminal" workspace; no window takes the focus.
+# aihub --login ([autostart]) orders the apps on the "social" workspace first (was social-order until 2026-12-29, user).
 set -uo pipefail
 repos=(supersystem llm-wiki sysup)
 vaults=~/.config/obsidian/obsidian.json
 act() { niri msg action "$@" >/dev/null; }
 wins() { niri msg -j windows; }
+send() { act move-window-to-workspace --window-id "$1" --focus false "$2"; }
 # From the launcher or at login nobody sees the terminal: show a notification instead.
 say() { if [[ -t 2 ]]; then echo "aihub: $*" >&2; else notify-send aihub "$*"; fi; }
 
@@ -15,7 +17,7 @@ wait_win() {
     for _ in {1..100}; do
         id=$(wins | jq -r --arg v "$2" "first(.[] | select($1) | .id) // empty")
         [[ $id ]] && {
-            act move-window-to-workspace --window-id "$id" --focus false terminal
+            send "$id" terminal
             echo "$id"
             return
         }
@@ -24,25 +26,21 @@ wait_win() {
     return 1
 }
 
-# Put the given windows, in order, in one tabbed column at the right end of their workspace.
+# Put the given windows, in order, in the first one's column, without focusing any (2026-12-29, user). A move goes one
+# step: into the next column, or out of the one it is in. The column is tabbed because its workspace says so (config.kdl).
 stack() {
-    (($#)) || return 0
-    local id ws prev first=$1
-    ws=$(niri msg -j workspaces | jq '.[] | select(.is_focused) | .idx')
-    prev=$(niri msg -j focused-window | jq -r '.id // empty')
-    for id in "$@"; do
-        # Already in a column with others (an earlier run): take it out first.
-        wins | jq -e --argjson i "$id" '(.[] | select(.id == $i)) as $w
-            | [.[] | select(.workspace_id == $w.workspace_id and (.is_floating | not)
-                and .layout.pos_in_scrolling_layout[0] == $w.layout.pos_in_scrolling_layout[0])] | length > 1' >/dev/null &&
-            act consume-or-expel-window-right --id "$id"
-        act focus-window --id "$id"
-        act move-column-to-last
+    local id side first=${1:-}
+    for id in "${@:2}"; do
+        for _ in {1..30}; do
+            side=$(wins | jq -r --argjson a "$first" --argjson b "$id" '
+                (map({key: "\(.id)", value: (.layout.pos_in_scrolling_layout[0] // 0)}) | from_entries) as $c
+                | $c["\($a)"] as $x | $c["\($b)"] as $y
+                | if $x == null or $y == null or $x == $y then empty elif $y < $x then "right" else "left" end')
+            [[ $side ]] || break
+            act "consume-or-expel-window-$side" --id "$id"
+            sleep 0.1   # niri lists the new place a moment later
+        done
     done
-    for id in "${@:2}"; do act consume-or-expel-window-left --id "$id"; done
-    act focus-window --id "$first"
-    act set-column-display tabbed
-    if [[ $prev ]]; then act focus-window --id "$prev"; else act focus-workspace "$ws"; fi
 }
 
 # The window that process $1 runs in: the first of its parents that has one.
@@ -54,6 +52,33 @@ window_of() {
     done
     return 1
 }
+
+# The login apps on "social" open in whatever order they finish loading: put their columns in this one. niri only moves
+# the focused column, but a window sent to a workspace lands right of its active column. So all go to the empty last
+# workspace and back: the first, then the others from the last.
+# shortcut: another app's window on social can end up between them, nothing else opens there at login.
+social=(com.ktechpit.whatsie org.telegram.desktop vesktop io.github.billsecond.mailcraft)
+order_social() {
+    local all app id prev spare i ids=()
+    for _ in {1..120}; do   # all open, or 2 minutes passed: later windows can't shift the order
+        all=$(wins | jq -c 'map(select(.is_floating | not))')
+        jq -e '[.[].app_id] as $w | all($ARGS.positional[]; IN($w[]))' --args "${social[@]}" <<<"$all" >/dev/null && break
+        sleep 1
+    done
+    for app in "${social[@]}"; do
+        id=$(jq -r --arg a "$app" 'first(.[] | select(.app_id == $a) | .id) // empty' <<<"$all")
+        [[ -z $id ]] || ids+=("$id")   # missing app: the rest close the gap
+    done
+    (( ${#ids[@]} )) || return 0
+    prev=$(niri msg -j focused-window | jq -r '.id // empty')
+    spare=$(niri msg -j workspaces | jq 'map(.idx) | max')
+    for id in "${ids[@]}"; do send "$id" "$spare"; done
+    send "${ids[0]}" social
+    for (( i = ${#ids[@]} - 1; i > 0; i-- )); do send "${ids[i]}" social; done
+    # You were in one of them: stay there.
+    [[ -z $prev || " ${ids[*]} " != *" $prev "* ]] || act focus-window --id "$prev"
+}
+[[ ${1:-} != --login ]] || order_social
 
 terms=() notes=()
 # Only Claude in a terminal: the background Remote Control service of llm-wiki is another conversation.
@@ -67,7 +92,7 @@ for r in "${repos[@]}"; do
     # A second --continue would open the same conversation twice: take the terminal that has it.
     if [[ ${running[$dir]:-} ]]; then
         if id=$(window_of "${running[$dir]}"); then
-            act move-window-to-workspace --window-id "$id" --focus false terminal
+            send "$id" terminal
             terms+=("$id")
         else say "Claude is already running in $r, but not in a window here"; fi
         continue
