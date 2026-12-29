@@ -804,3 +804,7 @@ ai-tools, layout, niri, TODO 16, installed.csv.
 ## [2026-12-29] ingest | Tables show their items again, columns by length; VSCodium and Proton VPN are off the desktop (user)
 
 menu, working-rules, installed.csv.
+
+## [2026-12-29] ingest | TODO numbers are topic.task.step (user)
+
+TODO, ai-tools, packages, the global CLAUDE.md.

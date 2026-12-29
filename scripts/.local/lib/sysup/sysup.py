@@ -572,7 +572,7 @@ def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
 STOW_FEATURE = {"cave": "ollama-model"}
 # A settings package goes only to PCs whose lists install its app, however it is installed: pacman/AUR,
 # flatpak, npm, uv, Claude plugin or VSCodium extension (2026-12-22, user). No entry = every PC.
-# VSCodium is gone (2026-12-28); its entry unlinks the folder that ignored files keep alive on other PCs (TODO 15).
+# VSCodium is gone (2026-12-28); its entry unlinks the folder that ignored files keep alive on other PCs (TODO 1.08).
 STOW_APP = {"brave": "brave-origin-bin", "vesktop": "vesktop-bin", "VSCodium": "vscodium", "nicotine": "nicotine+",
             "torbrowser": "torbrowser-launcher", "kitty": "kitty", "fastfetch": "fastfetch", "claude": "claude-code",
             "micro": "micro", "caveman": "caveman", "dms": "dux-shell", "fish": "fish",
