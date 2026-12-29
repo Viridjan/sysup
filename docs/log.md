@@ -808,3 +808,7 @@ menu, working-rules, installed.csv.
 ## [2026-12-29] ingest | TODO numbers are topic.task.step (user)
 
 TODO, ai-tools, packages, the global CLAUDE.md.
+
+## [2026-12-29] ingest | llm-wiki's Remote Control service no longer opens a session at each boot (user)
+
+claude-code.

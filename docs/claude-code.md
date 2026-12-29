@@ -48,6 +48,9 @@ command for tmux that fish rejected (`rc=$?`), causing an immediate `[exited]`.
 In `supersystem`, `sysup` and `llm-wiki` (subfolders too) it adds `--remote-control=<project>`, so the session can be
 followed and steered from the Claude mobile app (2026-12-25, user). Not for subcommands (`claude mcp …`) or `-p`; a one-word
 prompt (`claude hello`) counts as a subcommand. It is here because a project's own settings can only turn Remote Control off.
+Each conversation has one entry in the app's session list, and `--continue` reuses it; a new conversation adds one, and old ones stay as
+offline until archived. llm-wiki's background service (`claude-remote-llm-wiki.service`, desktop only, not in this repo) added one at almost
+every boot: since 2026-12-29 (user) it runs with `--no-create-session-in-dir`, so it opens none by itself and archives its own when it stops.
 In a git repo the kitty tab (and window) is named after the repo, not the conversation's topic (2026-12-27, user): the function sets the
 title and `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`. Two sessions in one repo have the same tab name.
 Existing fish sessions can reload the function with:
