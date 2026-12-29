@@ -73,6 +73,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 | Noura (github.com/lobbystack/noura), notes and tasks with AI agents, and an `[appimage]` list for it | installed and removed the same day (2026-12-27, user) |
 | T3 Code (`t3code-bin`), a window for Claude Code and Codex | listed and dropped the same day, never installed (2026-12-26, user) |
 | caveman-code (`@juliusbrussee/caveman-code`), terminal coding assistant, with its `~/.cave` settings | retired by its author, 4 known vulnerabilities, and local Qwen4 through it gave no answer in 7 minutes; removed from every PC (2026-12-29, user) |
+| Multi-Vault Navigator, Obsidian plugin that searches every vault from one | never installed (2026-12-29, user): it caches the notes of all vaults inside the open one, and `slides` is public and doesn't ignore that file |
 
 ## Purging history
 

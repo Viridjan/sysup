@@ -816,3 +816,7 @@ claude-code.
 ## [2026-12-29] ingest | caveman-code is removed from every PC (user)
 
 ai-tools, stow, layout, sysup, working-rules, history, installed.csv, TODO.
+
+## [2026-12-29] ingest | Multi-Vault Navigator rejected (user)
+
+history.
