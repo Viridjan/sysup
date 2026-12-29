@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "scripts/.local/lib/sysup/compact.py"
 SYSUP = Path(os.environ.get("SYSUP_SCRIPT", ROOT / "scripts/.local/bin/sysup"))
 Compact = runpy.run_path(str(LIB))["Compact"]
-TX, COUNT, OFF = (f"\x1b]7777;{m}\x07" for m in ("tx", "count", "off"))
+TX, OFF = (f"\x1b]7777;{m}\x07" for m in ("tx", "off"))
 BAR = "[" + "#" * 20 + "] 100%"
 UPGRADE = f""":: Synchronizing package databases...
  core
@@ -151,10 +151,6 @@ class CompactTests(unittest.TestCase):
         self.setUp()
         self.assertEqual(self.run_all(text + "\r\x1b[K==> Upgrading: done\n"), ["==> Upgrading...", "error: real", "==> Upgrading: done"])
 
-    def test_count_keeps_only_the_heading(self):
-        self.assertEqual(self.run_all(COUNT + "        already installed (2):\n            a  b\n" + OFF + COUNT + "    already installed: c\n" + OFF),
-                         ["        already installed (2)", "    already installed: c"])
-
 
 class TerminalTests(unittest.TestCase):
     """The real script on a pseudo-terminal: short there, complete in the log."""
@@ -196,7 +192,7 @@ rc=0; _compact _noise || rc=$?; echo "rc=$rc"
 _ok_list "already installed" one; _ok_list "already installed" two; _ok_list skipped "a (why)"; _ok_list skipped "b (why)"; _ok_flush
 exec 1>&- 2>&-; wait $pid; _clean_log "{log}" || true''')
         self.assertNotIn("resolving", out)
-        self.assertRegex(out, r"error: real\r\n(\r\x1b\[K)?rc=3\r\n {8}already installed \(2\)\r\n {8}skipped \(2\):\r\n +a \(why\)")
+        self.assertRegex(out, r"error: real\r\n(\r\x1b\[K)?rc=3\r\n {8}already installed \(2\):\r\n +one  two\r\n {8}skipped \(2\):\r\n +a \(why\)")
         text = (self.home / "run.log").read_text()
         self.assertIn("resolving dependencies...\nerror: real\nrc=3\n        already installed (2):\n            one  two\n", text)
         self.assertNotIn("7777", text)

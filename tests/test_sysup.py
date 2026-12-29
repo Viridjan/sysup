@@ -266,13 +266,14 @@ update
         r = self.shell('_ok_list "already installed" a; _ok_list "already installed" b; _ok_flush; ok "x: y"')
         self.assertEqual(r.stdout, "        already installed (2):\033[0m\n            a  b\n\033[0;32m    x:\033[0m y\n")   # white, not green
         r = self.shell('_FOLD=true; _ok_list "tweaks already set" a; _ok_list "tweaks already set" b; _ok_flush')
-        self.assertIn("\033]7777;count\a    system tweaks already set (2):", r.stdout)   # only the number on the screen
+        # The items too, on the screen as well (2026-12-29, user: a number alone doesn't say which)
+        self.assertEqual(r.stdout, "    system tweaks already set (2):\033[0m\n        a  b\n")
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
+        # By length and downwards: a column holds names of about one width (2026-12-29, user).
         # 2026-12-18, user: the task green, the items in the normal colour
         self.assertIn("\033[0;32m    stowed (2):\033[0m\n        a  b\n", r.stdout)
-        self.assertIn("\n        alpha    beta", r.stdout)
         out = r.stdout.replace("\033[0;32m", "").replace("\033[0m", "")
-        self.assertIn("    stowed (6):\n        alpha    beta     gamma\n        delta    epsilon  zeta\n", out)
+        self.assertIn("    stowed (6):\n        beta  alpha  delta\n        zeta  gamma  epsilon\n", out)
 
     def test_question_times_out_and_skips_the_rest(self):
         # 2026-12-18, user: end-of-run questions get a countdown; silence = skip.
@@ -1120,7 +1121,7 @@ class BuildTimeEstimateTests(FixtureCase):
         self.mock("paru", 'printf "foo 1 -> 2\nbar 1 -> 2\nnew 0 -> 1\nheld 1 -> 2\n"')
         r = self.shell('_estimate_aur_builds')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("3 AUR builds pending — est. ~7 min:\n        foo 6 min         bar 1 min         new (no history)\n",
+        self.assertIn("3 AUR builds pending — est. ~7 min:\n        foo 6 min  bar 1 min  new (no history)\n",
                       r.stdout)
 
     def test_record_time_merges_and_sorts(self):
@@ -4283,7 +4284,7 @@ class AurClonePruneTests(FixtureCase):
         r = self.shell(f'_prune_aur_clones "{clone}"')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(sorted(p.name for p in clone.iterdir()), ["kept-split", "no-srcinfo-kept"])
-        self.assertIn("gone             no-srcinfo-gone", r.stdout)
+        self.assertIn("gone  no-srcinfo-gone", r.stdout)
 
     def test_listed_but_uninstalled_clone_is_kept(self):
         """A failed first build is listed, not installed: its sources wait for the retry."""

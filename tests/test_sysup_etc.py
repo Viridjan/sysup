@@ -303,7 +303,7 @@ class HelperTests(EtcCase):
         self.assertTrue((self.etc / "a.conf").exists(), r.stdout + r.stderr)
         self.assertIn("usermod -aG docker me", self.log())
         self.assertIn("systemctl mask m.service", self.log())
-        self.assertIn("Enabling services: 0 on", r.stdout)
+        self.assertIn("Enabling services: done", r.stdout)
 
     def test_sudo_edit_keeps_mode_and_reports_failure(self):
         f = self.root / "conf"; f.write_text("a=1\n"); f.chmod(0o640)

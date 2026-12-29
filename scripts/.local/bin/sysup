@@ -75,7 +75,6 @@ _step_done() { if (( $1 )); then note "$_STEP: finished, $1 failed"; else step_o
 _FOLD=false
 _mark() { ! $_FOLD || printf '\033]7777;%s\a' "$1"; }
 _compact() { local rc=0; _mark tx; "$@" || rc=$?; _mark off; return "$rc"; }   # pacman: its noise goes
-_count() { _step_end; _mark count; _ok_items "$@"; _mark off; }   # only "label (12)" on the terminal
 # Repeated "already installed: x" lines become one "already installed: a, b, c" line, printed at the next
 # section, the recap or the exit (2026-12-18, user: fewer lines).
 _OKL_KEYS=(); declare -A _OKL=()
@@ -83,9 +82,8 @@ _ok_list() { [[ -n ${_OKL[$1]+x} ]] || _OKL_KEYS+=("$1"); _OKL[$1]+="${_OKL[$1]:
 _ok_flush() {
     local k items=() GRN='' _IND='    '   # white and further in: nothing was done here (2026-12-28, user)
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
-        # Nothing to do: the number is enough.
-        # In line with the rows above it: it closes the optimize section (2026-12-29, user).
-        case $k in "tweaks already set") _IND='' _count "system $k" "${items[@]}" ;; already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
+        # The tweaks are in line with the rows above them: they close the optimize section (2026-12-29, user).
+        case $k in "tweaks already set") _IND='' _ok_items "system $k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
     done
     _OKL_KEYS=(); _OKL=()
 }
@@ -95,14 +93,24 @@ _term_w() {
     [[ $tw =~ ^[1-9][0-9]*$ ]] || tw=100
     printf '%s' "$tw"
 }
-# ITEM...: a table in as many columns as fit (every list of more than one item, 2026-12-24, user: no commas).
+# ITEM...: a table in as few rows as fit (every list of more than one item, 2026-12-24, user: no commas). Sorted by
+# length and filled downwards, so a column holds names of about one width and is no wider than them (2026-12-29, user).
 _cols() {
-    local w=0 i n cols row
-    for i in "$@"; do (( ${#i} > w )) && w=${#i}; done
-    cols=$(( ($(_term_w) - 8 - ${#_IND}) / (w + 2) )); (( cols >= 1 )) || cols=1
-    for (( n = 0; n < $#; n += cols )); do
+    (( $# )) || return 0
+    local by=() s=() i c r rows=0 w=0 avail row
+    avail=$(( $(_term_w) - 8 - ${#_IND} ))
+    for i in "$@"; do by[${#i}]+="$i"$'\x1f'; done   # an array lists its indexes in order: shortest first
+    mapfile -td $'\x1f' s < <(printf '%s' "${by[@]}")
+    while (( rows++, rows < $# )); do   # the last name of a column is its longest
+        for (( w = -2, i = rows - 1; i < $# + rows - 1; i += rows )); do c=$(( i < $# ? i : $# - 1 )); w=$(( w + ${#s[c]} + 2 )); done
+        (( w > avail )) || break
+    done
+    for (( r = 0; r < rows; r++ )); do
         row=""
-        for i in "${@:n+1:cols}"; do row+="$i$(printf '%*s' $(( w - ${#i} + 2 )) '')"; done   # printf pads bytes, not → chars
+        for (( i = r; i < $#; i += rows )); do
+            c=$(( i - r + rows - 1 )); (( c < $# )) || c=$(( $# - 1 ))
+            row+="${s[i]}$(printf '%*s' $(( ${#s[c]} - ${#s[i]} + 2 )) '')"   # printf pads bytes, not → chars
+        done
         echo "$_IND        ${row%"${row##*[! ]}"}"
     done
 }
@@ -3475,7 +3483,7 @@ enable_services() {
             fi
         fi
     done < <(_pkg_list "$sys" | sed 's/^/system /'; _pkg_list "$usr" | sed 's/^/user /')
-    _step_done "$bad" "$(grep -c . <<< "$now" || true) on"
+    _step_done "$bad" "done"
 
     _mask_disable_units
     _add_groups

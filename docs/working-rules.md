@@ -95,6 +95,8 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
   nothing after it, one item per row or columns for long lists, no line per repeated item, notifications only after the
   whole run, makepkg's marks. Details in [menu](menu.md#output-style). pacman lists stay vertical (2026-11-14).
   Every warning and error is one short sentence, what happened and what it means, no instructions (2026-12-23).
+  One row per step, its result on the same row; skipped steps say so in their place; plain words that need no knowledge of
+  the system (2026-12-28, user); a refused question ends its own row (2026-12-29, user).
 - **kitty (2026-12-21)** on every PC for its gliding cursor: keep `cursor_trail`, the blinking block and
   `shell_integration no-cursor`.
 - **The "Vj" logo** (`fish/vj-logo.txt`) is the user's own figlet text (Slant Relief). Never redraw its glyphs by hand;

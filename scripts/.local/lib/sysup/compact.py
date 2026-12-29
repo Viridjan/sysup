@@ -4,7 +4,6 @@
 sysup pipes its output through here and marks the parts to shorten with an escape terminals ignore
 (ESC ] 7777 ; MODE BEL). Outside them every byte passes unchanged.
   tx     a pacman or paru run: only noise that is known is dropped, any other line stays
-  count  a table of sysup: only its heading
   off    back to unchanged
 """
 import collections
@@ -44,7 +43,6 @@ class Compact:
 
     def reset(self):
         self.phase = ""          # sync, hooks or nothing
-        self.headed = False      # count: its heading is out
         self.table = None        # rows of the table being read
         self.heading = b""
         self.build = ""          # package being built
@@ -161,11 +159,6 @@ class Compact:
 
     def row(self, raw):
         text = plain(raw)
-        if self.mode == "count":
-            if text and not self.headed:
-                self.headed = True
-                self.line(re.sub(rb":((?:\x1b\[[0-9;]*m)*)$", rb"\1", raw))
-            return
         self.tx(raw.rstrip(b"\r").rpartition(b"\r")[2], text)
         self.tick()
 
