@@ -61,6 +61,11 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
 - **Whisper (2026-12-26, user; desktop only).** `python-openai-whisper` (`extra`): voice notes to text. obsidian-second-brain runs
   `whisper FILE --model base --output_format txt` and pip-installs it when missing; `whisper-cpp` has other options, so it would not be used.
   Runs on the processor; downloads its model into `~/.cache/whisper` at the first use.
+- **Voxtype (2026-12-29, user; desktop only).** `voxtype-bin` (AUR, by its author; recipe and install hook read, checksums and
+  signatures checked) + `wtype`: Mod+S starts dictation in any app, Mod+S again types the text. Whisper `large-v3-turbo`, Italian and
+  English, on this PC. Settings: dotset `voxtype`; user service `voxtype`. By hand once: the model and the graphics card (TODO 16);
+  package updates keep the graphics card choice. Without a model it offers a download or a cloud service: never pick the cloud.
+  Never add the user to the `input` group: every program could then read all keys. Docs: [peteonrails/voxtype](https://github.com/peteonrails/voxtype).
 - **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `cave`
   package only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages

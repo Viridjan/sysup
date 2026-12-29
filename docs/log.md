@@ -796,3 +796,11 @@ menu.
 ## [2026-12-29] ingest | A refused fix says so on the question's row (user)
 
 menu: `_ASK_NO`.
+
+## [2026-12-29] ingest | Voxtype dictation on the desktop, Mod+S (user)
+
+ai-tools, layout, niri, TODO 16, installed.csv.
+
+## [2026-12-29] ingest | Tables show their items again, columns by length; VSCodium and Proton VPN are off the desktop (user)
+
+menu, working-rules, installed.csv.

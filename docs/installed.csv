@@ -11,14 +11,14 @@ installed_on,installed_now,removed_on,software
 2026-06-18,no,2026-12-26,Glances
 2026-06-18,no,2026-12-26,duf
 2026-06-18,no,2026-12-26,profile-sync-daemon (psd)
-2026-06-18,yes,,VSCodium (off the lists 2026-12-28)
+2026-06-18,no,2026-12-28,VSCodium
 2026-08-24,no,2026-12-08,Cachy-Update
 2026-10-21,no,2026-12-26,dux-gop (dgop)
 2026-10-25,no,2026-12-08,EmuDeck
 2026-10-28,no,2026-12-24,nirinit
 2026-10-30,no,2026-12-26,tmux
 2026-11-10,no,2026-12-08,Dux Files
-2026-11-19,yes,,Proton VPN (off the lists 2026-12-28)
+2026-11-19,no,2026-12-28,Proton VPN
 2026-11-24,no,2026-12-02,OpenSnitch
 2026-11-28,yes,,Tor Browser
 unknown,no,2026-12-02,"Battle.net, Heroes of the Storm"
@@ -49,3 +49,4 @@ unknown,no,2026-12-26,"Dux plugins: chineseCalendar, niriDS, amdGpuMonitor, syst
 2026-12-26,no,2026-12-26,Sherlock
 2026-12-26,no,2026-12-27,Aquilum
 2026-12-27,no,2026-12-27,Noura
+2026-12-29,no,,"Voxtype, wtype (in the lists, installed by the next update)"

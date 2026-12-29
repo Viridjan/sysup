@@ -1,6 +1,6 @@
 # TODO
 
-Numbers never change and are never reused: a new task takes the next one, a new step the next letter. Next free number: 16.
+Numbers never change and are never reused: a new task takes the next one, a new step the next letter. Next free number: 17.
 When a task is added or closed, update the index too.
 
 ## Index
@@ -8,7 +8,7 @@ When a task is added or closed, update the index too.
 | Section | Open tasks |
 |---|---|
 | [Surface and Plancia](#surface-and-plancia) | **1** sysup window at login · **2** dropped Dux plugins · **3** Plancia's forced pull · **4** Dux Calendar sign-in · **5** WhatsApp link · **6** try the sysup window · **7** Spotify off the Surface · **15** VSCodium off the Surface |
-| [Desktop](#desktop) | **8** new apps of 26 December · **9** settings of moved apps · **10** graphics card riser |
+| [Desktop](#desktop) | **8** new apps of 26 December · **9** settings of moved apps · **10** graphics card riser · **16** Voxtype dictation |
 | [Once Plancia has updated](#once-plancia-has-run-sysup---update-too-the-surface-did-2026-12-23) | **11** one-time moves · **12** history backup |
 | [GitHub](#github) | **13** support ticket · **14** leave GitHub |
 
@@ -47,6 +47,10 @@ When a task is added or closed, update the index too.
       `max_link_width` = 16), card still trains x8. Power off, unplug, reseat both riser ends; if still 8, test the card
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.
       x8 costs ~1-2%, fine to leave.
+- [ ] **16.** Voxtype, dictation with Mod+S (2026-12-29, user; [ai-tools](docs/ai-tools.md)):
+  - [ ] **16a.** `sysup --update` installs it
+  - [ ] **16b.** `voxtype setup --download --model large-v3-turbo` (1.6 GB), `sudo voxtype setup gpu --enable`, then `systemctl --user restart voxtype`
+  - [ ] **16c.** Mod+S, "perché è così", Mod+S in Zed, Obsidian and the browser, then the same in English; afterwards no `voxtype` process holds graphics memory
 
 ## Once Plancia has run `sysup --update` too (the Surface did, 2026-12-23)
 

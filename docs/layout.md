@@ -45,6 +45,7 @@ sysup/
                         settings.json; `.githooks/app-json-clean` drops its private fields (search history, client id, device
                         names, token) on commit. The rest of the folder is live in the repo folder but ignored.
                         Never `git clean -x` here.
+      voxtype/        → ~/.config/voxtype (2026-12-29, user; desktop only, STOW_APP)
       dmusic/, gridcraft/ → ~/.config/… the same way (2026-12-26, user): Dux Music without `devices.json`, GridCraft's `prefs.json`
                         without the user name. Left out: WordCraft, PdfCraft, VectorCraft, PhotoCraft (recent files with personal
                         paths in the settings file), MailCraft (accounts), Joplin (notes, key), SolidCraft and Dux Calendar (no settings file).

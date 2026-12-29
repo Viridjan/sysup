@@ -120,6 +120,8 @@ install = [
     "ollama-rocm",  # AMD build
     "strata-terminal-bin",  # strata launch: local models bigger than the graphics card (AUR reviewed 2026-12-26, user)
     "python-openai-whisper",  # whisper: voice notes to text, for llm-wiki's /obsidian-ingest (desktop only)
+    "voxtype-bin",  # dictate into any app, Mod+S (AUR reviewed 2026-12-29, user)
+    "wtype",  # types Voxtype's text on niri
 
     # VR
     # Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
@@ -146,8 +148,9 @@ enable = ["docker", "ollama"]
 # LightRAG servers, one per document set (template unit lightrag@.service in the
 # systemd-user dotset, settings in ~/.local/share/lightrag/<set>/.env): summit :9621, dots :9622.
 # lightrag-index@<project>.timer: daily `lightrag-index ~/Projects/<project>` (changed docs only).
+# voxtype: dictation (Mod+S).
 # sysup-reports: failure reports from every machine → ~/.local/state/dots/reports + notification.
-user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@sysup.timer", "sysup-reports"]
+user = ["dcal", "lightrag@summit", "lightrag@dots", "lightrag-index@sysup.timer", "sysup-reports", "voxtype"]
 
 # RAG tools (docs/rag-tools.md): MCP servers, registered from [mcp.*] at the end of this file
 [npm]

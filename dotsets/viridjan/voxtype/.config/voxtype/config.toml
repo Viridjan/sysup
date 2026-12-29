@@ -1,0 +1,11 @@
+# Voxtype: dictate into any app, Mod+S starts and stops (docs/ai-tools.md). Speech stays on this PC.
+[hotkey]
+enabled = false              # niri starts it; the built-in hotkey needs the input group, which lets every program read all keys
+
+[audio]
+max_duration_secs = 300      # default 60
+
+[whisper]
+model = "large-v3-turbo"     # multilingual; the default base.en knows only English
+language = ["it", "en"]      # detects only these two
+gpu_isolation = true         # frees the graphics card after each dictation, for Ollama and games

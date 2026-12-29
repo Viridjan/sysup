@@ -161,5 +161,7 @@ binds {
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
     // Projector: mirror the built-in screen full screen on the other output; again = stop
     Mod+P hotkey-overlay-title="Mirror screen to projector" { spawn "mirror-screen"; }
+    // Voxtype, desktop only; niri sees only the key press, so again = stop
+    Mod+S repeat=false hotkey-overlay-title="Dictate (press again to stop)" { spawn "voxtype" "record" "toggle"; }
     XF86Display { spawn "mirror-screen"; }
 }
