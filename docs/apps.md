@@ -81,9 +81,9 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 
 ## Obsidian
 
-- **This wiki as a vault (2026-12-24, user, desktop only):** `docs/` itself is the vault `docs`, not a copy: an edit there changes the repo.
-  Open it with `obsidian 'obsidian://open?vault=docs&file=index'`. `.obsidian/` stays out of git through `.git/info/exclude`.
-  Since 2026-12-27 Obsidian on the desktop lists the repo root as the vault `sysup`, and `docs` no longer.
+- **This wiki as a vault (2026-12-24, user, desktop only):** the repo root is the vault `sysup` (`docs` alone until 2026-12-27), not a copy:
+  an edit there changes the repo. Open it with `obsidian 'obsidian://open?vault=sysup&file=docs/index'`. `.obsidian/` stays out of git
+  through `.git/info/exclude`.
   Every vault has Obsidian's default look (2026-12-27, user): the larger text (`bigger-ui.css`, 2026-12-25) and the 360 px left panel are gone.
 - Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap

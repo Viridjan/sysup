@@ -6,9 +6,6 @@
     "defaultMode": "auto"
   },
   "model": "opus",
-  "skillOverrides": {
-    "pixel-art-studio": "off"
-  },
   "hooks": {
     "SessionStart": [
       {

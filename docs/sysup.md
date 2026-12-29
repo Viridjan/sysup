@@ -285,7 +285,7 @@ clones the repo, even if the app review marked one to remove.
 | `vesktop` | `~/.config/vesktop/` — settings.json + settings/ (Vencord config + quickCss) |
 | `mimeapps` | `~/.config/mimeapps.list` — VLC opens every video type it declares (sysup adds new ones on deploy) |
 | `paru` | `~/.config/paru/paru.conf` |
-| `claude` | `~/.claude/settings.json` + `statusline.sh` + skills (incl. `pixel-art-studio`) |
+| `claude` | `~/.claude/settings.json` + `statusline.sh` + skills |
 | `caveman` | `~/.config/caveman/config.json` — caveman plugin `defaultMode: ultra` |
 | `brave` | `/etc/brave/policies/managed/` — Brave managed policy (stowed to `/` with sudo): Discord loopback, spell check, Cast off, 1clickVPN extension blocked |
 | `fonts` | `~/.local/share/fonts/` — user fonts (Luminari) |

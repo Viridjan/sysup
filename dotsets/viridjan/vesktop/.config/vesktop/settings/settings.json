@@ -5,7 +5,7 @@
     "themeLinks": [],
     "eagerPatches": false,
     "enabledThemes": [],
-    "enableReactDevtools": true,
+    "enableReactDevtools": false,
     "frameless": true,
     "transparent": true,
     "winCtrlQ": false,

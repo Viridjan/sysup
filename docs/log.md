@@ -820,3 +820,7 @@ ai-tools, stow, layout, sysup, working-rules, history, installed.csv, TODO.
 ## [2026-12-29] ingest | Multi-Vault Navigator rejected (user)
 
 history.
+
+## [2026-12-29] ingest | Repo cleanup: pixel-art-studio and Vesktop's React DevTools deleted (user)
+
+ai-tools, scripting, sysup, apps.

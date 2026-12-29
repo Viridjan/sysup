@@ -37,7 +37,7 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   and `.specify/` there. With `--integration-options="--no-model-invocation"` the skills run only when typed and stay out of
   Claude's context. superpowers also plans before coding: use one of the two per task. New version: `uv tool upgrade specify-cli`.
 - **Stowed `settings.json` (2026-12-26, user):** auto mode is the default permission mode (`permissions.defaultMode`; Claude Code
-  ignores `auto` in a project's own settings), and the unused `pixel-art-studio` skill is off (`skillOverrides`; its files stay).
+  ignores `auto` in a project's own settings). The unused `pixel-art-studio` skill is deleted (2026-12-29, user).
 - **Moli (2026-12-26, user):** `moli-bin` (AUR) in every app set, a headless browser in Rust with CDP and WebDriver. Screenshots
   need `--layout`. The npm package `moli` is something else.
 

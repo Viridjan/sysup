@@ -61,8 +61,8 @@ the most config and state: machine-specific state, themes, app settings. Before 
 secret, or does it rewrite itself every session? If neither, track it. `.gitignore` has no inline comments: a `#` after a
 path is part of the path.
 
-The second test is **churn, not size** (2026-08-15). Something written once may be big: `vesktop/ExtensionCache/`
-(3 MB) is tracked. VSCodium's Chromium caches, about as big but rewritten at every launch, are ignored: they had grown to 41.5 of 60 MB of
+The second test is **churn, not size** (2026-08-15). Something written once may be big and still be tracked.
+React DevTools (2.8 MB in `vesktop/ExtensionCache/`) is gone because nobody used it (2026-12-29, user): `enableReactDevtools` stays off, or Vesktop downloads it again. VSCodium's Chromium caches, about as big but rewritten at every launch, are ignored: they had grown to 41.5 of 60 MB of
 history. Exception (2026-07-28): binaries of tens of MB that their own installer brings back stay out; ask first.
 
 Ignored:
