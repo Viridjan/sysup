@@ -792,3 +792,7 @@ apps, desktop, history, layout, niri.
 ## [2026-12-29] ingest | Enter shows its answer, no "fixes: 0 applied" and no lone "done" (user)
 
 menu.
+
+## [2026-12-29] ingest | A refused fix says so on the question's row (user)
+
+menu: `_ASK_NO`.

@@ -286,6 +286,12 @@ update
         for q, want in (("[y/N]", "n"), ("[Y/n]", "y"), ("[l]og / [s]kip", "")):
             r = self.shell(f'_ask "Q? {q}" <<< ""; echo "A=[$FIX_REPLY]"')
             self.assertTrue(r.stdout.endswith(f"\033[K{want}\nA=[]\n"), r.stdout)
+        # A refused fix says what happens to it on the same row (2026-12-29, user: a row of its own)
+        for key in ("", "n"):
+            r = self.shell("_can_ask() { return 0; }; _FIXES=($'demo\\tx'); _fix_demo() { _ask 'Q? [y/N]'; [[ $FIX_REPLY == y ]]; }; "
+                           f'_offer_fixes <<< "{key}"; echo "|end"')
+            self.assertIn("\033[Kn: sysup asks again next time", r.stdout, r.stderr)
+            self.assertNotIn("->", r.stdout)
 
     def test_countdown_never_wraps(self):
         # 2026-12-23, user: a countdown that wrapped on the bottom row scrolled, a new row every second.
@@ -3504,7 +3510,6 @@ esac''')
         r = self.answer("_init_runtime\n" + self.queue_stow(), "\n")
         self.assertFalse((self.home / "config file").exists(), r.stdout + r.stderr)
         self.assertIn("stow --restow -t", Path(self.env["CALLS"]).read_text())
-        self.assertNotIn("not fixed", r.stdout)
 
     def test_live_wins_copies_into_repo_with_backup(self):
         repo = self.stow_fixture("live edit", "repo text")
@@ -3517,7 +3522,6 @@ esac''')
         self.stow_fixture("live edit", "repo text")
         r = self.answer("_init_runtime\n" + self.queue_stow(), "\n")
         self.assertEqual((self.home / "config file").read_text(), "live edit")
-        self.assertIn("1 of 1 not fixed", r.stdout)
 
     def test_no_terminal_offers_nothing(self):
         self.stow_fixture("same")

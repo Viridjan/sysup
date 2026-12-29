@@ -291,6 +291,7 @@ _can_ask() { $INTERACTIVE && _fix_tty; }
 # key: no answer in _ASK_SECS = empty answer, and the questions after it are skipped too (nobody there,
 # 2026-12-18, user). The count sits after the question (saved cursor), so a long wrapped question stays intact.
 _ASK_ROWS=0   # rows the answered question takes on the terminal, for _ask_ok
+_ASK_NO=""     # said after a "no", on the question's row (2026-12-29, user)
 _ASK_SECS=30; _ASK_GONE=false   # 30 s (2026-12-24, user; was 15)
 _ask() {
     local r="" c="" rc left=$_ASK_SECS tw col nl=""
@@ -319,9 +320,11 @@ _ask() {
     _ASK_ROWS=$(( (${#1} + 3 + tw) / tw + ${#nl} / 4 ))
     if (( rc != 0 )) || [[ -z $c ]]; then   # EOF or Enter: show the default it stands for (2026-12-29, user)
         c=""; [[ ! $1 =~ \[([A-Z])/|/([A-Z])\] ]] || c=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
-        echo "${c,,}"; return 0
+        c=${c,,}; [[ $c != n ]] || c+=$_ASK_NO
+        echo "$c"; return 0
     fi
-    printf '%s' "$c"; read -r r || true
+    printf '%s' "$c"; [[ ${c,,} != n ]] || printf '%s' "$_ASK_NO"
+    read -rs r || true; echo   # the row always ends, in the log too
     FIX_REPLY=${c,,}${r,,}
     [[ -z $r ]] || _ASK_ROWS=0   # a longer answer may have wrapped: the question stays
 }
@@ -345,7 +348,7 @@ _offer_fixes() {
     (( ${#_FIXES[@]} )) || return 0
     _can_ask || return 0
     _banner "$CYN" "Fixes (${#_FIXES[@]})"
-    local f fixed=0 left=0 p src
+    local f p src _ASK_NO=": sysup asks again next time"
     local -A seen=()
     # Unlisted apps go into the app review, one list for keep or uninstall (2026-12-22, user: two lists
     # did the same thing).
@@ -358,10 +361,8 @@ _offer_fixes() {
     for f in "${_FIXES[@]}"; do
         [[ -v seen["$f"] ]] && continue
         seen["$f"]=1
-        # Each fix handles and reports its own errors; 1 = skipped or failed.
-        if "_fix_${f%%$'\t'*}" "${f#*$'\t'}"; then fixed=$((fixed + 1)); else left=$((left + 1)); fi
+        "_fix_${f%%$'\t'*}" "${f#*$'\t'}" || true   # each fix handles and reports its own errors; 1 = skipped or failed
     done
-    (( left == 0 )) || note "$left of $(( fixed + left )) not fixed, sysup asks again next time"   # the rest showed its result (2026-12-29, user)
 }
 
 # System packages a fresh install marks explicit but no list names (drivers,
