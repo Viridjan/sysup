@@ -166,7 +166,7 @@ overview {
 // main: games open here (rules below + gamescope-media); their launchers and Spotify stay on media.
 workspace "main"
 workspace "terminal" {
-    // Windows put in one column here are tabs: aihub can then stack them without focusing them (2026-12-29, user).
+    // Windows put in one column here are tabs: claude-obsidian-tabs can then stack them without focusing them (2026-12-29, user).
     layout {
         default-column-display "tabbed"
     }

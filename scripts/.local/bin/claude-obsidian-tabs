@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# aihub: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
+# claude-obsidian-tabs: Claude (--continue) in three repos as one niri tab stack, their Obsidian vaults as a second one beside it.
 # Both live on the "terminal" workspace; no window takes the focus.
-# aihub --login ([autostart]) orders the apps on the "social" workspace first (was social-order until 2026-12-29, user).
+# claude-obsidian-tabs --login ([autostart]) orders the apps on the "social" workspace first (was social-order until 2026-12-29, user).
 set -uo pipefail
 repos=(supersystem llm-wiki sysup)
 vaults=~/.config/obsidian/obsidian.json
@@ -9,7 +9,7 @@ act() { niri msg action "$@" >/dev/null; }
 wins() { niri msg -j windows; }
 send() { act move-window-to-workspace --window-id "$1" --focus false "$2"; }
 # From the launcher or at login nobody sees the terminal: show a notification instead.
-say() { if [[ -t 2 ]]; then echo "aihub: $*" >&2; else notify-send aihub "$*"; fi; }
+say() { if [[ -t 2 ]]; then echo "claude-obsidian-tabs: $*" >&2; else notify-send claude-obsidian-tabs "$*"; fi; }
 
 # Wait up to 20 s for a window matching a jq test; moves it to its workspace and prints its id.
 wait_win() {

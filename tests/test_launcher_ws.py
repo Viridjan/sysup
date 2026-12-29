@@ -69,7 +69,7 @@ esac
         self.assertTrue((self.tmp / "launcher-ws").exists())   # DMS window did not consume the record
 
 
-    def test_nothing_takes_focus_at_login_or_from_aihub(self):
+    def test_nothing_takes_focus_at_login_or_from_the_tabs_script(self):
         # 2026-12-29, user: a second kitty/Brave window opened by itself was focused like a Ctrl+N one.
         (self.tmp / "focused.json").write_text('{"id": 1, "app_id": "kitty"}')
         focus = "niri msg action focus-window --id {}\n"
@@ -81,7 +81,7 @@ esac
         for pid, ppid in ((300, 1), (301, 300)):
             (self.proc / str(pid)).mkdir()
             (self.proc / str(pid) / "status").write_text(f"PPid:\t{ppid}\n")
-        (self.proc / "300/cmdline").write_bytes(b"bash\0/home/x/.local/bin/aihub\0--login\0")
+        (self.proc / "300/cmdline").write_bytes(b"bash\0/home/x/.local/bin/claude-obsidian-tabs\0--login\0")
         self.assertEqual(self.run_watch([{"id": 22, "workspace_id": 4, "app_id": "kitty", "pid": 301}]), "")
 
     def test_agent_window_goes_to_agent_terminal_workspace(self):

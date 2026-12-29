@@ -1,4 +1,4 @@
-"""aihub: opens Claude and the Obsidian vaults of three repos and stacks each set in one column, in order."""
+"""claude-obsidian-tabs: opens Claude and the Obsidian vaults of three repos and stacks each set in one column, in order."""
 import json
 import os
 import subprocess
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts/.local/bin/aihub"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts/.local/bin/claude-obsidian-tabs"
 # Windows live in $T/w.json; every action is logged.
 NIRI = r'''#!/usr/bin/env bash
 case "$*" in
@@ -32,7 +32,7 @@ KITTY = '#!/usr/bin/env bash\necho "kitty $*" >>"$T/started"\napp=kitty title=x\
 OBSIDIAN = '#!/usr/bin/env bash\necho "obsidian $*" >>"$T/started"\napp=md.obsidian.Obsidian title="Home - ${1#*vault=key-} - Obsidian 1"\n' + WIN
 
 
-class AihubTests(unittest.TestCase):
+class TabsTests(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
@@ -55,7 +55,7 @@ class AihubTests(unittest.TestCase):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"vaults": {f"key-{n}": {"path": f"{self.t}/Projects/{n}"} for n in names}}))
 
-    def run_aihub(self, pid="", focused="null", tty="pts/1", args=()):
+    def run_script(self, pid="", focused="null", tty="pts/1", args=()):
         env = {**os.environ, "HOME": str(self.t), "T": str(self.t), "CLAUDE_PID": str(pid), "FOCUSED": focused, "CLAUDE_TTY": tty,
                "PATH": f"{self.t}/bin:{os.environ['PATH']}"}
         r = subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=60)
@@ -63,7 +63,7 @@ class AihubTests(unittest.TestCase):
         return r, read("started"), read("actions")
 
     def test_two_stacks_in_order(self):
-        r, started, actions = self.run_aihub()
+        r, started, actions = self.run_script()
         self.assertEqual(r.stderr, "")
         self.assertEqual([s.split()[2].rsplit("/", 1)[1] for s in started[:3]], ["supersystem", "llm-wiki", "sysup"])
         self.assertTrue(all("claude --continue" in s for s in started[:3]))
@@ -75,7 +75,7 @@ class AihubTests(unittest.TestCase):
 
     def test_lives_on_terminal_and_never_takes_the_focus(self):
         # 2026-12-29, user: every window was focused in turn to stack it.
-        _, _, actions = self.run_aihub(focused='{"id":99}')
+        _, _, actions = self.run_script(focused='{"id":99}')
         moved = [a.split() for a in actions if a.startswith("move-window-to-workspace")]
         self.assertEqual([(m[2], m[-1]) for m in moved], [(str(i), "terminal") for i in range(1, 7)])
         self.assertFalse([a for a in actions if a.startswith("focus-")])
@@ -85,13 +85,13 @@ class AihubTests(unittest.TestCase):
         apps = ("vesktop", "io.github.billsecond.mailcraft", "org.telegram.desktop", "com.ktechpit.whatsie")
         (self.t / "w.json").write_text("".join(json.dumps({"id": i, "pid": 1, "app_id": a, "title": "x", "workspace_id": 4,
             "is_floating": False, "layout": {"pos_in_scrolling_layout": [i, 1]}}) + "\n" for i, a in enumerate(apps, 1)))
-        _, _, actions = self.run_aihub(args=["--login"])
+        _, _, actions = self.run_script(args=["--login"])
         moved = [(a.split()[2], a.split()[-1]) for a in actions if a.startswith("move-window-to-workspace")]
         # out to the last workspace (2 in this fake), then back: the first, and the others from the last
         self.assertEqual(moved[:4], [("4", "2"), ("3", "2"), ("1", "2"), ("2", "2")])
         self.assertEqual(moved[4:8], [("4", "social"), ("2", "social"), ("1", "social"), ("3", "social")])
         self.assertFalse([a for a in actions if a.startswith("focus-")])
-        _, _, plain = self.run_aihub()
+        _, _, plain = self.run_script()
         self.assertFalse([a for a in plain[len(actions):] if a.endswith("social")])
 
     def claude_in(self, repo):
@@ -105,7 +105,7 @@ class AihubTests(unittest.TestCase):
         pid = self.claude_in("sysup")
         (self.t / "w.json").write_text(json.dumps({"id": 1, "pid": pid, "app_id": "kitty", "title": "x", "workspace_id": 9,
                                                    "is_floating": False, "layout": {"pos_in_scrolling_layout": [1, 1]}}) + "\n")
-        _, started, actions = self.run_aihub(pid)
+        _, started, actions = self.run_script(pid)
         self.assertEqual(sum(s.startswith("kitty") for s in started), 2)
         self.assertIn("move-window-to-workspace --window-id 1 --focus false terminal", actions)
         joined = [a for a in actions if a.startswith("consume-or-expel-window")]
@@ -115,14 +115,14 @@ class AihubTests(unittest.TestCase):
 
     def test_background_claude_does_not_count(self):
         # 2026-12-28, user: llm-wiki never opened, its Remote Control service always runs.
-        _, started, _ = self.run_aihub(self.claude_in("llm-wiki"), tty="?")
+        _, started, _ = self.run_script(self.claude_in("llm-wiki"), tty="?")
         self.assertEqual(sum(s.startswith("kitty") for s in started), 3)
 
     def test_skips_running_claude_missing_repo_and_unknown_vault(self):
         pid = self.claude_in("llm-wiki")
         (self.t / "Projects/sysup").rmdir()
         self.vaults("llm-wiki")
-        r, started, _ = self.run_aihub(pid)
+        r, started, _ = self.run_script(pid)
         self.assertEqual(len(started), 2, started)
         self.assertIn("/supersystem ", started[0])
         self.assertIn("key-llm-wiki", started[1])

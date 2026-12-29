@@ -90,8 +90,8 @@ niri msg --json event-stream |
         [[ "$aws" != "$ws" ]] && _move "$id" "$aws"
         continue   # an agent's window is not the launcher's app
     fi
-    # aihub's terminals never take focus (2026-12-29, user).
-    if [[ "$(tr '\0' ' ' 2>/dev/null <"$PROC/$(_parent "$pid")/cmdline")" == *"/aihub "* ]]; then rm -f "$REC"; continue; fi
+    # claude-obsidian-tabs's terminals never take focus (2026-12-29, user).
+    if [[ "$(tr '\0' ' ' 2>/dev/null <"$PROC/$(_parent "$pid")/cmdline")" == *"/claude-obsidian-tabs "* ]]; then rm -f "$REC"; continue; fi
     # Ctrl+N / Ctrl+Shift+N: a terminal/browser window opened while that same app has
     # focus is your own action, so it takes focus. Floating ones (PiP, dialogs) don't.
     # Not at login: a browser restoring its windows looks the same (2026-12-29, user).

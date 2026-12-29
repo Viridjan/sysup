@@ -43,6 +43,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 
 | What | Why |
 |---|---|
+| Login windows arranged by niri's config alone, without the `claude-obsidian-tabs` script | asked 2026-12-29 (user): no window rule joins a window to another's column or sets a column's position (rules read 2026-12-29, niri 26.04 here); only the workspace, the size and the focus can be set |
 | Proton VPN | removed from every PC's lists 2026-12-28 (user) |
 | VSCodium and its LaTeX Workshop extension | removed from every PC's lists 2026-12-28 (user), replaced by Zed |
 | Aquilum (notes app, instead of Obsidian) | tried 2026-12-26 on the desktop, removed 2026-12-27 (user) |

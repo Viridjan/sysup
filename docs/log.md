@@ -784,3 +784,7 @@ stow: conflicts.
 ## [2026-12-29] ingest | Nothing takes focus at login; social-order merged into `aihub --login` (user)
 
 apps, desktop, niri, layout.
+
+## [2026-12-29] ingest | aihub renamed to claude-obsidian-tabs; niri alone can't do its job (user)
+
+apps, desktop, history, layout, niri.

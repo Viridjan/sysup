@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=aihub
+Name=Claude + Obsidian tabs
 Comment=Claude and Obsidian for supersystem, llm-wiki and sysup, as two tab stacks on workspace 2
-Exec=aihub
+Exec=claude-obsidian-tabs
 Icon=utilities-terminal
 Categories=Utility;
 Keywords=claude;obsidian;supersystem;llm-wiki;sysup;

@@ -88,8 +88,8 @@ blank again, look first whether upstream fixed it. Debug with `--remote-debuggin
 - Opens at 53 % of the screen width, 1796 px on the desktop (2026-12-27, user; 50 % before; rule in niri's `config.kdl`); the Surface keeps its 80 % for every app.
 - Its `app.json`: Markdown links (`useMarkdownLinks`, so they work on GitHub), `strictLineBreaks` and reading view by default: our lines wrap
   at a fixed width, and without these every wrap shows as a new line. Editing view always shows them.
-- **`aihub` (named hub until 2026-12-28; 2026-12-27, user, for the desktop):** Claude (`--continue`) in `supersystem`, `llm-wiki` and `sysup` as one tab stack, and their
-  Obsidian vaults as a second one beside it, on workspace 2 (`terminal`), from the launcher (**aihub**) or at login, where `aihub --login` first orders
+- **`claude-obsidian-tabs` (named hub, then aihub until 2026-12-29, user; 2026-12-27, user, for the desktop):** Claude (`--continue`) in `supersystem`, `llm-wiki` and `sysup` as one tab stack, and their
+  Obsidian vaults as a second one beside it, on workspace 2 (`terminal`), from the launcher (**Claude + Obsidian tabs**) or at login, where `claude-obsidian-tabs --login` first orders
   the social apps (one script since 2026-12-29, user); no window takes the focus (2026-12-29, user), and messages are notifications without a terminal. Where Claude already runs in a terminal of that repo, that window joins the
   stack (a second `--continue` would open the same conversation twice); Claude in the background, like llm-wiki's Remote Control service,
   doesn't count (2026-12-28). It skips a repo that isn't on the PC and a folder that isn't a vault yet. No shortcut.
