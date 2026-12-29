@@ -36,7 +36,6 @@ sysup/
                         block, empty xkb = system keymap, infra-only autostart; 2026-10-31)
       systemd-user/   → ~/.config/systemd/user/  (sysup-check.timer: weekly report-only --check)
       vesktop/        → ~/.config/vesktop/  (settings.json + settings/)
-      cave/           → ~/.cave/  (Cave AI agent config + ollama extension)
       caveman/        → ~/.config/caveman/  (caveman plugin defaultMode = ultra)
       nicotine/       → ~/.config/nicotine/  (nicotine+; notification popups off. `.gitattributes` clean filter
                         .githooks/nicotine-clean blanks `passw` + drops [statistics] on commit — the live file
@@ -84,7 +83,7 @@ Set to `~/.local` so global installs don't require sudo:
 npm config set prefix ~/.local
 ```
 
-Binaries land in `~/.local/bin/` (already in PATH). Required for `caveman-code` and any other global npm tools installed by `sysup`.
+Binaries land in `~/.local/bin/` (already in PATH). Required for the global npm tools installed by `sysup`.
 `_ensure_npm_prefix` sets it before any npm install (2026-10-31: the Surface was
 still on the `/usr` default, so `claude-auto-retry` failed EACCES behind hidden output).
 npm 12 refuses packages from git or a remote archive (`EALLOWGIT`, `EALLOWREMOTE`): list a version published on npm.

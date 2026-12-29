@@ -72,6 +72,7 @@ Kept on purpose: the state folder `~/.local/state/dots`, the LightRAG set `dots`
 | The old niri `cfg/` files (animation, autostart, keybinds, layout, misc, rules) | never included, so niri never read them; deleted 2026-08-24, the missing binds and rules moved to `dms/binds.kdl` and `config.kdl`; their gaps, focus ring and springs not restored (user) |
 | Noura (github.com/lobbystack/noura), notes and tasks with AI agents, and an `[appimage]` list for it | installed and removed the same day (2026-12-27, user) |
 | T3 Code (`t3code-bin`), a window for Claude Code and Codex | listed and dropped the same day, never installed (2026-12-26, user) |
+| caveman-code (`@juliusbrussee/caveman-code`), terminal coding assistant, with its `~/.cave` settings | retired by its author, 4 known vulnerabilities, and local Qwen4 through it gave no answer in 7 minutes; removed from every PC (2026-12-29, user) |
 
 ## Purging history
 

@@ -812,3 +812,7 @@ TODO, ai-tools, packages, the global CLAUDE.md.
 ## [2026-12-29] ingest | llm-wiki's Remote Control service no longer opens a session at each boot (user)
 
 claude-code.
+
+## [2026-12-29] ingest | caveman-code is removed from every PC (user)
+
+ai-tools, stow, layout, sysup, working-rules, history, installed.csv, TODO.

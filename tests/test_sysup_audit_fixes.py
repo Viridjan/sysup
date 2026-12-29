@@ -88,15 +88,6 @@ class AuditFixTests(ExtrasCase):
         self.assertIn("fail", r.stdout.split("STATES=")[1])
         self.assertIn("real directory", r.stdout)
 
-    # 6
-    def test_caveman_code_npm_root_failure_is_recorded_not_linked(self):
-        (self.home / ".local/bin").mkdir(parents=True)
-        self.mock("npm", '[[ "$*" == "config get prefix" ]] && { echo "$HOME/.local"; exit 0; }; [[ "$1" == root ]] && exit 1; exit 0')
-        r = self.shell('setup_caveman_code; echo "STATES=${_RESULT_STATES[*]}"')
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("fail", r.stdout.split("STATES=")[1])
-        self.assertFalse((self.home / ".local/bin/caveman-code").is_symlink())
-
     # 7
     def test_timed_out_install_is_a_recorded_failure_and_the_run_continues(self):
         self.plan("npm-install.list", "tool-a\ntool-b\n")

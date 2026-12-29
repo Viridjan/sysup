@@ -2315,6 +2315,7 @@ install_all() {
     update_ollama
     _no_local_ai
     _no_rea
+    _npm_drop caveman-code @juliusbrussee/caveman-code   # retired by its author (2026-12-29, user)
     _setup_kde_theme
     _update_dms_plugins
     _place_desktop_widgets
@@ -3114,7 +3115,7 @@ _relink_root_pkg() {
 }
 
 # Local AI runs on the desktop only (user, 2026-12-13). On every other profile each
-# install/--update unlinks its configs (sysup.py STOW_FEATURE) and removes OpenClaw, a
+# install/--update unlinks what its plan leaves out and removes OpenClaw, a
 # hand-installed npm tool no list knows. ~/.openclaw (its data) stays. Local AI packages
 # such as ollama are unlisted there: prune-unlisted offers them.
 _no_local_ai() {
@@ -3244,7 +3245,7 @@ _npm_drop() {
 }
 
 # Packages sysup linked on an earlier run but that are unticked now
-# (local config [select] dotfiles, or STOW_FEATURE) get unlinked. Only packages recorded in the state file are
+# (local config [select] dotfiles, or STOW_APP) get unlinked. Only packages recorded in the state file are
 # touched, so a package that was never deployed here is left alone. niri is
 # never unlinked: niri without config.kdl starts with defaults.
 _unstow_unticked() {
@@ -4838,28 +4839,6 @@ _setup_mcps() {
     done 3< "$list"
 }
 
-# ─── Phase 8b: caveman-code ──────────────────────────────
-setup_caveman_code() {
-    _ensure_package_command npm npm || return 0
-    _ensure_npm_prefix || return 0
-
-    info "Installing caveman-code..."
-    local out
-    if out=$(_to 600 npm install -g @juliusbrussee/caveman-code 2>&1); then
-        ok "installed: caveman-code"
-    else
-        _fail_out caveman-code "caveman-code npm install failed" "$out"
-        return
-    fi
-
-    local cli root
-    root=$(npm root -g 2>/dev/null) || { _failw caveman-code "caveman-code installed, but npm root -g failed — not linked"; return 0; }
-    cli="$root/@juliusbrussee/caveman-code/dist/cli.js"
-    ln -sfn "$cli" "$HOME/.local/bin/caveman-code"
-    ln -sfn "$cli" "$HOME/.local/bin/caveman"
-    ok "linked: caveman-code → $cli"
-}
-
 # ─── Phase 8: Projects ───────────────────────────────────
 # clone_projects [missing]: with "missing" (every --update) repos already here print nothing.
 clone_projects() {
@@ -6351,7 +6330,7 @@ rebuild_packages() {
     check_python_rebuilds
 }
 # Action IDs for --actions (fish completion reads this line).
-MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude caveman-code ollama vms repos launchers lostfiles lynis app-sources cleanup dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset surface-secureboot)
+MENU_ORDER=(sources install services snapper automount optimize keyboard greeter keyring-pam nvidia-niri install-scripts fish dms-plugins export claude ollama vms repos launchers lostfiles lynis app-sources cleanup dotfiles-save dotfiles-upload stow-symlinks dms-import audit orphan-removal prune-unlisted rebuild pacnew-merge git-identity github-login ssh-key fingerprint fingerprint-delete fingerprint-reset surface-secureboot)
 # Merged IDs (2026-11-24); old names still work with --actions.
 declare -A ACTION_ALIASES=([steam-launchers]=launchers [app-launchers]=launchers
     [python-rebuild]=rebuild [dms-export]=export [dotfiles-import]=dms-import
@@ -6562,7 +6541,6 @@ phase_configure() {
     _sel "repos"           && _act repos prepare_projects
     _sel "dms-plugins"     && _act dms-plugins install_dms_plugins
     _sel "claude"          && _act claude setup_claude
-    _sel "caveman-code"    && _act caveman-code setup_caveman_code
     _sel "ollama"          && _act ollama setup_ollama
     _sel "vms"             && _act vms setup_vms
     _sel "fingerprint"     && _act fingerprint setup_fingerprint

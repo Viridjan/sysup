@@ -24,7 +24,7 @@ Related: [scripting](scripting.md), [history](history.md), [packages](packages.m
 - **Fixes live in sysup (2026-12-08)**, not in commands handed to the user, and reach every PC through a plain
   `sysup --update` (2026-12-13). By hand only what sysup can't do: browser sign-ins, settings that exist only in a GUI.
 - **`--update` does everything (2026-11-24).** No separate install or setup step to remember. Fewer, merged actions
-  are better; merging greeter + keyring-pam and claude + caveman-code was declined.
+  are better; merging greeter + keyring-pam was declined.
 - **One-time steps are stamped after they succeeded (2026-12-19)**, as the last line of the success branch. An
   interrupted or failed run leaves no stamp and retries.
 - **Tables, not special cases (2026-12-15).** A new app, device or repo needs a TOML line, not a `_<app>_something`

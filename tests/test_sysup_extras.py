@@ -514,26 +514,26 @@ echo FAILED=$_FAILED
 
     def test_failed_installer_fails_action_and_recap(self):
         self.env["SYSUP_RESULT_FILE"] = str(self.root / "results")
-        self.mock("npm", "exit 1")
+        self.mock("ollama", "exit 1")
+        self.plan("ollama-models.list", "some-model\n")
         r = self.shell('''
+SYSUP_FEATURES=ollama-model
 CONFIGURE_PROMPTED=true
-CONFIGURE_ITEMS=$'caveman-code\nfish'
+CONFIGURE_ITEMS=$'ollama\nfish'
 phase_configure
 print_recap
 ''')
         self.assertNotEqual(r.returncode, 0, r.stdout)
         results = (self.root / "results").read_text()
-        self.assertIn("action:caveman-code\tfail", results)
-        # fish missing = intentional skip, not contaminated by the npm failure
+        self.assertIn("action:ollama\tfail", results)
+        # fish missing = intentional skip, not contaminated by the ollama failure
         self.assertIn("action:fish\tskip", results)
 
     def test_successful_setup_records_ok(self):
         self.env["SYSUP_RESULT_FILE"] = str(self.root / "results")
-        self.mock("npm", 'echo "$HOME/npm-root"')
-        (self.home / ".local/bin").mkdir(parents=True)
-        r = self.shell('_act caveman-code setup_caveman_code')
+        r = self.shell('setup_x() { :; }; _act ollama setup_x')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("action:caveman-code\tok", (self.root / "results").read_text())
+        self.assertIn("action:ollama\tok", (self.root / "results").read_text())
 
     def _flatpak_install(self, install_rc, update_rc):
         self.plan("flatpak-install.list", "org.example.App\n")
@@ -751,6 +751,8 @@ install_codex() { :; }; clean_caches() { :; }; _no_local_ai() { :; }
 install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
 """
         self.env["TOOL"] = str(self.bin / "supernote-mcp")
+        self.recorder("caveman-code")
+        self.recorder("npm", f'[ "$1" != uninstall ] || rm -f "{self.bin}/caveman-code"')
         r = self.shell(stubs + "install_all; echo FAILED=$_FAILED")
         calls = self.calls()
         self.assertIn("FAILED=0", r.stdout, r.stderr)
@@ -758,6 +760,7 @@ install_user_tools() { printf '#!/bin/bash\n' > "$TOOL"; chmod +x "$TOOL"; }
         self.assertNotIn("me/here.git", calls)
         self.assertNotIn("already exists", r.stdout)
         self.assertIn("claude mcp add -s user supernote", calls)
+        self.assertIn("npm uninstall -g @juliusbrussee/caveman-code", calls)   # retired (2026-12-29)
         # First run: the repos and claude actions come later (SSH key, Claude itself).
         Path(self.env["CALLS"]).unlink()
         (self.bin / "claude").unlink()

@@ -66,12 +66,13 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   English, on this PC. Settings: dotset `voxtype`; user service `voxtype`. By hand once: the model and the graphics card (TODO 2.04);
   package updates keep the graphics card choice. Without a model it offers a download or a cloud service: never pick the cloud.
   Never add the user to the `input` group: every program could then read all keys. Docs: [peteonrails/voxtype](https://github.com/peteonrails/voxtype).
-- **Local AI on the desktop only (2026-12-13, user).** `STOW_FEATURE` (sysup.py) deploys the `cave`
-  package only with feature `ollama-model`. Without it `_no_local_ai` (every install/`--update`) unlinks them and
+- **Local AI on the desktop only (2026-12-13, user).** Without feature `ollama-model`, `_no_local_ai` (every install/`--update`)
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages
   there are unlisted (prune-unlisted). Cloud tools (Claude Code, Codex) stay everywhere.
   REA removed everywhere (2026-12-15, user): `_no_rea` (every install/`--update`) unregisters it from Claude/Codex, deletes
   its skills (`~/.claude/skills/` + `~/.agents/skills/reverse-engineer-anything`) and the npm tool; never `rea uninstall`.
+  caveman-code removed everywhere too (2026-12-29, user; [why](history.md)): every `--update` uninstalls it. The caveman plugin stays;
+  its `caveman-learn` skill needs `@caveman-ai/cli`, not installed (telemetry on by default).
 - **Ollama (2026-10-30).** Desktop only (`ollama-model` feature); the Surface runs no Ollama (decided 2026-11-10). `setup_ollama` pulls app set viridjan's `[ollama] models` (qwen4 + nomic-embed-text; qwen4 replaced qwen3.5 2026-12-27, user; a `models=` array until 2026-12-15; DeepSeek
   and the `dsh` harness were removed the same day at user request). `ollama.service.d/sysup.conf` (`[[etc]]` in app set viridjan): `HSA_OVERRIDE_GFX_VERSION=10.3.0` (ollama-rocm lacks gfx1031 kernels since 0.40.23), `CPUQuota=800%` (8 of 16 threads), `MemoryHigh=60%` — user
   rejected `MemoryMax` because it OOM-kills — `HSA_CU_MASK=0:0-23` (24 of 40 CUs = 60% GPU

@@ -435,17 +435,6 @@ class ResolveTests(Tmp):
         self.assertEqual((out / "projects.list").read_text().split(),
                          ["app", "git@x:app.git", "tool", "git@github.com:Someone/tool.git"])
 
-    def test_local_ai_configs_only_deploy_with_the_ollama_feature(self):
-        for pkg in ("cave",):
-            (self.repo.root / "dotsets/mine" / pkg).mkdir()
-        for feats, want in (([], False), (["ollama-model"], True)):
-            cfg = {**copy.deepcopy(self.cfg), "dotset": "mine", "features": feats}
-            with tempfile.TemporaryDirectory() as out:
-                S.write_plan(self.repo, cfg, Path(out))
-                stow = (Path(out) / "stow.list").read_text().split()
-            self.assertEqual("cave" in stow, want)
-            self.assertIn("alacritty", stow)
-
     def test_app_settings_only_deploy_where_the_app_is_listed(self):
         (self.repo.root / "dotsets/mine/vesktop").mkdir()
         for add, want in (([], False), (["vesktop-bin"], True)):

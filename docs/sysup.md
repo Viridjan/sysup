@@ -287,7 +287,6 @@ clones the repo, even if the app review marked one to remove.
 | `paru` | `~/.config/paru/paru.conf` |
 | `claude` | `~/.claude/settings.json` + `statusline.sh` + skills (incl. `pixel-art-studio`) |
 | `caveman` | `~/.config/caveman/config.json` — caveman plugin `defaultMode: ultra` |
-| `cave` | `~/.cave/` — Cave AI agent config + ollama extension |
 | `brave` | `/etc/brave/policies/managed/` — Brave managed policy (stowed to `/` with sudo): Discord loopback, spell check, Cast off, 1clickVPN extension blocked |
 | `fonts` | `~/.local/share/fonts/` — user fonts (Luminari) |
 | `scripts` | `~/.local/bin/{sysup,vjsurface,start-windows,gamescope-media,launcher-ws,…}` + `.desktop` launchers — stowed `--no-folding`, so installers own the rest of `~/.local/bin` |

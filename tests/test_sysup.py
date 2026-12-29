@@ -3353,9 +3353,10 @@ chmod +x "$(dirname "$0")/flatpak"''')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertFalse(Path(self.env["CALLS"]).exists())
 
-    def test_caveman_action_attempts_to_install_missing_npm(self):
+    def test_listed_tool_attempts_to_install_missing_npm(self):
+        self.plan("npm-install.list", "example-tool\n")
         self.mock("sudo", 'echo "sudo $*" >> "$CALLS"; exit 42')
-        r = self.shell('setup_caveman_code; print_recap')
+        r = self.shell('install_user_tools; print_recap')
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(Path(self.env["CALLS"]).read_text(), "sudo pacman -S --needed --noconfirm npm\n")
 

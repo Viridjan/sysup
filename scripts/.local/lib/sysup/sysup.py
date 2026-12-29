@@ -94,7 +94,6 @@ ACTIONS = {
     "dms-plugins": ("apps", "install DMS plugins", "The listed plugins of the desktop shell."),
     "export": ("dotfiles", "save live settings to repository", "Copies live DMS settings (not colors) into the repo."),
     "claude": ("apps", "install Claude Code plugins", "Plugins, skills and MCP servers."),
-    "caveman-code": ("apps", "install caveman-code", "Installs the caveman-code command."),
     "ollama": ("apps", "download Ollama model", "Downloads the local AI models."),
     "repos": ("apps", "clone selected repos", "Clones the chosen repos into ~/Projects."),
     "vms": ("apps", "prepare Windows virtual machine", "Downloads the Windows virtual machine."),
@@ -122,7 +121,7 @@ ACTIONS = {
 }
 # One-time setup actions, stamped in [once].
 ONCE = ["services", "snapper", "automount", "optimize", "keyboard", "greeter", "keyring-pam",
-        "nvidia-niri", "install-scripts", "fish", "claude", "caveman-code", "dms-plugins", "ollama",
+        "nvidia-niri", "install-scripts", "fish", "claude", "dms-plugins", "ollama",
         "vms", "git-identity", "github-login", "ssh-key", "fingerprint", "surface-secureboot"]
 # Offered only when this PC has every feature (or desktop) named.
 ONCE_FEATURE = {"nvidia-niri": "nvidia niri", "ollama": "ollama-model", "vms": "windows-vm", "surface-secureboot": "linux-surface",
@@ -568,8 +567,6 @@ def preview_text(plan: Path, choice: str, feats: list, width: int = 100,
     return "\n".join(out).rstrip() + "\n"
 
 
-# Local AI configs, deployed only where local models run (user, 2026-12-13: vj_desktop only).
-STOW_FEATURE = {"cave": "ollama-model"}
 # A settings package goes only to PCs whose lists install its app, however it is installed: pacman/AUR,
 # flatpak, npm, uv, Claude plugin or VSCodium extension (2026-12-22, user). No entry = every PC.
 # VSCodium is gone (2026-12-28); its entry unlinks the folder that ignored files keep alive on other PCs (TODO 1.08).
@@ -613,7 +610,7 @@ def write_plan(repo: Repo, cfg: dict, outdir: Path, stow_selected=None, repos_se
     base = lambda p: p.split("@", 1)[0]
     apps = installed_apps(r)
     stow = [p for p in repo.stow_pkgs(dotset, cfg.get("profile"))
-            if STOW_FEATURE.get(base(p)) in (None, *feats) and STOW_APP.get(base(p)) in (None, *apps)]
+            if STOW_APP.get(base(p)) in (None, *apps)]
     if stow_selected is not None:   # selections name the base package
         stow = [p for p in stow if base(p) in stow_selected or base(p) in STOW_ALWAYS]
     projects, clone_destinations = selected_projects(repo, cfg, repos_selected, repos_seen)
@@ -1018,7 +1015,6 @@ ABOUT = {
     "keyring-pam": "logging in also unlocks the saved passwords",
     "fish": "terminal shell fish, with the tide prompt",
     "claude": "Claude plugins: ~/.claude/settings.json (enabledPlugins)",
-    "caveman-code": "terminal coding assistant, command caveman-code",
     "dms-plugins": "desktop shell plugins: ~/.config/dms/plugins",
     "vms": "Windows virtual machine in Docker: windows/ in the repo",
     "git-identity": "name and email written on your commits",
