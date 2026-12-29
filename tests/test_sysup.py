@@ -266,7 +266,7 @@ update
         r = self.shell('_ok_list "already installed" a; _ok_list "already installed" b; _ok_flush; ok "x: y"')
         self.assertEqual(r.stdout, "        already installed (2):\033[0m\n            a  b\n\033[0;32m    x:\033[0m y\n")   # white, not green
         r = self.shell('_FOLD=true; _ok_list "tweaks already set" a; _ok_list "tweaks already set" b; _ok_flush')
-        self.assertIn("\033]7777;count\a        tweaks already set (2):", r.stdout)   # only the number on the screen
+        self.assertIn("\033]7777;count\a    system tweaks already set (2):", r.stdout)   # only the number on the screen
         r = self.shell('COLUMNS=40; _ok_items stowed a b; _ok_items stowed alpha beta gamma delta epsilon zeta')
         # 2026-12-18, user: the task green, the items in the normal colour
         self.assertIn("\033[0;32m    stowed (2):\033[0m\n        a  b\n", r.stdout)
@@ -282,6 +282,10 @@ update
         self.assertIn("C=[]", r.stdout)
         self.assertIn("(1s) \0338\033[Kno answer in 1 s", r.stdout)   # on the question's row (2026-12-28, user)
         self.assertIn("(1s)", r.stdout)
+        # Enter shows the default it stands for (2026-12-29, user: an empty row looked like nothing happened)
+        for q, want in (("[y/N]", "n"), ("[Y/n]", "y"), ("[l]og / [s]kip", "")):
+            r = self.shell(f'_ask "Q? {q}" <<< ""; echo "A=[$FIX_REPLY]"')
+            self.assertTrue(r.stdout.endswith(f"\033[K{want}\nA=[]\n"), r.stdout)
 
     def test_countdown_never_wraps(self):
         # 2026-12-23, user: a countdown that wrapped on the bottom row scrolled, a new row every second.
@@ -3500,7 +3504,7 @@ esac''')
         r = self.answer("_init_runtime\n" + self.queue_stow(), "\n")
         self.assertFalse((self.home / "config file").exists(), r.stdout + r.stderr)
         self.assertIn("stow --restow -t", Path(self.env["CALLS"]).read_text())
-        self.assertIn("1 applied", r.stdout)
+        self.assertNotIn("not fixed", r.stdout)
 
     def test_live_wins_copies_into_repo_with_backup(self):
         repo = self.stow_fixture("live edit", "repo text")
@@ -3513,7 +3517,7 @@ esac''')
         self.stow_fixture("live edit", "repo text")
         r = self.answer("_init_runtime\n" + self.queue_stow(), "\n")
         self.assertEqual((self.home / "config file").read_text(), "live edit")
-        self.assertIn("0 applied, 1 left", r.stdout)
+        self.assertIn("1 of 1 not fixed", r.stdout)
 
     def test_no_terminal_offers_nothing(self):
         self.stow_fixture("same")

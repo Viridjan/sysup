@@ -788,3 +788,7 @@ apps, desktop, niri, layout.
 ## [2026-12-29] ingest | aihub renamed to claude-obsidian-tabs; niri alone can't do its job (user)
 
 apps, desktop, history, layout, niri.
+
+## [2026-12-29] ingest | Enter shows its answer, no "fixes: 0 applied" and no lone "done" (user)
+
+menu.

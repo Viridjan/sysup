@@ -84,7 +84,8 @@ _ok_flush() {
     local k items=() GRN='' _IND='    '   # white and further in: nothing was done here (2026-12-28, user)
     for k in "${_OKL_KEYS[@]}"; do IFS=$'\x1f' read -ra items <<< "${_OKL[$k]}"
         # Nothing to do: the number is enough.
-        case $k in already*|"tweaks already set"|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
+        # In line with the rows above it: it closes the optimize section (2026-12-29, user).
+        case $k in "tweaks already set") _IND='' _count "system $k" "${items[@]}" ;; already*|"up to date") _count "$k" "${items[@]}" ;; *) _ok_items "$k" "${items[@]}" ;; esac
     done
     _OKL_KEYS=(); _OKL=()
 }
@@ -316,7 +317,10 @@ _ask() {
     done
     printf '\0338\033[K'
     _ASK_ROWS=$(( (${#1} + 3 + tw) / tw + ${#nl} / 4 ))
-    if (( rc != 0 )) || [[ -z $c ]]; then echo; return 0; fi   # EOF or Enter
+    if (( rc != 0 )) || [[ -z $c ]]; then   # EOF or Enter: show the default it stands for (2026-12-29, user)
+        c=""; [[ ! $1 =~ \[([A-Z])/|/([A-Z])\] ]] || c=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
+        echo "${c,,}"; return 0
+    fi
     printf '%s' "$c"; read -r r || true
     FIX_REPLY=${c,,}${r,,}
     [[ -z $r ]] || _ASK_ROWS=0   # a longer answer may have wrapped: the question stays
@@ -357,8 +361,7 @@ _offer_fixes() {
         # Each fix handles and reports its own errors; 1 = skipped or failed.
         if "_fix_${f%%$'\t'*}" "${f#*$'\t'}"; then fixed=$((fixed + 1)); else left=$((left + 1)); fi
     done
-    echo ""
-    note "fixes: $fixed applied, $left left"
+    (( left == 0 )) || note "$left of $(( fixed + left )) not fixed, sysup asks again next time"   # the rest showed its result (2026-12-29, user)
 }
 
 # System packages a fresh install marks explicit but no list names (drivers,
@@ -7391,7 +7394,7 @@ _menu_run() {
     echo; info "sysup ${*:2}"
     # GitHub was checked when the menu started, not again for each run (2026-12-28, user): SYSUP_SELF_UPDATED is set.
     bash "$@" || rc=$?
-    (( rc == 0 )) && ok "done" || _err "sysup exited with status $rc"
+    (( rc == 0 )) || _err "sysup exited with status $rc"
     return "$rc"
 }
 
