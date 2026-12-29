@@ -290,7 +290,7 @@ update
         for key in ("", "n"):
             r = self.shell("_can_ask() { return 0; }; _FIXES=($'demo\\tx'); _fix_demo() { _ask 'Q? [y/N]'; [[ $FIX_REPLY == y ]]; }; "
                            f'_offer_fixes <<< "{key}"; echo "|end"')
-            self.assertIn("\033[Kn: sysup asks again next time", r.stdout, r.stderr)
+            self.assertIn("\033[Kn: skipped", r.stdout, r.stderr)
             self.assertNotIn("->", r.stdout)
 
     def test_countdown_never_wraps(self):

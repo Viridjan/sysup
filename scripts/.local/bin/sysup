@@ -348,7 +348,7 @@ _offer_fixes() {
     (( ${#_FIXES[@]} )) || return 0
     _can_ask || return 0
     _banner "$CYN" "Fixes (${#_FIXES[@]})"
-    local f p src _ASK_NO=": sysup asks again next time"
+    local f p src _ASK_NO=": skipped"
     local -A seen=()
     # Unlisted apps go into the app review, one list for keep or uninstall (2026-12-22, user: two lists
     # did the same thing).
