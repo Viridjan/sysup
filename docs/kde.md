@@ -25,5 +25,5 @@ Related: [niri](niri.md), [dms](dms.md), [config](config.md).
   (2026-12-17, user): `sysup-kde-colors` (scripts; `~/.config/plasma-workspace/env/`, before Plasma starts) copies the colour
   groups of DMS's `DankMatugen.colors` into kdeglobals (plasma-apply-colorscheme skips a scheme already set by name), `[[ini]]`
   sets the Adwaita 24 cursor and KDE's default Breeze icons. Repo `gtk.css` imports KDE's `colors.css` (gitignored) BEFORE
-  `dank-colors.css`, so DMS's current colours win in niri. `kded6rc` Module-gtkconfig is off: Plasma
+  `dank-colors.css`, so DMS's current colours win in niri; no newline at its end, because Plasma strips it (2026-12-30). `kded6rc` Module-gtkconfig is off: Plasma
   would write gtk-3.0/4.0 settings through the folded links into the repo.

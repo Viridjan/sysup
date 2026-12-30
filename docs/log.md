@@ -828,3 +828,7 @@ ai-tools, scripting, sysup, apps.
 ## [2026-12-29] ingest | New AUR packages get their signing keys; micro has no middle-click paste (user)
 
 troubleshooting, engine, niri.
+
+## [2026-12-30] ingest | Voxtype 2 works on the graphics card; Plancia's GTK files and crash service
+
+ai-tools, kde, packages.

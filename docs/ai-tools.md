@@ -63,8 +63,10 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   Runs on the processor; downloads its model into `~/.cache/whisper` at the first use.
 - **Voxtype (2026-12-29, user; desktop only).** `voxtype-bin` (AUR, by its author; recipe and install hook read, checksums and
   signatures checked) + `wtype`: Mod+S starts dictation in any app, Mod+S again types the text. Whisper `large-v3-turbo`, Italian and
-  English, on this PC. Settings: dotset `voxtype`; user service `voxtype`. By hand once: the model and the graphics card (TODO 2.04);
-  package updates keep the graphics card choice. Without a model it offers a download or a cloud service: never pick the cloud.
+  English, on this PC. Settings: dotset `voxtype`; user service `voxtype`. By hand once: the model (`voxtype setup --download --model large-v3-turbo`,
+  done 2026-12-30). Version 2 finds the graphics card by itself (the `sudo voxtype setup gpu` of 1.x is not needed): 10 words in 0.8 s, 1.9 GB of
+  graphics memory, freed afterwards. `gtk4-layer-shell` gives it the recording indicator; without it `checkrebuild` flags the package at every run.
+  History, meetings and cloud are off; check with `voxtype doctor`. Without a model it offers a download or a cloud service: never pick the cloud.
   Never add the user to the `input` group: every program could then read all keys. Docs: [peteonrails/voxtype](https://github.com/peteonrails/voxtype).
 - **Local AI on the desktop only (2026-12-13, user).** Without feature `ollama-model`, `_no_local_ai` (every install/`--update`)
   removes OpenClaw (hand-installed npm tool + `openclaw-gateway.service`; `~/.openclaw` stays). Local AI packages

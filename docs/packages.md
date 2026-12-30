@@ -29,7 +29,7 @@ Package lists are TOML (`#` comments inside the arrays are fine):
 | any layer `[systemd].mask` / `.disable` | Units masked / disabled by the services action (only when present and not already) |
 | any layer `[groups].add` | Groups the user joins (services action; missing group skipped) — docker in the app sets that install it (libvirt dropped 2026-12-18: nothing installs it) |
 | any layer `[[flatpak_override]]` | `app`, `args`: `flatpak override --user` after the flatpak installs; a dropped app is `--reset` (state `managed-flatpak-overrides`). Installs use `--system`: with a second, per-user `flathub` flatpak asks which one and an unattended install fails (2026-12-24) |
-| any layer `[audit].ignore_units` | Failed systemd units `check_failed_units` does not warn about |
+| any layer `[audit].ignore_units` | Failed systemd units `check_failed_units` does not warn about (KDE: `drkonqi-coredump-pickup`, crash dumps are off) |
 | `system.toml` `[pacnew]` `keep` / `discard` | `.pacnew` settled before pacdiff (`_settle_pacnew`, needs sudo): keep deletes the .pacnew, discard saves the file as `.bak` and takes the .pacnew |
 | any layer `[ufw].allow` | `sudo ufw allow <rule>` per entry (words split; `comment NAME` at the end, one word, names the app in the row, 2026-12-28, user) in "Enable system services"; add-only, `ufw delete allow <rule>` to drop one |
 | any layer `[npm].install` / `[uv].install` | Global npm / uv tools, installed if missing (install phase); one an earlier run listed and the lists dropped is uninstalled (state `managed-tools`, like `managed-units`; same for `[codium]`) |

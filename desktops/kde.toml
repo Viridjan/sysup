@@ -63,6 +63,10 @@ ini = [
 ]
 
 
+[audit]
+# Hands crash dumps to KDE's crash reporter; system.toml turns dumps off, so its failures don't matter (Plancia, 2026-12-30).
+ignore_units = ["drkonqi-coredump-pickup.service"]
+
 [paru]
 install = [
     # KDE Plasma

@@ -48,8 +48,7 @@ When a task is added or closed, update the index too.
       straight in the slot (16 there = riser fault). Check: `cat /sys/bus/pci/devices/0000:00:01.0/current_link_width`.
       x8 costs ~1-2%, fine to leave.
 - [ ] **2.04** Voxtype, dictation with Mod+S (2026-12-29, user; [ai-tools](docs/ai-tools.md)):
-  - [ ] **2.04.a** `sysup --update` installs it
-  - [ ] **2.04.b** `voxtype setup --download --model large-v3-turbo` (1.6 GB), `sudo voxtype setup gpu --enable`, then `systemctl --user restart voxtype`
+  - [ ] **2.04.d** `sysup --update` installs `gtk4-layer-shell`, the recording indicator (2026-12-30); then `systemctl --user restart voxtype`
   - [ ] **2.04.c** Mod+S, "perché è così", Mod+S in Zed, Obsidian and the browser, then the same in English; afterwards no `voxtype` process holds graphics memory
 
 ## 3. Once Plancia has run `sysup --update` too (the Surface did, 2026-12-23)

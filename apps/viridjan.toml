@@ -122,6 +122,7 @@ install = [
     "python-openai-whisper",  # whisper: voice notes to text, for llm-wiki's /obsidian-ingest (desktop only)
     "voxtype-bin",  # dictate into any app, Mod+S (AUR reviewed 2026-12-29, user)
     "wtype",  # types Voxtype's text on niri
+    "gtk4-layer-shell",  # Voxtype's recording indicator; without it the rebuild check flags voxtype-bin every time (2026-12-30)
 
     # VR
     # Pico 4 Ultra streaming (alvr/alvr-git are on the malware blocklist; -bin reviewed 2026-11-01).
