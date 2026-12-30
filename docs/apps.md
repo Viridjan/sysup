@@ -79,6 +79,12 @@ and turning hardware acceleration off changed nothing. Fixed with a local patch 
 (`this.d` also defines the plain values; the file is not in git, its folder holds the Discord token). A Vencord update overwrites the patch: when the window is
 blank again, look first whether upstream fixed it. Debug with `--remote-debugging-port`.
 
+Crash when streaming from the detected game's card (2026-12-30): since a Discord experiment (`2026-11-cross-platform-game-bar`) the voice panel shows
+the running game on Linux too, with a "Stream <game>" button. It opens the share window of Discord's own desktop app, which stops with
+"Can't get desktop sources outside of native app" because Vesktop has no `DiscordNative`; the page crashes, the program keeps running, so nothing
+reaches the journal. `quickCss.css` hides that button (by its English label, so another interface language would show it again). The normal
+"Share Your Screen" button takes the other path (the desktop portal): pick the game's window there. Not reported upstream; remove the rule once Vesktop 1.7.4 or later handles it.
+
 ## Obsidian
 
 - **This wiki as a vault (2026-12-24, user, desktop only):** the repo root is the vault `sysup` (`docs` alone until 2026-12-27), not a copy:

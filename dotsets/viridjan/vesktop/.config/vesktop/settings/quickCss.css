@@ -1,0 +1,3 @@
+/* The "Stream <game>" button on the detected game's card crashes Vesktop: Discord opens a window made for its own
+   desktop app. Share with the normal "Share Your Screen" button instead. See docs/apps.md (2026-12-30) */
+[class*="panelButtonContainer_"]:has(button[aria-label^="Stream "]) { display: none; }

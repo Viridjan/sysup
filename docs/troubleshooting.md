@@ -87,7 +87,7 @@ Brave starts a new key, losing what the old one encrypted.
 
 ## Apps
 
-- **Vesktop opens blank or black:** [apps](apps.md#vesktop). **Names missing in WhatSie:** [apps](apps.md#whatsie).
+- **Vesktop opens blank or black, or crashes when streaming a detected game:** [apps](apps.md#vesktop). **Names missing in WhatSie:** [apps](apps.md#whatsie).
 - **The Wi-Fi password box of the bar takes no typing:** [dms](dms.md#known-bugs).
 - **A game opens on the wrong workspace or not fullscreen:** [niri](niri.md#games-and-window-rules).
 - **KDE shows a black screen after login:** `plasma-meta` was uninstalled (2026-12-17, by the unlisted-apps picker while the PC

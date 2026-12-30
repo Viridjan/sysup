@@ -832,3 +832,7 @@ troubleshooting, engine, niri.
 ## [2026-12-30] ingest | Voxtype 2 works on the graphics card; Plancia's GTK files and crash service
 
 ai-tools, kde, packages.
+
+## [2026-12-30] ingest | Vesktop: the crashing "Stream <game>" button is hidden
+
+apps, troubleshooting.
