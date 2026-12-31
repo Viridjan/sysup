@@ -9,12 +9,5 @@ function claude --wraps claude --description "Claude Code"
         and not contains -- -p $argv; and not contains -- --print $argv
         set -p argv --remote-control=(path basename $root)
     end
-    # Tab title = repo name instead of the conversation's topic; not when the output goes to a file or a pipe.
-    if test -n "$root"; and isatty stdout
-        set -lx CLAUDE_CODE_DISABLE_TERMINAL_TITLE 1
-        printf '\e]2;%s\a' (path basename $root)
-        command claude $argv
-        return
-    end
     command claude $argv
 end

@@ -2167,6 +2167,15 @@ class DotsetTests(FixtureCase):
         self.assertIn(f"{dotset} --restow --no-folding -t {self.home} torbrowser",
                       Path(self.env["CALLS"]).read_text().splitlines(), r.stdout + r.stderr)
 
+    def test_beets_links_files_only(self):
+        """A folded ~/.config/beets would put library.db in the public repo."""
+        _, dotset = self.setup_set()
+        (dotset / "beets").mkdir()
+        self.plan("stow.list", "beets\n")
+        r = self.shell(f'git() {{ :; }}\nSYSUP_DOTSET_DIR={shlex.quote(str(dotset))}\ndeploy_dotfiles')
+        self.assertIn(f"{dotset} --restow --no-folding -t {self.home} beets",
+                      Path(self.env["CALLS"]).read_text().splitlines(), r.stdout + r.stderr)
+
     def test_swap_to_profile_variant_unlinks_old_package_first(self):
         repo, dotset = self.setup_set()
         (dotset / "alpha@surface").mkdir()

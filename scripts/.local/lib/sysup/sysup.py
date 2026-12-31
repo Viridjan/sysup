@@ -574,7 +574,7 @@ STOW_APP = {"brave": "brave-origin-bin", "vesktop": "vesktop-bin", "VSCodium": "
             "torbrowser": "torbrowser-launcher", "kitty": "kitty", "fastfetch": "fastfetch", "claude": "claude-code",
             "micro": "micro", "caveman": "caveman", "dms": "dux-shell", "fish": "fish",
             "paru": "paru", "spotifast": "spotifast-bin", "voxtype": "voxtype-bin",
-            "dmusic": "dux-music-git", "gridcraft": "gridcraft-bin"}
+            "dmusic": "dux-music-git", "gridcraft": "gridcraft-bin", "beets": "beets"}
 # Stowed even when [select] dotfiles leaves it out: sysup's own user units (2026-12-22, user).
 STOW_ALWAYS = {"systemd-user"}
 

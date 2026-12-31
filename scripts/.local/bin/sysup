@@ -3078,6 +3078,8 @@ deploy_dotfiles() {
                     else
                         note "$pkg: Tor Browser not downloaded yet (start it once) — linked on a later run"
                     fi ;;
+                # Never folded: beets keeps library.db next to its config.yaml.
+                beets|beets@*) _deploy_pkg --restow --no-folding -t "$HOME" "$pkg" "$pkg" || true ;;
                 *)            _deploy_pkg --restow -t "$HOME" "$pkg" "$pkg" && _warn_unfolded "$pkg" ;;
             esac
         done < <([[ -f "$SYSUP_PLAN_DIR/stow.list" ]] && cat "$SYSUP_PLAN_DIR/stow.list")

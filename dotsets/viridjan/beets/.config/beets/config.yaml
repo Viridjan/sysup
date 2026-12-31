@@ -1,0 +1,14 @@
+# beets: `beet import -s FOLDER` for loose songs, `beet import FOLDER` for whole albums.
+# It copies into ~/Music and fixes the tags of the copies; the originals stay as they are.
+directory: ~/Music
+plugins: musicbrainz
+import:
+  copy: yes
+  move: no
+  write: yes
+paths:
+  # A song taken out of its album: `beet modify removed=yes title:NAME album:NAME`; back in: `removed!`.
+  removed:yes: Removed/$albumartist/$album%aunique{}/$track $title
+  default: Albums/$albumartist/$album%aunique{}/$track $title
+  singleton: Songs/$artist/$title
+  comp: Albums/Compilations/$album%aunique{}/$track $title
