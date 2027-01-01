@@ -844,3 +844,7 @@ claude-code, layout.
 ## [2027-01-01] ingest | claude-obsidian-tabs: real tabs at login (user)
 
 apps, desktop.
+
+## [2027-01-01] query | a home server that sysup could keep (user)
+
+machines, TODO.

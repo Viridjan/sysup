@@ -23,6 +23,20 @@ Related: [setup](setup.md), [config](config.md), [engine](engine.md), [troublesh
 - **P40S keyboard** (X.Tips, STM32F072): firmware repos live only on GitHub (`Viridjan/p40-qmk`, never compiled; `Viridjan/P40S-Keyboard`, archived, with ready-made Vial
   files for recovery). It stays on QMK (user, 2026-11-25); don't add the repos to the lists. The vendor sells on Xianyu; upstream: github.com/X-Tips/QMK-Keyboard.
 
+## Home server (researched 2027-01-01, nothing bought or built)
+
+Asked for (user): a Lenovo Tiny, HP Mini or Dell Micro, on Arch if possible, so that sysup keeps it too. Use: Forgejo (TODO 4.02).
+
+- **Hardware:** suggested HP EliteDesk 800 G6 Mini, i5-10500T, 16 GB: two M.2 2280 slots for storage, one 2.5" bay, two memory slots (HP datasheet);
+  11-12 W idle (ServeTheHome, second-hand). About 280-400 euro refurbished in Italy. Lenovo M90q and Dell 7080 Micro are close; the Lenovo
+  M920q and Dell 7070 have one M.2 slot.
+- **System:** CachyOS from the normal ISO with `cachyos-installer --config FILE` and a `server_profile`
+  ([its docs](https://github.com/CachyOS/New-Cli-Installer/blob/master/docs/config.md)): no desktop, SSH by key only, ufw closed except SSH.
+  CachyOS still calls it experimental (2026-10-20).
+- **sysup can't do it yet:** `with_niri()` puts niri on every PC, `_ensure_graphical_login` sets up the login screen, and `system.toml` lists desktop
+  packages and services (cups, bluetooth, fprintd, `lib32-mesa`). Needed: a choice "no desktop", those entries moved out of `system.toml`, a
+  machine and an app set for the server. NetworkManager next to the server profile's own network setup: not tested.
+
 ## Graphical login
 
 - **Graphical login (2026-12-08).** Plancia booted to a TTY. `_ensure_graphical_login` (end of

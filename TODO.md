@@ -65,7 +65,7 @@ When a task is added or closed, update the index too.
       answers 422); the wiki's is not (`git fetch` of `33f3b11b560599be861f01b816af667ebfd7d8a7` from sysup.wiki.git still works).
       When that fetch fails too, the ticket is done.
 - [ ] **4.02** Leave GitHub: self-host Forgejo at home (2026-12-22, user; [working-rules](docs/working-rules.md)).
-  - [ ] **4.02.a** An always-on machine the Surface and Plancia can reach from outside
+  - [ ] **4.02.a** An always-on machine the Surface and Plancia can reach from outside (options: [machines](docs/machines.md#home-server-researched-2027-01-01-nothing-bought-or-built))
   - [ ] **4.02.b** `install.sh`'s download address
   - [ ] **4.02.c** The `gh` steps (github-login, ssh-key) on Forgejo's API
   - [ ] **4.02.d** The wiki rebuilt there (user): a Forgejo Actions runner running `.github/build-wiki.py` into the Forgejo wiki
