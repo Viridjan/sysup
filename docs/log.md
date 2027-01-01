@@ -840,3 +840,7 @@ apps, troubleshooting.
 ## [2026-12-31] ingest | Kitty names Claude's tabs, topics are back; beets settings (user)
 
 claude-code, layout.
+
+## [2027-01-01] ingest | claude-obsidian-tabs: real tabs at login (user)
+
+apps.

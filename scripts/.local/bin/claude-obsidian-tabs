@@ -26,16 +26,28 @@ wait_win() {
     return 1
 }
 
+# The side of window $1 that window $2's column is on: left, right, or nothing when they share a column.
+side_of() {
+    wins | jq -r --argjson a "$1" --argjson b "$2" '
+        (map({key: "\(.id)", value: (.layout.pos_in_scrolling_layout[0] // 0)}) | from_entries) as $c
+        | $c["\($a)"] as $x | $c["\($b)"] as $y
+        | if $x == null or $y == null or $x == $y then empty elif $y < $x then "left" else "right" end'
+}
+
 # Put the given windows, in order, in the first one's column, without focusing any (2026-12-29, user). A move goes one
-# step: into the next column, or out of the one it is in. The column is tabbed because its workspace says so (config.kdl).
+# step: into the next column, or out of the one it is in.
 stack() {
     local id side first=${1:-}
+    # The column is tabbed because its workspace says so (config.kdl), but a window sent there brings the setting of the
+    # workspace it came from (2027-01-01, user). Only a column made on "terminal" is tabbed: take the first window into
+    # the next column and out again.
+    [[ -z ${2:-} ]] || side=$(side_of "$first" "$2")
+    if [[ ${side:-} ]]; then
+        for _ in 1 2; do act "consume-or-expel-window-$side" --id "$first"; sleep 0.1; done
+    fi
     for id in "${@:2}"; do
         for _ in {1..30}; do
-            side=$(wins | jq -r --argjson a "$first" --argjson b "$id" '
-                (map({key: "\(.id)", value: (.layout.pos_in_scrolling_layout[0] // 0)}) | from_entries) as $c
-                | $c["\($a)"] as $x | $c["\($b)"] as $y
-                | if $x == null or $y == null or $x == $y then empty elif $y < $x then "right" else "left" end')
+            side=$(side_of "$id" "$first")
             [[ $side ]] || break
             act "consume-or-expel-window-$side" --id "$id"
             sleep 0.1   # niri lists the new place a moment later

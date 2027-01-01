@@ -98,7 +98,8 @@ reaches the journal. `quickCss.css` hides that button (by its English label, so 
   Obsidian vaults as a second one beside it, on workspace 2 (`terminal`), from the launcher (**Claude + Obsidian tabs**) or at login, where `claude-obsidian-tabs --login` first orders
   the social apps (one script since 2026-12-29, user); no window takes the focus (2026-12-29, user), and messages are notifications without a terminal. Where Claude already runs in a terminal of that repo, that window joins the
   stack (a second `--continue` would open the same conversation twice); Claude in the background, like llm-wiki's Remote Control service,
-  doesn't count (2026-12-28). It skips a repo that isn't on the PC and a folder that isn't a vault yet. No shortcut.
+  doesn't count (2026-12-28). The columns are tabs without Mod+W (2027-01-01, user): niri gives a moved window's column the tab setting of the
+  workspace it came from, so the script makes the first column again on `terminal`. It skips a repo that isn't on the PC and a folder that isn't a vault yet. No shortcut.
 - A wrapped line must not start with `+`, `-` or `*` and a space: Markdown makes it a bullet, on GitHub too.
 
 ## WhatSie

@@ -14,19 +14,35 @@ case "$*" in
     "msg -j workspaces") echo '[{"idx":2,"is_focused":true}]' ;;
     "msg -j focused-window") echo "${FOCUSED:-null}" ;;
     *) echo "${*:3}" >>"$T/actions"
-       # a window moves one column left or right, as in niri
-       case "$3" in
-           *-left) d=-1 ;;
-           *-right) d=1 ;;
-           *) exit 0 ;;
-       esac
-       jq -c --argjson i "$5" --argjson d $d 'if .id == $i then .layout.pos_in_scrolling_layout[0] += $d else . end' "$T/w.json" >"$T/w.new"
-       mv "$T/w.new" "$T/w.json" ;;
+       [[ $3 != consume-or-expel-* ]] || python3 -B "$T/bin/move" "$3" "$5" ;;
 esac
+'''
+# As in niri: a lone window joins the next column, one that shares its column leaves it into a new one. Only a column
+# made on the workspace is tabbed (`tabbed` in w.json), not the one a window arrives with (2027-01-01).
+MOVE = r'''import json, os, sys
+f = os.environ["T"] + "/w.json"
+wins = [json.loads(l) for l in open(f)]
+pos = lambda w: w["layout"]["pos_in_scrolling_layout"]
+step = -1 if sys.argv[1].endswith("left") else 1
+me = next(w for w in wins if w["id"] == int(sys.argv[2]))
+cols = [[w for w in sorted(wins, key=pos) if pos(w)[0] == c] for c in sorted({pos(w)[0] for w in wins})]
+i = next(n for n, c in enumerate(cols) if me in c)
+if len(cols[i]) > 1:
+    cols[i].remove(me)
+    me["tabbed"] = True
+    cols.insert(i + (step > 0), [me])
+elif 0 <= i + step < len(cols):
+    me["tabbed"] = cols[i + step][0].get("tabbed", False)
+    cols[i + step].append(me)
+    del cols[i]
+for x, c in enumerate(cols, 1):
+    for y, w in enumerate(c, 1):
+        w["layout"]["pos_in_scrolling_layout"] = [x, y]
+open(f, "w").write("".join(json.dumps(w) + "\n" for w in wins))
 '''
 WIN = r'''n=$(($(wc -l <"$T/w.json") + 1))
 jq -nc --argjson i "$n" --argjson p $$ --arg a "$app" --arg t "$title" \
-    '{id:$i,pid:$p,app_id:$a,title:$t,workspace_id:1,is_floating:false,layout:{pos_in_scrolling_layout:[$i,1]}}' >>"$T/w.json"
+    '{id:$i,pid:$p,app_id:$a,title:$t,workspace_id:1,is_floating:false,layout:{pos_in_scrolling_layout:[($w | map(.layout.pos_in_scrolling_layout[0]) | max // 0) + 1,1]}}' --slurpfile w "$T/w.json" >>"$T/w.json"
 '''
 KITTY = '#!/usr/bin/env bash\necho "kitty $*" >>"$T/started"\napp=kitty title=x\n' + WIN + "exec sleep 5\n"
 OBSIDIAN = '#!/usr/bin/env bash\necho "obsidian $*" >>"$T/started"\napp=md.obsidian.Obsidian title="Home - ${1#*vault=key-} - Obsidian 1"\n' + WIN
@@ -41,7 +57,7 @@ class TabsTests(unittest.TestCase):
         (self.t / "w.json").touch()
         for r in ("supersystem", "llm-wiki", "sysup"):
             (self.t / "Projects" / r).mkdir(parents=True)
-        for name, body in {"niri": NIRI, "kitty": KITTY, "obsidian": OBSIDIAN,
+        for name, body in {"niri": NIRI, "move": MOVE, "kitty": KITTY, "obsidian": OBSIDIAN,
                            "pgrep": '#!/bin/sh\necho $CLAUDE_PID\n',
                            # every process: child of 1, on terminal $CLAUDE_TTY
                            "ps": '#!/bin/sh\ncase "$*" in *tty*) echo "${CLAUDE_TTY:-pts/1}" ;; *) echo " 1" ;; esac\n',
@@ -68,10 +84,13 @@ class TabsTests(unittest.TestCase):
         self.assertEqual([s.split()[2].rsplit("/", 1)[1] for s in started[:3]], ["supersystem", "llm-wiki", "sysup"])
         self.assertTrue(all("claude --continue" in s for s in started[:3]))
         self.assertEqual([s.split("key-")[1] for s in started[3:]], ["supersystem", "llm-wiki", "sysup"])
-        joined = [a.split()[-1] for a in actions if a.startswith("consume-or-expel-window-left")]
-        self.assertEqual(joined, ["2", "3", "3", "5", "6", "6"])
-        cols = [json.loads(l)["layout"]["pos_in_scrolling_layout"][0] for l in (self.t / "w.json").read_text().splitlines()]
-        self.assertEqual(cols, [1, 1, 1, 4, 4, 4])
+        # 2027-01-01, user: at login both columns were stacks, not tabs.
+        self.assertEqual(self.layout(), {1: ([1, 1], True), 2: ([1, 2], True), 3: ([1, 3], True),
+                                         4: ([2, 1], True), 5: ([2, 2], True), 6: ([2, 3], True)})
+
+    def layout(self):
+        wins = [json.loads(l) for l in (self.t / "w.json").read_text().splitlines()]
+        return {w["id"]: (w["layout"]["pos_in_scrolling_layout"], w.get("tabbed", False)) for w in wins}
 
     def test_lives_on_terminal_and_never_takes_the_focus(self):
         # 2026-12-29, user: every window was focused in turn to stack it.
@@ -108,9 +127,8 @@ class TabsTests(unittest.TestCase):
         _, started, actions = self.run_script(pid)
         self.assertEqual(sum(s.startswith("kitty") for s in started), 2)
         self.assertIn("move-window-to-workspace --window-id 1 --focus false terminal", actions)
-        joined = [a for a in actions if a.startswith("consume-or-expel-window")]
         # supersystem first, llm-wiki, then sysup's own, which was left of them
-        self.assertEqual(joined[:2], ["consume-or-expel-window-left --id 3", "consume-or-expel-window-right --id 1"])
+        self.assertEqual([self.layout()[i] for i in (2, 3, 1)], [([1, 1], True), ([1, 2], True), ([1, 3], True)])
         self.assertFalse((self.t / "notes").exists())
 
     def test_background_claude_does_not_count(self):
