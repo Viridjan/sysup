@@ -843,4 +843,4 @@ claude-code, layout.
 
 ## [2027-01-01] ingest | claude-obsidian-tabs: real tabs at login (user)
 
-apps.
+apps, desktop.
