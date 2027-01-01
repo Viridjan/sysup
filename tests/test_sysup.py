@@ -312,7 +312,7 @@ _fix_restart "system:cups.service user:foo.service system:bad.service"'''
         self.assertIn("(15s)", r.stdout)
         self.assertNotRegex(r.stdout.split("Restart them?")[1], r"SERVICE|cups|foo")   # only failures after it
         self.assertIn("bad.service restart failed", r.stdout)
-        self.assertIn("restart the service (1)\n        bad\n", r.stdout)
+        self.assertIn("(1), to fix all of them: restart the service\n        bad\n", r.stdout)
         sc = Path(self.env["CALLS"] + ".sc")
         self.assertEqual(len(sc.read_text().splitlines()), 3)
         sc.unlink()
@@ -4591,21 +4591,27 @@ class MaintenanceCheckTests(FixtureCase):
         said, table, after = r.stdout.split("==\n")
         self.assertEqual(said, "FIX:restart\tsystem:cups.service\n", r.stderr)   # only the table is in the Report, by type (2026-12-24, user)
         self.assertEqual([l.strip() for l in table.splitlines()],
-                         ["still running with old libraries (4):", "restart the app (1)", "telegram",
-                          "restart the service (1)", "cups",
-                          "log out and in (1)", "niri",   # restarting it ends the session
-                          "reboot (1)", "greetd"])
+                         ["still running with old libraries (4), to fix all of them: reboot", "cups  niri  greetd  telegram"])
         self.assertNotIn("cups", after); self.assertIn("greetd", after)   # restarted: gone
         self.assertIn("FIX:restart\tsystem:cups.service\n", r.stdout)       # the only one offered
         for name in ("fine", "memfd"):
             self.assertNotIn(name, r.stdout)
+
+    def test_stale_table_names_the_one_action_that_fixes_all(self):
+        rows = {"app": "a\tapp\trestart the app", "svc": "s.service\tsystem\trestart the service",
+                "user": "a.service\tuser\tlog out and in", "boot": "d.service\tsystem\treboot"}
+        for keys, how, count in (("app", "restart the app", 1), ("svc", "restart the service", 1), ("app user", "log out and in", 1),
+                                 ("app svc", "reboot", 2), ("app user boot", "reboot", 2)):   # "a" twice is one name
+            stale = " ".join(f"$'{rows[k]}'" for k in keys.split())
+            r = self.shell(f"_STALE=({stale}); _stale_table")
+            self.assertEqual(r.stdout.splitlines()[0], f"still running with old libraries ({count}), to fix all of them: {how}", r.stderr)
 
     def test_stale_table_wraps_and_the_last_step_wins(self):
         f = self.root / "recap"
         r = self.shell(f'''COLUMNS=60; for s in one two; do ( _STALE_RAN=true; _offer_app_review() {{ :; }}
 for i in 1 2 3 4 5 6; do _STALE+=("$s-app$i"$'\\t'app$'\\t'"restart the app"); done; SYSUP_RECAP_FILE="{f}"; print_recap ); done
 _menu_recap "{f}"''')
-        rows = r.stdout.split("restart the app (6)\n")[1].splitlines()
+        rows = r.stdout.split("(6), to fix all of them: restart the app\n")[1].splitlines()
         self.assertNotIn("one-app", r.stdout, r.stderr)
         self.assertEqual(r.stdout.count("two-app"), 6)
         self.assertTrue(rows[1].startswith(" " * 8 + "two-app") and all(len(l) <= 60 for l in rows[:3]), rows)

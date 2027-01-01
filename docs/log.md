@@ -848,3 +848,7 @@ apps, desktop.
 ## [2027-01-01] query | a home server that sysup could keep (user)
 
 machines, TODO.
+
+## [2027-01-01] ingest | Old libraries: one list, one action (user)
+
+engine.

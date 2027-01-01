@@ -59,7 +59,7 @@ the script accepts with `--help` and the fish completion (2026-12-23).
     and the installs after it. The stamp moves only past posts that were shown.
   - *Replaced libraries* (`check_stale_libs`, after every upgrade and in `--check`): `sysup.py stale-libs` reads every
     process's maps (as root through the run's sudo grant, else only yours) for deleted files from `/usr/lib` or
-    `/usr/bin`. The Report has one table per action, with its count and the programs in columns (restart the app, the service, log out, reboot; `_stale_table`, 2026-12-24, user); during the run
+    `/usr/bin`. The Report names every program once, in columns, under the one action that fixes them all: the shared one, else "reboot" when a system service or a "reboot" row is among them, else "log out and in" (`_stale_table`, 2027-01-01, user); during the run
     nothing (2026-12-28, user). In a menu run the last step's list counts. Services get a restart offer at the end of the run (`_fix_restart`, 2026-12-24, user: a table of service, kind and reason, one short question, then nothing but the failures, as errors, also in the Report),
     apps "restart the app". Never restarted: `_STALE_KEEP_RE` (login manager, logind, dbus, polkit, `user@`, journald:
     "reboot"), `_STALE_SESSION_RE` user units (niri, dms, Plasma: "log out and in"; 2026-12-22, user: restarting niri ends
