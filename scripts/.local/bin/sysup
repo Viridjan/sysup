@@ -6692,7 +6692,6 @@ bootstrap() {
         _package_preflight
     fi
     _stow_first
-    note "phases active: $({ for _p in sources install dotfiles configure audit; do _skipped "$_p" || printf '%s ' "$_p"; done; })"
     _run_phase "sources"   phase_sources
     _run_phase "install"   phase_install
     _run_phase "dotfiles"  phase_dotfiles
