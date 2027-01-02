@@ -856,3 +856,7 @@ engine.
 ## [2027-01-02] ingest | Strata Desktop (user)
 
 ai-tools: `strata-app` on the desktop's list, next to the terminal version.
+
+## [2027-01-02] ingest | Services already on are no longer listed (user)
+
+packages.

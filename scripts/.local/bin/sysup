@@ -3470,8 +3470,7 @@ enable_services() {
         [[ "$u" != dms.service || "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]] || now_flag=""
         local q=(systemctl); [[ "$kind" == system ]] || q+=(--user)   # queries need no sudo
         if [[ $now_flag != -f ]] && "${q[@]}" is-enabled --quiet "$u" 2>/dev/null \
-            && { [[ $now_flag != --now ]] || "${q[@]}" is-active --quiet "$u" 2>/dev/null; }; then
-            _ok_list "already enabled" "$tag"
+            && { [[ $now_flag != --now ]] || "${q[@]}" is-active --quiet "$u" 2>/dev/null; }; then   # not printed (2027-01-02, user)
             now+="$kind $u"$'\n'
         elif _step_end; _sc "$kind" enable $now_flag "$u"; then   # systemctl may print
             ok "enabled: $tag"

@@ -456,7 +456,7 @@ exit 0''')
         self.assertIn("systemctl --user disable mpd", self.calls())
         self.assertEqual(managed.read_text(), "")
 
-    def test_enabled_and_running_units_are_one_line(self):
+    def test_enabled_and_running_units_are_not_listed(self):
         # 2026-12-19: every --update runs enable_services; units already on are not enabled again.
         self.recorder("systemctl")
         self.recorder("sudo", '"$@"')
@@ -464,7 +464,10 @@ exit 0''')
         self.plan("systemd-user.list", "mpd\n")
         r = self.shell("enable_services; _ok_flush")
         self.assertNotIn("enable --now", self.calls())
-        self.assertIn("already enabled (2):\n            cups  mpd (user)\n", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("cups", r.stdout)
+        self.assertNotIn("mpd", r.stdout)
+        self.assertEqual((self.home / ".state/dots/managed-units").read_text(), "system cups\nuser mpd\n")
 
     def test_enables_lists_and_disables_dropped_units_after_first_run(self):
         self.recorder("systemctl", 'case "$*" in *is-enabled*) exit 1;; esac')
