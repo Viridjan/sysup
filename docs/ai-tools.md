@@ -94,6 +94,9 @@ Related: [claude-code](claude-code.md), [rag-tools](rag-tools.md), [config](conf
   bigger than the graphics card by sharing them between card, processor and RAM. `strata launch` picks and downloads the model and the engine
   (Qwen4-35B-A3B Compact is a 28 GB download, `strata launch --plan`, 2026-12-27; Linux `rx6000` package; its docs: made for gfx1031 but not tested on a real card), `strata launch --stop` ends it. It doesn't use ollama's
   models or limits: `--vram-reserve-mib 7168` leaves about the same room as the 5 GB cap. The file manager also called Strata (`strata-bin`) conflicts with it.
+  Its window is `strata-app` (AUR, 2027-01-02, user; `strata-desktop`), which brings its own copy of the terminal version, so both can be
+  installed. Built from source with pinned checksums, its own updater switched off; about three new versions a week, each a full build.
+  Not `strata-app-bin`: still at 0.2.8 from October 2026.
 
 ## Statusline
 

@@ -852,3 +852,7 @@ machines, TODO.
 ## [2027-01-01] ingest | Old libraries: one list, one action (user)
 
 engine.
+
+## [2027-01-02] ingest | Strata Desktop (user)
+
+ai-tools: `strata-app` on the desktop's list, next to the terminal version.

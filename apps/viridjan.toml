@@ -119,6 +119,7 @@ install = [
     # AI / local LLM
     "ollama-rocm",  # AMD build
     "strata-terminal-bin",  # strata launch: local models bigger than the graphics card (AUR reviewed 2026-12-26, user)
+    "strata-app",  # Strata Desktop, its window; built from source (AUR reviewed 2027-01-02, user)
     "python-openai-whisper",  # whisper: voice notes to text, for llm-wiki's /obsidian-ingest (desktop only)
     "voxtype-bin",  # dictate into any app, Mod+S (AUR reviewed 2026-12-29, user)
     "wtype",  # types Voxtype's text on niri
